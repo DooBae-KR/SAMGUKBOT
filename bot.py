@@ -4760,7 +4760,7 @@ def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", ba
 
     votes = votes or {}                                                   # 덱 이름 → (좋아요 - 싫어요), 모든 서버 합산
     pins = set(pins or ())                                                # 랭킹에서 '내 추천에 적용'한 덱은 항상 먼저
-    order = sorted(range(len(decks)), key=lambda i: (decks[i]["name"] not in pins, -((len(decks) - i) + VOTE_W * votes.get(decks[i]["name"], 0)), i))      # 추천 점수 = 티어 순위 점수 + 투표 점수
+    order = sorted(range(len(decks)), key=lambda i: (decks[i]["name"] not in pins, -((len(decks) - i) + VOTE_W * votes.get(decks[i]["name"], 0) + matchup_bonus(decks[i]["name"], season)), i))      # 추천 점수 = 티어 순위 점수 + 투표 점수 + 시즌2 상성 점수
 
     def pick(minc):
         for i in order:
@@ -4852,6 +4852,25 @@ PREF_PATH = Path(os.environ.get("PREF_PATH", "pref.json"))
 
 RECO_VOTE_PATH = Path(os.environ.get("RECO_VOTE_PATH", "reco_vote.json"))
 VOTE_W = float(os.environ.get("VOTE_W", "1"))            # 투표 1표당 추천 순위 몇 칸 이동할지(좋아요 +, 싫어요 -)
+
+MATCH_W = float(os.environ.get("MATCH_W", "0.5"))              # 시즌2 상성표 점수 1점당 추천 순위 몇 칸 이동할지(0이면 끔)
+_MU2 = {}
+
+
+def matchup_s2():
+    """matchup_s2.json(행=공격, 열=방어, 2=승 1=우세 0=비등 -1=열세 -2=패) → {시트 덱 이름: 다른 덱 전체에 대한 상성 합계}"""
+    if not _MU2:
+        try:
+            d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "matchup_s2.json"), encoding="utf-8"))
+            for k, nm in enumerate(d["decks"]):
+                _MU2[d["alias"].get(nm, nm)] = sum(d["matrix"][k][j] for j in range(len(d["decks"])) if j != k)
+        except Exception:
+            _MU2["_"] = 0
+    return _MU2
+
+
+def matchup_bonus(name, season):
+    return MATCH_W * matchup_s2().get(name, 0) if season == 2 else 0
 _vote_lock = threading.Lock()
 
 
