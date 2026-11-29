@@ -830,17 +830,18 @@ const normForm=s=>(s||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추
 const SIM_BASE=['책정','의지','무외','지혜','선방','패기','신궁','호위','극복','신위','무형','침착','지원','궤술','비공'];
 const SIM_EXC=['무쌍','숙고','완벽','천기','반석','무성','인덕','간계','간웅','풍운','계승','효희','혈투','깃털','선술','묘책','설한','황천','근학'];
 const SIM_EFF=['연마','영광','결단','궁지','극기','수심','단홍','신봉','유합','견갑','철벽','정숙','진정','불굴','고무','우직','파로'];
-const SX0=(n,o={})=>({troop:(SHD[n]||{}).troop||'',bf:o.bf||'',sw:false,tr:'',ef:[''],stone:o.stone||0,add:(o.add||[0,0,0,0]).slice(0,4).map(v=>+v||0)});
+const SBF={'기동':'액티브 전법 발동률 3% 증가','귀모':'액티브 전법 피해 8% 증가','여심':'전투 시작 후 3턴 동안 액티브 전법 발동률 5% 증가','임시':'액티브 전법 발동 후, 2턴 동안 자신이 받는 피해 5.5% 감소','피험':'받는 피해 4.5% 감소','병정':'전투 시작 후 4턴 동안 받는 피해 6% 감소','수세':'자신이 후열이면 받는 피해 5% 감소','수토':'자신이 전열이면 받는 피해 5% 감소','기예':'피신 4.5% 증가','금고':'전투 시작 후 4턴 동안 피신 6% 증가','승민':'자신이 전열이면 피신 5% 증가','합전':'받는 병기 피해 5.5% 감소','선전':'전투 시작 후 4턴 동안 받는 병기 피해 9% 감소','모전':'받는 책략 피해 5.5% 감소','연지':'짝수 턴에 받는 책략 피해 9% 감소','근선':'전체 아군이 회복 효과를 받은 후, 1턴 동안 통솔 10 증가','병교':'아군 병종이 전부 다르면 전군이 받는 피해 5% 감소','적용':'전체 아군이 병기 피해를 준 후, 목표가 받는 피해 1% 증가(최대 4회 중첩)','적모':'아군 전체가 책략 피해를 받은 후, 받는 피해 1.2% 감소(최대 4회 중첩)','합모':'지력이 가장 높은 아군 단일 목표가 주는 피해 5% 증가','선용':'무력이 가장 높은 아군 단일 목표가 주는 피해 5% 증가','위수':'통솔이 가장 높은 아군 단일 목표가 받는 피해 4.5% 감소','임봉':'전열 랜덤 아군 단일 목표가 받는 피해 5% 감소','대파':'후열 랜덤 아군 단일 목표가 주는 피해 5.5% 증가','절봉':'전체 아군이 일반 공격을 받은 후, 주는 피해 1% 증가(최대 4회 중첩)','선위':'우군 2명의 회유 3.5% 증가','선지':'우군 2명의 심리 공격 3.5% 증가','비전':'우군 2명의 병기 피해 3.5% 증가','정시':'우군 2명의 책략 피해 3.5% 증가','피용':'우군 2명이 받는 병기 피해 3.5% 감소','겁지':'우군 2명이 받는 책략 피해 3.5% 감소','연사':'통솔 15포인트 증가'};
+const SX0=(n,o={})=>({troop:(SHD[n]||{}).troop||'',bf:o.bf||'',bs:['','',''],sw:false,tr:'',ef:[''],stone:o.stone||0,add:(o.add||[0,0,0,0]).slice(0,4).map(v=>+v||0)});
 let SIMU={L:{src:'',f:'',h:['','',''],t:[[],[],[]],x:[SX0(''),SX0(''),SX0('')]},R:{src:'',f:'',h:['','',''],t:[[],[],[]],x:[SX0(''),SX0(''),SX0('')]},up:0,runs:100,res:null,op:new Set()};
 function simFrom(val){
   const [k,v]=[val.slice(0,1),val.slice(2)];
   if(k==='m'){const u=US()[+v];if(!u)return null;return {src:val,f:normForm(u.form),h:u.heroes.map(x=>x.n||''),t:u.heroes.map(x=>(x.tac||[]).slice(0,2).map(t=>t.n)),x:u.heroes.map(x=>SX0(x.n||'',{add:x.add,stone:x.tr,bf:((x.ti||{})['병법']||[]).join(' ')}))}}
   if(k==='s'){const x=(D.saved||[]).find(y=>y.id===v);if(!x)return null;const q=x.u;return {src:val,f:q.f||'',h:[...q.h],t:q.t.map(a=>[...a]),x:q.h.map((n,k)=>SX0(n,{add:(q.a||[])[k],stone:(D.own.tr||{})[n]}))}}
   if(k==='b'){const u=BLD[+v];if(!u)return null;return {src:val,f:u.f||'',h:[...u.h],t:u.t.map(a=>a.filter(Boolean)),x:u.h.map((n,k)=>SX0(n,{add:(u.a||[])[k],stone:(D.own.tr||{})[n]}))}}
-  if(k==='t'){const d=D.rank.decks.find(x=>x.name===v);if(!d)return null;return {src:val,f:normForm(d.form),h:d.cards.map(c=>c.n||''),t:d.cards.map(c=>(c.tac||[]).slice(0,2).map(t=>t.n)),x:d.cards.map(c=>SX0(c.n||''))}}
+  if(k==='t'){const d=D.rank.decks.find(x=>x.name===v);if(!d)return null;return {src:val,f:normForm(d.form),h:d.cards.map(c=>c.n||''),t:d.cards.map(c=>(c.tac||[]).slice(0,2).map(t=>t.n)),x:d.cards.map(c=>SX0(c.n||'',{bf:(c.bf||[]).join(' ')}))}}
   return null}
 function simPick(side,val){const u=val?simFrom(val):null;if(u){while(u.h.length<3)u.h.push('');while(u.t.length<3)u.t.push([]);while(u.x.length<3)u.x.push(SX0(''));SIMU[side]=u}SIMU.res=null;draw()}
-function simX(side,k,key,v,i){const x=SIMU[side].x[k];if(key==='add'){x.add[i]=Math.max(0,Math.min(99,+v||0))}else if(key==='ef'){x.ef[i]=v}else if(key==='stone'){x.stone=+v||0}else if(key==='sw'){x.sw=!!v;x.tr=''}else x[key]=v;SIMU.res=null;const y=scrollY;draw();scrollTo(0,y)}
+function simX(side,k,key,v,i){const x=SIMU[side].x[k];if(key==='add'){x.add[i]=Math.max(0,Math.min(99,+v||0))}else if(key==='ef'){x.ef[i]=v}else if(key==='bs'){x.bs[i]=v}else if(key==='stone'){x.stone=+v||0}else if(key==='sw'){x.sw=!!v;x.tr=''}else x[key]=v;SIMU.res=null;const y=scrollY;draw();scrollTo(0,y)}
 function simTog(id,o){o?SIMU.op.add(id):SIMU.op.delete(id)}
 function simSk(k,j,v){const t=SIMU.R.t[k]=SIMU.R.t[k]||[];t[j]=v;SIMU.res=null;const y=scrollY;draw();scrollTo(0,y)}
 function simGo(){
@@ -857,7 +858,8 @@ function simDetail(side,k){
   const L=['무력','지력','통솔','선공'];
   return `<details style="grid-column:1/-1" ${SIMU.op.has(id)?'open':''} ontoggle="simTog('${id}',this.open)"><summary class="m">병종·병법·장비·스탯</summary>
     <div class="bar" style="gap:4px;flex-wrap:wrap"><span class="m">병종</span>${sel(troops,x.troop,`simX('${side}',${k},'troop',this.value)`,'병종')}</div>
-    <div class="bar" style="gap:4px"><span class="m">병법</span><input class="sq" style="flex:1;min-width:0;font-size:12px" maxlength="40" placeholder="병법 입력" value="${esc(x.bf)}" onchange="simX('${side}',${k},'bf',this.value)"></div>
+    <div class="bar" style="gap:4px"><span class="m">전설병법</span><input class="sq" style="flex:1;min-width:0;font-size:12px" maxlength="40" placeholder="전설병법 이름 (효과는 추후 입력)" value="${esc(x.bf)}" onchange="simX('${side}',${k},'bf',this.value)"></div>
+    <div class="bar" style="gap:4px;flex-wrap:wrap"><span class="m">선본</span>${[0,1,2].map(i=>sel(Object.keys(SBF),x.bs[i],`simX('${side}',${k},'bs',this.value,${i})`,'선본 없음')).join('')}</div>${x.bs.filter(Boolean).map(b=>`<div class="m" style="font-size:11px">&lt;${esc(b)}&gt; ${esc(SBF[b]||'')}</div>`).join('')}
     <div class="bar" style="gap:4px"><label class="m"><input type="checkbox" ${x.sw?'checked':''} onchange="simX('${side}',${k},'sw',this.checked)"> 절세무기</label></div>
     <div class="bar" style="gap:4px"><span class="m">특기</span>${sel(x.sw?SIM_EXC:SIM_BASE,x.tr,`simX('${side}',${k},'tr',this.value)`,x.sw?'전용 옵션 없음':'기본 옵션 없음')}</div>
     <div class="bar" style="gap:4px"><span class="m">이펙트</span>${sel(SIM_EFF,x.ef[0],`simX('${side}',${k},'ef',this.value,0)`,'이펙트 없음')}</div>
@@ -887,7 +889,7 @@ function sim(){
     <details style="margin-top:8px"><summary>첫 전투 로그</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:360px;overflow:auto">${esc((r.sample.log||[]).join('\n'))}</pre></details></div>`:'';
   return `<div class="m" style="margin-bottom:8px">왼쪽은 <b>내 추천·내 편성기·티어덱</b>을 골라 불러오고, 오른쪽은 <b>티어덱</b>을 불러온 뒤 <b>전법을 조금씩 바꿔</b> 비교합니다. 횟수는 <b>100회 고정</b>입니다. 피해 공식은 실제 게임과 완전히 같지 않은 근사치라 승률은 참고용입니다(BETA).</div>
   <div style="display:flex;gap:10px;flex-wrap:wrap">${simSide('L')}${simSide('R')}</div>
-  <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행 (${SIMRUNS}회)</button></div><p class="m">계산에 반영: 스탯 투자, 이펙트(연마·영광·극기·철벽·견갑·신봉·불굴·우직), 특기 선방. 장비는 특기 1개 + 이펙트 1개이고, 절세무기를 체크하면 특기에 전용 옵션이, 아니면 기본 옵션이 나옵니다. 전용 옵션과 병종·병법·돌 단계·그 외 특기와 이펙트는 입력만 되며 아직 계산에는 반영되지 않습니다(실제 수치 확인 필요). 돌 단계는 투자 가능 포인트(50+10×단계)를 확인하는 데만 쓰입니다.</p>${rs}`}
+  <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행 (${SIMRUNS}회)</button></div><p class="m">계산에 반영: 스탯 투자, 이펙트(연마·영광·극기·철벽·견갑·신봉·불굴·우직), 특기 선방. 장비는 특기 1개 + 이펙트 1개이고, 절세무기를 체크하면 특기에 전용 옵션이, 아니면 기본 옵션이 나옵니다. 전용 옵션과 병종·병법(전설병법·선본)·돌 단계·그 외 특기와 이펙트는 입력만 되며 아직 계산에는 반영되지 않습니다(실제 수치 확인 필요). 돌 단계는 투자 가능 포인트(50+10×단계)를 확인하는 데만 쓰입니다.</p>${rs}`}
 
 function dexView(){const b=(k,l)=>`<button type="button" class="sbtn ${DEXV===k?'on':''}" aria-pressed="${DEXV===k}" onclick="DEXV='${k}';draw()">${l}</button>`;return `<div class="bar" role="group" aria-label="도감 종류">${b('dogam','🧑 장수 도감')}${b('skdex','📜 전법 도감')}</div>${frame(DEXV)}`}
 function mineBar(){const b=(k,l)=>`<button type="button" class="sbtn ${TAB===k?'on':''}" aria-pressed="${TAB===k}" onclick="setTab('${k}')">${l}</button>`;return `<div class="bar" role="group" aria-label="내 추천 메뉴">${b('mine','🃏 추천')}${b('build','🧩 편성기')}${b('market','🙋 편성대요청')}<span class="sp"></span><button type="button" class="sbtn" onclick="setTab('sim')">⚔ 시뮬레이션</button></div>`}
