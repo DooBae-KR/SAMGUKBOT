@@ -1777,6 +1777,9 @@ async def specs_post(g):
     except Exception: log.warning("추천 기능명세 게시 실패 %s", g.id, exc_info=True)
 
 
+BOT_VERSION = "BOT_v0.1"
+
+
 def upgrade_url(g):
     """봇을 관리자 전체 권한으로 다시 승인하는 링크(그 서버가 미리 선택됨). 서버 관리 권한이 있는 사람이 승인하면 바로 적용된다."""
     if bot.user is None: return ""
@@ -1828,8 +1831,7 @@ async def perm_upgrade_sync(g):
     ch = _upgrade_chan(g)
     if ch is None: return
     try:
-        m = await ch.send("⚠️ **봇 권한이 부족합니다.** 채널 만들기·가이드 게시·역할 관리 같은 기능이 일부 동작하지 않을 수 있습니다.\n"
-                          "서버 관리 권한이 있는 분이 아래 버튼을 눌러 **관리자 권한으로 승인**해 주세요. 승인하면 이 안내는 자동으로 사라집니다.", view=UpgradeView(upgrade_url(g)))
+        m = await ch.send(f"⬆️ **업데이트 {BOT_VERSION}**", view=UpgradeView(upgrade_url(g)))
     except Exception: log.warning("권한 업그레이드 안내 실패 %s", g.id, exc_info=True); return
     await asyncio.to_thread(sv, {"ch": ch.id, "id": m.id})
 
