@@ -138,7 +138,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const NAT={'촉':'#50aa6e','위':'#648cdc','오':'#dc645a','군':'#aaaaaa'};const KC={'한방딜':'burst','도트딜':'dot','일반딜':'norm','회복':'heal','지원':'sup'};
 let MODE='pvp';try{if(sessionStorage.getItem('rmode')==='dev')MODE='dev'}catch(e){}
 const RECOMMEND={pvp:{},dev:{}};
-const FR={dogam:'장수 도감',skdex:'전법 도감',chart:'상성 차트',mx:'상성표',fill:'부족한 것 메우기',guide:'상황 가이드'};
+const FR={dogam:'장수 도감',skdex:'전법 도감',chart:'상성 차트',mx:'상성표',fill:'부족한 것 메우기',guide:'상황 가이드',devg:'개척 가이드'};
 const POPWIN=/[?&]pop=1/.test(location.search);const WINMODE=/[?&]win=1/.test(location.search);let EQ='';let TAB='mine';try{TAB=sessionStorage.getItem('rtab')||'mine';if(TAB==='own')TAB='mine'}catch(e){}
 async function post(o){try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...o})});const j=await r.json();if(!j.ok)alert(j.error||'실패');else location.reload()}catch(e){alert('네트워크 오류')}}
 function US(){return RECOMMEND[MODE].units||[]}
@@ -261,16 +261,17 @@ function rank(){const R=D.rank;
 function ownList(){TRS=TRS||Object.assign({},D.own.tr||{});OWNS=OWNS||{h:new Set(D.own.h),s:new Set(D.own.s)};const q=OQ.replace(/\s/g,'');
   const keep=(n,o,ss,kwx)=>(ss||1)<=D.season&&(!q||n.replace(/\s/g,'').includes(q)||(kwx||'').replace(/\s/g,'').includes(q))&&(OF==='all'||(OF==='own')===o);
   const ko=(a,b)=>a.n.localeCompare(b.n,'ko');
-  const first=(set)=>(a,b)=>(set.has(a.n)?1:0)-(set.has(b.n)?1:0)||ko(a,b);     // 미등록(보유 안 함) 먼저, 그다음 가나다순
-  const hs=D.all.h.filter(h=>keep(h.n,OWNS.h.has(h.n),h.season)).sort(first(OWNS.h));
-  const ss=D.all.s.filter(s=>keep(s.n,OWNS.s.has(s.n),s.season,(s.kw||[]).join('')+(s.trait||'')+(s.desc||''))).sort(first(OWNS.s));
+  const NK=x=>{const i=['촉','위','오','군'].indexOf(x.nation);return i<0?4:i},GK=x=>({'전설':0,'영웅':1}[x.grade]??2);
+  const first=(set,k)=>(a,b)=>(set.has(a.n)?1:0)-(set.has(b.n)?1:0)||k(a)-k(b)||ko(a,b);     // 미보유 먼저 → 나라(장수)·등급(전법) → 이름
+  const hs=D.all.h.filter(h=>keep(h.n,OWNS.h.has(h.n),h.season)).sort(first(OWNS.h,NK));
+  const ss=D.all.s.filter(s=>keep(s.n,OWNS.s.has(s.n),s.season,(s.kw||[]).join('')+(s.trait||'')+(s.desc||''))).sort(first(OWNS.s,GK));
   const im=(b,c)=>b?`<img class="${c}" src="${IMS(b)}">`:`<img class="${c}" src="${PH}">`;
   const stones=h=>{const n=TRS[h.n]||0;return `<span class="sts" data-tip="돌 단계 (돌을 눌러 변경)" style="--st:url(${D.stone})">${[1,2,3,4,5].map(k=>`<i class="sg ${k<=n?'on':''}" onclick="event.stopPropagation();setTr('${esc(h.n)}',${k})"></i>`).join('')}</span>`};
   const card=h=>`<div class="oc hc ${OWNS.h.has(h.n)?'on':''}" onclick="toggleOwn('h','${esc(h.n)}')">${im(h.img,'th')}<span><span class="nm">${esc(h.n)}</span>${h.nation?` <span class="m">${esc(h.nation)}</span>`:''}${OWNS.h.has(h.n)?stones(h):''}</span></div>`;
   const scard=s=>`<button class="oc sc ${OWNS.s.has(s.n)?'on':''}" onclick="toggleOwn('s','${esc(s.n).replace(/'/g,"\\'")}')">${im(s.img,'ts')}<span class="nm">${esc(s.n)}</span><span class="m">${esc(s.grade||'')}${s.grade?'·':''}${esc(s.type)}·${esc(s.trait)}</span></button>`;
-  const split=(l,set,f)=>{if(OF!=='all')return l.map(f).join('');const no=l.filter(x=>!set.has(x.n)),ok=l.filter(x=>set.has(x.n));
-    return (no.length?`<div class="gh">미등록 (${no.length}) · 가나다순</div>`+no.map(f).join(''):'')+(ok.length?`<div class="gh">보유 (${ok.length}) · 가나다순</div>`+ok.map(f).join(''):'')};
-  const hc=split(hs,OWNS.h,card),sc=split(ss,OWNS.s,scard);
+  const split=(l,set,f,lab)=>{if(OF!=='all')return l.map(f).join('');const no=l.filter(x=>!set.has(x.n)),ok=l.filter(x=>set.has(x.n));
+    return (no.length?`<div class="gh">미등록 (${no.length}) · ${lab}</div>`+no.map(f).join(''):'')+(ok.length?`<div class="gh">보유 (${ok.length}) · ${lab}</div>`+ok.map(f).join(''):'')};
+  const hc=split(hs,OWNS.h,card,'나라·가나다순'),sc=split(ss,OWNS.s,scard,'등급·가나다순');
   return `<h2>장수 (보유 ${OWNS.h.size})</h2><div class="ocs">${hc||'<span class="m">없음</span>'}</div><h2>전법 (보유 ${OWNS.s.size})</h2><div class="ocs">${sc||'<span class="m">없음</span>'}</div>`}
 function own(){TRS=TRS||Object.assign({},D.own.tr||{});OWNS=OWNS||{h:new Set(D.own.h),s:new Set(D.own.s)};
   return `<div class="m" style="margin-bottom:8px">눌러서 보유 여부를 바꿉니다(자동 저장). 보유 장수의 <b>붉은 돌</b>을 눌러 돌 단계(0~5)를 정합니다. 스탯 조율은 <b>장수 도감</b> 탭에서 합니다. 바꾼 뒤 <b>내 추천덱</b> 탭으로 돌아가면 다시 편성합니다.</div>
@@ -691,8 +692,8 @@ function draw(){
   const tb=(k,l,c)=>`<button class="tab ${c||''} ${TAB===k?'on':''}" onclick="setTab('${k}')">${l}</button>`;
   const NAME={mine:'내 추천',board:'자유게시판',rank:'티어덱',build:'편성기',market:'편성대요청',strat:'지략가',equip:'장비',...FR};
   const NAV=[['mine','🃏','내 추천'],['rank','📊','티어덱'],['build','🧩','편성기'],['market','🙋','편성대요청']];
-  const MORE=[['dogam','장수 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['skdex','전법 도감'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['fill','부족한 것 메우기'],['guide','상황 가이드']];
-  const MICON={dogam:'📖',board:'💬',strat:'🧠',skdex:'📜',equip:'🛡️',chart:'⚔️',mx:'🔢',fill:'🩹',guide:'❓'};
+  const MORE=[['dogam','장수 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['skdex','전법 도감'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['fill','부족한 것 메우기'],['guide','상황 가이드'],['devg','개척 가이드']];
+  const MICON={dogam:'📖',board:'💬',strat:'🧠',skdex:'📜',equip:'🛡️',chart:'⚔️',mx:'🔢',fill:'🩹',guide:'❓',devg:'🌱'};
   const inMore=MORE.some(m=>m[0]===TAB);
   const nav=`<nav class="mb">${NAV.map(n=>`<button class="${TAB===n[0]?'on':''}" onclick="MENU=false;setTab('${n[0]}')"><i>${n[1]}</i>${n[2]}</button>`).join('')}${MORE.map(m=>`<button class="x ${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')"><i>${MICON[m[0]]||'•'}</i>${m[1].replace(/^[^\s가-힣A-Za-z]+\s*/,'')}</button>`).join('')}<button class="mo ${inMore||MENU?'on':''}" onclick="toggleMenu()"><i>⋯</i>더보기</button></nav>`;
   const sheet=MENU?`<div class="mbg" onclick="if(event.target===this)toggleMenu()"><div class="msh"><h4>더보기</h4>${MORE.map(m=>`<button class="${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`:'';
