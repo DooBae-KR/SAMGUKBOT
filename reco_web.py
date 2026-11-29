@@ -258,17 +258,17 @@ function rank(){const R=D.rank;
   <h2>전법 조합 랭킹</h2>${tc}<h2>시너지 점수 TOP — 장수·전법 궁합(추천 점수에 더해집니다)</h2>${sy}`}
 function ownList(){TRS=TRS||Object.assign({},D.own.tr||{});OWNS=OWNS||{h:new Set(D.own.h),s:new Set(D.own.s)};const q=OQ.replace(/\s/g,'');
   const keep=(n,o,ss,kwx)=>(ss||1)<=D.season&&(!q||n.replace(/\s/g,'').includes(q)||(kwx||'').replace(/\s/g,'').includes(q))&&(OF==='all'||(OF==='own')===o);
-  const GR={'전설':0,'영웅':1},ko=(a,b)=>a.n.localeCompare(b.n,'ko');
-  const hs=D.all.h.filter(h=>keep(h.n,OWNS.h.has(h.n),h.season)).sort(ko);
-  const ss=D.all.s.filter(s=>keep(s.n,OWNS.s.has(s.n),s.season,(s.kw||[]).join('')+(s.trait||'')+(s.desc||''))).sort((a,b)=>((GR[a.grade]??9)-(GR[b.grade]??9))||ko(a,b));
+  const ko=(a,b)=>a.n.localeCompare(b.n,'ko');
+  const first=(set)=>(a,b)=>(set.has(a.n)?1:0)-(set.has(b.n)?1:0)||ko(a,b);     // 미등록(보유 안 함) 먼저, 그다음 가나다순
+  const hs=D.all.h.filter(h=>keep(h.n,OWNS.h.has(h.n),h.season)).sort(first(OWNS.h));
+  const ss=D.all.s.filter(s=>keep(s.n,OWNS.s.has(s.n),s.season,(s.kw||[]).join('')+(s.trait||'')+(s.desc||''))).sort(first(OWNS.s));
   const im=(b,c)=>b?`<img class="${c}" src="${IMS(b)}">`:`<img class="${c}" src="${PH}">`;
   const stones=h=>{const n=TRS[h.n]||0;return `<span class="sts" data-tip="돌 단계 (돌을 눌러 변경)" style="--st:url(${D.stone})">${[1,2,3,4,5].map(k=>`<i class="sg ${k<=n?'on':''}" onclick="event.stopPropagation();setTr('${esc(h.n)}',${k})"></i>`).join('')}</span>`};
-  const card=h=>`<div class="oc hc ${OWNS.h.has(h.n)?'on':''}" onclick="toggleOwn('h','${esc(h.n)}')">${im(h.img,'th')}<span><span class="nm">${esc(h.n)}</span>${OWNS.h.has(h.n)?stones(h):''}</span></div>`;
-  const NO={'촉':0,'위':1,'오':2,'군':3},NN={'촉':'촉','위':'위','오':'오','군':'군웅'};let hc='';
-  for(const nt of ['촉','위','오','군']){const g=hs.filter(h=>h.nation===nt);if(g.length)hc+=`<div class="gh">${NN[nt]} (${g.length}명 · 보유 ${g.filter(h=>OWNS.h.has(h.n)).length})</div>`+g.map(card).join('')}
-  const oth=hs.filter(h=>!(h.nation in NO));if(oth.length)hc+=`<div class="gh">기타</div>`+oth.map(card).join('');
-  let sc='',lg=null;for(const s of ss){if(s.grade!==lg){lg=s.grade;sc+=`<div class="gh">${esc(lg||'기타')}</div>`}
-   sc+=`<button class="oc sc ${OWNS.s.has(s.n)?'on':''}" onclick="toggleOwn('s','${esc(s.n).replace(/'/g,"\\'")}')">${im(s.img,'ts')}<span class="nm">${esc(s.n)}</span><span class="m">${esc(s.type)}·${esc(s.trait)}</span></button>`}
+  const card=h=>`<div class="oc hc ${OWNS.h.has(h.n)?'on':''}" onclick="toggleOwn('h','${esc(h.n)}')">${im(h.img,'th')}<span><span class="nm">${esc(h.n)}</span>${h.nation?` <span class="m">${esc(h.nation)}</span>`:''}${OWNS.h.has(h.n)?stones(h):''}</span></div>`;
+  const scard=s=>`<button class="oc sc ${OWNS.s.has(s.n)?'on':''}" onclick="toggleOwn('s','${esc(s.n).replace(/'/g,"\\'")}')">${im(s.img,'ts')}<span class="nm">${esc(s.n)}</span><span class="m">${esc(s.grade||'')}${s.grade?'·':''}${esc(s.type)}·${esc(s.trait)}</span></button>`;
+  const split=(l,set,f)=>{if(OF!=='all')return l.map(f).join('');const no=l.filter(x=>!set.has(x.n)),ok=l.filter(x=>set.has(x.n));
+    return (no.length?`<div class="gh">미등록 (${no.length}) · 가나다순</div>`+no.map(f).join(''):'')+(ok.length?`<div class="gh">보유 (${ok.length}) · 가나다순</div>`+ok.map(f).join(''):'')};
+  const hc=split(hs,OWNS.h,card),sc=split(ss,OWNS.s,scard);
   return `<h2>장수 (보유 ${OWNS.h.size})</h2><div class="ocs">${hc||'<span class="m">없음</span>'}</div><h2>전법 (보유 ${OWNS.s.size})</h2><div class="ocs">${sc||'<span class="m">없음</span>'}</div>`}
 function own(){TRS=TRS||Object.assign({},D.own.tr||{});OWNS=OWNS||{h:new Set(D.own.h),s:new Set(D.own.s)};
   return `<div class="m" style="margin-bottom:8px">눌러서 보유 여부를 바꿉니다(자동 저장). 보유 장수의 <b>붉은 돌</b>을 눌러 돌 단계(0~5)를 정합니다. 스탯 조율은 <b>장수 도감</b> 탭에서 합니다. 바꾼 뒤 <b>내 추천덱</b> 탭으로 돌아가면 다시 편성합니다.</div>
