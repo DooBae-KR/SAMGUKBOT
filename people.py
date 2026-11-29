@@ -134,6 +134,23 @@ def sync_archive(req, upsert, gid, archives):
     return len(new)
 
 
+def sync_verified(req, upsert, gid, pairs):
+    """디스코드에서 CID 인증을 했던 사람(인증 시 닉네임 포함)을 사람 표·닉네임 이력에 넣는다. 지금은 명단에 없어도(이탈·이전 시즌) 검색되게 한다.
+    시즌 소속은 알 수 없으므로 만들지 않는다. 이미 있는 닉네임·날짜는 건드리지 않는다. → 새로 넣은 인원"""
+    items = {}
+    for c, n in (pairs or {}).items():
+        c = str(c or "").strip(); n = clean_nick(n)
+        if valid_cid(c) and n: items[c] = n
+    if not items: return 0
+    have_p = {r["cid"] for r in _fetch_in(req, "sam_person", "cid", list(items), "cid")}
+    have_n = {(r["cid"], r["nick"]) for r in _fetch_in(req, "sam_person_nick", "cid", list(items), "cid,nick", f"&guild_id=eq.{gid}")}
+    newp = [{"cid": c, "nick": n, "pending": False} for c, n in items.items() if c not in have_p]
+    newn = [{"cid": c, "nick": n, "guild_id": gid} for c, n in items.items() if (c, n) not in have_n]
+    if newp: upsert("sam_person", newp, "cid")
+    if newn: upsert("sam_person_nick", newn, "cid,nick,guild_id")
+    return len(newn)
+
+
 def backfill_history(req, upsert, gid):
     """sam_user_history(지난 시즌 보관분)에서 시즌별 소속·닉네임 이력을 복원한다. 이미 있는 값은 더 이른/늦은 날짜로만 넓힌다. → 복원한 (시즌,CID) 수"""
     rows = req("GET", f"sam_user_history?guild_id=eq.{gid}&select=season,cid,nick,job,kind,snap_date&order=season,cid,snap_date,kind&limit=100000") or []

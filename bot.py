@@ -4221,7 +4221,7 @@ def people_sync(gid, season=None):
     """명단 반영 후 사람(CID) 표·닉네임 이력·이번 시즌 소속을 갱신한다. 실패해도 명단 반영에는 영향 없음."""
     try:
         set_gid(gid); no = season or int((season_get() or {}).get("no") or 1)
-        return people.sync_allies(_sb_req, _sb_rows, gid, no) + people.sync_left(_sb_req, _sb_rows, gid, no) + people.sync_archive(_sb_req, _sb_rows, gid, (season_get() or {}).get("archive"))
+        return people.sync_allies(_sb_req, _sb_rows, gid, no) + people.sync_left(_sb_req, _sb_rows, gid, no) + people.sync_archive(_sb_req, _sb_rows, gid, (season_get() or {}).get("archive")) + people.sync_verified(_sb_req, _sb_rows, gid, (db_load() or {}).get("nick"))
     except Exception: log.warning("사람 표 동기화 실패 (migrations/002_people.sql 실행 여부를 확인하세요)", exc_info=True); return 0
 
 
@@ -4853,10 +4853,39 @@ async def cmd_member_add(it: discord.Interaction):
     await it.response.send_modal(MemberAddModal())
 
 
+def gsheet_rows(url):
+    """구글 시트 링크(공유: 링크가 있는 모든 사용자 보기) → 행 목록. 링크에 #gid=탭번호가 있으면 그 탭, 없으면 첫 탭."""
+    m = re.match(r"^https://docs\.google\.com/spreadsheets/d/([A-Za-z0-9_-]{20,})", (url or "").strip())
+    if not m: raise ValueError("구글 시트 링크가 올바르지 않습니다. 주소창의 링크를 그대로 붙여넣어 주세요. (https://docs.google.com/spreadsheets/d/…)")
+    g = re.search(r"[#&?]gid=(\d+)", url); gid = g.group(1) if g else "0"
+    try:
+        with urllib.request.urlopen(f"https://docs.google.com/spreadsheets/d/{m.group(1)}/export?format=csv&gid={gid}", timeout=20) as r:
+            raw = r.read(6_000_000).decode("utf-8-sig", "replace")
+    except urllib.error.HTTPError as e:
+        raise ValueError("시트를 읽지 못했습니다. 공유를 **링크가 있는 모든 사용자 – 보기**로 바꾼 뒤 다시 시도해 주세요." if e.code in (400, 401, 403, 404) else f"시트를 읽지 못했습니다(오류 {e.code}).")
+    except Exception: raise ValueError("시트를 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.")
+    if raw.lstrip().lower().startswith("<!doctype html") or "<html" in raw[:200].lower(): raise ValueError("시트를 읽지 못했습니다. 공유를 **링크가 있는 모든 사용자 – 보기**로 바꿔 주세요.")
+    return [r for r in csv.reader(io.StringIO(raw))]
+
+
+def ents_from_rows(rows):
+    """명단 표(행 목록)에서 CID·닉네임·직업 열을 찾아 [{cid,nick,job}]로 만든다."""
+    uidc = COL_UID + ["캐릭터 ID", "캐릭터ID", "CID"]
+    hi = next((i for i, r in enumerate(rows) if roster._find(r, uidc) is not None), None)
+    if hi is None: raise ValueError("CID 열을 찾지 못했습니다. 첫 줄 근처에 'CID' 열이 있어야 합니다.")
+    H = [h.strip() for h in rows[hi]]; ic = roster._find(H, uidc)
+    nc = next((i for i, h in enumerate(H) if h in ("멤버", "닉네임", "닉")), None); jc = next((i for i, h in enumerate(H) if h == "직업"), None)
+    out = []
+    for r in rows[hi + 1:]:
+        cid = Roster.norm_uid(r[ic]) if ic < len(r) else ""
+        if cid: out.append({"cid": cid, "nick": r[nc] if nc is not None and nc < len(r) else "", "job": r[jc] if jc is not None and jc < len(r) else ""})
+    return out
+
+
 @bot.tree.command(name="외부인원", description="[간부] 적·중립 인원을 등록합니다 (명단 엑셀을 올리거나 CID·닉네임을 직접 입력)")
-@app_commands.describe(구분="적 / 중립 / 아군", 시즌="지난 시즌 명단이면 그 시즌 번호 (비우면 이번 시즌)", 파일="명단 엑셀(.xlsx) — 명단업데이트와 같은 양식(CID·닉네임, 게임 MemberWeek도 가능)", 목록="직접 입력: 한 줄에 `CID 닉네임` 또는 `닉네임`만 (줄바꿈·쉼표 구분, CID 없이 닉네임만 넣으면 나중에 CID로 병합)")
+@app_commands.describe(구분="적 / 중립 / 아군", 시즌="지난 시즌 명단이면 그 시즌 번호 (비우면 이번 시즌)", 시트링크="구글 시트 링크(공유: 링크가 있는 모든 사용자 보기). 링크에 #gid=가 있으면 그 탭을 읽습니다", 파일="명단 엑셀(.xlsx) — 명단업데이트와 같은 양식(CID·닉네임, 게임 MemberWeek도 가능)", 목록="직접 입력: 한 줄에 `CID 닉네임` 또는 `닉네임`만 (줄바꿈·쉼표 구분, CID 없이 닉네임만 넣으면 나중에 CID로 병합)")
 @app_commands.choices(구분=[app_commands.Choice(name="적", value="적"), app_commands.Choice(name="중립", value="중립"), app_commands.Choice(name="아군", value="아군")])
-async def cmd_external(it: discord.Interaction, 구분: app_commands.Choice[str], 파일: discord.Attachment = None, 목록: str = "", 시즌: app_commands.Range[int, 1, 99] = None):
+async def cmd_external(it: discord.Interaction, 구분: app_commands.Choice[str], 파일: discord.Attachment = None, 목록: str = "", 시즌: app_commands.Range[int, 1, 99] = None, 시트링크: str = ""):
     await it.response.defer(ephemeral=True)
     if not it.guild: return await it.followup.send("서버 안에서 사용해 주세요.", ephemeral=True)
     if not staff_ok(it, "/외부인원"): return await it.followup.send(noperm_text(it), ephemeral=True)
@@ -4869,16 +4898,12 @@ async def cmd_external(it: discord.Interaction, 구분: app_commands.Choice[str]
             try:
                 await 파일.save(tmp); kind, rows = await asyncio.to_thread(roster_rows_from_xlsx, tmp)
             finally: tmp.unlink(missing_ok=True)
-            uidc = COL_UID + ["캐릭터 ID", "캐릭터ID", "CID"]
-            hi = next((i for i, r in enumerate(rows) if roster._find(r, uidc) is not None), None)
-            if hi is None: raise ValueError("CID 열을 찾지 못했습니다.")
-            H = [h.strip() for h in rows[hi]]; ic = roster._find(H, uidc); nc = next((i for i, h in enumerate(H) if h in ("멤버", "닉네임", "닉")), None); jc = next((i for i, h in enumerate(H) if h == "직업"), None)
-            for r in rows[hi + 1:]:
-                cid = Roster.norm_uid(r[ic]) if ic < len(r) else ""
-                if cid: ents.append({"cid": cid, "nick": r[nc] if nc is not None and nc < len(r) else "", "job": r[jc] if jc is not None and jc < len(r) else ""})
+            ents += ents_from_rows(rows)
+        if 시트링크.strip():
+            ents += ents_from_rows(await asyncio.to_thread(gsheet_rows, 시트링크))
         if 목록.strip():
             e2, bad = people.parse_paste(목록); ents += e2
-        if not ents: return await it.followup.send("❌ 입력된 인원이 없습니다. 엑셀을 올리거나 `목록`에 `CID 닉네임`을 적어 주세요.", ephemeral=True)
+        if not ents: return await it.followup.send("❌ 입력된 인원이 없습니다. 엑셀·구글 시트 링크를 넣거나 `목록`에 `CID 닉네임`을 적어 주세요.", ephemeral=True)
         if len(ents) > 3000: return await it.followup.send("❌ 한 번에 3000명까지 넣을 수 있습니다.", ephemeral=True)
         cur_no = int((await asyncio.to_thread(season_get)).get("no") or 1); no = int(시즌 or cur_no)
         if no > cur_no: return await it.followup.send(f"❌ 아직 시즌 {no}은(는) 시작되지 않았습니다. (이번 시즌: {cur_no})", ephemeral=True)
@@ -4898,12 +4923,12 @@ async def cmd_people_backfill(it: discord.Interaction):
     if not SB_ON: return await it.response.send_message("DB가 연결되지 않았습니다.", ephemeral=True)
     await it.response.defer(ephemeral=True); gid = cur_gid()
     def work():
-        set_gid(gid); a = people.backfill_history(_sb_req, _sb_rows, gid); no = int(season_get().get("no") or 1); b = people.sync_allies(_sb_req, _sb_rows, gid, no); c = people.sync_left(_sb_req, _sb_rows, gid, no); d = people.sync_archive(_sb_req, _sb_rows, gid, season_get().get("archive")); return a, b, c, d
-    try: a, b, c, d = await asyncio.to_thread(work)
+        set_gid(gid); a = people.backfill_history(_sb_req, _sb_rows, gid); no = int(season_get().get("no") or 1); b = people.sync_allies(_sb_req, _sb_rows, gid, no); c = people.sync_left(_sb_req, _sb_rows, gid, no); d = people.sync_archive(_sb_req, _sb_rows, gid, season_get().get("archive")); e = people.sync_verified(_sb_req, _sb_rows, gid, (db_load() or {}).get("nick")); return a, b, c, d, e
+    try: a, b, c, d, e = await asyncio.to_thread(work)
     except Exception as e:
         log.exception("사람 백필 실패")
         return await it.followup.send("❌ 실패: " + ("DB에 사람 표가 없습니다. Supabase에서 migrations/002_people.sql 을 먼저 실행해 주세요." if "PGRST205" in str(e) or "42P01" in str(e) else str(e)[:200]), ephemeral=True)
-    await it.followup.send(f"✅ 지난 시즌 기록에서 {a}건, 현재 명단 {b}명, 이번 시즌 이탈자·기록만 남은 사람 {c}명, 지난 시즌 결산에 남은 이름 {d}건을 사람 표에 반영했습니다. 여러 번 실행해도 안전합니다.", ephemeral=True)
+    await it.followup.send(f"✅ 지난 시즌 기록에서 {a}건, 현재 명단 {b}명, 이번 시즌 이탈자·기록만 남은 사람 {c}명, 지난 시즌 결산에 남은 이름 {d}건, 인증했던 사람 {e}명을 사람 표에 반영했습니다. 여러 번 실행해도 안전합니다.", ephemeral=True)
 
 
 @bot.tree.command(name="db이관", description="[제작자] 구글 시트의 인사 명단 또는 장수 스탯(무장 탭)을 DB로 이관합니다")
