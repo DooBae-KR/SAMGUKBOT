@@ -138,7 +138,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const NAT={'촉':'#50aa6e','위':'#648cdc','오':'#dc645a','군':'#aaaaaa'};const KC={'한방딜':'burst','도트딜':'dot','일반딜':'norm','회복':'heal','지원':'sup'};
 let MODE='pvp';try{if(sessionStorage.getItem('rmode')==='dev')MODE='dev'}catch(e){}
 const RECOMMEND={pvp:{},dev:{}};
-const FR={dogam:'장수 도감',skdex:'전법 도감',chart:'상성 차트',mx:'상성표',fill:'부족한 것 메우기',guide:'상황 가이드',devg:'개척 가이드',sim:'시뮬레이션 (BETA)'};
+const FR={dogam:'장수 도감',skdex:'전법 도감',chart:'상성 차트',mx:'상성표',fill:'부족한 것 메우기',guide:'상황 가이드',devg:'개척 가이드'};
 const POPWIN=/[?&]pop=1/.test(location.search);const WINMODE=/[?&]win=1/.test(location.search);let EQ='';let TAB='mine';try{TAB=sessionStorage.getItem('rtab')||'mine';if(TAB==='own')TAB='mine'}catch(e){}
 async function post(o){try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...o})});const j=await r.json();if(!j.ok)alert(j.error||'실패');else location.reload()}catch(e){alert('네트워크 오류')}}
 function US(){return RECOMMEND[MODE].units||[]}
@@ -202,7 +202,7 @@ async function loadRecommendation(mode,retry=false) {
     state.status='error';
     state.notice=error.message||'추천을 불러오지 못했습니다.';
   }
-  if(TAB==='mine'&&MODE===mode)draw();
+  if((TAB==='mine'||TAB==='sim')&&MODE===mode)draw();
 }
 function retryRecommendation() {
   loadRecommendation(MODE,true);
@@ -685,22 +685,189 @@ function doneView(){let l=D.mk.posts.filter(p=>p.season===D.season);if(MF)l=l.fi
 function strat(){const r=D.mk.rank;const md=['🥇','🥈','🥉'];
   return `<div class="m" style="margin-bottom:8px"><b>점수 = 받은 👍 + 채택×${D.mk.adopt_bonus}</b> 순위입니다(의뢰에 짜 준 편성·공유한 편성 모두 포함). <b>TOP3는 🧠 지략가</b>가 되어 마켓에 배지가 붙고, 디스코드 서버에서 <b>지략가 역할</b>을 받습니다(순위가 바뀌면 자동 회수·부여).</div>
   <table><tr><th>#</th><th>유저</th><th>점수</th><th>받은 👍</th><th>채택</th><th>공유 편성</th><th></th></tr>${r.map((x,i)=>`<tr ${x.me?'style="background:var(--card2)"':''}><td>${md[i]||i+1}</td><td><b>${esc(x.by)}</b>${x.me?' <span class="m">(나)</span>':''}</td><td><b>${x.score}</b></td><td>${x.likes}</td><td>${x.adopt}</td><td>${x.posts}</td><td>${x.strat?'<span class="strat">🧠 지략가</span>':''}</td></tr>`).join('')||'<tr><td colspan="7" class="m">아직 순위가 없습니다</td></tr>'}</table>`}
+/* ===== 전투 시뮬레이터 (BETA) 엔진 ===== */
+const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3};
+function simParse(name,type,rate,desc){
+  const s={name,type,rate:(parseFloat(rate)||100)/100,dmg:[],crit:0,dr:0,drAll:false,heal:0,heal1:false,grow:null,pierce:false,rep:1,guard:null,leech:0,react:null,ketsa:null};
+  desc=(desc||'').replace(/\s+/g,' ');
+  const re=/([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의?\s*((?:병기|책략)(?:와 (?:병기|책략))?)\s*(?:추격 )?피해/g;let m,last=0;
+  while((m=re.exec(desc))){
+    const pre=desc.slice(Math.max(last,m.index-45),m.index);last=m.index+m[0].length;
+    let n=1;const nm=pre.match(/적군\s*(\d)명(?![^]*적군\s*\d명)/);
+    if(/적군 전체|전체 적군|적군 전체에게/.test(pre))n=3;else if(nm)n=+nm[1];
+    const kinds=m[3].includes('와')?['병기','책략']:[m[3]];
+    const best=/가장 높은/.test(pre),self=/자신에게/.test(pre);
+    kinds.forEach(k=>s.dmg.push({k,c:+m[2]/100,n:self?1:n,self,best,pierce:/무시/.test(pre)}));
+  }
+  const rp=desc.match(/턴마다 최대 (\d)회/);if(rp)s.rep=Math.max(1,Math.round(+rp[1]*0.55));
+  const cm=desc.match(/회심 확률이 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(cm)s.crit=+cm[2]/100;
+  const dm=desc.match(/(전체 아군이?|자신이?) 받는 피해가 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%\s*감소/);if(dm){s.dr=+dm[3]/100;s.drAll=dm[1][0]==='전'}
+  const gd=desc.match(/(\d)턴 동안 전체 아군이 피해를 받기 직전 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로.*?방어/);if(gd)s.guard={t:+gd[1],p:+gd[3]/100};
+  const lc=desc.match(/([\d.]+)\s*%\s*(?:→|->)\s*([\d.]+)\s*%의 회유/);if(lc)s.leech=+lc[2]/100;
+  const rc=desc.match(/피해를 받을 때마다 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로 자신도 병력을 회복한다 \(치유율 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(rc)s.react={p:+rc[2]/100,h:+rc[4]/100};
+  const kc=desc.match(/행동 전, 자신의 병력을 회복하며\(치유율 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(kc){s.ketsa={h:+kc[2]/100,jd:/다짐/.test(desc)};s.dmg=[]}
+  const hm=desc.match(/치유율 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(hm&&type==='액티브'){s.heal=+hm[2]/100;s.heal1=/가장 낮은/.test(desc)}
+  const gm=desc.match(/(무력|지력)이 ([\d.]+)\s*(?:→|->)\s*([\d.]+)\s*포인트 증가.*?최\s*대\s*(\d+)회/);if(gm)s.grow={st:gm[1],v:+gm[3],max:+gm[4]};
+  return s;
+}
+function simBuild(side,HD,SKD,opt,form){
+  const hs=side.filter(x=>x&&x.n&&HD[x.n]);
+  const cnt={};hs.forEach(x=>{const n=HD[x.n].nation;cnt[n]=(cnt[n]||0)+1});
+  const mx=Math.max(0,...Object.values(cnt)),kinds=Object.keys(cnt).length;
+  const realm=hs.length<3?0:(mx===3||kinds===3)?0.10:mx===2?0.05:0;   /* 진영 강화: 같은 진영 3명·3국 혼성 10%, 2명 5% (로그 관측) */
+  return hs.map((x,i)=>{
+    const h=HD[x.n],st=(h.st||[]).map(v=>parseFloat(v)||0);while(st.length<4)st.push(0);
+    const mul=(1+opt.up/100)*(1+realm);
+    const sk=[];if(h.sk)sk.push(simParse(h.sk,h.sktype,h.rate,h.desc));
+    (x.sk||[]).forEach(n=>{const d=SKD[n];if(d)sk.push(simParse(n,d.type,d.rate,d.desc))});
+    const b={무력:st[0]*mul+20,지력:st[1]*mul+20,통솔:st[2]*mul+20,선공:st[3]*mul+20};   /* 건물 기술: 4스탯 +20 */
+    let out=0.05+0.021+0.02,dr=0.05+0.0133+0.019;                                      /* 건물 기술 ±5%, 병종 보너스, 장비·말 */
+    if(form==='기형진'){if(i===0)dr+=0.06;else out+=0.12}
+    else if(form==='안형진'){if(i===0)out+=0.15;else b.통솔+=20}
+    else if(form==='일자진')dr+=0.08;
+    return{name:x.n,troop:h.troop||'',slot:i,b,sk,mx:opt.troops,out,dr};
+  });
+}
+function simOnce(A,B,opt,logOn){
+  const rnd=Math.random,L=[];
+  const mk=(t,h)=>({...h,dr0:h.dr,team:t,hp:h.mx,add:{무력:0,지력:0,통솔:0,선공:0},drT:0,stack:{},dealt:0,taken:0,healed:0,
+    crit:SIM.BASE_CRIT+h.sk.reduce((a,s)=>a+s.crit,0)});
+  const T=[A.map(h=>mk(0,h)),B.map(h=>mk(1,h))];
+  const all=()=>T[0].concat(T[1]),alive=t=>T[t].filter(h=>h.hp>0);
+  const S=(h,k)=>h.b[k]+h.add[k];
+  const hit=(a,d,coef,kind,pierce,tag,cr0)=>{
+    if(d.hp<=0)return 0;const own=cr0||a;
+    const atk=SIM.A+SIM.B*S(a,kind==='병기'?'무력':'지력');
+    let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out)*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-Math.min(0.9,d.dr+(d.drT>0?d.drX:0)));
+    const cr=a.crit>rnd();if(cr)dm*=SIM.CRIT;
+    T[d.team].forEach(g=>{if(g.hp>0)g.sk.forEach(s=>{if(s.guard&&turn<=s.guard.t&&rnd()<s.guard.p)d.guard=Math.min(2,(d.guard||0)+1)})});
+    if(d.guard>0){d.guard--;dm*=1-(0.7+rnd()*0.2)}
+    dm=Math.max(1,Math.round(dm*(0.9+rnd()*0.2)));dm=Math.min(dm,d.hp);
+    d.hp-=dm;d.taken+=dm;own.dealt+=dm;(own.tags=own.tags||{})[tag]=((own.tags||{})[tag]||0)+dm;
+    if(a.leech&&a.hp>0)healTo(a,a,dm*a.leech,kind==='병기'?'회유':'심리 공격');
+    if(d.hp>0){const al=T[d.team].filter(x=>x.hp>0),top=al.slice().sort((x,y)=>S(y,'통솔')-S(x,'통솔'))[0];
+      if(top===d)al.forEach(c=>c.sk.forEach(q=>{if(q.react&&rnd()<q.react.p)healTo(c,d,q.react.h*S(c,'지력')*1.5,q.name)}))}
+    if(logOn)L.push(`${a.name} → ${d.name} [${tag}] ${dm.toLocaleString()}${cr?' ★'+(kind==='병기'?'회심':'묘책'):''} (${d.hp.toLocaleString()})`);
+    return cr?2:1;
+  };
+  const targets=(a,n)=>{const e=alive(1-a.team).slice();const r=[];while(r.length<n&&e.length)r.push(e.splice(Math.floor(rnd()*e.length),1)[0]);return r};
+  const grow=(a,kind)=>a.sk.forEach(s=>{if(s.grow&&((s.grow.st==='무력')===(kind==='병기'))){a.stack[s.name]=Math.min(s.grow.max,(a.stack[s.name]||0)+1);}
+    a.add.무력=a.sk.reduce((t,x)=>t+(x.grow&&x.grow.st==='무력'?(a.stack[x.name]||0)*x.grow.v:0),0);a.add.지력=a.sk.reduce((t,x)=>t+(x.grow&&x.grow.st==='지력'?(a.stack[x.name]||0)*x.grow.v:0),0)});
+  const dealSkill=(a,s,tag)=>{for(let q=0;q<s.rep;q++)s.dmg.forEach(g=>{let src=a;if(g.best){const al=alive(a.team);const key=g.k==='병기'?'무력':'지력';src=al.slice().sort((x,y)=>S(y,key)-S(x,key))[0]||a}
+    (g.self?[a]:targets(a,g.n)).forEach(d=>{const r=hit(src,d,g.c,g.k,g.pierce,tag,a);if(r){grow(src,g.k);
+    if(r===2&&g.k==='병기')src.sk.forEach(c=>{if(c.type==='패시브'&&c.dmg.length&&c.crit){for(let z=0;z<SIM.CHASE;z++)c.dmg.forEach(q=>{hit(src,d,q.c,q.k,q.pierce,c.name+'(추격)')})}})}})})};
+  const healTo=(src,t,v,tag)=>{v=Math.min(t.mx-t.hp,Math.round(v));if(v>0){t.hp+=v;src.healed+=v;if(logOn)L.push(`${src.name} → ${t.name} [${tag}] 회복 +${v.toLocaleString()}`)}};
+  const initRound=()=>{T.forEach(tm=>tm.forEach(h=>{h.add={무력:0,지력:0,통솔:0,선공:0};h.stack={};h.drT=0;h.drX=0;h.guard=0;h.dr=h.dr0;h.leech=0;h.ketsa=0;h.dajim=false}));
+  T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.drAll&&s.type!=='액티브')tm.forEach(a=>a.dr=1-(1-a.dr)*(1-s.dr));else if(s.dr&&s.type!=='액티브'&&!s.drAll)h.dr=1-(1-h.dr)*(1-s.dr)})));
+  T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.leech)tm.forEach(a=>a.leech=Math.max(a.leech||0,s.leech));
+    if(s.ketsa){const al=tm.filter(x=>true);const tg=al[Math.floor(rnd()*al.length)];tg.ketsa=s.ketsa.h;if(s.ketsa.jd){const m=tm.slice().sort((x,y)=>y.b.무력-x.b.무력)[0];m.dajim=true}}})));
+  };
+  let turn=0,end=false,round=0;
+  for(round=1;round<=SIM.ROUNDS&&!end;round++){
+    initRound();
+    if(logOn)L.push(`══ ${round}라운드 ══`);
+    for(turn=1;turn<=SIM.TURNS&&!end;turn++){
+    if(logOn)L.push(`── ${turn}턴 ──`);
+    all().forEach(h=>{if(h.drT>0)h.drT--});
+    const ord=all().filter(h=>h.hp>0).map(h=>[h,S(h,'선공')*(1+(rnd()-.5)*0.08)]).sort((x,y)=>y[1]-x[1]).map(x=>x[0]);
+    for(const a of ord){
+      if(a.hp<=0)continue;if(!alive(1-a.team).length){end=true;break}
+      if(a.ketsa)healTo(a,a,a.ketsa*(S(a,'지력')+S(a,'통솔'))/2*1.5,'결사');
+      a.sk.filter(s=>s.type==='지휘'&&s.dmg.length).forEach(s=>dealSkill(a,s,s.name));
+      const d0=targets(a,1)[0];
+      if(d0){const r=hit(a,d0,SIM.NORM,'병기',false,'일반 공격');if(r)grow(a,'병기');
+        if(r===2)a.sk.forEach(c=>{if(c.type==='패시브'&&c.dmg.length&&c.crit){for(let z=0;z<SIM.CHASE;z++)c.dmg.forEach(q=>hit(a,d0,q.c,q.k,q.pierce,c.name+'(추격)'))}});
+        a.sk.filter(s=>s.type==='추격'&&s.dmg.length).forEach(s=>dealSkill(a,s,s.name));
+        if(a.dajim&&rnd()<0.5){const t2=targets(a,1)[0];if(t2)hit(a,t2,1.0,'병기',false,'다짐')}}
+      a.sk.filter(s=>s.type==='액티브').forEach(s=>{
+        if(rnd()>=s.rate){return}
+        if(s.dr&&!s.drAll){a.drX=s.dr;a.drT=2}
+        if(s.dmg.length)dealSkill(a,s,s.name);
+        if(s.heal){const al=alive(a.team).slice().sort((x,y)=>x.hp/x.mx-y.hp/y.mx);const tg=s.heal1?[al[0]]:al;
+          tg.forEach(t=>{if(!t)return;const h=Math.min(t.mx-t.hp,Math.round(s.heal*S(a,'지력')*1.07));if(h>0){t.hp+=h;a.healed+=h;if(logOn)L.push(`${a.name} → ${t.name} [${s.name}] 회복 +${h.toLocaleString()}`)}})}
+      });
+    }
+    if(!alive(0).length||!alive(1).length)end=true;
+      }
+    if(!alive(0).length||!alive(1).length)end=true;
+  }
+  const r0=alive(0).reduce((t,h)=>t+h.hp,0),r1=alive(1).reduce((t,h)=>t+h.hp,0);
+  const w=!alive(1).length&&alive(0).length?0:!alive(0).length&&alive(1).length?1:(r0===r1?2:r0>r1?0:1);
+  return{w,turns:(round-1>0?(round-2)*SIM.TURNS:0)+Math.min(turn,SIM.TURNS),r:[r0,r1],H:all().map(h=>({tags:h.tags||{},n:h.name,t:h.team,dealt:h.dealt,taken:h.taken,healed:h.healed,hp:h.hp,mx:h.mx})),log:L};
+}
+function simRun(side0,side1,HD,SKD,opt,runs){
+  const A=simBuild(side0,HD,SKD,opt,opt.f0),B=simBuild(side1,HD,SKD,opt,opt.f1);
+  const out={runs,win:0,loss:0,draw:0,turns:0,rem:[0,0],hero:{},sample:null};
+  for(let i=0;i<runs;i++){const r=simOnce(A,B,opt,i===0);if(i===0)out.sample=r;
+    if(r.w===0)out.win++;else if(r.w===1)out.loss++;else out.draw++;out.turns+=r.turns;out.rem[0]+=r.r[0];out.rem[1]+=r.r[1];
+    r.H.forEach((h,j)=>{const o=out.hero[j]||(out.hero[j]={n:h.n,t:h.t,dealt:0,taken:0,healed:0,surv:0});o.dealt+=h.dealt;o.tags=o.tags||{};for(const k in h.tags)o.tags[k]=(o.tags[k]||0)+h.tags[k];o.taken+=h.taken;o.healed+=h.healed;o.surv+=h.hp>0?1:0})}
+  out.turns/=runs;out.rem=out.rem.map(x=>x/runs);Object.values(out.hero).forEach(o=>{o.dealt/=runs;for(const k in (o.tags||{}))o.tags[k]/=runs;o.taken/=runs;o.healed/=runs;o.surv/=runs});
+  return out;
+}
+
+
+/* ===== 시뮬레이션 (좌: 내 덱·티어덱 불러오기 / 우: 티어덱 + 전법 수정, 50회 고정) ===== */
+const SIMRUNS=50;
+const SHD=Object.fromEntries(D.all.h.map(h=>[h.n,{nation:h.nation,troop:h.troop,st:h.st&&h.st.length?h.st:(h.bs||[]),sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.sdesc||'',season:h.season}]));
+const SSKD=Object.fromEntries(D.all.s.map(s=>[s.n,{type:s.type,rate:s.rate||'',desc:s.sdesc||s.desc||'',season:s.season}]));
+const normForm=s=>(s||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추행진':'추형진','기영진':'기형진','구형진':'구행진'}[x.trim()]||x.trim())).find(x=>D.forms[x])||'';
+let SIMU={L:{src:'',f:'',h:['','',''],t:[[],[],[]]},R:{src:'',f:'',h:['','',''],t:[[],[],[]]},up:0,res:null};
+function simFrom(val){
+  const [k,v]=[val.slice(0,1),val.slice(2)];
+  if(k==='m'){const u=US()[+v];if(!u)return null;return {src:val,f:normForm(u.form),h:u.heroes.map(x=>x.n||''),t:u.heroes.map(x=>(x.tac||[]).slice(0,2).map(t=>t.n))}}
+  if(k==='b'){const u=BLD[+v];if(!u)return null;return {src:val,f:u.f||'',h:[...u.h],t:u.t.map(a=>a.filter(Boolean))}}
+  if(k==='t'){const d=D.rank.decks.find(x=>x.name===v);if(!d)return null;return {src:val,f:normForm(d.form),h:d.cards.map(c=>c.n||''),t:d.cards.map(c=>(c.tac||[]).slice(0,2).map(t=>t.n))}}
+  return null}
+function simPick(side,val){const u=val?simFrom(val):null;if(u){while(u.h.length<3)u.h.push('');while(u.t.length<3)u.t.push([]);SIMU[side]=u}SIMU.res=null;draw()}
+function simSk(k,j,v){const t=SIMU.R.t[k]=SIMU.R.t[k]||[];t[j]=v;SIMU.res=null;const y=scrollY;draw();scrollTo(0,y)}
+function simGo(){
+  const mk=u=>u.h.map((n,k)=>n?{n,sk:(u.t[k]||[]).filter(Boolean)}:null).filter(Boolean);
+  const a=mk(SIMU.L),b=mk(SIMU.R);if(!a.length||!b.length){alert('좌·우 모두 덱을 불러오세요');return}
+  SIMU.up=Math.max(0,Math.min(200,+document.getElementById('simup')?.value||0));
+  SIMU.res=simRun(a,b,SHD,SSKD,{up:SIMU.up,troops:10000,f0:SIMU.L.f,f1:SIMU.R.f},SIMRUNS);
+  const y=scrollY;draw();scrollTo(0,y)}
+function simSide(side){
+  const u=SIMU[side],R=side==='R';
+  const sks=D.all.s.filter(s=>(s.season||1)<=D.season).map(s=>s.n).sort((x,y)=>x.localeCompare(y,'ko'));
+  const mine=US().map((x,i)=>x&&x.heroes.some(h=>h.n)?`<option value="m:${i}" ${u.src===`m:${i}`?'selected':''}>${i+1}부대 · ${esc(x.name||'자유 편성')}</option>`:'').join('');
+  const bld=BLD.map((x,i)=>x.h.some(Boolean)?`<option value="b:${i}" ${u.src===`b:${i}`?'selected':''}>${i+1}부대 · ${esc(x.h.filter(Boolean).join(' '))}</option>`:'').join('');
+  const td=[...D.rank.decks].sort((a,b)=>tierNum(a.tier)-tierNum(b.tier)||a.idx-b.idx).map(d=>`<option value="t:${esc(d.name)}" ${u.src==='t:'+d.name?'selected':''}>${esc(d.tier)} ${esc(d.name)}</option>`).join('');
+  const sel=`<select class="sq" style="width:100%" onchange="simPick('${side}',this.value)"><option value="">${R?'티어덱 선택…':'내 덱 · 티어덱 선택…'}</option>${R?'':`<optgroup label="내 추천 (${MODE==='pvp'?'PvP':'개척'})">${mine}</optgroup><optgroup label="내 편성기">${bld}</optgroup>`}<optgroup label="티어덱">${td}</optgroup></select>`;
+  const cards=[0,1,2].map(k=>{const n=u.h[k],h=HM[n]||{};
+    const sk=[0,1].map(j=>{const v=(u.t[k]||[])[j]||'';
+      return R?`<select class="sq" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin-top:3px;font-size:12px" onchange="simSk(${k},${j},this.value)"><option value="">전법 ${j+1}</option>${sks.map(s=>`<option ${s===v?'selected':''}>${esc(s)}</option>`).join('')}</select>`
+        :`<div class="bs t ${v?'':'empty'}" style="margin-top:3px">${v?imj((SM[v]||{}).img,'ts')+'<span>'+esc(v)+'</span>':'-'}</div>`}).join('');
+    return `<div class="builder-card">${n?`<div class="bs builder-hero-slot">${imj(h.img2||h.img,'th')}<b>${esc(n)}</b></div>`:'<div class="bs empty">빈 슬롯</div>'}<div class="builder-skills">${n?sk:''}</div></div>`}).join('');
+  return `<div class="unit" style="flex:1;min-width:260px"><div class="uh"><b>${R?'우 (상대) · 티어덱 + 전법 수정':'좌 (내 덱)'}</b>${u.f?fm(u.f):''}</div>${sel}<div class="builder-slots" style="margin-top:8px">${cards}</div></div>`}
+function sim(){
+  if(!RECOMMEND[MODE].status)loadRecommendation(MODE);
+  const r=SIMU.res,pc=x=>Math.round(x*1000)/10;
+  const rs=r?`<div class="unit"><div class="uh"><b>결과</b><span class="m">${r.runs}회 고정</span></div>
+    <p style="font-size:22px;margin:6px 0"><b>좌 ${pc(r.win/r.runs)}%</b> · 우 ${pc(r.loss/r.runs)}%${r.draw?` · 무 ${pc(r.draw/r.runs)}%`:''}</p>
+    <p class="m">평균 ${r.turns.toFixed(1)}턴 · 생존 병력 좌 ${Math.round(r.rem[0]).toLocaleString()} / 우 ${Math.round(r.rem[1]).toLocaleString()}</p>
+    <table><tr><th>진영</th><th>장수</th><th>준 피해</th><th>받은 피해</th><th>회복</th><th>생존률</th></tr>${Object.values(r.hero).map(o=>`<tr><td>${o.t?'우':'좌'}</td><td>${esc(o.n)}</td><td>${Math.round(o.dealt).toLocaleString()}</td><td>${Math.round(o.taken).toLocaleString()}</td><td>${Math.round(o.healed).toLocaleString()}</td><td>${Math.round(o.surv*100)}%</td></tr>`).join('')}</table>
+    <details style="margin-top:8px"><summary>첫 전투 로그</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:360px;overflow:auto">${esc((r.sample.log||[]).join('\n'))}</pre></details></div>`:'';
+  return `<div class="m" style="margin-bottom:8px">왼쪽은 <b>내 추천·내 편성기·티어덱</b>을 골라 불러오고, 오른쪽은 <b>티어덱</b>을 불러온 뒤 <b>전법을 조금씩 바꿔</b> 비교합니다. 횟수는 <b>${SIMRUNS}회 고정</b>입니다. 피해 공식은 실제 게임과 완전히 같지 않은 근사치라 승률은 참고용입니다(BETA).</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">${simSide('L')}${simSide('R')}</div>
+  <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행 (${SIMRUNS}회)</button></div>${rs}`}
+
+function mineBar(){const b=(k,l)=>`<button type="button" class="sbtn ${TAB===k?'on':''}" aria-pressed="${TAB===k}" onclick="setTab('${k}')">${l}</button>`;return `<div class="bar" role="group" aria-label="내 추천 메뉴">${b('mine','🃏 추천')}${b('build','🧩 편성기')}${b('market','🙋 편성대요청')}<span class="sp"></span><button type="button" class="sbtn" onclick="setTab('sim')">⚔ 시뮬레이션</button></div>`}
 function draw(){
   if(WINMODE&&!ERR){drawWin();return}
   if(ERR){$('#app').innerHTML=`<div class="err"><h1>추천덱</h1><p>${esc(ERR)}</p></div>`;return}
   const q=s=>`?t=${encodeURIComponent(D.t)}&s=${s}`;
   const tb=(k,l,c)=>`<button class="tab ${c||''} ${TAB===k?'on':''}" onclick="setTab('${k}')">${l}</button>`;
-  const NAME={mine:'내 추천',board:'자유게시판',rank:'티어덱',build:'편성기',market:'편성대요청',strat:'지략가',equip:'장비',...FR};
-  const NAV=[['mine','🃏','내 추천'],['rank','📊','티어덱'],['build','🧩','편성기'],['market','🙋','편성대요청']];
-  const MORE=[['dogam','장수 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['skdex','전법 도감'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['fill','부족한 것 메우기'],['guide','상황 가이드'],['devg','개척 가이드'],['sim','🧪 시뮬레이션 (BETA)']];
+  const NAME={sim:'시뮬레이션',mine:'내 추천',board:'자유게시판',rank:'티어덱',build:'편성기',market:'편성대요청',strat:'지략가',equip:'장비',...FR};
+  const NAV=[['mine','🃏','내 추천'],['rank','📊','티어덱'],['sim','⚔','시뮬레이션']],GRP=['mine','build','market'];
+  const MORE=[['dogam','장수 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['skdex','전법 도감'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['fill','부족한 것 메우기'],['guide','상황 가이드'],['devg','개척 가이드']];
   const MICON={dogam:'📖',board:'💬',strat:'🧠',skdex:'📜',equip:'🛡️',chart:'⚔️',mx:'🔢',fill:'🩹',guide:'❓',devg:'🌱',sim:'🧪'};
   const inMore=MORE.some(m=>m[0]===TAB);
-  const nav=`<nav class="mb">${NAV.map(n=>`<button class="${TAB===n[0]?'on':''}" onclick="MENU=false;setTab('${n[0]}')"><i>${n[1]}</i>${n[2]}</button>`).join('')}${MORE.map(m=>`<button class="x ${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')"><i>${MICON[m[0]]||'•'}</i>${m[1].replace(/^[^\s가-힣A-Za-z]+\s*/,'')}</button>`).join('')}<button class="mo ${inMore||MENU?'on':''}" onclick="toggleMenu()"><i>⋯</i>더보기</button></nav>`;
+  const nav=`<nav class="mb">${NAV.map(n=>`<button class="${(n[0]==='mine'?GRP.includes(TAB):TAB===n[0])?'on':''}" onclick="MENU=false;setTab('${n[0]}')"><i>${n[1]}</i>${n[2]}</button>`).join('')}${MORE.map(m=>`<button class="x ${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')"><i>${MICON[m[0]]||'•'}</i>${m[1].replace(/^[^\s가-힣A-Za-z]+\s*/,'')}</button>`).join('')}<button class="mo ${inMore||MENU?'on':''}" onclick="toggleMenu()"><i>⋯</i>더보기</button></nav>`;
   const sheet=MENU?`<div class="mbg" onclick="if(event.target===this)toggleMenu()"><div class="msh"><h4>더보기</h4>${MORE.map(m=>`<button class="${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`:'';
   $('#app').innerHTML=`<div class="ttl"><h1>🃏 ${esc([D.ally,D.who].filter(Boolean).join(' '))} · 덱 검색기</h1>${acctSel()}<button class="sbtn on dbtn" onclick="showDon()">☕ 후원</button></div>
   <div class="sbar"><span class="m">현재: <b>${esc(NAME[TAB]||'')}</b></span><span class="sp"></span>
   <a class="sbtn ${D.season===1?'on':''}" href="${q(1)}">시즌1</a><a class="sbtn ${D.season===2?'on':''}" href="${q(2)}">시즌2</a><a class="sbtn ${D.season===3?'on':''}" href="${q(3)}">시즌3</a></div>
-  ${TAB==='mine'?mine():TAB==='board'?board():TAB==='build'?`<div class="bwrap">${build()}</div>`:TAB==='market'?market():TAB==='strat'?strat():TAB==='rank'?rank():TAB==='equip'?equip():FR[TAB]?frame(TAB):rank()}${nav}${sheet}`}
+  ${GRP.includes(TAB)?mineBar():''}${TAB==='sim'?sim():TAB==='mine'?mine():TAB==='board'?board():TAB==='build'?`<div class="bwrap">${build()}</div>`:TAB==='market'?market():TAB==='strat'?strat():TAB==='rank'?rank():TAB==='equip'?equip():FR[TAB]?frame(TAB):rank()}${nav}${sheet}`}
 draw();
 </script></body></html>'''
 
