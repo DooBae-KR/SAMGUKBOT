@@ -3,6 +3,7 @@
 - UID를 엑셀 명단과 대조해 검증 → 별명을 [직업]닉네임 으로 변경 → 역할(동맹원/간부) 부여
 """
 import urllib.parse, urllib.error, urllib.request, hmac, hashlib, unicodedata
+import http.client, concurrent.futures
 import gzip, uuid, base64, tempfile, os, json, re, csv, io, shutil, logging, urllib.request, datetime, asyncio, time, copy, threading, queue, contextvars
 from aiohttp import web
 from pathlib import Path
@@ -58,7 +59,40 @@ COL_TITLE = [s for s in os.environ.get("COL_TITLE", "직위,직책,등급").spli
 COL_NAME = [s for s in os.environ.get("COL_NAME", "닉네임,이름,닉").split(",")]
 DEFAULT_JOBS = [s.strip() for s in os.environ.get("JOBS", "").split(",") if s.strip()]  # 비우면 엑셀 직업 값 사용
 
-logging.basicConfig(level=logging.INFO)
+_KR_LEVEL = {"DEBUG": "디버그", "INFO": "정보", "WARNING": "경고", "ERROR": "오류", "CRITICAL": "치명적 오류"}
+_KR_HINTS = (   # (오류 문구에 들어 있는 글자, 한국어 안내) — 위에서부터 먼저 맞는 것 하나를 로그 끝에 붙인다
+    ("Missing Permissions", "봇 권한 부족 — 해당 서버에서 봇 역할에 '채널 관리'(또는 관리자) 권한이 있는지, 봇 역할이 대상보다 위에 있는지 확인하세요"),
+    ("Missing Access", "봇이 해당 채널·카테고리를 볼 수 없음 — 봇 역할에 '관리자' 권한을 주거나 해당 채널에서 봇에게 '채널 보기'를 허용하세요"),
+    ("Unknown interaction", "명령어 응답 시간(3초) 초과 — 같은 토큰으로 봇이 두 곳에서 켜져 있거나 서버가 느린 경우입니다"),
+    ("Unknown channel type", "디스코드의 새 채널 유형(discord.py가 모름) — 채널 목록 조회가 실패합니다"),
+    ("Unknown Channel", "채널이 이미 삭제되어 있음"), ("Unknown Message", "메시지가 이미 삭제되어 있음"),
+    ("Unknown Member", "서버에 없는 멤버"), ("Unknown Role", "이미 삭제된 역할"), ("Unknown Guild", "봇이 없는 서버"),
+    ("Maximum number of", "디스코드 개수 한도 초과(채널 500개·역할 250개 등)"),
+    ("Cannot send messages to this user", "DM 전송 불가 — 상대가 서버 멤버 DM을 막아둠"),
+    ("Invalid Form Body", "디스코드로 보낸 요청 형식 오류(이름 길이·허용되지 않는 값 등)"),
+    ("rate limited", "디스코드 요청 한도 초과 — 자동으로 잠시 기다렸다가 재시도합니다"),
+    ("429", "디스코드 요청 한도 초과 — 잠시 후 자동 재시도"),
+    ("Forbidden", "권한 없음(403)"), ("NotFound", "대상을 찾을 수 없음(404)"),
+    ("TimeoutError", "시간 초과"), ("ConnectionResetError", "네트워크 연결이 끊김"), ("ClientConnectorError", "네트워크 연결 실패"),
+    ("APIError", "Supabase(DB) 요청 오류 — 표 이름·권한(RLS)·키를 확인하세요"),
+)
+
+
+class KrFormatter(logging.Formatter):
+    """Render 로그를 한국어로: 수준(정보·경고·오류)을 한글로 바꾸고, 알려진 오류는 끝에 한국어 원인·해결 안내를 붙인다."""
+    def format(self, record):
+        lv = record.levelname; record.levelname = _KR_LEVEL.get(lv, lv)
+        try: out = super().format(record)
+        finally: record.levelname = lv
+        if record.levelno >= logging.WARNING:
+            for key, hint in _KR_HINTS:
+                if key in out: return out + f"\n    ↳ 안내: {hint}"
+        return out
+
+
+logging.basicConfig(level=logging.INFO, format="[%(asctime)s] [%(levelname)s] %(name)s: %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+for _h in logging.root.handlers: _h.setFormatter(KrFormatter("[%(asctime)s] [%(levelname)s] %(name)s: %(message)s", "%Y-%m-%d %H:%M:%S"))
+logging.getLogger("aiohttp.access").setLevel(logging.WARNING)      # 5초마다 오는 /health 접속 기록이 로그를 덮지 않게
 log = logging.getLogger("bot")
 
 
@@ -203,17 +237,137 @@ _MISSING = object()                                        # Supabase에 행이 
 _sb_tenant_ok = set()
 
 
-def _sb_req(method, path, body=None, prefer=None):
+SB_CACHE_SEC = int(os.environ.get("SB_CACHE_SEC", "60"))          # 인사 페이지 등 무거운 읽기 결과를 보관하는 시간(초). 0이면 캐시 끔
+_SB_PAGE = 1000                                                     # Supabase(PostgREST) 기본 최대 행 수 — 이보다 많이 요청하면 이어서 받는다
+_SB_TB = {                                                          # 이어받기용 정렬 기준 열(없으면 중간에 행이 빠지거나 겹칠 수 있다)
+    "sam_emp_stat": ("guild_id", "cid", "snap_date"), "sam_emp": ("guild_id", "cid"), "sam_emp_alt": ("guild_id", "alt_cid"),
+    "sam_emp_left": ("guild_id", "cid", "left_date"), "sam_emp_event": ("at", "cid", "kind"), "sam_auth_log": ("at", "discord_id", "cid"), "sam_store": ("guild_id", "name"),
+}
+_SB_CACHE, _SB_GEN, _SB_CACHE_BYTES = {}, [0], [0]
+_SB_LOCK = threading.Lock()
+_SB_TL = threading.local()                                          # 스레드별 keep-alive 연결과 요청 통계
+
+
+def sb_stat_begin(): _SB_TL.st = {"n": 0, "hit": 0, "ms": 0.0}
+
+
+def sb_stat_end():
+    st = getattr(_SB_TL, "st", None) or {"n": 0, "hit": 0, "ms": 0.0}; _SB_TL.st = None; return st
+
+
+def _sb_cache_clear():
+    with _SB_LOCK: _SB_CACHE.clear(); _SB_CACHE_BYTES[0] = 0; _SB_GEN[0] += 1
+
+
+def _sb_http(method, path, data, headers):
+    """Supabase로 요청 한 번. 읽기(GET)는 스레드별 연결을 재사용(keep-alive)하고, 끊어졌거나 멈췄으면 새 연결로 한 번 더 시도한다. 쓰기는 항상 새 연결·재시도 없음(중복 쓰기 방지). → (상태코드, 본문 bytes, 응답 헤더)"""
+    parts = urllib.parse.urlsplit(SB_URL); reuse = method == "GET"
+    sel = urllib.request.Request(f"{SB_URL}/rest/v1/{path}").selector
+    for attempt in (0, 1):
+        c = getattr(_SB_TL, "conn", None) if reuse and attempt == 0 else None
+        fresh = c is None
+        if fresh: c = (http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection)(parts.netloc, timeout=30)
+        try:
+            c.request(method, sel, body=data, headers=headers); r = c.getresponse(); raw = r.read()
+        except (http.client.HTTPException, OSError):                      # 시간 초과(TimeoutError)도 OSError
+            try: c.close()
+            except Exception: pass
+            if reuse: _SB_TL.conn = None
+            if reuse and not fresh and attempt == 0: continue            # 재사용하던 연결이 죽어 있었던 경우만 새 연결로 한 번 더
+            raise
+        if reuse: _SB_TL.conn = c
+        else: c.close()
+        return r.status, raw, r
+
+
+def _sb_one(method, path, body=None, prefer=None, cache=0):
+    """요청 한 번(캐시 적용). → (파싱된 결과, 전체 행 수(Content-Range, 없으면 None), 캐시에서 읽었는지)"""
+    key = path if method == "GET" and cache and SB_CACHE_SEC else None
+    if key:
+        with _SB_LOCK: e = _SB_CACHE.get(key)
+        if e and e[0] > time.time(): return (json.loads(e[1]) if e[1].strip() else None), e[2], True
     h = {"apikey": SB_KEY, "Content-Type": "application/json"}
     if SB_KEY.startswith("eyJ"): h["Authorization"] = "Bearer " + SB_KEY    # 옛 JWT 키만 Bearer 필요
     if prefer: h["Prefer"] = prefer
     data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
-    req = urllib.request.Request(f"{SB_URL}/rest/v1/{path}", data=data, headers=h, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r: raw = r.read().decode("utf-8")
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"Supabase {e.code}: {e.read().decode('utf-8', 'ignore')[:200]}")
-    return json.loads(raw) if raw.strip() else None
+    gen = _SB_GEN[0]
+    if method != "GET": _sb_cache_clear()                                   # 쓰기 전에 비워서, 쓰는 도중 읽은 낡은 값이 남지 않게 한다
+    t0 = time.perf_counter()
+    try: status, raw, resp = _sb_http(method, path, data, h)
+    finally:
+        if method != "GET": _sb_cache_clear()                                # 쓰기가 오류·시간 초과로 끝나도(서버에는 반영됐을 수 있음) 반드시 다시 비운다
+    st = getattr(_SB_TL, "st", None)
+    if st is not None: st["n"] += 1; st["ms"] += (time.perf_counter() - t0) * 1000
+    if status >= 400: raise RuntimeError(f"Supabase {status}: {raw.decode('utf-8', 'ignore')[:200]}")
+    if status >= 300: raise RuntimeError(f"Supabase {status}: 다른 주소로 이동하라는 응답입니다 — SUPABASE_URL을 https:// 로 시작하는 주소로 확인하세요")
+    txt = raw.decode("utf-8"); total = None
+    cr = resp.getheader("Content-Range") or ""
+    if "/" in cr and cr.rsplit("/", 1)[1].isdigit(): total = int(cr.rsplit("/", 1)[1])
+    if method == "GET" and key:
+        with _SB_LOCK:
+            if gen == _SB_GEN[0] and len(txt) < 8_000_000:                  # 읽는 사이에 쓰기가 있었으면 저장하지 않는다
+                if _SB_CACHE_BYTES[0] + len(txt) > 64_000_000 or len(_SB_CACHE) > 400: _SB_CACHE.clear(); _SB_CACHE_BYTES[0] = 0
+                _SB_CACHE[key] = (time.time() + SB_CACHE_SEC, txt, total); _SB_CACHE_BYTES[0] += len(txt)
+    return (json.loads(txt) if txt.strip() else None), total, False
+
+
+def _sb_order(path):
+    """큰 조회의 이어받기용: 표별 기본키 열을 order 끝에 덧붙여 순서를 고정한다(이미 있는 열은 건드리지 않음)."""
+    base, _, qs = path.partition("?"); tb = _SB_TB.get(base)
+    if not tb: return path
+    parts = [p for p in qs.split("&") if p]; cur = [x for p in parts if p.startswith("order=") for x in p[6:].split(",") if x]
+    have = {x.split(".")[0] for x in cur}; cur += [f"{c}.asc" for c in tb if c not in have]
+    return base + "?" + "&".join([p for p in parts if not p.startswith("order=")] + ["order=" + ",".join(cur)])
+
+
+def _sb_paged(path, lim, cache):
+    """limit이 1000을 넘는 읽기: 끝까지 이어 받는다(전체 행 수를 알면 나머지는 4개 연결로 동시에). Supabase 기본 상한(1000행)에서 조용히 잘리던 문제 방지.
+    서버가 한 번에 주는 행 수(서버 설정에 따라 1000보다 작을 수도 있음)를 한 쪽 크기로 삼는다."""
+    base, _, qs = path.partition("?")
+    p0 = _sb_order(base + "?" + "&".join(p for p in qs.split("&") if p and not p.startswith(("limit=", "offset="))))
+    st = getattr(_SB_TL, "st", None)
+    def count(hit): 
+        if st is not None and hit: st["hit"] += 1
+    n1 = min(_SB_PAGE, lim)
+    rows, total, hit = _sb_one("GET", f"{p0}&limit={n1}&offset=0", None, "count=exact", cache); rows = rows or []; count(hit)
+    got = len(rows)
+    if got == 0 or (got < n1 and not (total is not None and total > got)): return rows       # 한 쪽에 다 들어옴
+    page = got
+    if total is None:                                                      # 전체 행 수를 못 받으면 한 쪽씩 순서대로
+        off = got
+        while len(rows) < lim:
+            n = min(page, lim - len(rows)); r, _, h2 = _sb_one("GET", f"{p0}&limit={n}&offset={off}", None, None, cache); r = r or []; count(h2)
+            rows += r; off += len(r)
+            if len(r) < n or not r: break
+        return rows
+    need = min(total, lim); offs = list(range(got, need, page))
+    if not offs: return rows
+    def get_chunk(chunk):                                                  # 작업 스레드 하나가 여러 쪽을 같은 연결로 받고, 끝나면 연결을 닫는다
+        try: return [(off, _sb_one("GET", f"{p0}&limit={min(page, need - off)}&offset={off}", None, None, cache)) for off in chunk]
+        finally:
+            c = getattr(_SB_TL, "conn", None); _SB_TL.conn = None
+            if c is not None:
+                try: c.close()
+                except Exception: pass
+    chunks = [offs[i::4] for i in range(4) if offs[i::4]]
+    t0 = time.perf_counter()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(chunks)) as ex: res = sorted((x for part in ex.map(get_chunk, chunks) for x in part), key=lambda x: x[0])
+    if st is not None:
+        miss = sum(1 for _, x in res if not x[2]); st["n"] += miss; st["hit"] += len(res) - miss; st["ms"] += (time.perf_counter() - t0) * 1000
+    for _, x in res: rows += x[0] or []
+    return rows
+
+
+def _sb_req(method, path, body=None, prefer=None, cache=0):
+    """Supabase REST 요청. cache(초)를 주면 그 읽기 결과를 잠시 보관(쓰기가 있으면 전부 비움). limit이 1000을 넘는 읽기는 자동으로 이어 받는다."""
+    if method == "GET":
+        m = re.search(r"(?:^|[?&])limit=(\d+)", path)
+        if m and int(m.group(1)) > _SB_PAGE: return _sb_paged(path, int(m.group(1)), cache)
+        r, _, hit = _sb_one("GET", path, None, prefer, cache)
+        st = getattr(_SB_TL, "st", None)
+        if st is not None and hit: st["hit"] += 1
+        return r
+    return _sb_one(method, path, body, prefer)[0]
 
 
 def _sb_ensure_tenant(gid=GUILD_ID):
@@ -270,7 +424,7 @@ log.info("저장소: %s%s", "Supabase" if SB_ON else "", (" + 시트 미러" if 
 def roster_snap_date(gid):
     """그 서버 인사 데이터(sam_emp_stat)의 가장 최근 기준일 'YYYY-MM-DD'. 없으면 ''. 스레드에서 호출."""
     try:
-        r = _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&select=snap_date&order=snap_date.desc&limit=1") or []
+        r = _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&select=snap_date&order=snap_date.desc&limit=1", cache=SB_CACHE_SEC) or []
         return str(r[0]["snap_date"]) if r else ""
     except Exception: return ""
 
@@ -283,12 +437,12 @@ def fmt_snap(d):
 
 def roster_build_db(gid, snap=None):
     """sam_emp(사람) + sam_emp_stat(snap 날짜, 없으면 가장 최근 날짜 수치)로 명단을 만든다. → (by, members, jobs, 기준일)"""
-    emp = _sb_req("GET", f"sam_emp?guild_id=eq.{gid}&select=cid,name,job,extra&limit=5000") or []
+    emp = _sb_req("GET", f"sam_emp?guild_id=eq.{gid}&select=cid,name,job,extra&limit=5000", cache=SB_CACHE_SEC) or []
     if snap: last = [{"snap_date": snap}]
-    else: last = _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&select=snap_date&order=snap_date.desc&limit=1") or []
+    else: last = _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&select=snap_date&order=snap_date.desc&limit=1", cache=SB_CACHE_SEC) or []
     st = {}
     if last:
-        for r in _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=eq.{last[0]['snap_date']}&select=*&limit=5000") or []: st[r["cid"]] = r
+        for r in _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=eq.{last[0]['snap_date']}&select=*&limit=5000", cache=SB_CACHE_SEC) or []: st[r["cid"]] = r
     by, members, jobs = {}, [], []
     for e in emp:
         x = st.get(e["cid"], {}); job = e.get("job") or ""
@@ -737,13 +891,41 @@ def find_cats(g, name):
 
 
 async def fetch_cats(g, name):
-    """REST로 서버의 전체 채널을 받아 같은 이름 카테고리를 찾는다. 봇이 '볼 수 없게' 숨겨진 카테고리도 포함 → (카테고리 목록(위쪽 순), {카테고리id: 하위 채널 목록})."""
+    """REST로 서버의 전체 채널을 받아 같은 이름 카테고리를 찾는다. 봇이 '볼 수 없게' 숨겨진 카테고리도 포함 → (카테고리 목록(위쪽 순), {카테고리id: 하위 채널 목록}).
+    디스코드의 새 채널 유형(discord.py가 모르는 type)이 있어도 실패하지 않도록 원본(JSON)에서 카테고리만 골라 쓴다."""
     key = name.strip().lower()
-    try: chs = await g.fetch_channels()
-    except Exception as e: log.warning("채널 목록 조회 실패 서버=%s: %r", g.id, e); chs = list(g.channels)
-    cats = sorted((c for c in chs if isinstance(c, discord.CategoryChannel) and c.name.strip().lower() == key), key=lambda c: c.position)
-    kids = {c.id: [x for x in chs if getattr(x, "category_id", None) == c.id] for c in cats}
+
+    async def obj(cid):
+        c = g.get_channel(cid)
+        if c is not None: return c
+        try: return await g.fetch_channel(cid)
+        except Exception: return None
+    try: raw = await bot.http.get_all_guild_channels(g.id)
+    except Exception as e:
+        log.warning("채널 목록 조회 실패 서버=%s: %r", g.id, e)
+        cats = sorted((c for c in g.categories if c.name.strip().lower() == key), key=lambda c: c.position)
+        return cats, {c.id: list(c.channels) for c in cats}
+    rc = sorted((r for r in raw if r.get("type") == 4 and str(r.get("name", "")).strip().lower() == key), key=lambda r: r.get("position", 0))
+    cats, kids = [], {}
+    for r in rc:
+        c = await obj(int(r["id"]))
+        if c is None: continue
+        cats.append(c)
+        kids[c.id] = [x for x in [await obj(int(k["id"])) for k in raw if str(k.get("parent_id") or "") == str(r["id"])] if x is not None]
     return cats, kids
+
+
+async def make_cat(g, name, reason, hidden=True, position=None):
+    """카테고리를 만든다. 봇 권한이 부족해 거부되면 요청하는 권한을 줄여 가며 다시 시도한다(전부 실패하면 마지막 오류를 올린다)."""
+    kw = {"position": position} if position is not None else {}
+    tries = [{g.default_role: discord.PermissionOverwrite(view_channel=False), **bot_view_ow(g)},
+             {g.default_role: discord.PermissionOverwrite(view_channel=False), **({g.me: discord.PermissionOverwrite(view_channel=True)} if g.me else {})},
+             {g.default_role: discord.PermissionOverwrite(view_channel=False)}] if hidden else [None]
+    last = None
+    for ow in tries:
+        try: return await g.create_category(name, reason=reason, **({"overwrites": ow} if ow else {}), **kw)
+        except discord.Forbidden as e: last = e
+    raise last
 
 
 def bot_view_ow(g):
@@ -754,7 +936,7 @@ def bot_view_ow(g):
 async def dedupe_cats(g, names=None):
     """같은 이름의 카테고리가 여러 개면(봇이 못 보는 숨김 카테고리 포함) 채널이 가장 많은 하나(동수면 위쪽)만 남기고, 나머지의 채널을 옮긴 뒤 지운다. → (삭제 수, 오류 목록)"""
     n, errs = 0, []
-    for name in names or (GUIDE_CAT, MGMT_CAT, BOT_CAT, START_CAT):
+    for name in names or (MGMT_CAT, BOT_CAT, START_CAT):
         async with cat_lock(g, name):
             cs, kids = await fetch_cats(g, name)
             if len(cs) < 2: continue
@@ -767,6 +949,18 @@ async def dedupe_cats(g, names=None):
                     for ch in kids[d.id]: await ch.edit(category=keep, sync_permissions=False, reason="중복 카테고리 정리"); await asyncio.sleep(0.4)
                     await d.delete(reason="중복 카테고리 정리"); n += 1; await asyncio.sleep(0.4)
                 except Exception as e: log.warning("중복 카테고리 정리 실패 서버=%s 카테고리=%s: %r", g.id, d.id, e); errs.append(f"{name}: {type(e).__name__} {str(e)[:80]}")
+    return n, errs
+
+
+async def remove_guide_cats(g):
+    """'공략' 카테고리는 더 이상 쓰지 않는다 → 이름이 정확히 '공략'이고 안에 채널이 하나도 없는 카테고리를 모두 지운다(채널이 들어 있는 것·'공략글' 등 다른 이름은 건드리지 않는다). → (삭제 수, 오류 목록)"""
+    n, errs = 0, []
+    async with cat_lock(g, GUIDE_CAT):
+        cs, kids = await fetch_cats(g, GUIDE_CAT)
+        for c in cs:
+            if kids.get(c.id): continue
+            try: await c.delete(reason="'공략' 카테고리 폐지(빈 카테고리 삭제)"); n += 1; await asyncio.sleep(0.4)
+            except Exception as e: log.warning("'공략' 카테고리 삭제 실패 서버=%s 카테고리=%s: %r", g.id, c.id, e); errs.append(f"{GUIDE_CAT}: {type(e).__name__} {str(e)[:80]}")
     return n, errs
 
 
@@ -1003,11 +1197,8 @@ async def start_cat(g):
         cat = (find_cats(g, START_CAT) or [None])[0]
         if cat is None: cat = ((await fetch_cats(g, START_CAT))[0] or [None])[0]     # 봇 캐시에 안 보여도 이미 있으면 새로 만들지 않는다
         if cat is None:
-            ow = {g.default_role: discord.PermissionOverwrite(view_channel=False), **bot_view_ow(g)}
-            try: cat = await g.create_category(START_CAT, overwrites=ow, position=0, reason="봇 시작 안내")
-            except Exception:
-                try: cat = await g.create_category(START_CAT, position=0, reason="봇 시작 안내")
-                except Exception as e: log.warning("'시작하기' 카테고리 생성 실패 %s: %r", g.id, e); return None
+            try: cat = await make_cat(g, START_CAT, "봇 시작 안내", position=0)
+            except Exception as e: log.warning("'시작하기' 카테고리 생성 실패 %s: %r", g.id, e); return None
         return cat
 
 
@@ -1434,7 +1625,7 @@ async def named_cat(g, name):
         cat = (find_cats(g, name) or [None])[0]
         if cat is None: cat = ((await fetch_cats(g, name))[0] or [None])[0]       # 봇 캐시에 안 보여도 이미 있으면 새로 만들지 않는다
         if cat is not None: return cat
-        try: return await g.create_category(name, overwrites={g.default_role: discord.PermissionOverwrite(view_channel=False), **bot_view_ow(g)}, reason="채널 분류")
+        try: return await make_cat(g, name, "채널 분류")
         except Exception as e: log.warning("'%s' 카테고리 생성 실패 서버=%s: %r", name, g.id, e)
     return await bot_cat(g)
 
@@ -1463,8 +1654,9 @@ async def reco_channel(g, force=False):
     finally: _CTX.reset(tok)
     ch = discord.utils.get(g.text_channels, name=RECOCH)
     if ch is None and rec.get("ch") and not force: return None      # 관리자가 지운 채널 → 다시 만들지 않으며, 빈 '공략' 카테고리도 만들지 않는다(배포마다 빈 카테고리가 생기던 원인)
-    cat = await named_cat(g, GUIDE_CAT)
-    if ch is not None: await move_to(g, ch, cat); await reco_guide(g, ch); return ch
+    if ch is not None: await reco_guide(g, ch); return ch           # '공략' 카테고리는 더 이상 만들지 않는다 — 이미 있는 채널은 있는 자리에 그대로 둔다
+    if not force: return None                                       # 지금은 #시즌추천덱을 자동으로 만들지 않는다(관리자가 강제로 요청할 때만, 카테고리 없이)
+    cat = None
     try: ch = await g.create_text_channel(RECOCH, overwrites=verified_overwrites(g), topic="내 보유 장수에 맞는 시즌 추천 덱 — /추천", category=cat, reason="시즌 추천덱 채널")
     except Exception as e: log.warning("시즌추천덱 채널 생성 실패 서버=%s: %r", g.id, e); return None
     try: await ch.send("🏆 **시즌 추천덱**\n내 보유 장수에 맞는 **시즌 추천 덱**을 받아 가는 곳입니다. 명령어는 `/추천` 하나로 시즌1·2·3을 모두 볼 수 있습니다.\n\n"
@@ -1507,7 +1699,7 @@ async def reco_guide(g, ch):
 
 async def channels_setup(g, force=False):
     """분류된 안내 채널(관리: 인사정보·공성정보 / 공략: 시즌추천덱)을 준비하고 채널 목록 순서를 맞춘다."""
-    if g.id == GUILD_ID: await dedupe_cats(g)                       # 중복 카테고리 자동 정리는 홈서버만(다른 서버는 관리자가 /카테고리정리로). 중복 '생성' 방지는 모든 서버 공통
+    if g.id == GUILD_ID: await remove_guide_cats(g); await dedupe_cats(g)                       # 중복 카테고리 자동 정리는 홈서버만(다른 서버는 관리자가 /카테고리정리로). 중복 '생성' 방지는 모든 서버 공통
     await hrinfo_channel(g, force=force); await siege_info_channel(g); await reco_channel(g, force=force)
     await layout_order(g)
 
@@ -1528,7 +1720,7 @@ async def layout_order(g):
             for i, c in enumerate(tops): await c.edit(position=i, reason="채널 목록 정리"); await asyncio.sleep(0.4)
         cats = list(g.categories)
         pick = lambda n: discord.utils.get(cats, name=n)
-        head = [c for c in (pick(GUIDE_CAT), pick(MGMT_CAT)) if c is not None]; tail = pick(BOT_CAT)
+        head = [c for c in (pick(MGMT_CAT),) if c is not None]; tail = pick(BOT_CAT)
         voice = [c for c in cats if c not in head and c is not tail and _is_voice_cat(c)]
         mid = [c for c in cats if c not in head and c not in voice and c is not tail]
         want = head + mid + voice + ([tail] if tail else [])
@@ -2279,7 +2471,7 @@ CMD_HELP = {
            ("/정철설정", "정철 보유량 맞추기"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
            ("/동맹원추가", "게임 엑셀(오전 8시 반영)에 아직 없는 동맹원을 직접 추가"),
            ("/부캐대리", "다른 사람의 부계정을 대신 등록(/부캐 본캐 지정, /인사 페이지 등록 탭)")],
-    "관리자": [("/업적부여", "후원자(☕·💎) 업적 부여·회수"), ("/시즌종료", "이번 시즌 결산 통계(애니메이션 페이지) 만들기"), ("/카테고리정리", "중복 생성된 카테고리(공략·관리·봇·시작하기)를 합치고 삭제"), ("/시즌결산삭제", "보관된 지난 시즌 결산 하나 삭제"), ("/시즌시작", "새 시즌 시작: 동맹원 명단(CID·닉네임 엑셀 또는 MemberWeek)으로 처음부터 집계"), ("/관리", "관리 페이지: 톡방 참여자·동맹원 추가·관리자 권한 부여(DB 실시간 연동)")],
+    "관리자": [("/업적부여", "후원자(☕·💎) 업적 부여·회수"), ("/시즌종료", "이번 시즌 결산 통계(애니메이션 페이지) 만들기"), ("/카테고리정리", "중복 카테고리(관리·봇·시작하기)를 합치고 빈 '공략' 카테고리를 삭제"), ("/시즌결산삭제", "보관된 지난 시즌 결산 하나 삭제"), ("/시즌시작", "새 시즌 시작: 동맹원 명단(CID·닉네임 엑셀 또는 MemberWeek)으로 처음부터 집계"), ("/관리", "관리 페이지: 톡방 참여자·동맹원 추가·관리자 권한 부여(DB 실시간 연동)")],
 }
 
 
@@ -2401,7 +2593,7 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
     if not SB_ON: return None
     base = datetime.date.fromisoformat(upto) if upto else (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date()
     since = (base - datetime.timedelta(days=ACT_DAYS + 7)).isoformat()
-    rows = _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=gte.{since}" + (f"&snap_date=lte.{upto}" if upto else "") + "&select=cid,snap_date,war_merit,contribution,prosperity,total_merit,total_contribution,siege_count&order=snap_date.asc&limit=100000") or []
+    rows = _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=gte.{since}" + (f"&snap_date=lte.{upto}" if upto else "") + "&select=cid,snap_date,war_merit,contribution,prosperity,total_merit,total_contribution,siege_count&order=snap_date.asc&limit=100000", cache=SB_CACHE_SEC) or []
     by = {}
     for r in rows: by.setdefault(r["cid"], []).append(r)
     D = datetime.date.fromisoformat
@@ -2525,9 +2717,9 @@ def risk_calc(gid, D, act, tset, alts, snap=None):
     since = (base - datetime.timedelta(days=35)).isoformat(); upto = base.isoformat()
     first, sg_rows = {}, []
     try:
-        for r in _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=lte.{upto}&select=cid,snap_date&order=snap_date.asc&limit=100000") or []:
+        for r in _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=lte.{upto}&select=cid,snap_date&order=snap_date.asc&limit=100000", cache=SB_CACHE_SEC) or []:
             first.setdefault(r["cid"], r["snap_date"])
-        sg_rows = _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=gte.{since}&snap_date=lte.{upto}&select=cid,snap_date,siege_count&order=snap_date.asc&limit=100000") or []
+        sg_rows = _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=gte.{since}&snap_date=lte.{upto}&select=cid,snap_date,siege_count&order=snap_date.asc&limit=100000", cache=SB_CACHE_SEC) or []
     except Exception: log.exception("위험도 기초 데이터 조회 실패")
     gfirst = min(first.values()) if first else upto
     hist_ok = (base - datetime.date.fromisoformat(gfirst)).days >= NEW_DAYS               # 이력이 14일 이상 쌓였을 때만 '신규' 판단
@@ -2545,12 +2737,12 @@ def risk_calc(gid, D, act, tset, alts, snap=None):
     lim = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=LOG_KEEP_DAYS)).isoformat(); flag, ev = set(), {}
     try:
         per = {}
-        for r in _sb_req("GET", f"sam_auth_log?guild_id=eq.{gid}&at=gte.{urllib.parse.quote(lim)}&select=discord_id,cid,ok,reason&limit=20000") or []:
+        for r in _sb_req("GET", f"sam_auth_log?guild_id=eq.{gid}&at=gte.{urllib.parse.quote(lim)}&select=discord_id,cid,ok,reason&limit=20000", cache=SB_CACHE_SEC) or []:
             q = per.setdefault(str(r["discord_id"]), {"f": 0, "c": set(), "bl": 0}); q["c"].add(r.get("cid") or "")
             if not r.get("ok"): q["f"] += 1
             if r.get("reason") == "blacklist": q["bl"] += 1
         flag = {d for d, q in per.items() if q["f"] >= 3 or len(q["c"]) >= 3 or q["bl"]}
-        for r in _sb_req("GET", f"sam_emp_event?guild_id=eq.{gid}&at=gte.{urllib.parse.quote(lim)}&select=cid,kind&limit=20000") or []:
+        for r in _sb_req("GET", f"sam_emp_event?guild_id=eq.{gid}&at=gte.{urllib.parse.quote(lim)}&select=cid,kind&limit=20000", cache=SB_CACHE_SEC) or []:
             ev.setdefault(r["cid"], []).append(r["kind"])
     except Exception: log.exception("로그 조회 실패")
     did_of = (db_load().get("uid") or {})
@@ -2680,15 +2872,17 @@ def _rank_units(own_h, own_s, units=5, strict=False):
 
 def member_rank_data(gid, cids):
     """동맹원별로 장수가 겹치지 않는 0~2티어 완성 부대 수와 편성 → {cid: {"n", "d": [부대], "cl": 대장/소대장/일반, "dex": 도감 입력 여부}}. 스레드에서 호출."""
-    hd, skd = reco_defs(); dexes = {}
+    hd, skd = reco_defs(); dexes = {}; bulk_ok = False
     if SB_ON:
         try:
-            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000") or []: dexes[r["name"][4:]] = r.get("data") or {}
+            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = r.get("data") or {}
+            bulk_ok = True
         except Exception: log.exception("도감 일괄 조회 실패")
     out = {}
     for c in cids:
         dx = dexes.get(c)
-        if dx is None: dx = store_get(f"dex_{c}", dex_path(c), {}) or {}
+        if dx is None:                                                  # 일괄 조회에 없는 사람 = 도감 입력 없음 → 사람마다 DB를 또 묻지 않는다(예전 파일 방식 도감이 남아 있을 때만 개별 조회)
+            dx = {} if bulk_ok and not os.path.exists(str(dex_path(c))) else (store_get(f"dex_{c}", dex_path(c), {}) or {})
         oh = [h for h in dx.get("own") or [] if h in hd]; os_ = [t for t in dx.get("ownsk") or [] if t in skd]
         ds = _rank_units(oh, os_) if len(oh) >= 3 else []
         dg = _rank_units(oh, os_, strict=True) if len(oh) >= 3 and len(os_) >= 5 else []          # 전법 80% 이상 맞춘 덱
@@ -2711,7 +2905,7 @@ def alt_idle_calc(gid, cids, upto=None):
     since = (base - datetime.timedelta(days=ALT_IDLE_DAYS + 12)).isoformat()
     rows = []
     for i in range(0, len(cids), 100):
-        rows += _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=gte.{since}" + (f"&snap_date=lte.{upto}" if upto else "") + f"&cid=in.({','.join(cids[i:i + 100])})&select=cid,snap_date,war_merit,contribution,total_merit,total_contribution&order=snap_date&limit=100000") or []
+        rows += _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=gte.{since}" + (f"&snap_date=lte.{upto}" if upto else "") + f"&cid=in.({','.join(cids[i:i + 100])})&select=cid,snap_date,war_merit,contribution,total_merit,total_contribution&order=snap_date&limit=100000", cache=SB_CACHE_SEC) or []
     by = {}
     for r in rows: by.setdefault(r["cid"], []).append(r)
     out = {}
@@ -2737,27 +2931,35 @@ def alt_idle_calc(gid, cids, upto=None):
 def render_html(tok=None, snap=None):
     """현재 명단/톡방 데이터로 상황판 HTML 문자열을 만든다. 데이터가 없으면 None. tok이 있으면(간부 링크) 톡방 관리 탭이 켜진다."""
     if not roster.members: return None
+    _T = [time.perf_counter(), time.perf_counter(), []]
+    def _lap(n): now = time.perf_counter(); _T[2].append(f"{n} {now - _T[0]:.2f}초"); _T[0] = now
+    sb_stat_begin()
     tpl = (Path(__file__).parent / "dashboard_template.html").read_text("utf-8")
     src_members = roster.members
     if snap: src_members = roster_build_db(cur_gid(), snap)[1]
     today = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
     names, tdate, managed = talk_get(); tset = set(names)
     D = [{**d, "t": 1 if d["n"] in tset else 0} for d in src_members]
+    _lap("명단·톡방")
     gid = cur_gid(); alts = {}
     if SB_ON:
-        try: alts = {r["alt_cid"]: r["main_cid"] for r in (_sb_req("GET", f"sam_emp_alt?guild_id=eq.{gid}&select=alt_cid,main_cid&limit=100000") or [])}
+        try: alts = {r["alt_cid"]: r["main_cid"] for r in (_sb_req("GET", f"sam_emp_alt?guild_id=eq.{gid}&select=alt_cid,main_cid&limit=100000", cache=SB_CACHE_SEC) or [])}
         except Exception: log.exception("부계정 목록 조회 실패")
+    _lap("부계 목록")
     act = None
     try: act = activity_calc(gid, D, tset, set(alts), upto=snap)
     except Exception: log.exception("액티브 계산 실패")
+    _lap("활동 계산")
     rk = None
     try: rk = risk_calc(gid, D, act, tset, alts, snap)
     except Exception: log.exception("이탈 위험·간첩 의심 계산 실패")
+    _lap("이탈 위험")
     spy_ok = False
     try:
         vu = int(str(tok).split(".")[0]) if tok else 0
         spy_ok = bool(vu) and (vu in spy_ids(gid) or adm_is_admin(vu, gid))
     except Exception: spy_ok = False
+    _lap("권한 확인")
     cn = {d.get("_c"): d for d in D}
     for i, d in enumerate(D):
         if act and act["rows"][i]: d["a"] = act["rows"][i]
@@ -2768,6 +2970,7 @@ def render_html(tok=None, snap=None):
     alt_idle = {}
     try: alt_idle = alt_idle_calc(gid, [c for c, mc in alts.items() if c in cn and mc in cn and mc != c], snap)
     except Exception: log.exception("부계정 미접 계산 실패")
+    _lap("부계 미접")
     for d in D:                                             # 부계정은 통계에서 빼고, 본계 줄에 이름·정보를 붙여 본계 판정을 따라간다
         m = cn.get(alts.get(d.get("_c")))
         if m is not None and m is not d:
@@ -2782,6 +2985,7 @@ def render_html(tok=None, snap=None):
             x = rd.get(d.get("_c"))
             if x: d["bk"] = {"c": x["cl"], "n": x["n"], "d": x["d"], "x": 1 if x["dex"] else 0}
     except Exception: log.exception("전투 등급(대장·소대장) 계산 실패")
+    _lap("전투 등급")
     comparison = act["comparison"] if act else None
     for d in D:
         if comparison:
@@ -2800,7 +3004,10 @@ def render_html(tok=None, snap=None):
         if vu: cfg["reg"] = {"add": staff_ok_uid(gid, vu, "/동맹원추가"), "alt": staff_ok_uid(gid, vu, "/부캐대리")}
     except Exception: log.exception("등록 권한 계산 실패")
     body = tpl.replace("__D__", json.dumps(D, ensure_ascii=False)).replace("__CFG__", json.dumps(cfg, ensure_ascii=False))
-    return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + body + "</html>"
+    html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + body + "</html>"
+    _lap("화면 조립"); st = sb_stat_end()
+    log.info("[인사 페이지] 생성 %.2f초 · DB 요청 %d회(캐시 %d회) DB 대기 %.2f초 · HTML %dKB · 단계별: %s", time.perf_counter() - _T[1], st["n"], st["hit"], st["ms"] / 1000, len(html.encode("utf-8")) // 1024, " / ".join(_T[2]))
+    return html
 
 
 def write_html():
@@ -2857,13 +3064,38 @@ def hr_parse(t):
     return gid if hmac.compare_digest(sig, want) else None
 
 
+HR_PAGE_FRESH_SEC = int(os.environ.get("HR_PAGE_FRESH_SEC", "20"))     # 이 시간 안이면 만들어 둔 페이지를 그대로 보여준다
+HR_PAGE_STALE_SEC = int(os.environ.get("HR_PAGE_STALE_SEC", "600"))    # 이 시간 안이면 낡은 페이지를 먼저 보여주고 뒤에서 새로 만든다
+_HR_PAGE, _HR_BUSY = {}, set()
+
+
 async def web_hr(request):
     gid = hr_parse(request.query.get("t")); set_gid(gid)
     if gid is None: return web.Response(status=403, text="링크가 만료되었거나 올바르지 않습니다. 디스코드에서 /인사 를 다시 입력해 주세요.")
     snap = parse_snap(request.query.get("d")) if request.query.get("d") else None
-    html = await asyncio.to_thread(lambda: (set_gid(gid), render_html(request.query.get("t"), snap))[1])
+    t = request.query.get("t"); key = (gid, t, request.query.get("d") or "")
+    now = time.time(); ent = _HR_PAGE.get(key)
+    def _build():
+        gen = _SB_GEN[0]; set_gid(gid); h = render_html(t, snap)
+        if h is not None:
+            _HR_PAGE[key] = (time.time(), gen, h)
+            while len(_HR_PAGE) > 12: _HR_PAGE.pop(next(iter(_HR_PAGE)))
+        return h
+    def _bg():
+        try: _build()
+        except Exception as e: logging.warning("인사 페이지 백그라운드 갱신 실패: %s", e)
+        finally: _HR_BUSY.discard(key)
+    # 최근에 만든 페이지는 바로 보여주고(데이터가 바뀐 적 없을 때만), 오래됐으면 낡은 것을 먼저 보여준 뒤 뒤에서 새로 만든다
+    if ent and ent[1] == _SB_GEN[0] and now - ent[0] < HR_PAGE_STALE_SEC:
+        html = ent[2]
+        if now - ent[0] >= HR_PAGE_FRESH_SEC and key not in _HR_BUSY:
+            _HR_BUSY.add(key); threading.Thread(target=_bg, daemon=True).start()
+    else:
+        html = await asyncio.to_thread(_build)
     if html is None: return web.Response(status=503, text="명단 데이터를 아직 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
-    return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+    resp = gz_html_response(request, html, key=("hr", key, len(html)))
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
 
 
 async def web_hrreg(request):
@@ -3239,8 +3471,8 @@ async def reco_server_prepare(g):
     """추천 전용 서버로 지정된 서버에 #추천전용 채널(없으면)과 공통 초대 링크를 준비한다. 기존 채널은 건드리지 않는다."""
     me = g.me
     if me is None: raise ValueError("봇이 이 서버에 없습니다.")
-    try: await dedupe_cats(g, (GUIDE_CAT,))
-    except Exception: log.warning("추천 전용 서버 중복 카테고리 정리 실패 %s", g.id, exc_info=True)
+    try: await remove_guide_cats(g)
+    except Exception: log.warning("추천 전용 서버 '공략' 카테고리 정리 실패 %s", g.id, exc_info=True)
     ch = discord.utils.get(g.text_channels, name=GUEST_CH)
     if ch is None:
         ch = await g.create_text_channel(GUEST_CH, topic="추천 전용 — /추천 으로 덱 추천 페이지 링크를 받습니다", reason="추천 전용 서버"); fresh = True
@@ -3304,7 +3536,7 @@ async def reco_guest_add(did, name):
     if new:
         ow = {g.default_role: discord.PermissionOverwrite(view_channel=False), g.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, attach_files=True),
               role: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True)}
-        ch = await g.create_text_channel(GUEST_CH, overwrites=ow, topic="추천 전용 — /추천 으로 덱 추천 페이지 링크를 받습니다", category=await named_cat(g, GUIDE_CAT), reason="추천 전용 채널")
+        ch = await g.create_text_channel(GUEST_CH, overwrites=ow, topic="추천 전용 — /추천 으로 덱 추천 페이지 링크를 받습니다", reason="추천 전용 채널")
     pc = "G" + did
 
     def reg():
@@ -3813,7 +4045,9 @@ def _sb_all(path, page=1000):
 
 
 def _sb_count(table, gid=GUILD_ID):
-    return len(_sb_req("GET", f"{table}?guild_id=eq.{gid}&select=guild_id&limit=100000") or [])
+    """행 수만 필요할 때: 1행만 받고 Content-Range의 전체 행 수를 쓴다(행 전체를 받지 않는다)."""
+    _, total, _h = _sb_one("GET", f"{table}?guild_id=eq.{gid}&select=guild_id&limit=1", None, "count=exact")
+    return total if total is not None else len(_sb_req("GET", f"{table}?guild_id=eq.{gid}&select=guild_id&limit=100000") or [])
 
 
 def _merit_cols(g, mh, m_tot, ch, c_tot, base):
@@ -6107,20 +6341,30 @@ async def cmd_owner_mode(it: discord.Interaction):
     await it.response.send_message(f"👑 제작자 모드 (본인 전용 · {ADM_HOURS}시간 유효 · 외부 공유 금지)\n{PUBLIC_URL}/owner?t={own_token(it.user.id, exp)}", ephemeral=True)
 
 
-@bot.tree.command(name="카테고리정리", description="[관리자] 같은 이름으로 중복 생성된 카테고리(공략·관리·봇·시작하기)를 하나로 합치고 빈 카테고리를 삭제합니다")
+@bot.tree.command(name="카테고리정리", description="[관리자] 중복 카테고리(관리·봇·시작하기)를 합치고 빈 '공략' 카테고리를 삭제합니다")
 async def cmd_cat_dedupe(it: discord.Interaction):
     if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
     if not is_admin(it): return await it.response.send_message("권한이 없습니다.", ephemeral=True)
     await it.response.defer(ephemeral=True, thinking=True)
-    g = it.guild; before = {n: len((await fetch_cats(g, n))[0]) for n in (GUIDE_CAT, MGMT_CAT, BOT_CAT, START_CAT)}
-    n, errs = await dedupe_cats(g)
-    dup = {k: v for k, v in before.items() if v > 1}
-    if not dup: return await it.followup.send("중복된 카테고리가 없습니다. (공략·관리·봇·시작하기 기준)", ephemeral=True)
-    msg = f"중복 {', '.join(f'{k} {v}개' for k, v in dup.items())} → {n}개 삭제, 채널은 남은 카테고리로 옮겼습니다."
-    if errs: msg += "\n⚠️ 실패(봇에 '채널 관리' 권한이 있는지 확인): " + " / ".join(errs[:4])
-    try: await layout_order(g)
-    except Exception: pass
-    await it.followup.send(msg, ephemeral=True)
+    g = it.guild
+    try:
+        before = {n: len((await fetch_cats(g, n))[0]) for n in (MGMT_CAT, BOT_CAT, START_CAT)}
+        n, errs = await asyncio.wait_for(dedupe_cats(g), timeout=600)
+        gn, gerrs = await asyncio.wait_for(remove_guide_cats(g), timeout=300); errs = errs + gerrs
+        dup = {k: v for k, v in before.items() if v > 1}
+        parts = []
+        if dup: parts.append(f"중복 {', '.join(f'{k} {v}개' for k, v in dup.items())} → {n}개 삭제, 채널은 남은 카테고리로 옮겼습니다.")
+        if gn: parts.append(f"빈 '공략' 카테고리 {gn}개를 삭제했습니다.")
+        if not parts and not errs: return await it.followup.send("정리할 카테고리가 없습니다. (관리·봇·시작하기 중복, 빈 '공략' 기준)", ephemeral=True)
+        msg = "\n".join(parts)
+        if errs: msg += "\n⚠️ 실패(봇에 '채널 관리' 권한이 있는지 확인): " + " / ".join(errs[:4])
+        await it.followup.send(msg, ephemeral=True)
+        try: await layout_order(g)
+        except Exception: pass
+    except Exception as e:                                          # 어떤 오류든 '생각 중'으로 멈춰 있지 않고 이유를 알려준다
+        log.exception("/카테고리정리 실패 서버=%s", g.id)
+        try: await it.followup.send(f"⚠️ 정리 중 오류: {type(e).__name__} {str(e)[:150] or '(시간 초과)'}", ephemeral=True)
+        except Exception: pass
 
 
 @bot.tree.command(name="관리", description="[관리자] 톡방 참여자·동맹원 추가·관리자 권한을 DB와 실시간으로 관리하는 페이지 링크")
@@ -6598,4 +6842,4 @@ async def jc_loop():
 
 
 if __name__ == "__main__":
-    bot.run(TOKEN)
+    bot.run(TOKEN, log_handler=None)                                   # 디스코드 라이브러리 로그도 위의 한국어 형식으로 함께 출력
