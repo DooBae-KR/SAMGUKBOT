@@ -1753,10 +1753,10 @@ async def spec_post(g, ch, prefix, key, title):
 
 
 async def specs_post(g):
-    """화면별 기능명세 이미지: 인사 → #인사관리, 추천 → #시즌추천덱(이미 있는 채널에만)."""
+    """화면별 기능명세 이미지: 인사 → #인사정보, 추천 → #시즌추천덱(이미 있는 채널에만)."""
     try:
-        ch = await priv_channel(g, HR_CH, "예비·블랙리스트 등 인사 변동 알림 (서버 관리자만 볼 수 있습니다)")
-        await spec_post(g, ch, "hr", "hr_spec", "📋 **인사 상황판 화면별 기능명세** — 화면마다 번호 표시와 기능 설명입니다. 내용이 바뀌면 제작자가 `/메뉴얼업데이트`로 새 버전으로 교체합니다.")
+        ch = discord.utils.get(g.text_channels, name=HRINFO_CH)
+        if ch: await spec_post(g, ch, "hr", "hr_spec", "📋 **인사 상황판 화면별 기능명세** — 화면마다 번호 표시와 기능 설명입니다. 내용이 바뀌면 제작자가 `/메뉴얼업데이트`로 새 버전으로 교체합니다.")
     except Exception: log.warning("인사 기능명세 게시 실패 %s", g.id, exc_info=True)
     try:
         ch = discord.utils.get(g.text_channels, name=RECOCH)
