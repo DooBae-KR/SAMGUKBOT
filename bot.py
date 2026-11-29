@@ -1329,6 +1329,15 @@ class Bot(discord.Client):
             return
         try: await start_post(g)
         except Exception: log.exception("시작 가이드 게시 실패 %s", g.id)
+        try: await perm_upgrade_sync(g)
+        except Exception: log.warning("권한 안내 실패 %s", g.id, exc_info=True)
+
+    async def on_guild_role_update(self, before, after):
+        g = after.guild
+        if g.me is None or after.id not in {r.id for r in g.me.roles} or before.permissions == after.permissions: return
+        if g.id != GUILD_ID and not licensed(g.id): return
+        try: await perm_upgrade_sync(g)
+        except Exception: log.warning("권한 안내 갱신 실패 %s", g.id, exc_info=True)
 
     async def on_ready(self):
         log.info("로그인: %s", self.user)
@@ -1349,6 +1358,10 @@ class Bot(discord.Client):
         try: await asyncio.to_thread(perm_refresh); log.info("승인된 관리자 %d명", len(PERM))
         except Exception: log.exception("승인 목록 로드 실패")
         asyncio.create_task(setting_backfill())
+        for g in list(self.guilds):
+            if g.id == GUILD_ID or licensed(g.id):
+                try: await perm_upgrade_sync(g)
+                except Exception: log.warning("권한 안내 실패 %s", g.id, exc_info=True)
         if WELCOME_GUILD and self.get_guild(WELCOME_GUILD): asyncio.create_task(welcome_post(self.get_guild(WELCOME_GUILD)))
         for g in list(self.guilds):                                  # 아직 등록 전인 서버에는 시작 가이드(등록·인사파일 방법)를 올려 둔다
             if g.id != GUILD_ID and not licensed(g.id):
@@ -1762,6 +1775,63 @@ async def specs_post(g):
         ch = discord.utils.get(g.text_channels, name=RECOCH)
         if ch: await spec_post(g, ch, "reco", "reco_spec", "📋 **/추천 화면별 기능명세** — 화면마다 번호 표시와 기능 설명입니다. 내용이 바뀌면 제작자가 `/메뉴얼업데이트`로 새 버전으로 교체합니다.")
     except Exception: log.warning("추천 기능명세 게시 실패 %s", g.id, exc_info=True)
+
+
+def upgrade_url(g):
+    """봇을 관리자 전체 권한으로 다시 승인하는 링크(그 서버가 미리 선택됨). 서버 관리 권한이 있는 사람이 승인하면 바로 적용된다."""
+    if bot.user is None: return ""
+    return f"https://discord.com/oauth2/authorize?client_id={bot.user.id}&permissions=8&scope=bot%20applications.commands&guild_id={g.id}&disable_guild_select=true"
+
+
+class UpgradeView(discord.ui.View):
+    def __init__(self, url):
+        super().__init__(timeout=None)
+        self.add_item(discord.ui.Button(style=discord.ButtonStyle.link, label="권한 업그레이드하기", emoji="⬆️", url=url))
+
+
+def _upgrade_chan(g):
+    me = g.me
+    for ch in (discord.utils.get(g.text_channels, name=SETTING_CH), g.system_channel, *g.text_channels):
+        if ch is not None and me is not None and ch.permissions_for(me).send_messages: return ch
+    return None
+
+
+async def perm_upgrade_sync(g):
+    """봇에 관리자 권한이 없으면 '권한 업그레이드하기' 버튼 안내를 올리고, 이미 관리자면 이전 안내를 지운다."""
+    me = g.me
+    if me is None: return
+    def ld():
+        tok = _CTX.set(g.id)
+        try: return dict((dict(store_get("guide", GUIDE_PATH, {}) or {})).get("upgrade") or {})
+        finally: _CTX.reset(tok)
+    def sv(v):
+        tok = _CTX.set(g.id)
+        try:
+            d = dict(store_get("guide", GUIDE_PATH, {}) or {})
+            if v: d["upgrade"] = v
+            else: d.pop("upgrade", None)
+            store_set("guide", GUIDE_PATH, d)
+        finally: _CTX.reset(tok)
+    cur = await asyncio.to_thread(ld)
+    async def drop():
+        try:
+            c = g.get_channel(cur.get("ch")) if cur.get("ch") else None
+            if c and cur.get("id"): await (await c.fetch_message(cur["id"])).delete()
+        except Exception: pass
+    if me.guild_permissions.administrator:
+        if cur: await drop(); await asyncio.to_thread(sv, None)
+        return
+    if cur.get("id"):
+        try:
+            c = g.get_channel(cur["ch"]); await c.fetch_message(cur["id"]); return          # 안내가 이미 있으면 그대로 둔다
+        except Exception: pass
+    ch = _upgrade_chan(g)
+    if ch is None: return
+    try:
+        m = await ch.send("⚠️ **봇 권한이 부족합니다.** 채널 만들기·가이드 게시·역할 관리 같은 기능이 일부 동작하지 않을 수 있습니다.\n"
+                          "서버 관리 권한이 있는 분이 아래 버튼을 눌러 **관리자 권한으로 승인**해 주세요. 승인하면 이 안내는 자동으로 사라집니다.", view=UpgradeView(upgrade_url(g)))
+    except Exception: log.warning("권한 업그레이드 안내 실패 %s", g.id, exc_info=True); return
+    await asyncio.to_thread(sv, {"ch": ch.id, "id": m.id})
 
 
 async def channels_setup(g, force=False):
@@ -6701,7 +6771,7 @@ async def cmd_manual_update(it: discord.Interaction, 강제: bool = False):
     for g in list(bot.guilds):
         if g.id != GUILD_ID and g.id not in LICENSED: continue
         try:
-            a, u = await guide_post(g, force=강제); await start_post(g, force=강제); await specs_post(g)
+            a, u = await guide_post(g, force=강제); await start_post(g, force=강제); await specs_post(g); await perm_upgrade_sync(g)
             if g.id != GUILD_ID: await setting_channel(g, None)
         except Exception: log.exception("메뉴얼 업데이트 실패 %s", g.id); a = u = None
         (ok if (a or u) else bad).append(g.name)
