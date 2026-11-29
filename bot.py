@@ -5837,7 +5837,7 @@ def _reco_page_core(did, season, token, with_units=True, only_units=False):
                 if not toks or len(tac) >= 2: continue
                 nm = skn_.get(_nk(toks[0])) or toks[0]; ti = tact_info(nm, skd) if nm in skd else {"kind": "", "type": "", "trait": ""}
                 tac.append({"n": nm, "img": reco_img.url("SKI", nm), "kind": ti["kind"], "type": ti["type"], "trait": ti["trait"], "alt": [skn_.get(_nk(t)) or t for t in toks[1:4]]})
-            cards.append({"n": n, "alts": alts[1:], "nation": v.get("nation", ""), "pos": v.get("pos", ""), "troop": v.get("troop", ""), "sk": v.get("sk", ""), "sktype": v.get("sktype", ""), "img": reco_img.url("HERO", n), "tac": tac})
+            cards.append({"n": n, "alts": alts[1:], "nation": v.get("nation", ""), "pos": v.get("pos", ""), "troop": v.get("troop", ""), "sk": v.get("sk", ""), "sktype": v.get("sktype", ""), "img": reco_img.url("HERO", n), "tac": tac, "bf": (tier_cells(d, "병법")[k] if k < len(tier_cells(d, "병법")) else [])})
         return cards
     rk = [{"name": d["name"], "tier": d.get("tier", ""), "heroes": d["heroes"], "u": len(votes.get(vote_key(season, d["name"]), {}).get("u", [])), "d": len(votes.get(vote_key(season, d["name"]), {}).get("d", [])),
            "net": score.get(d["name"], 0), "pin": d["name"] in pins, "idx": k, "note": d.get("note", ""), "form": d.get("form", ""), "slots": d["heroes"], "tc": next((r[1] for r in d.get("rows", []) if r[0] == "전법"), []), "ts": tier_cells(d, "스탯"),
