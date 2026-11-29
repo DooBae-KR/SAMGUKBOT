@@ -827,7 +827,10 @@ const SIMRUNS=100;
 const SHD=Object.fromEntries(D.all.h.map(h=>[h.n,{nation:h.nation,troop:h.troop,st:h.st&&h.st.length?h.st:(h.bs||[]),sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.sdesc||'',season:h.season}]));
 const SSKD=Object.fromEntries(D.all.s.map(s=>[s.n,{type:s.type,rate:s.rate||'',desc:s.sdesc||s.desc||'',season:s.season}]));
 const normForm=s=>(s||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추행진':'추형진','기영진':'기형진','구형진':'구행진'}[x.trim()]||x.trim())).find(x=>D.forms[x])||'';
-const SX0=(n,o={})=>({troop:(SHD[n]||{}).troop||'',bf:o.bf||'',tr:'',ef:['',''],stone:o.stone||0,add:(o.add||[0,0,0,0]).slice(0,4).map(v=>+v||0)});
+const SIM_BASE=['책정','의지','무외','지혜','선방','패기','신궁','호위','극복','신위','무형','침착','지원','궤술','비공'];
+const SIM_EXC=['무쌍','숙고','완벽','천기','반석','무성','인덕','간계','간웅','풍운','계승','효희','혈투','깃털','선술','묘책','설한','황천','근학'];
+const SIM_EFF=['연마','영광','결단','궁지','극기','수심','단홍','신봉','유합','견갑','철벽','정숙','진정','불굴','고무','우직','파로'];
+const SX0=(n,o={})=>({troop:(SHD[n]||{}).troop||'',bf:o.bf||'',sw:false,tr:'',ef:[''],stone:o.stone||0,add:(o.add||[0,0,0,0]).slice(0,4).map(v=>+v||0)});
 let SIMU={L:{src:'',f:'',h:['','',''],t:[[],[],[]],x:[SX0(''),SX0(''),SX0('')]},R:{src:'',f:'',h:['','',''],t:[[],[],[]],x:[SX0(''),SX0(''),SX0('')]},up:0,runs:100,res:null,op:new Set()};
 function simFrom(val){
   const [k,v]=[val.slice(0,1),val.slice(2)];
@@ -837,7 +840,7 @@ function simFrom(val){
   if(k==='t'){const d=D.rank.decks.find(x=>x.name===v);if(!d)return null;return {src:val,f:normForm(d.form),h:d.cards.map(c=>c.n||''),t:d.cards.map(c=>(c.tac||[]).slice(0,2).map(t=>t.n)),x:d.cards.map(c=>SX0(c.n||''))}}
   return null}
 function simPick(side,val){const u=val?simFrom(val):null;if(u){while(u.h.length<3)u.h.push('');while(u.t.length<3)u.t.push([]);while(u.x.length<3)u.x.push(SX0(''));SIMU[side]=u}SIMU.res=null;draw()}
-function simX(side,k,key,v,i){const x=SIMU[side].x[k];if(key==='add'){x.add[i]=Math.max(0,Math.min(99,+v||0))}else if(key==='ef'){x.ef[i]=v}else if(key==='stone'){x.stone=+v||0}else x[key]=v;SIMU.res=null;const y=scrollY;draw();scrollTo(0,y)}
+function simX(side,k,key,v,i){const x=SIMU[side].x[k];if(key==='add'){x.add[i]=Math.max(0,Math.min(99,+v||0))}else if(key==='ef'){x.ef[i]=v}else if(key==='stone'){x.stone=+v||0}else if(key==='sw'){x.sw=!!v;x.tr=''}else x[key]=v;SIMU.res=null;const y=scrollY;draw();scrollTo(0,y)}
 function simTog(id,o){o?SIMU.op.add(id):SIMU.op.delete(id)}
 function simSk(k,j,v){const t=SIMU.R.t[k]=SIMU.R.t[k]||[];t[j]=v;SIMU.res=null;const y=scrollY;draw();scrollTo(0,y)}
 function simGo(){
@@ -855,8 +858,9 @@ function simDetail(side,k){
   return `<details style="grid-column:1/-1" ${SIMU.op.has(id)?'open':''} ontoggle="simTog('${id}',this.open)"><summary class="m">병종·병법·장비·스탯</summary>
     <div class="bar" style="gap:4px;flex-wrap:wrap"><span class="m">병종</span>${sel(troops,x.troop,`simX('${side}',${k},'troop',this.value)`,'병종')}</div>
     <div class="bar" style="gap:4px"><span class="m">병법</span><input class="sq" style="flex:1;min-width:0;font-size:12px" maxlength="40" placeholder="병법 입력" value="${esc(x.bf)}" onchange="simX('${side}',${k},'bf',this.value)"></div>
-    <div class="bar" style="gap:4px"><span class="m">특기</span>${sel(D.equip.traits.map(t=>t[0]),x.tr,`simX('${side}',${k},'tr',this.value)`,'장비 특기')}</div>
-    <div class="bar" style="gap:4px"><span class="m">이펙트</span>${[0,1].map(j=>sel(D.equip.effects.map(t=>t[0]),x.ef[j],`simX('${side}',${k},'ef',this.value,${j})`,'이펙트 '+(j+1))).join('')}</div>
+    <div class="bar" style="gap:4px"><label class="m"><input type="checkbox" ${x.sw?'checked':''} onchange="simX('${side}',${k},'sw',this.checked)"> 절세무기</label></div>
+    <div class="bar" style="gap:4px"><span class="m">특기</span>${sel(x.sw?SIM_EXC:SIM_BASE,x.tr,`simX('${side}',${k},'tr',this.value)`,x.sw?'전용 옵션':'기본 옵션')}</div>
+    <div class="bar" style="gap:4px"><span class="m">이펙트</span>${sel(SIM_EFF,x.ef[0],`simX('${side}',${k},'ef',this.value,0)`,'이펙트')}</div>
     <div class="bar" style="gap:4px"><span class="m">돌</span>${sel(['1','2','3','4','5'],x.stone?String(x.stone):'',`simX('${side}',${k},'stone',this.value)`,'0단계')}<span class="m" style="color:${sum>cap?'#c0392b':'inherit'}">투자 ${sum}/${cap}</span></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:4px 0">${L.map((l,i)=>`<label class="m" style="display:flex;align-items:center;gap:3px;min-width:0;white-space:nowrap">${l}<input class="sq" type="number" min="0" max="99" value="${x.add[i]}" style="width:100%;min-width:0;box-sizing:border-box" onchange="simX('${side}',${k},'add',this.value,${i})"></label>`).join('')}</div></details>`}
 function simSide(side){
@@ -883,7 +887,7 @@ function sim(){
     <details style="margin-top:8px"><summary>첫 전투 로그</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:360px;overflow:auto">${esc((r.sample.log||[]).join('\n'))}</pre></details></div>`:'';
   return `<div class="m" style="margin-bottom:8px">왼쪽은 <b>내 추천·내 편성기·티어덱</b>을 골라 불러오고, 오른쪽은 <b>티어덱</b>을 불러온 뒤 <b>전법을 조금씩 바꿔</b> 비교합니다. 횟수는 <b>100회 고정</b>입니다. 피해 공식은 실제 게임과 완전히 같지 않은 근사치라 승률은 참고용입니다(BETA).</div>
   <div style="display:flex;gap:10px;flex-wrap:wrap">${simSide('L')}${simSide('R')}</div>
-  <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행 (${SIMRUNS}회)</button></div><p class="m">계산에 반영: 스탯 투자, 이펙트(연마·영광·극기·철벽·견갑·신봉·불굴·우직), 특기 선방. 병종·병법·돌 단계·그 외 특기와 이펙트는 입력만 되며 아직 계산에는 반영되지 않습니다(실제 수치 확인 필요). 돌 단계는 투자 가능 포인트(50+10×단계)를 확인하는 데만 쓰입니다.</p>${rs}`}
+  <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행 (${SIMRUNS}회)</button></div><p class="m">계산에 반영: 스탯 투자, 이펙트(연마·영광·극기·철벽·견갑·신봉·불굴·우직), 특기 선방. 장비는 특기 1개 + 이펙트 1개이고, 절세무기를 체크하면 특기에 전용 옵션이, 아니면 기본 옵션이 나옵니다. 전용 옵션과 병종·병법·돌 단계·그 외 특기와 이펙트는 입력만 되며 아직 계산에는 반영되지 않습니다(실제 수치 확인 필요). 돌 단계는 투자 가능 포인트(50+10×단계)를 확인하는 데만 쓰입니다.</p>${rs}`}
 
 function dexView(){const b=(k,l)=>`<button type="button" class="sbtn ${DEXV===k?'on':''}" aria-pressed="${DEXV===k}" onclick="DEXV='${k}';draw()">${l}</button>`;return `<div class="bar" role="group" aria-label="도감 종류">${b('dogam','🧑 장수 도감')}${b('skdex','📜 전법 도감')}</div>${frame(DEXV)}`}
 function mineBar(){const b=(k,l)=>`<button type="button" class="sbtn ${TAB===k?'on':''}" aria-pressed="${TAB===k}" onclick="setTab('${k}')">${l}</button>`;return `<div class="bar" role="group" aria-label="내 추천 메뉴">${b('mine','🃏 추천')}${b('build','🧩 편성기')}${b('market','🙋 편성대요청')}<span class="sp"></span><button type="button" class="sbtn" onclick="setTab('sim')">⚔ 시뮬레이션</button></div>`}
