@@ -73,6 +73,67 @@ def sync_allies(req, upsert, gid, season, day=None):
     return len(emp)
 
 
+def sync_left(req, upsert, gid, season):
+    """이번 시즌에 활동하다 이탈한 사람(sam_emp_left)과 기록만 남은 사람(sam_emp_stat에만 있는 CID)을 사람 표·이번 시즌 소속에 넣는다.
+    이미 이번 시즌 소속이 있는 사람은 건드리지 않는다(구분을 손으로 바꾼 값 보존). → 새로 넣은 인원"""
+    rows = {}
+    for r in req("GET", f"sam_emp_left?guild_id=eq.{gid}&select=cid,name,job,left_date&order=cid&limit=100000") or []:
+        if r.get("cid"): rows[r["cid"]] = {"cid": r["cid"], "nick": clean_nick(r.get("name")), "job": r.get("job") or "", "d": str(r.get("left_date") or "")[:10] or None, "src": "left"}
+    emp = {r["cid"] for r in req("GET", f"sam_emp?guild_id=eq.{gid}&select=cid&order=cid&limit=100000") or []}
+    for r in req("GET", f"sam_emp_stat?guild_id=eq.{gid}&select=cid,snap_date&order=cid,snap_date&limit=100000") or []:
+        c = r.get("cid")
+        if c and c not in emp and c not in rows: rows[c] = {"cid": c, "nick": "", "job": "", "d": str(r.get("snap_date") or "")[:10] or None, "src": "history"}
+    if not rows: return 0
+    have = {r["cid"] for r in req("GET", f"sam_person_season?guild_id=eq.{gid}&season=eq.{int(season)}&select=cid&order=cid&limit=100000") or []}
+    new = [v for c, v in rows.items() if c not in have]
+    if not new: return 0
+    ex = {r["cid"]: r for r in _fetch_in(req, "sam_person", "cid", [v["cid"] for v in new], "cid,nick,first_seen,last_seen")}
+    pe, items, se = [], {}, []
+    for v in new:
+        h = ex.get(v["cid"]) or {}; row = {"cid": v["cid"], "pending": False, "first_seen": _min(h.get("first_seen"), v["d"]), "last_seen": _max(h.get("last_seen"), v["d"])}
+        if v["nick"]:
+            items[(v["cid"], v["nick"])] = (v["d"], v["d"])
+            if not h.get("nick"): row["nick"] = v["nick"]
+        pe.append(row); se.append({"guild_id": gid, "season": int(season), "cid": v["cid"], "nick": v["nick"], "side": "ally", "job": v["job"], "source": v["src"]})
+    upsert("sam_person", pe, "cid"); _put_nicks(req, upsert, gid, items); upsert("sam_person_season", se, "guild_id,season,cid")
+    return len(new)
+
+
+def sync_archive(req, upsert, gid, archives):
+    """시즌 결산(archive)에 남은 이름(상위 10위 목록·시상)을 그 시즌 소속으로 넣는다. 결산에는 CID가 없어, 닉네임 이력에서 한 사람으로 정해지면 그 CID, 아니면 임시 ID.
+    이미 그 시즌 소속이 있는 사람은 건드리지 않는다. → 새로 넣은 (시즌,사람) 수"""
+    want = {}
+    for a in archives or []:
+        try: no = int(a.get("no"))
+        except (TypeError, ValueError): continue
+        st = a.get("stats") or {}; day = str(a.get("at") or "")[:10] or None
+        for k in ("top_wm", "top_ct", "top_days", "top_pg"):
+            for x in st.get(k) or []:
+                n = clean_nick(x.get("n")); n and want.setdefault((no, n), {"job": x.get("j") or "", "d": day})
+        for x in st.get("awards") or []:
+            n = clean_nick(x.get("n")); n and want.setdefault((no, n), {"job": x.get("j") or "", "d": day})
+    if not want: return 0
+    nicks = {n for _, n in want}; byn = {}
+    for part in _chunks(sorted(nicks), 100):
+        for r in req("GET", f"sam_person_nick?guild_id=eq.{gid}&nick=in.{_Q(_IN(part))}&select=cid,nick&limit=5000") or []: byn.setdefault(r["nick"], set()).add(r["cid"])
+    out, pe, items = [], {}, {}
+    for (no, n), v in want.items():
+        c = byn.get(n); cid = next(iter(c)) if c and len(c) == 1 else temp_cid(gid, n)
+        out.append({"guild_id": gid, "season": no, "cid": cid, "nick": n, "side": "ally", "job": v["job"], "source": "archive"})
+        pe[cid] = {"cid": cid, "nick": n, "pending": is_temp(gid, cid), "first_seen": v["d"], "last_seen": v["d"]}; items[(cid, n)] = (v["d"], v["d"])
+    have = {(r["season"], r["cid"]) for r in _fetch_in(req, "sam_person_season", "cid", [o["cid"] for o in out], "season,cid", f"&guild_id=eq.{gid}")}
+    new = [o for o in out if (o["season"], o["cid"]) not in have]
+    if not new: return 0
+    ex = {r["cid"]: r for r in _fetch_in(req, "sam_person", "cid", list(pe), "cid,nick,first_seen,last_seen")}
+    rows = []
+    for c, p in pe.items():
+        h = ex.get(c) or {}; row = {"cid": c, "first_seen": _min(p["first_seen"], h.get("first_seen")), "last_seen": _max(p["last_seen"], h.get("last_seen"))}
+        if not h: row.update(nick=p["nick"], pending=p["pending"])
+        rows.append(row)
+    upsert("sam_person", rows, "cid"); _put_nicks(req, upsert, gid, items); upsert("sam_person_season", new, "guild_id,season,cid")
+    return len(new)
+
+
 def backfill_history(req, upsert, gid):
     """sam_user_history(지난 시즌 보관분)에서 시즌별 소속·닉네임 이력을 복원한다. 이미 있는 값은 더 이른/늦은 날짜로만 넓힌다. → 복원한 (시즌,CID) 수"""
     rows = req("GET", f"sam_user_history?guild_id=eq.{gid}&select=season,cid,nick,job,kind,snap_date&order=season,cid,snap_date,kind&limit=100000") or []

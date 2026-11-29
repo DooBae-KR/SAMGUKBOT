@@ -4221,7 +4221,7 @@ def people_sync(gid, season=None):
     """명단 반영 후 사람(CID) 표·닉네임 이력·이번 시즌 소속을 갱신한다. 실패해도 명단 반영에는 영향 없음."""
     try:
         set_gid(gid); no = season or int((season_get() or {}).get("no") or 1)
-        return people.sync_allies(_sb_req, _sb_rows, gid, no)
+        return people.sync_allies(_sb_req, _sb_rows, gid, no) + people.sync_left(_sb_req, _sb_rows, gid, no) + people.sync_archive(_sb_req, _sb_rows, gid, (season_get() or {}).get("archive"))
     except Exception: log.warning("사람 표 동기화 실패 (migrations/002_people.sql 실행 여부를 확인하세요)", exc_info=True); return 0
 
 
@@ -4854,9 +4854,9 @@ async def cmd_member_add(it: discord.Interaction):
 
 
 @bot.tree.command(name="외부인원", description="[간부] 적·중립 인원을 등록합니다 (명단 엑셀을 올리거나 CID·닉네임을 직접 입력)")
-@app_commands.describe(구분="적 / 중립 / 아군", 파일="명단 엑셀(.xlsx) — 명단업데이트와 같은 양식(CID·닉네임, 게임 MemberWeek도 가능)", 목록="직접 입력: 한 줄에 `CID 닉네임` 또는 `닉네임`만 (줄바꿈·쉼표 구분, CID 없이 닉네임만 넣으면 나중에 CID로 병합)")
+@app_commands.describe(구분="적 / 중립 / 아군", 시즌="지난 시즌 명단이면 그 시즌 번호 (비우면 이번 시즌)", 파일="명단 엑셀(.xlsx) — 명단업데이트와 같은 양식(CID·닉네임, 게임 MemberWeek도 가능)", 목록="직접 입력: 한 줄에 `CID 닉네임` 또는 `닉네임`만 (줄바꿈·쉼표 구분, CID 없이 닉네임만 넣으면 나중에 CID로 병합)")
 @app_commands.choices(구분=[app_commands.Choice(name="적", value="적"), app_commands.Choice(name="중립", value="중립"), app_commands.Choice(name="아군", value="아군")])
-async def cmd_external(it: discord.Interaction, 구분: app_commands.Choice[str], 파일: discord.Attachment = None, 목록: str = ""):
+async def cmd_external(it: discord.Interaction, 구분: app_commands.Choice[str], 파일: discord.Attachment = None, 목록: str = "", 시즌: app_commands.Range[int, 1, 99] = None):
     await it.response.defer(ephemeral=True)
     if not it.guild: return await it.followup.send("서버 안에서 사용해 주세요.", ephemeral=True)
     if not staff_ok(it, "/외부인원"): return await it.followup.send(noperm_text(it), ephemeral=True)
@@ -4880,7 +4880,8 @@ async def cmd_external(it: discord.Interaction, 구분: app_commands.Choice[str]
             e2, bad = people.parse_paste(목록); ents += e2
         if not ents: return await it.followup.send("❌ 입력된 인원이 없습니다. 엑셀을 올리거나 `목록`에 `CID 닉네임`을 적어 주세요.", ephemeral=True)
         if len(ents) > 3000: return await it.followup.send("❌ 한 번에 3000명까지 넣을 수 있습니다.", ephemeral=True)
-        no = int((await asyncio.to_thread(season_get)).get("no") or 1)
+        cur_no = int((await asyncio.to_thread(season_get)).get("no") or 1); no = int(시즌 or cur_no)
+        if no > cur_no: return await it.followup.send(f"❌ 아직 시즌 {no}은(는) 시작되지 않았습니다. (이번 시즌: {cur_no})", ephemeral=True)
         n, m, notes = await asyncio.to_thread(lambda: (set_gid(gid), people.add_external(_sb_req, _sb_rows, gid, no, 구분.value, ents, source="upload" if 파일 is not None else "manual"))[1])
     except ValueError as e: return await it.followup.send(f"❌ {e}", ephemeral=True)
     except Exception as e:
@@ -4897,12 +4898,12 @@ async def cmd_people_backfill(it: discord.Interaction):
     if not SB_ON: return await it.response.send_message("DB가 연결되지 않았습니다.", ephemeral=True)
     await it.response.defer(ephemeral=True); gid = cur_gid()
     def work():
-        set_gid(gid); a = people.backfill_history(_sb_req, _sb_rows, gid); b = people.sync_allies(_sb_req, _sb_rows, gid, int(season_get().get("no") or 1)); return a, b
-    try: a, b = await asyncio.to_thread(work)
+        set_gid(gid); a = people.backfill_history(_sb_req, _sb_rows, gid); no = int(season_get().get("no") or 1); b = people.sync_allies(_sb_req, _sb_rows, gid, no); c = people.sync_left(_sb_req, _sb_rows, gid, no); d = people.sync_archive(_sb_req, _sb_rows, gid, season_get().get("archive")); return a, b, c, d
+    try: a, b, c, d = await asyncio.to_thread(work)
     except Exception as e:
         log.exception("사람 백필 실패")
         return await it.followup.send("❌ 실패: " + ("DB에 사람 표가 없습니다. Supabase에서 migrations/002_people.sql 을 먼저 실행해 주세요." if "PGRST205" in str(e) or "42P01" in str(e) else str(e)[:200]), ephemeral=True)
-    await it.followup.send(f"✅ 지난 시즌 기록에서 {a}건, 현재 명단 {b}명을 사람 표에 반영했습니다. 여러 번 실행해도 안전합니다.", ephemeral=True)
+    await it.followup.send(f"✅ 지난 시즌 기록에서 {a}건, 현재 명단 {b}명, 이번 시즌 이탈자·기록만 남은 사람 {c}명, 지난 시즌 결산에 남은 이름 {d}건을 사람 표에 반영했습니다. 여러 번 실행해도 안전합니다.", ephemeral=True)
 
 
 @bot.tree.command(name="db이관", description="[제작자] 구글 시트의 인사 명단 또는 장수 스탯(무장 탭)을 DB로 이관합니다")
