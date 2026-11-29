@@ -69,7 +69,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{border:1px solid var(--line);padding:9px 10px;vertical-align:top}
 th{background:var(--bg2);color:var(--mut);font-weight:500}
 td.none{color:#5f726a;background:#0f1816}
-td.win{background:#10261e}td.lose{background:#2a1714}td.neu{background:#1e2216}
+td.win2{background:#3aa17b;color:#07130f;font-weight:700}td.win{background:#1b4a39;color:#7fe0bd;font-weight:700}td.neu{background:#1c2623;color:var(--mut)}td.lose{background:#40241f;color:#f0a698;font-weight:700}td.lose2{background:#c4503c;color:#fff;font-weight:700}
 .guide{display:grid;gap:10px}
 .g{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .g b{color:var(--jade)}
@@ -330,6 +330,8 @@ const MX={
   '조곽순':[['none','근거 없음 · 곽가가 일하면 이론상 승리'],['lose','불리 · 약점으로 명시'],null,['lose','불리 · 약점으로 명시']],
   '손상향덱':[['win','유리 · 대황제에 강하다고 명시'],['none','근거 없음 · 실전 1패'],['win','유리 · 조곽순에 강하다고 명시'],null]
  }};
+const MX2={"cols":["조감초","여진악","악순주","태황유","태원마","쌍황육","손노육","조순사","장서각도원"],"m":[[0,2,1,1,2,-2,-2,-2,1],[-2,0,1,0,0,1,1,0,1],[-1,-1,0,2,2,-1,-1,-1,1],[-1,0,-2,0,1,0,0,-1,1],[-2,0,-2,-1,0,1,1,2,1],[2,-1,1,0,-1,0,1,1,-2],[2,-1,1,0,-1,-1,0,1,-2],[2,0,1,1,-2,-1,-1,0,-2],[-1,-1,-1,-1,-1,2,2,2,0]],"alias":{"조감초":"조감초","악순주":"주순악","손노사":"노손육","손노육":"노손육"}};
+const MX2L={2:["승리(勝)","win2"],1:["대승(優)","win"],0:["비등(무)","neu"],"-1":["불리(劣)","lose"],"-2":["대패(敗)","lose2"]};
 const GUIDE=[
  ['상대가 후열 딜러에 의존할 때','손상향덱','75% 후열 저격으로 딜러를 먼저 제거하는 것이 핵심 구도.'],
  ['후열 저격·다타 덱이 많을 때','충의궁','대황제는 후열 저격에 약하다고 함. 충의궁이 손상향덱을 이긴 실전은 있으나 상성으로 보장되진 않음 (추론).'],
@@ -711,6 +713,11 @@ dogam(){
    <span class="note">${brk(s)}${s.miss.length?` · 부족 장수: ${s.miss.join(', ')}`:''}${s.needSk.length?` · 필요 전법: ${s.needSk.join(', ')}`:''}${s.tp===100?' · 완성!':''}</span></div></div>`).join('')}</div>`;
 },
 mx(){
+  if(DSEASON>=2){const c=MX2.cols;
+    return `<h1>시즌2 상성표</h1><p class="sub">행 = 공격(내 덱), 열 = 방어(상대 덱). 승리(勝)·대패(敗)는 확실한 상성, 대승(優)·불리(劣)는 약한 상성입니다. 실전에서는 전법이 잘 터지는 쪽이 이기므로 경향으로만 보세요. 추천 순위에는 행 합계가 소폭 반영됩니다.</p>
+    <table><tr><th></th>${c.map(x=>`<th>${x}</th>`).join('')}<th>합계</th></tr>
+    ${MX2.m.map((r,i)=>`<tr><th>${c[i]}</th>${r.map((v,j)=>i===j?'<td>—</td>':`<td class="${MX2L[v][1]}">${MX2L[v][0]}</td>`).join('')}<td>${r.reduce((a,b)=>a+b,0)>0?'+':''}${r.reduce((a,b)=>a+b,0)}</td></tr>`).join('')}</table>
+    <p class="note">표의 덱 이름 중 악순주=주순악, 손노육=노손육으로 연결해 추천에 반영합니다. 장서각도원은 시즌2 티어표에 없어 추천에는 쓰이지 않습니다.</p>`}
   const c=MX.cols;
   return `<h1>상성표</h1><p class="sub">행 = 내 덱, 열 = 상대 덱. 영상은 "상성이 100% 적용되지 않고 전법이 잘 터지는 쪽이 이긴다"고 말합니다. 경향으로만 보세요.</p>
   <table><tr><th></th>${c.map(x=>`<th>${x}</th>`).join('')}</tr>
