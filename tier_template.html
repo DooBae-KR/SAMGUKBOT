@@ -21,6 +21,15 @@ body.emb{--bg:#0f1a18;--bg2:#0e1718;--card:#16262a;--card2:#0e1718;--line:#2b444
 @media (prefers-color-scheme: light){body.emb{--bg:#eef3f1;--bg2:#e3ece8;--card:#ffffff;--card2:#f4f8f6;--line:#cdd9d5;--ink:#1b2a27;--mut:#5d716c;--gold:#9a6b00;--jade:#0d8a6a;--red:#c0462f;--blue:#2b6ea8;--vio:#6f4fb5}
  body.emb .tl{background:linear-gradient(160deg,#f6e3b5,#ead08a);color:#6b4a00;border-color:#d3b25f}body.emb .tl.t1{background:linear-gradient(160deg,#cfeee1,#a9dcc8);color:#0b6a50;border-color:#86c4ad}
  body.emb .h .st{background:#000a}body.emb .tag.pvp{border-color:#e0a99f}body.emb .tag.dev{border-color:#9bbfe0}body.emb .tag.g{border-color:#d8c184}}
+/* 추천 페이지에 끼워 넣을 때: 추천 페이지와 같은 크기·여백·강조색 */
+body.emb main{padding:10px 2px 60px;max-width:none}
+body.emb h1{font:700 20px/1.35 var(--sans);letter-spacing:0}
+body.emb .sub{font-size:12px;margin:4px 0 14px}
+body.emb h3{font:700 15px/1.3 var(--sans)!important;margin:22px 0 10px!important;padding-left:10px;border-left:4px solid var(--gold)}
+body.emb .guide .g,body.emb main>.g{border-left:3px solid var(--jade);padding:12px 14px;font-size:13.5px;line-height:1.6}
+body.emb .guide .g b{color:var(--gold)}
+body.emb table th{color:var(--mut)!important;font-size:11px!important}
+body.emb table td{font-size:12.5px}
 body.emb .shell{display:block}body.emb aside{display:none}body.emb #acctbar{left:0}@media(max-width:760px){#acctbar{left:0!important;padding:9px 14px!important}}
 aside{background:var(--bg2);border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto}
 .logo{font:800 20px var(--serif);letter-spacing:-.5px;line-height:1.2;padding:0 8px 4px}
