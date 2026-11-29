@@ -192,8 +192,9 @@ async function kalias(pairs){try{const r=await fetch('/api/talk?t='+encodeURICom
 function prep(){if(TALK)D.forEach(d=>d.t=TALK.has(d.n)?1:0);D.forEach((d,i)=>d.i=i);rc=pctr(D.map(d=>d.c));rm=pctr(D.map(d=>d.m))}
 const ACC={'액티브':'--jade','저조':'--ash','경고':'--gold','쟁 미참여':'--verm','집계 중':'--blue'};
 const PAL=['--jade','--gold','--blue','--verm','--ash','#b48ad6','#e08fb0','#9bd36c'];
-const W={m:55,c:35,talk:10};
-const TOK_P=140000,TIER={t10:.1,t30:.3,t50:.5};   // 총(누적) 무훈 순위: 상위10% 천하무쌍 · 상위30% 액티브 · 상위50% 쟁참여자 · 나머지(하위50%) 중 번영 14만 이상 토돼지
+const RV=Object.assign({warn:50000,need:30,quiet:30,t10:10,t30:30,t50:50,tokp:140000,wm:55,wc:35,wt:10,g_s:10,g_a:30,g_b:70,ty:50,r_obs:30,r_cau:50,r_high:70,rw_core:45,rw_trend:15,rw_war:20,rw_stall:10,rw_talk:10,sgw:30,spy_min:60,spy_need:2},(CFG.rules&&CFG.rules.v)||{});   // 서버별 기준표 수치(기본값은 예전 고정값)
+const W={m:RV.wm,c:RV.wc,talk:RV.wt};
+const TOK_P=RV.tokp,TIER={t10:RV.t10/100,t30:RV.t30/100,t50:RV.t50/100};   // 총(누적) 무훈 순위: 상위10% 천하무쌍 · 상위30% 액티브 · 상위50% 쟁참여자 · 나머지(하위50%) 중 번영 14만 이상 토돼지
 let CUT={c10:0,c30:0,c50:0,n10:0,n30:0,n50:0,basis:'총(누적) 무훈'};
 const AC_ORDER=['쟁 미참여','경고','저조','액티브','집계 중'];
 const cv=c=>c.startsWith('--')?`var(${c})`:c;
@@ -202,7 +203,7 @@ const acTag2=s=>tag(s,'--gold');
 const acTag=s=>s?tag(s,ACC[s]||'--ash'):'';
 const lastM=d=>{const v=d.a&&d.a.days.filter(x=>!x.x);return v&&v.length?v[v.length-1].m:null};
 function derive(){
-  const need=CFG.act?CFG.act.need:30;
+  const need=CFG.act?CFG.act.need:RV.need;
   D.forEach(d=>{
     d.jaegi=!d.reg;
     const talk=d.t?W.talk:0;
@@ -222,7 +223,7 @@ function derive(){
      d.wg=d.tw?'천하무쌍':d.tz?'액티브':d.tj?'쟁참여자':'';});
    const mn=a=>a.length?Math.min(...a.map(val)):0;
    CUT={...CUT,c10:mn(srt.filter(d=>d.tw)),c30:mn(srt.filter(d=>d.tz)),c50:mn(srt.filter(d=>d.tj)),n10:srt.filter(d=>d.tw).length,n30:srt.filter(d=>d.tz).length,n50:srt.filter(d=>d.tj).length}}
-  const sc=D.map(d=>d.score),t=[q(sc,.9),q(sc,.7),q(sc,.3)];
+  const sc=D.map(d=>d.score),t=[q(sc,1-RV.g_s/100),q(sc,1-RV.g_a/100),q(sc,1-RV.g_b/100)];
   D.forEach(d=>d.grade=d.score>=t[0]?'S':d.score>=t[1]?'A':d.score>=t[2]?'B':'C');
 }
 const W_=a=>a.map(d=>d.i).join(',');
@@ -264,12 +265,12 @@ function tabSummary(){
   const n=D.length,cn=k=>D.filter(d=>d.ac===k),tk=D.filter(d=>d.t),un=D.filter(d=>d.g==='미편성');
   const S=(b,l,a)=>`<div class="stat" data-w="${a?W_(a):''}" data-t="${l}"><b>${b}</b><span>${l}</span></div>`;
   const jobs=[...new Set(D.map(d=>d.j))].map(j=>[j,D.filter(d=>d.j===j)]).sort((a,b)=>b[1].length-a[1].length),mxj=jobs[0][1].length;
-  const risk=D.filter(d=>d.rk&&d.rk.r!=null&&d.rk.r>=70),imm=D.filter(d=>d.g==='미편성'&&d.c>=10000),gen=D.filter(d=>d.bk&&d.bk.c==='대장');
+  const risk=D.filter(d=>d.rk&&d.rk.r!=null&&d.rk.r>=RV.r_high),imm=D.filter(d=>d.g==='미편성'&&d.c>=10000),gen=D.filter(d=>d.bk&&d.bk.c==='대장');
   const TD=(ic,bg,ti,sub,cnt,go)=>`<button class="td" data-go="${go}"><span class="ic" style="background:${bg}">${ic}</span><span class="tx"><b>${ti}</b><span>${sub}</span></span><span class="n">${cnt}</span><span class="cv">›</span></button>`;
   document.getElementById('t0').innerHTML=`
   <h2 class="sec">오늘 확인할 일</h2><div class="tdc">${CFG.act?.warObserved?TD('🚨','#fde7e4','쟁 미참여 · 경고',`전쟁 판정일 무훈이 낮은 인원`,cn('쟁 미참여').length+cn('경고').length,2):''}${risk.length?TD('📉','#fff1d6','이탈 위험 높음','무훈·공헌이 모두 낮아요',risk.length,2):''}${TD('🧩','#e3f3e5','즉시 편성 대상','미편성 · 공헌 1만 이상',imm.length,2)}${D.some(d=>d.bk)?TD('🎖️','#fff4cf','전투 등급 대장','도감 기준 5부대 편성',gen.length,5):''}</div>
   <h2 class="sec">한눈에 보기</h2>
-  <div class="strip">${S(n,'전체 인원',D)}<div class="stat altc" data-go="7" role="button" tabindex="0" style="cursor:pointer;background:#fff7e0!important" title="눌러서 부계정 목록 보기"><b>${altRows().length}</b><span>부계정 · 전체 인원에 불포함</span></div>${S(cn('액티브').length,'액티브',cn('액티브'))}${S(cn('저조').length,'저조',cn('저조'))}${S(cn('경고').length,'경고',cn('경고'))}${S(cn('쟁 미참여').length,'쟁 미참여',cn('쟁 미참여'))}${S(tk.length,'톡방 참여',tk)}${S(D.filter(d=>d.tok).length,'토돼지',D.filter(d=>d.tok))}${S(f(CUT.c10),'무훈 상위 10% 기준 · 천하무쌍 '+CUT.n10+'명',D.filter(d=>d.tw))}${S(f(CUT.c30),'무훈 상위 30% 기준 · 액티브 '+CUT.n30+'명',D.filter(d=>d.tz))}${S(f(CUT.c50),'무훈 상위 50% 기준 · 쟁참여자 '+CUT.n50+'명',D.filter(d=>d.tj))}${S(un.length,'미편성',un)}</div>
+  <div class="strip">${S(n,'전체 인원',D)}<div class="stat altc" data-go="7" role="button" tabindex="0" style="cursor:pointer;background:#fff7e0!important" title="눌러서 부계정 목록 보기"><b>${altRows().length}</b><span>부계정 · 전체 인원에 불포함</span></div>${S(cn('액티브').length,'액티브',cn('액티브'))}${S(cn('저조').length,'저조',cn('저조'))}${S(cn('경고').length,'경고',cn('경고'))}${S(cn('쟁 미참여').length,'쟁 미참여',cn('쟁 미참여'))}${S(tk.length,'톡방 참여',tk)}${S(D.filter(d=>d.tok).length,'토돼지',D.filter(d=>d.tok))}${S(f(CUT.c10),'무훈 상위 '+RV.t10+'% 기준 · 천하무쌍 '+CUT.n10+'명',D.filter(d=>d.tw))}${S(f(CUT.c30),'무훈 상위 '+RV.t30+'% 기준 · 액티브 '+CUT.n30+'명',D.filter(d=>d.tz))}${S(f(CUT.c50),'무훈 상위 '+RV.t50+'% 기준 · 쟁참여자 '+CUT.n50+'명',D.filter(d=>d.tj))}${S(un.length,'미편성',un)}</div>
   <section class="blk"><h2>진영도</h2><p class="lead">네모 하나가 연맹원 한 명입니다. 묶는 기준을 바꿔 보고, 칸에 마우스를 올리면 누구인지 나옵니다. 각 묶음 안에서는 점수가 높은 사람이 앞에 옵니다.</p>
    <div class="seg" id="gseg">${Object.keys(groupers).map(k=>`<button data-g="${k}">${k}</button>`).join('')}</div><div class="waffle" id="wf"></div></section>
   <section><h2>직업</h2><p class="lead">직업별 인원입니다.</p>${jobs.map(([j,a],i)=>bar(j,a.length,mxj,PAL[i%PAL.length],W_(a))).join('')}</section>`;
@@ -350,10 +351,10 @@ function tabRoster(){
 function tabIssues(){
   const A=CFG.act,I=[
    ...(A?.warObserved?[['쟁 미참여 인원',`이번 주 무훈 증가가 관측된 판정일에 연속 2일 일 무훈 ${f(A.warn)} 이하입니다. 무훈 증가가 관측된 날을 기준으로 판정합니다.`,D.filter(d=>d.ac==='쟁 미참여')],['경고',`가장 최근 판정일 일 무훈이 ${f(A.warn)} 이하입니다. 하루 더 이어지면 쟁 미참여입니다.`,D.filter(d=>d.ac==='경고')]]:[]),
-   ['천하무쌍',`${CUT.basis} 상위 10%입니다(${f(CUT.c10)} 이상).`,D.filter(d=>d.tw)],['토돼지',`${CUT.basis} 상위 50%에 들지 못했고 번영이 ${f(TOK_P)} 이상인 인원입니다(예비 제외).`,D.filter(d=>d.tok)],
-   ...(D.some(d=>d.rk&&d.rk.r!=null)?[['이탈 위험 높음','이탈 위험 점수 70 이상입니다. 무훈(전쟁 참여)과 공헌(적 토지 뒤집기·보급 운송)이 모두 낮거나 최근 활동이 크게 떨어진 인원입니다. 이름에 마우스를 올리면 사유가 나옵니다.',D.filter(d=>d.rk&&d.rk.r>=70)],['이탈 위험 주의','이탈 위험 점수 50~69입니다. 한쪽(무훈 또는 공헌)만 낮은 전투형·기여형은 점수가 낮게 나옵니다.',D.filter(d=>d.rk&&d.rk.r>=50&&d.rk.r<70)]]:[]),
-   ...(D.some(d=>d.rk&&d.rk.sgv&&d.rk.sgv.length)?[['공성위탁설정 필요','공성은 자동 집결이라 점수에는 쓰지 않습니다. 대신 최근 2주 연속 주 공성 횟수가 동맹 중앙값의 30% 미만인 인원입니다(가입 2주 이내·부계·예비 제외). 공성 위탁 설정을 안내해 주세요.',D.filter(d=>d.rk&&d.rk.sg===2)],['공성위탁 관찰','지난주 공성 횟수만 낮은 인원입니다. 2주 연속이면 필요 목록으로 올라갑니다.',D.filter(d=>d.rk&&d.rk.sg===1)]]:[]),
-   ...(CFG.spy?[['간첩 의심',`점수 60 이상이고 신호가 2개 이상 겹친 인원입니다. 확정이 아니라 간부가 먼저 확인할 대상이며, 자동 조치는 없습니다. 사유는 이름에 마우스를 올리면 나옵니다.`,D.filter(d=>d.rk&&d.rk.sp&&d.rk.sp.lv===3)],['간첩 의심 주의','신호 1개로 점수 50 이상이거나 점수 50~59입니다.',D.filter(d=>d.rk&&d.rk.sp&&d.rk.sp.lv===2)]]:[]),
+   ['천하무쌍',`${CUT.basis} 상위 ${RV.t10}%입니다(${f(CUT.c10)} 이상).`,D.filter(d=>d.tw)],['토돼지',`${CUT.basis} 상위 ${RV.t50}%에 들지 못했고 번영이 ${f(TOK_P)} 이상인 인원입니다(예비 제외).`,D.filter(d=>d.tok)],
+   ...(D.some(d=>d.rk&&d.rk.r!=null)?[['이탈 위험 높음',`이탈 위험 점수 ${RV.r_high} 이상입니다. 무훈(전쟁 참여)과 공헌(적 토지 뒤집기·보급 운송)이 모두 낮거나 최근 활동이 크게 떨어진 인원입니다. 이름에 마우스를 올리면 사유가 나옵니다.`,D.filter(d=>d.rk&&d.rk.r>=RV.r_high)],['이탈 위험 주의',`이탈 위험 점수 ${RV.r_cau}~${RV.r_high-1}입니다. 한쪽(무훈 또는 공헌)만 낮은 전투형·기여형은 점수가 낮게 나옵니다.`,D.filter(d=>d.rk&&d.rk.r>=RV.r_cau&&d.rk.r<RV.r_high)]]:[]),
+   ...(D.some(d=>d.rk&&d.rk.sgv&&d.rk.sgv.length)?[['공성위탁설정 필요',`공성은 자동 집결이라 점수에는 쓰지 않습니다. 대신 최근 2주 연속 주 공성 횟수가 동맹 중앙값의 ${RV.sgw}% 미만인 인원입니다(가입 2주 이내·부계·예비 제외). 공성 위탁 설정을 안내해 주세요.`,D.filter(d=>d.rk&&d.rk.sg===2)],['공성위탁 관찰','지난주 공성 횟수만 낮은 인원입니다. 2주 연속이면 필요 목록으로 올라갑니다.',D.filter(d=>d.rk&&d.rk.sg===1)]]:[]),
+   ...(CFG.spy?[['간첩 의심',`점수 ${RV.spy_min} 이상이고 신호가 ${RV.spy_need}개 이상 겹친 인원입니다. 확정이 아니라 간부가 먼저 확인할 대상이며, 자동 조치는 없습니다. 사유는 이름에 마우스를 올리면 나옵니다.`,D.filter(d=>d.rk&&d.rk.sp&&d.rk.sp.lv===3)],['간첩 의심 주의',`신호가 부족하지만 점수 50 이상(${RV.spy_min-1} 이하)인 인원입니다.`,D.filter(d=>d.rk&&d.rk.sp&&d.rk.sp.lv===2)]]:[]),
    ['즉시 편성 대상','미편성이면서 공헌 1만 이상입니다.',D.filter(d=>d.g==='미편성'&&d.c>=10000)],
    ['편성 여부 확인','미편성이면서 이번 주 무훈이 없습니다. 톡방 참여자는 뺐습니다.',D.filter(d=>d.g==='미편성'&&d.m===0&&!d.t)],
    ['재기 중이지만 활동 있음','지역이 없지만 무훈이 있습니다. 이주를 안내할 대상입니다.',D.filter(d=>d.jaegi&&d.m>0)]];
@@ -421,26 +422,49 @@ function tabAct(){
 }
 // ---------- 기준표 ----------
 function tabRules(){
-  const A=CFG.act||{warn:50000,need:30};
-  document.getElementById('t4').innerHTML=`<h2>기준표</h2><p class="lead">판정 기준을 숨기지 않고 그대로 적었습니다. 공성 횟수는 자동 집결이라 어디에도 쓰지 않습니다. 부계정(/부캐로 연결)은 인원·평균·표준편차에서 빼고, 본계 줄에 이름만 붙여 본계 판정을 따라갑니다.</p>
+  const A=CFG.act||{warn:RV.warn,need:RV.need},can=!!(CFG.rules&&CFG.rules.can),DF=(CFG.rules&&CFG.rules.d)||{},chg=Object.keys(DF).filter(k=>RV[k]!==DF[k]).length;
+  const lim=chg?`<p class="lead" style="color:#a15c00">이 서버는 기본값에서 ${chg}개 수치를 바꿔 쓰고 있습니다. 바뀐 값은 아래 표에 ✎ 로 표시합니다.</p>`:'';
+  const n=k=>`<b class="rv${RV[k]!==DF[k]?' ch':''}">${typeof RV[k]==='number'&&RV[k]>=1000?f(RV[k]):RV[k]}</b>`;   // 숫자를 굵게, 바뀐 값은 ✎ 표시
+  document.getElementById('t4').innerHTML=`<h2>기준표</h2><p class="lead">판정 기준을 숨기지 않고 그대로 적었습니다. 공성 횟수는 자동 집결이라 어디에도 쓰지 않습니다. 부계정(/부캐로 연결)은 인원·평균·표준편차에서 빼고, 본계 줄에 이름만 붙여 본계 판정을 따라갑니다.</p>${lim}${can?'<p><button class="btn" id="rlEdit">✎ 수치 조정</button></p>':''}<div id="rlForm"></div>
   <section class="blk"><h2 style="font-size:17px">액티브 판정</h2><div class="tw"><table class="rules"><tbody>
-   <tr><td>${acTag('쟁 미참여')}</td><td>이번 주 무훈 증가가 관측된 판정일에 연속 2일 일 무훈 ${f(A.warn)} 이하</td></tr>
-   <tr><td>${acTag('경고')}</td><td>가장 최근 판정일에 무훈 증가가 관측되고 일 무훈 ${f(A.warn)} 이하</td></tr>
-   <tr><td>${acTag('액티브')}</td><td>경고 없음, 점수 ${A.need} 이상</td></tr><tr><td>${acTag('저조')}</td><td>경고 없음, 점수 ${A.need} 미만</td></tr>
+   <tr><td>${acTag('쟁 미참여')}</td><td>이번 주 무훈 증가가 관측된 판정일에 연속 2일 일 무훈 ${n('warn')} 이하</td></tr>
+   <tr><td>${acTag('경고')}</td><td>가장 최근 판정일에 무훈 증가가 관측되고 일 무훈 ${n('warn')} 이하</td></tr>
+   <tr><td>${acTag('액티브')}</td><td>경고 없음, 점수 ${n('need')} 이상</td></tr><tr><td>${acTag('저조')}</td><td>경고 없음, 점수 ${n('need')} 미만</td></tr>
    <tr><td>${acTag('집계 중')}</td><td>인사파일이 이틀 이상 쌓이기 전이거나 신규 멤버입니다.</td></tr>
-   <tr><td>무훈 등급</td><td>${CUT.basis} 순위로 매깁니다. 상위 10% 천하무쌍(${f(CUT.c10)} 이상), 상위 30% 액티브(${f(CUT.c30)} 이상, 판정이 저조·집계 중이면 액티브로 올립니다), 상위 50% 쟁참여자(${f(CUT.c50)} 이상). 무훈 0은 포함하지 않습니다.</td></tr>
-   <tr><td>토돼지</td><td>무훈 상위 50%에 들지 못했고 번영 ${f(TOK_P)} 이상인 인원(예비 제외). 판정과 별개의 표시입니다.</td></tr>
+   <tr><td>무훈 등급</td><td>${CUT.basis} 순위로 매깁니다. 상위 ${n('t10')}% 천하무쌍(${f(CUT.c10)} 이상), 상위 ${n('t30')}% 액티브(${f(CUT.c30)} 이상, 판정이 저조·집계 중이면 액티브로 올립니다), 상위 ${n('t50')}% 쟁참여자(${f(CUT.c50)} 이상). 무훈 0은 포함하지 않습니다.</td></tr>
+   <tr><td>토돼지</td><td>무훈 상위 ${n('t50')}%에 들지 못했고 번영 ${n('tokp')} 이상인 인원(예비 제외). 판정과 별개의 표시입니다.</td></tr>
    <tr><td>월요일</td><td>주간 리셋일입니다. 월요일 업로드 값은 이전 값과의 차이가 아니라 값 자체를 그날 증가분으로 보고 같은 기준으로 판정합니다.</td></tr>
-   <tr><td>제외일</td><td>그날 동맹원 일 무훈 중앙값이 직전 평균의 30% 미만이면 상대가 없던 날로 보고 판정과 연속 일수에서 뺍니다. 제외일은 연속 일수를 끊지 않고 건너뜁니다.</td></tr></tbody></table></div></section>
+   <tr><td>제외일</td><td>그날 동맹원 일 무훈 중앙값이 직전 평균의 ${n('quiet')}% 미만이면 상대가 없던 날로 보고 판정과 연속 일수에서 뺍니다. 제외일은 연속 일수를 끊지 않고 건너뜁니다.</td></tr></tbody></table></div></section>
   <section class="blk"><h2 style="font-size:17px">이탈 위험 · 활동유형 · 공성위탁${CFG.spy?' · 간첩 의심':''}</h2><p class="lead">시즌은 약 1.5달입니다. 무훈은 전쟁에 참여해야 오르고, 공헌은 적 토지 뒤집기·보급품 운송처럼 동맹에 도움이 되는 활동을 해야 오릅니다. 그래서 둘 중 한쪽만 낮으면 위험으로 보지 않고, 둘 다 낮을 때 크게 봅니다.</p><div class="tw"><table class="rules"><tbody>
-   <tr><td>활동유형</td><td>무훈·공헌 점수가 각각 50 이상이면 복합형, 무훈만이면 전투형, 공헌만이면 기여형, 둘 다 미만이면 미활동형입니다.</td></tr>
-   <tr><td>이탈 위험(0~100)</td><td>활동 부족 45(둘 중 높은 쪽 기준) · 최근 3일 하락 15 · 무훈 5만 이하 연속일 20(공헌이 높으면 감소) · 번영·무훈·공헌 정체 10 · 톡방 미참여 10. 계산할 수 없는 항목은 빼고 100점으로 환산합니다. 30 관찰 · 50 주의 · 70 높음.</td></tr>
-   <tr><td>공성위탁설정 필요</td><td>공성은 자동 집결이라 점수에 쓰지 않습니다. 대신 최근 2주 연속 주 공성 횟수(일요일 값)가 동맹 중앙값의 30% 미만이면 필요, 지난주만이면 관찰입니다. 가입 2주 이내·부계·예비는 뺍니다.</td></tr>
-   ${CFG.spy?'<tr><td>간첩 의심</td><td>가입 직후 번영 상위 30%인데 무훈·공헌 하위 · 인증 이상(실패 3회 이상·여러 CID 시도·차단 CID) · 가입·이탈 반복 또는 닉네임 변경. 점수 60 이상이고 신호 2개 이상일 때만 표시합니다. 인증 로그와 이력은 30일 뒤 자동 삭제됩니다.</td></tr>':''}</tbody></table></div></section>
-  <section class="blk"><h2 style="font-size:17px">점수</h2><p class="lead">등급은 점수 순위로 정합니다. 상위 10%는 S, 30%까지 A, 70%까지 B, 나머지는 C입니다.</p><div class="tw"><table class="rules"><tbody>
-   <tr><td>일 무훈</td><td>${W.m}점. 그날 상위 3명을 뺀 평균·표준편차로 z점수를 구하고(−2~+2.5로 제한) 0~100으로 바꿔, 최근 7판정일 평균에 반영합니다.</td></tr>
-   <tr><td>일 공헌</td><td>${W.c}점. 무훈과 같은 방식입니다.</td></tr>
-   <tr><td>톡방 참여</td><td>+${W.talk}점. 참여 여부는 점수와 별개로 항상 참여/비참여로 표시합니다.</td></tr></tbody></table></div></section>`;
+   <tr><td>활동유형</td><td>무훈·공헌 점수가 각각 ${n('ty')} 이상이면 복합형, 무훈만이면 전투형, 공헌만이면 기여형, 둘 다 미만이면 미활동형입니다.</td></tr>
+   <tr><td>이탈 위험(0~100)</td><td>활동 부족 ${n('rw_core')}(둘 중 높은 쪽 기준) · 최근 3일 하락 ${n('rw_trend')} · 무훈 ${f(A.warn)} 이하 연속일 ${n('rw_war')}(공헌이 높으면 감소) · 번영·무훈·공헌 정체 ${n('rw_stall')} · 톡방 미참여 ${n('rw_talk')}. 계산할 수 없는 항목은 빼고 100점으로 환산합니다. ${n('r_obs')} 관찰 · ${n('r_cau')} 주의 · ${n('r_high')} 높음.</td></tr>
+   <tr><td>공성위탁설정 필요</td><td>공성은 자동 집결이라 점수에 쓰지 않습니다. 대신 최근 2주 연속 주 공성 횟수(일요일 값)가 동맹 중앙값의 ${n('sgw')}% 미만이면 필요, 지난주만이면 관찰입니다. 가입 2주 이내·부계·예비는 뺍니다.</td></tr>
+   ${CFG.spy?`<tr><td>간첩 의심</td><td>가입 직후 번영 상위 30%인데 무훈·공헌 하위 · 인증 이상(실패 3회 이상·여러 CID 시도·차단 CID) · 가입·이탈 반복 또는 닉네임 변경. 점수 ${n('spy_min')} 이상이고 신호 ${n('spy_need')}개 이상일 때만 표시합니다. 인증 로그와 이력은 30일 뒤 자동 삭제됩니다.</td></tr>`:''}</tbody></table></div></section>
+  <section class="blk"><h2 style="font-size:17px">점수</h2><p class="lead">등급은 점수 순위로 정합니다. 상위 ${n('g_s')}%는 S, ${n('g_a')}%까지 A, ${n('g_b')}%까지 B, 나머지는 C입니다.</p><div class="tw"><table class="rules"><tbody>
+   <tr><td>일 무훈</td><td>${n('wm')}점. 그날 상위 3명을 뺀 평균·표준편차로 z점수를 구하고(−2~+2.5로 제한) 0~100으로 바꿔, 최근 7판정일 평균에 반영합니다.</td></tr>
+   <tr><td>일 공헌</td><td>${n('wc')}점. 무훈과 같은 방식입니다.</td></tr>
+   <tr><td>톡방 참여</td><td>+${n('wt')}점. 참여 여부는 점수와 별개로 항상 참여/비참여로 표시합니다.</td></tr></tbody></table></div></section>`;
+  document.querySelectorAll('#t4 .rv.ch').forEach(e=>e.insertAdjacentText('afterend','✎'));
+  if(can)document.getElementById('rlEdit').onclick=ruleForm;
+}
+const RFIELDS=[['액티브 판정',[['warn','일 무훈 경고 기준(이하)','',0],['need','액티브 점수 기준(이상)','점',0],['quiet','제외일 기준(직전 평균 대비)','%',0]]],
+ ['무훈 등급',[['t10','천하무쌍 — 상위','%',0],['t30','액티브 — 상위','%',0],['t50','쟁참여자 — 상위','%',0],['tokp','토돼지 번영 기준(이상)','',0]]],
+ ['점수 비중(합계 100)',[['wm','일 무훈','점',0],['wc','일 공헌','점',0],['wt','톡방 참여','점',0]]],
+ ['점수 등급(상위 %)',[['g_s','S','%',0],['g_a','A','%',0],['g_b','B','%',0]]],
+ ['활동유형 · 이탈 위험',[['ty','활동유형 점수 기준','점',0],['rw_core','활동 부족 비중','',0],['rw_trend','최근 하락 비중','',0],['rw_war','무훈 저조 연속 비중','',0],['rw_stall','정체 비중','',0],['rw_talk','톡방 미참여 비중','',0],['r_obs','관찰 점수','',0],['r_cau','주의 점수','',0],['r_high','높음 점수','',0]]],
+ ['공성위탁 · 간첩 의심',[['sgw','공성 횟수 기준(중앙값 대비)','%',0],['spy_min','간첩 의심 점수(50~100)','점',0],['spy_need','간첩 의심 신호 수(1~3)','개',0]]]];
+function ruleForm(){
+  const box=document.getElementById('rlForm'),DF=CFG.rules.d||{};
+  box.innerHTML=`<section class="blk" style="border:2px solid var(--gold,#b7791f);border-radius:12px;padding:14px"><h2 style="font-size:17px">수치 조정 <span class="lead" style="font-weight:400">· 이 서버에만 적용됩니다. 괄호는 기본값입니다.</span></h2>
+  ${RFIELDS.map(([t,fs])=>`<h3 style="font-size:14px;margin:12px 0 6px">${t}</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px">${fs.map(([k,l,u])=>`<label style="display:flex;flex-direction:column;font-size:12px;gap:3px">${l} (${typeof DF[k]==='number'&&DF[k]>=1000?f(DF[k]):DF[k]}${u})<input class="in" data-k="${k}" type="number" step="any" value="${RV[k]}" style="padding:7px 9px;border:1px solid var(--line,#cdd);border-radius:8px;font-size:14px"></label>`).join('')}</div>`).join('')}
+  <p id="rlMsg" class="lead" style="margin:10px 0 0"></p>
+  <p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="rlSave">저장</button><button class="btn" id="rlReset" style="background:#fff;color:inherit;border:1px solid #cdd">기본값으로 되돌리기</button><button class="btn" id="rlCancel" style="background:#fff;color:inherit;border:1px solid #cdd">닫기</button></p></section>`;
+  const msg=t=>{document.getElementById('rlMsg').textContent=t};
+  const post=async body=>{try{const r=await fetch('/api/rules?t='+encodeURIComponent(CFG.tok),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('오류 '+r.status));msg('✅ 저장했습니다. 새 기준으로 다시 계산합니다…');setTimeout(()=>location.reload(),600)}catch(e){msg('❌ '+e.message)}};
+  document.getElementById('rlSave').onclick=()=>{const v={};box.querySelectorAll('input[data-k]').forEach(i=>{if(i.value!=='')v[i.dataset.k]=Number(i.value)});post({op:'set',values:v})};
+  document.getElementById('rlReset').onclick=()=>{if(!window.__rlAsk){window.__rlAsk=1;msg('한 번 더 누르면 모든 수치가 기본값으로 돌아갑니다.');return}post({op:'reset'})};
+  document.getElementById('rlCancel').onclick=()=>{box.innerHTML=''};
+  box.scrollIntoView({block:'nearest'});
 }
 // ---------- 전투 등급(대장·소대장·일반) ----------
 let RKG='대장';

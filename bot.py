@@ -2608,7 +2608,56 @@ def talk_alias_set(pairs):
         return al
 
 
-ACT_WARN = 50000          # 일 무훈 이 값 이하 = 경고, 연속 2판정일 = 쟁 미참여
+# 기준표 수치: 서버마다 조정할 수 있다. 기본값은 예전 고정값과 같고, 바꾼 값만 서버별로 저장한다.
+RULES_PATH = Path(os.environ.get("RULES_PATH", "rules.json"))
+RULES_DEF = {                      # 키: (기본값, 최소, 최대)
+    "warn": (50000, 0, 5_000_000), "need": (30, 1, 100), "quiet": (30, 0, 100),
+    "t10": (10, 1, 99), "t30": (30, 1, 99), "t50": (50, 1, 99), "tokp": (140000, 0, 100_000_000),
+    "wm": (55, 0, 100), "wc": (35, 0, 100), "wt": (10, 0, 100),
+    "g_s": (10, 1, 99), "g_a": (30, 1, 99), "g_b": (70, 1, 99),
+    "ty": (50, 1, 99), "r_obs": (30, 1, 100), "r_cau": (50, 1, 100), "r_high": (70, 1, 100),
+    "rw_core": (45, 0, 100), "rw_trend": (15, 0, 100), "rw_war": (20, 0, 100), "rw_stall": (10, 0, 100), "rw_talk": (10, 0, 100),
+    "sgw": (30, 1, 100), "spy_min": (60, 50, 100), "spy_need": (2, 1, 3),
+}
+RULES_ORDER = [("t10", "t30", "t50"), ("g_s", "g_a", "g_b"), ("r_obs", "r_cau", "r_high")]     # 앞 값 ≤ 뒤 값이어야 하는 묶음
+
+
+def rules_get(gid=None):
+    """이 서버의 기준표 수치(기본값 + 바꾼 값). 범위를 벗어난 저장값은 기본값으로 되돌린다."""
+    d = store_get("rules", RULES_PATH, None); d = d if isinstance(d, dict) else {}
+    out = {}
+    for k, (df, lo, hi) in RULES_DEF.items():
+        v = d.get(k)
+        try: v = float(v)
+        except (TypeError, ValueError): v = None
+        if v is None or v != v or not (lo <= v <= hi): v = df
+        out[k] = int(v) if float(v).is_integer() else round(v, 1)
+    return out
+
+
+def rules_set(vals, reset=False):
+    """vals: {키: 값}. 검증을 통과하면 이 서버에 저장하고 새 전체 값을 돌려준다. reset=True면 기본값으로 되돌린다."""
+    with _talk_lock:
+        if reset: store_set("rules", RULES_PATH, {}); return rules_get()
+        if not isinstance(vals, dict): raise ValueError("요청 형식이 올바르지 않습니다.")
+        cur = rules_get(); new = dict(cur)
+        for k, v in vals.items():
+            if k not in RULES_DEF: continue
+            df, lo, hi = RULES_DEF[k]
+            try: x = float(v)
+            except (TypeError, ValueError): raise ValueError("숫자만 입력해 주세요.")
+            if x != x or not (lo <= x <= hi): raise ValueError(f"'{k}' 값은 {lo:,}~{hi:,} 사이여야 합니다.")
+            new[k] = int(x) if x.is_integer() else round(x, 1)
+        for a, b, c in RULES_ORDER:
+            if not (new[a] <= new[b] <= new[c]): raise ValueError("퍼센트 기준은 앞 값이 뒤 값보다 크지 않아야 합니다(예: 10% ≤ 30% ≤ 50%).")
+        if new["wm"] + new["wc"] + new["wt"] != 100: raise ValueError("점수 비중(무훈+공헌+톡방)의 합은 100이어야 합니다.")
+        if sum(new[k] for k in ("rw_core", "rw_trend", "rw_war", "rw_stall", "rw_talk")) <= 0: raise ValueError("이탈 위험 비중의 합은 0보다 커야 합니다.")
+        store_set("rules", RULES_PATH, {k: v for k, v in new.items() if v != RULES_DEF[k][0]})
+        return new
+
+
+ACT_WARN = 50000          # (기본값 참고용) 실제 값은 rules_get()
+
 ACT_QUIET = 0.3           # 그날 동맹원 무훈 중앙값이 최근 평균 중앙값의 30% 미만이면 '상대 없음' 제외일
 ACT_ACTIVE = 30           # 점수 이 값 이상 = 액티브
 ACT_DAYS = 14
@@ -2643,6 +2692,7 @@ def activity_comparison(rows, as_of):
 def activity_calc(gid, members, tset, skip=(), upto=None):
     """sam_emp_stat 날짜별 주간 누적값 → 일 증가분(주 리셋 시 값 자체) → 제외일/경고/쟁 미참여/점수. members 순서대로 dict 목록(없으면 None)."""
     if not SB_ON: return None
+    RV = rules_get(); ACT_WARN, ACT_QUIET, ACT_ACTIVE = RV["warn"], RV["quiet"] / 100, RV["need"]
     base = datetime.date.fromisoformat(upto) if upto else (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date()
     since = (base - datetime.timedelta(days=ACT_DAYS + 7)).isoformat()
     rows = _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=gte.{since}" + (f"&snap_date=lte.{upto}" if upto else "") + "&select=cid,snap_date,war_merit,contribution,prosperity,total_merit,total_contribution,siege_count&order=snap_date.asc&limit=100000", cache=SB_CACHE_SEC) or []
@@ -2712,7 +2762,7 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
             if x["d"] in war_days and x["g"] == 1 and x["m"] <= ACT_WARN: streak += 1
             else: break
         k = lambda L: sum(L[-7:]) / len(L[-7:])
-        base = round(k(zm) * .55 + k(zc) * .35, 1); sc = round(base + (10 if m["n"] in tset else 0), 1)
+        base = round(k(zm) * RV["wm"] / 100 + k(zc) * RV["wc"] / 100, 1); sc = round(base + (RV["wt"] if m["n"] in tset else 0), 1)
         st = "쟁 미참여" if streak >= 2 else "경고" if streak == 1 else "액티브" if sc >= ACT_ACTIVE else "저조"
         out.append({"days": days, "st": st, "sc": sc, "b": base, "warn": streak, "pg": pg, "zm": round(k(zm), 1), "zc": round(k(zc), 1)})
     return {"dates": [d[5:] for d in dates], "quiet": [d[5:] for d in quiet], "rows": out, "n": len(valid),
@@ -2767,6 +2817,8 @@ def risk_calc(gid, D, act, tset, alts, snap=None):
     """D(명단 dict 목록)와 activity_calc 결과로 구성원별 {r, rr, ty, sg, sgv, sp} 를 만든다. 계산이 안 되는 항목은 None."""
     base = datetime.date.fromisoformat(snap) if snap else (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date()
     since = (base - datetime.timedelta(days=35)).isoformat(); upto = base.isoformat()
+    RV = rules_get(); ACT_WARN, SGW_LOW, SPY_MIN, SPY_NEED = RV["warn"], RV["sgw"] / 100, RV["spy_min"], RV["spy_need"]
+    RISK_W = {k: RV["rw_" + k] for k in ("core", "trend", "war", "stall", "talk")}
     first, sg_rows = {}, []
     try:
         for r in _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=lte.{upto}&select=cid,snap_date&order=snap_date.asc&limit=100000", cache=SB_CACHE_SEC) or []:
@@ -2805,7 +2857,7 @@ def risk_calc(gid, D, act, tset, alts, snap=None):
         vd = [x for x in (a or {}).get("days", []) if not x["x"]]
         if a and a.get("sc") is not None and len(vd) >= 3:
             zm, zc = a.get("zm", 50), a.get("zc", 50); rm, rc = (100 - zm) / 100, (100 - zc) / 100
-            res["ty"] = "복합형" if zm >= 50 and zc >= 50 else "전투형" if zm >= 50 else "기여형" if zc >= 50 else "미활동형"
+            res["ty"] = "복합형" if zm >= RV["ty"] and zc >= RV["ty"] else "전투형" if zm >= RV["ty"] else "기여형" if zc >= RV["ty"] else "미활동형"
             W, S, why = {}, {}, []
             W["core"] = RISK_W["core"]; S["core"] = .7 * min(rm, rc) + .3 * max(rm, rc)
             if len(vd) >= 6:
@@ -3060,13 +3112,15 @@ def render_html(tok=None, snap=None):
     cfg = {"spy": spy_ok, "rosterFile": roster.src or "명단", "rosterDate": snap or roster_snap_date(gid) or today,
            "talkFile": ("대시보드 톡방 관리" if managed else "구글 시트 톡방참여자 탭") if names else "없음", "talkDate": tdate or today, "graceEnd": GRACE_END,
            "comparison": {k: comparison[k] for k in ("date", "weekStart")} if comparison else None,
-           "act": ({"dates": act["dates"], "quiet": act["quiet"], "n": act["n"], "warn": ACT_WARN,
-                    "need": ACT_ACTIVE, "warObserved": act["warObserved"]} if act and act["n"] else None)}
+           "act": ({"dates": act["dates"], "quiet": act["quiet"], "n": act["n"], "warn": rules_get()["warn"],
+                    "need": rules_get()["need"], "warObserved": act["warObserved"]} if act and act["n"] else None)}
+    cfg["rules"] = {"v": rules_get(), "d": {k: v[0] for k, v in RULES_DEF.items()}, "can": False}
     if tok: cfg.update(edit=True, tok=tok, talkNames=sorted(names), talkAlias=talk_alias_get())
     try:
         vu = int(str(tok).split(".")[0]) if tok else 0
         if vu: cfg["reg"] = {"add": staff_ok_uid(gid, vu, "/동맹원추가"), "alt": staff_ok_uid(gid, vu, "/부캐대리")}
         if vu: cfg["people"] = {"edit": staff_ok_uid(gid, vu, "/외부인원"), "sb": bool(SB_ON)}
+        if vu: cfg["rules"]["can"] = rules_ok_uid(gid, vu)
     except Exception: log.exception("등록 권한 계산 실패")
     body = tpl.replace("__D__", json.dumps(D, ensure_ascii=False)).replace("__CFG__", json.dumps(cfg, ensure_ascii=False))
     html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + body + "</html>"
@@ -3286,6 +3340,25 @@ async def web_hrreg(request):
     except ValueError as e: return web.json_response({"error": str(e)}, status=400)
     except Exception: log.exception("인사 페이지 등록 실패"); return web.json_response({"error": "처리 중 오류가 발생했습니다."}, status=500)
     return web.json_response({"msg": msg})
+
+
+async def web_rules(request):
+    """인사 페이지 '기준표' 탭: 서버별 수치 저장·초기화. 인사 링크 토큰 + 권한(/기준표설정)이 있어야 한다."""
+    t = request.query.get("t"); gid = hr_parse(t)
+    if gid is None: return web.json_response({"error": "링크가 만료되었습니다. 디스코드에서 /인사 를 다시 입력해 주세요."}, status=403)
+    if request.content_length and request.content_length > 20_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)
+    try: body = await request.json()
+    except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
+    if not isinstance(body, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
+    uid = int(str(t).split(".")[0])
+    if not await asyncio.to_thread(lambda: (set_gid(gid), rules_ok_uid(gid, uid))[1]): return web.json_response({"error": "기준표 수정은 서버 관리자만 할 수 있습니다."}, status=403)
+    try:
+        v = await asyncio.to_thread(lambda: (set_gid(gid), rules_set(body.get("values"), reset=body.get("op") == "reset"))[1])
+    except ValueError as e: return web.json_response({"error": str(e)}, status=400)
+    _HR_PAGE.clear(); _SB_GEN[0] += 1                                  # 만들어 둔 인사 페이지를 버려 새 기준으로 다시 계산
+    g = bot.get_guild(gid); who = (lambda m: m.display_name if m else str(uid))(g.get_member(uid) if g else None)
+    if g: await hr_notify(g, f"🛠️ **기준표 수치 {'초기화' if body.get('op') == 'reset' else '변경'}** — 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+    return web.json_response({"values": v})
 
 
 async def web_talk(request):
@@ -4148,7 +4221,7 @@ async def start_web():
     if not WEB_PORT: return
     app = web.Application(middlewares=[gzip_mw]); app.router.add_get("/", web_index)
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
-    app.router.add_get("/tier", web_tier); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
+    app.router.add_get("/tier", web_tier); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용
@@ -6757,6 +6830,14 @@ def staff_ok(it, cmd):
     if not is_staff(it): return False
     lim = cmd_titles(cmd)
     return not lim or my_title(it.user.id) in lim
+
+
+def rules_ok_uid(gid, uid):
+    """기준표 수치 수정 권한: 서버 관리자 · 제작자 지정 권한자 · 관리자가 개별로 허용한 사람만."""
+    try:
+        g = bot.get_guild(int(gid)); m = g.get_member(int(uid)) if g else None
+        return bool(m and (m.guild_permissions.administrator or (int(gid), int(uid)) in PERM or "/기준표설정" in user_grants(uid)))
+    except Exception: log.exception("권한 확인 실패"); return False
 
 
 def staff_ok_uid(gid, uid, cmd):
