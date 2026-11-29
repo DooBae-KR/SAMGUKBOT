@@ -24,7 +24,7 @@ TPL = r'''<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name=
 .gems{display:flex;justify-content:center;gap:1px;margin-bottom:1px}.gems i{width:13px;height:17px;background:var(--st) center/contain no-repeat;filter:grayscale(1) brightness(.5);display:block}.gems i.on{filter:none}
 .hi{flex:1;min-width:0}.hn{font-size:16px;font-weight:700;display:flex;align-items:center;gap:6px}.nat{font-size:11px;padding:0 6px;border-radius:5px;color:#10201a}
 .rk{margin-left:auto;background:var(--jade);color:#06231c;border-radius:8px;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
-.m{color:var(--mute);font-size:11px}.sk{color:var(--gold);font-size:12px}.stats{display:flex;gap:4px;flex-wrap:wrap;margin:3px 0}.stats span{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:11px}.stats b{color:var(--jade)}.stats em{font-style:normal;color:#4cd37a}
+.lgturn{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin:4px 0;font-size:12px}.lgturn summary{cursor:pointer;padding:3px 0}.lgr{display:grid;grid-template-columns:1fr auto 70px;gap:6px;align-items:center;padding:2px 0;border-top:1px dashed var(--line)}.lgt{color:var(--gold)}.lgd{color:#ea7a62;font-weight:700}.lgh{color:var(--jade);font-weight:700}.lgs{color:var(--mute)}.lgc{color:var(--gold)}.lg-a{color:var(--jade)}.lg-e{color:#ea7a62}.lgb{display:block;height:5px;background:var(--line);border-radius:3px;overflow:hidden}.lgb i{display:block;height:100%;background:var(--jade)}.lgsnap{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:4px 10px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}.lgsnap>div{display:grid;grid-template-columns:auto 1fr auto;gap:5px;align-items:center}.m{color:var(--mute);font-size:11px}.sk{color:var(--gold);font-size:12px}.stats{display:flex;gap:4px;flex-wrap:wrap;margin:3px 0}.stats span{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:11px}.stats b{color:var(--jade)}.stats em{font-style:normal;color:#4cd37a}
 .tac{display:flex;gap:6px;align-items:center;margin-top:5px}.tac img{width:26px;height:38px;border-radius:3px;object-fit:cover;background:#0a1110}.tac .t{font-size:13px;font-weight:600}.tac .k{font-size:11px}
 .dot{color:#f0966c}.burst{color:#ea5a42}.norm{color:var(--mute)}.heal{color:#5ecfb1}.sup{color:#7fa6d1}.src{color:#f0966c;font-size:11px}.empty{color:var(--mute);font-size:12px;border:1px dashed var(--line);border-radius:6px;padding:6px;margin-top:5px}
 .flow{margin-top:10px;font-size:12px;line-height:1.7}.flow div{display:flex;gap:8px}.flow b{width:64px;flex:none;color:var(--gold)}.flow span{color:var(--txt)}
@@ -796,19 +796,19 @@ function simOnce(A,B,opt,logOn){
     if(d.insT===turn)v-=.05;
     if(kind==='책략'){if(d.tianqi)v-=.12;if(d.hwT>=turn)v-=.08*d.hw}
     return Math.max(-1,Math.min(.85,v))};
-  const healTo=(src,t,v,tag)=>{v=Math.min(t.mx-t.hp,Math.round(v*(1+(src.fx.healOut||0))*(1+(t.fx.healIn||0))));if(v>0){t.hp+=v;src.healed+=v;if(logOn)L.push(`${src.name} → ${t.name} [${tag}] 회복 +${v.toLocaleString()}`)}};
+  const healTo=(src,t,v,tag)=>{v=Math.min(t.mx-t.hp,Math.round(v*(1+(src.fx.healOut||0))*(1+(t.fx.healIn||0))));if(v>0){t.hp+=v;src.healed+=v;if(logOn)L.push({k:'heal',r:round,t:turn,a:src.name,at:src.team,d:t.name,tag,v,hp:t.hp,mx:t.mx})}};
   const giveSt=(d,kind)=>{
     if(kind==='dis'&&((d.fx.tr==='무외'&&turn===1)))return;
     if(kind==='sil'&&((d.fx.tr==='지혜'&&turn===3)||d.fx.tr==='무성'))return;
     if(kind==='dis')d.disT=turn;else if(kind==='sil')d.silT=turn;
-    if(logOn)L.push(`${d.name} [${kind==='dis'?'무장 해제':'침묵'}]`);
+    if(logOn)L.push({k:'st',r:round,t:turn,d:d.name,dt:d.team,tag:kind==='dis'?'무장 해제':'침묵'});
     if(d.fx.tsub==='검방패병'&&rnd()<.65){d.blood=Math.min(2,(d.bloodT>=turn?d.blood:0)+1);d.bloodT=turn+1}};
   const hit=(a,d,coef,kind,pierce,tag,cr0)=>{
     if(d.hp<=0)return 0;const own=cr0||a,ty=tyOf(own,tag);
     const atk=SIM.A+SIM.B*S(a,kind==='병기'?'무력':'지력');
     const dp=d.fx.dodge+(has(d,'금고')&&turn<=4?.06:0)+(has(d,'승민')?0:0)+(d.fx.tsub==='경기병'&&turn<=3?.03:0)-a.fx.ganpa;
     if(dp>0&&rnd()<dp){if(d.fx.tbase==='기병'&&(d.yc||0)<2&&d.hp>0){d.yc=(d.yc||0)+1;healTo(d,d,.55*S(d,'통솔')*1.5,'여유만만')}
-      if(logOn)L.push(`${a.name} → ${d.name} [${tag}] 피신`);return 0}
+      if(logOn)L.push({k:'dodge',r:round,t:turn,a:a.name,at:a.team,d:d.name,tag});return 0}
     const drE=Math.max(0,Math.min(.9,d.dr+(d.drT>0?d.drX:0)-a.fx.pierce)),tq=d.tianqi;
     let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out)*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-drE)*(1+oB(a,d,kind,ty))*(1-iB(d,a,kind,ty))*simTroopMul(a.troop,d.troop);
     const cp=a.crit+(a.fx.critK[kind]||0)+(a.fx.tr==='책정'&&turn>=7?.12:0)+(a.fx.tr==='숙고'&&turn>=4&&kind==='책략'?.15:0)+(a.fx.tr==='효희'&&turn<=3&&kind==='병기'?.15:0);
@@ -834,7 +834,7 @@ function simOnce(A,B,opt,logOn){
     if(dm>0&&d.hp>0&&d.fx.tsub==='중방패병'&&(d.gc||0)<2&&rnd()<.5){d.gc=(d.gc||0)+1;healTo(d,d,.4*S(d,'통솔')*1.5,'굳건한 태세')}
     if(d.hp>0){const al=T[d.team].filter(x=>x.hp>0),top=al.slice().sort((x,y)=>S(y,'통솔')-S(x,'통솔'))[0];
       if(top===d)al.forEach(c=>c.sk.forEach(q=>{if(q.react&&rnd()<q.react.p)healTo(c,d,q.react.h*S(c,'지력')*1.5,q.name)}))}
-    if(logOn)L.push(`${a.name} → ${d.name} [${tag}] ${dm.toLocaleString()}${cr?' ★'+(kind==='병기'?'회심':'묘책'):''} (${d.hp.toLocaleString()})`);
+    if(logOn)L.push({k:'hit',r:round,t:turn,a:a.name,at:a.team,d:d.name,tag,dm,cr:cr?(kind==='병기'?'회심':'묘책'):'',kind,hp:d.hp,mx:d.mx,gd:d.guard>=0&&dm===0?1:0});
     return cr?2:1;
   };
   const targets=(a,n)=>{const e=alive(1-a.team).slice();const r=[];while(r.length<n&&e.length)r.push(e.splice(Math.floor(rnd()*e.length),1)[0]);return r};
@@ -868,9 +868,9 @@ function simOnce(A,B,opt,logOn){
   };
   for(round=1;round<=SIM.ROUNDS&&!end;round++){
     initRound();
-    if(logOn)L.push(`══ ${round}라운드 ══`);
+    
     for(turn=1;turn<=SIM.TURNS&&!end;turn++){
-    if(logOn)L.push(`── ${turn}턴 ──`);
+    
     tmHit=[0,0];
     all().forEach(h=>{if(h.drT>0)h.drT--;h.feather=0;h.yc=0;h.gc=0;h.gx=0;if(h.fx.tsub==='중방패병')h.fk=.08});
     all().forEach(h=>{if(h.hp>0&&h.fx.sunbang&&turn===2)h.guard=Math.min(2,(h.guard||0)+1)});
@@ -906,13 +906,14 @@ function simOnce(A,B,opt,logOn){
         if(s.dr&&!s.drAll){a.drX=s.dr;a.drT=2}
         if(s.dmg.length){dealSkill(a,s,s.name);if(s.own&&a.fx.tr==='계승'&&tmHit[a.team]>=9&&rnd()<.25)dealSkill(a,s,s.name+'')}
         if(s.heal){const al=alive(a.team).slice().sort((x,y)=>x.hp/x.mx-y.hp/y.mx);const tg=s.heal1?[al[0]]:al;
-          tg.forEach(t=>{if(!t)return;const h=Math.min(t.mx-t.hp,Math.round(s.heal*S(a,'지력')*1.07*(1+a.fx.healOut)*(1+t.fx.healIn)));if(h>0){t.hp+=h;a.healed+=h;if(logOn)L.push(`${a.name} → ${t.name} [${s.name}] 회복 +${h.toLocaleString()}`)}
+          tg.forEach(t=>{if(!t)return;const h=Math.min(t.mx-t.hp,Math.round(s.heal*S(a,'지력')*1.07*(1+a.fx.healOut)*(1+t.fx.healIn)));if(h>0){t.hp+=h;a.healed+=h;if(logOn)L.push({k:'heal',r:round,t:turn,a:a.name,at:a.team,d:t.name,tag:s.name,v:h,hp:t.hp,mx:t.mx})}
             if(T[a.team].some(x=>has(x,'근선')))t.leadBufT=turn;
             T[a.team].forEach(x=>{if(x.hp>0&&x.fx.tsub==='장궁병'&&(x.gx||0)<2&&rnd()<.6){x.gx++;healTo(x,t,.5*S(x,'지력')*1.5,'전우 동심')}})})}
       });
       if(a.fx.tsub==='중방패병')a.fk=.04;
     }
     all().forEach(h=>{if(h.hp>0&&h.fx.tr==='선술'&&turn<=3){const t=alive(h.team).sort((x,y)=>x.hp-y.hp)[0];if(t)t.guard=Math.min(2,(t.guard||0)+1)}});
+    if(logOn)L.push({k:'snap',r:round,t:turn,h:all().map(h=>({n:h.name,tm:h.team,hp:h.hp,mx:h.mx}))});
     if(!alive(0).length||!alive(1).length)end=true;
       }
     if(!alive(0).length||!alive(1).length)end=true;
@@ -976,6 +977,33 @@ function simGo(){
   SIMU.runs=SIMRUNS;
   SIMU.res=simRun(a,b,SHD,SSKD,{up:SIMU.up,troops:10000,f0:SIMU.L.f,f1:SIMU.R.f},SIMU.runs);
   const y=scrollY;draw();scrollTo(0,y)}
+
+let SLOG={f:'all',r:0,open:new Set()};
+function slogSet(k,v){SLOG[k]=v;SLOG.open=new Set(SLOG.open);const y=scrollY;draw();scrollTo(0,y)}
+function slogTog(id,o){o?SLOG.open.add(id):SLOG.open.delete(id)}
+function simLogView(log){
+  const rs=[...new Set(log.map(e=>e.r))].filter(x=>x);if(!rs.length)return '';
+  const rr=SLOG.r&&rs.includes(SLOG.r)?SLOG.r:rs[0],F=SLOG.f,tm=n=>n?'e':'a';
+  const bar=(hp,mx)=>{const p=Math.max(0,Math.min(100,hp/mx*100));return `<span class="lgb"><i style="width:${p}%"></i></span>`};
+  const chip=(k,l)=>`<button class="sbtn ${F===k?'on':''}" onclick="slogSet('f','${k}')">${l}</button>`;
+  const ev=e=>{
+    const who=`<span class="lg-${e.at?'e':'a'}">${esc(e.a||'')}</span>`,to=`<span class="lg-${(e.k==='hit'||e.k==='dodge')?(e.at?'a':'e'):(e.at?'e':'a')}">${esc(e.d||'')}</span>`;
+    if(e.k==='hit'){if(F!=='all'&&F!=='dmg')return '';
+      return `<div class="lgr"><span>${who} → ${to} <span class="lgt">${esc(e.tag)}</span>${e.cr?` <b class="lgc">★${e.cr}</b>`:''}</span><span class="lgd">-${e.dm.toLocaleString()}</span>${bar(e.hp,e.mx)}</div>`}
+    if(e.k==='heal'){if(F!=='all'&&F!=='heal')return '';
+      return `<div class="lgr"><span>${who} → ${to} <span class="lgt">${esc(e.tag)}</span></span><span class="lgh">+${e.v.toLocaleString()}</span>${bar(e.hp,e.mx)}</div>`}
+    if(e.k==='dodge'){if(F!=='all'&&F!=='dmg')return '';return `<div class="lgr"><span>${who} → ${to} <span class="lgt">${esc(e.tag)}</span></span><span class="lgs">피신</span></div>`}
+    if(e.k==='st'){if(F!=='all'&&F!=='st')return '';return `<div class="lgr"><span><span class="lg-${e.dt?'e':'a'}">${esc(e.d)}</span> <span class="lgt">${esc(e.tag)}</span></span><span class="lgs">상태</span></div>`}
+    return ''};
+  const turns=[...new Set(log.filter(e=>e.r===rr).map(e=>e.t))];
+  const body=turns.map(t=>{
+    const es=log.filter(e=>e.r===rr&&e.t===t),snap=es.find(e=>e.k==='snap');
+    const sum=[0,0].map((_,i)=>es.filter(e=>e.k==='hit'&&e.at===i).reduce((a,e)=>a+e.dm,0));
+    const id=`${rr}-${t}`,rows=es.map(ev).join('');
+    return `<details ${SLOG.open.has(id)?'open':''} ontoggle="slogTog('${id}',this.open)" class="lgturn"><summary><b>${t}턴</b> <span class="lg-a">아군 ${sum[0].toLocaleString()}</span> <span class="m">·</span> <span class="lg-e">적군 ${sum[1].toLocaleString()}</span></summary>${rows||'<div class="m">표시할 항목이 없습니다</div>'}${snap?`<div class="lgsnap">${snap.h.map(h=>`<div class="lg-${h.tm?'e':'a'}"><span>${esc(h.n)}</span>${bar(h.hp,h.mx)}<span class="m">${h.hp.toLocaleString()}</span></div>`).join('')}</div>`:''}</details>`}).join('');
+  return `<div class="lgwrap"><div class="bar" style="margin:8px 0 4px"><b>📜 첫 전투 로그</b></div>
+  <div class="bar" style="margin:4px 0">${rs.map(x=>`<button class="sbtn ${rr===x?'on':''}" onclick="slogSet('r',${x})">${x}라운드</button>`).join('')}</div>
+  <div class="bar" style="margin:4px 0">${chip('all','전체')}${chip('dmg','피해')}${chip('heal','회복')}${chip('st','상태')}<button class="sbtn" onclick="document.querySelectorAll('.lgturn').forEach(d=>d.open=true)">모두 펼치기</button></div>${body}</div>`}
 function simDetail(side,k){
   const x=SIMU[side].x[k],id=side+k,cap=50+10*x.stone,sum=x.add.reduce((a,b)=>a+b,0);
   const troops=[...new Set([...Object.keys(TRSUB),...Object.keys(TRBASE),...D.all.h.map(h=>h.troop).filter(Boolean)])];
@@ -1011,7 +1039,7 @@ function sim(){
     <p style="font-size:22px;margin:6px 0"><b>좌 ${pc(r.win/r.runs)}%</b> · 우 ${pc(r.loss/r.runs)}%${r.draw?` · 무 ${pc(r.draw/r.runs)}%`:''}</p>
     <p class="m">평균 ${r.turns.toFixed(1)}턴 · 생존 병력 좌 ${Math.round(r.rem[0]).toLocaleString()} / 우 ${Math.round(r.rem[1]).toLocaleString()}</p>
     <table><tr><th>진영</th><th>장수</th><th>준 피해</th><th>받은 피해</th><th>회복</th><th>생존률</th></tr>${Object.values(r.hero).map(o=>`<tr><td>${o.t?'우':'좌'}</td><td>${esc(o.n)}</td><td>${Math.round(o.dealt).toLocaleString()}</td><td>${Math.round(o.taken).toLocaleString()}</td><td>${Math.round(o.healed).toLocaleString()}</td><td>${Math.round(o.surv*100)}%</td></tr>`).join('')}</table>
-    <details style="margin-top:8px"><summary>첫 전투 로그</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:360px;overflow:auto">${esc((r.sample.log||[]).join('\n'))}</pre></details></div>`:'';
+    ${simLogView(r.sample.log||[])}</div>`:'';
   return `<div class="m" style="margin-bottom:8px">왼쪽은 <b>내 추천·내 편성기·티어덱</b>을 골라 불러오고, 오른쪽은 <b>티어덱</b>을 불러온 뒤 <b>전법을 조금씩 바꿔</b> 비교합니다. 횟수는 <b>100회 고정</b>입니다. 피해 공식은 실제 게임과 완전히 같지 않은 근사치라 승률은 참고용입니다(BETA).</div>
   <div style="display:flex;gap:10px;flex-wrap:wrap">${simSide('L')}${simSide('R')}</div>
   <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행 (${SIMRUNS}회)</button></div><p class="m">계산에 반영: 스탯 투자, 병종(기본·고급 특성·특수 정통), 선본, 이펙트, 특기(기본 옵션·절세무기 전용 옵션). 전열은 1번 장수, 후열은 2·3번 장수로 계산하고, 피신은 공격을 완전히 피하는 것으로 봅니다. 아직 계산하지 않는 것: 간계·설한·묘책(위협) 전용 옵션, 의지·신궁·침착, 정신 집중·치밀한 계획·완벽한 사격, 병종 간 상성 배율, 전설병법, 돌 단계 능력치(효과 수치·규칙을 알려주시면 추가합니다). 근학·파로는 전투와 무관한 효과입니다.</p>${rs}`}
