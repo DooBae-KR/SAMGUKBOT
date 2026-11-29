@@ -127,6 +127,8 @@ body>header .sub{color:#d5e7dc}
 .activity-rank,.activity-source{display:block;font-size:11.5px;color:var(--mute)}
 .activity-rank{color:var(--jade);font-weight:650}.activity-table td{vertical-align:top}
 .activity-history{margin-top:14px}.activity-history summary{padding:8px 0;cursor:pointer}
+nav button.xp{display:none}
+@media(min-width:900px){nav button.xp{display:flex}nav button.mo{display:none}}
 @media(min-width:900px){
   .ops-layout{max-width:1180px;display:grid;grid-template-columns:148px minmax(0,1fr);align-items:start;gap:12px;margin:0 auto;padding:0 16px}
   .ops-layout nav{position:sticky!important;top:10px!important;left:auto;right:auto;bottom:auto;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--raise);z-index:5}
@@ -462,11 +464,11 @@ const renderMeta=()=>{document.getElementById('meta').textContent=`명단 ${CFG.
 const TABN={0:'현황',1:'명단',2:'이슈',3:'활동 기록',4:'기준표',5:'전투 등급',6:'톡방 관리',7:'부계정',8:'등록',9:'유저검색'};
 const NAVMAIN=[[0,'🏠','현황'],[2,'⚠️','이슈'],[1,'👥','명단'],[3,'📈','활동 기록'],[-1,'⋯','더보기']];
 const MORE=[[5,'🎖️','전투 등급'],[7,'👤','부계정'],[4,'📋','기준표']].concat(CFG.people?[[9,'🔎','유저검색']]:[]).concat(CFG.edit?[[6,'💬','톡방 관리']]:[]).concat(CFG.reg&&(CFG.reg.add||CFG.reg.alt)?[[8,'➕','등록']]:[]);
-document.getElementById('nav').innerHTML=NAVMAIN.map(([i,ic,n])=>`<button data-i="${i}"><span class="pl">${ic}</span>${n}</button>`).join('');
+document.getElementById('nav').innerHTML=NAVMAIN.map(([i,ic,n])=>`<button data-i="${i}"${i===-1?' class="mo"':''}><span class="pl">${ic}</span>${n}</button>`).join('')+MORE.map(([i,ic,n])=>`<button class="xp" data-i="${i}"><span class="pl">${ic}</span>${n}</button>`).join('');   // 넓은 화면(PC)에서는 더보기 없이 전부 표시
 document.body.insertAdjacentHTML('beforeend','<div class="sheetbg" id="mbg"></div><div class="msheet" id="msh"><div class="gr"></div>'+MORE.map(([i,ic,n])=>`<button data-m="${i}"><span>${ic}</span>${n}</button>`).join('')+'</div>');
 let CURT=0;
 function moreOpen(on){$('mbg').classList.toggle('on',on);$('msh').classList.toggle('on',on)}
-function show(i){CURT=i;document.querySelectorAll('nav button,.tab').forEach(e=>e.classList.remove('on'));const main=NAVMAIN.some(x=>x[0]===i)?i:-1;document.querySelector(`nav button[data-i="${main}"]`).classList.add('on');document.getElementById('t'+i).classList.add('on');tip.classList.remove('on');moreOpen(false);window.scrollTo(0,0)}
+function show(i){CURT=i;document.querySelectorAll('nav button,.tab').forEach(e=>e.classList.remove('on'));const main=NAVMAIN.some(x=>x[0]===i)?i:-1;document.querySelector(`nav button[data-i="${main}"]`).classList.add('on');const xb=document.querySelector(`nav button.xp[data-i="${i}"]`);if(xb)xb.classList.add('on');document.getElementById('t'+i).classList.add('on');tip.classList.remove('on');moreOpen(false);window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i===-1)moreOpen(!$('msh').classList.contains('on'));else show(i)});
 $('mbg').onclick=()=>moreOpen(false);document.querySelectorAll('#msh button').forEach(b=>b.onclick=()=>show(+b.dataset.m));
 prep();renderMeta();build();show(0);

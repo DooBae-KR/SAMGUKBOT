@@ -59,6 +59,8 @@ h2{font-size:15px;color:var(--gold);margin:18px 0 8px}.chip{display:inline-block
 .wrap{padding-bottom:84px}.mb{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
 .mb button{flex:1;border:0;background:none;color:var(--mute);padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;cursor:pointer;font-family:inherit}
 .mb button i{font-style:normal;font-size:19px}.mb button.on{color:var(--jade);font-weight:700}
+.mb .x{display:none}
+@media(min-width:900px){.mb{flex-wrap:wrap;justify-content:center;gap:2px;padding-top:4px}.mb .x{display:flex}.mb .mo{display:none}.mb button{flex:0 0 auto;flex-direction:row;gap:6px;padding:9px 13px;font-size:13px;border-radius:8px}.mb button i{font-size:16px}.wrap{padding-bottom:120px}}
 .mbg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.4);display:flex;align-items:flex-end}
 .msh{width:100%;max-height:70vh;overflow:auto;background:var(--card);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0));display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .msh h4{grid-column:1/-1;margin:0 0 2px;font-size:13px;color:var(--mute)}.msh button{padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt);text-align:left;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit}.msh button.on{background:var(--jade);color:#fff;border-color:var(--jade)}
@@ -690,8 +692,9 @@ function draw(){
   const NAME={mine:'내 추천',board:'자유게시판',rank:'티어덱',build:'편성기',market:'편성대요청',strat:'지략가',equip:'장비',...FR};
   const NAV=[['mine','🃏','내 추천'],['rank','📊','티어덱'],['build','🧩','편성기'],['market','🙋','편성대요청']];
   const MORE=[['dogam','장수 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['skdex','전법 도감'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['fill','부족한 것 메우기'],['guide','상황 가이드']];
+  const MICON={dogam:'📖',board:'💬',strat:'🧠',skdex:'📜',equip:'🛡️',chart:'⚔️',mx:'🔢',fill:'🩹',guide:'❓'};
   const inMore=MORE.some(m=>m[0]===TAB);
-  const nav=`<nav class="mb">${NAV.map(n=>`<button class="${TAB===n[0]?'on':''}" onclick="MENU=false;setTab('${n[0]}')"><i>${n[1]}</i>${n[2]}</button>`).join('')}<button class="${inMore||MENU?'on':''}" onclick="toggleMenu()"><i>⋯</i>더보기</button></nav>`;
+  const nav=`<nav class="mb">${NAV.map(n=>`<button class="${TAB===n[0]?'on':''}" onclick="MENU=false;setTab('${n[0]}')"><i>${n[1]}</i>${n[2]}</button>`).join('')}${MORE.map(m=>`<button class="x ${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')"><i>${MICON[m[0]]||'•'}</i>${m[1].replace(/^[^\s가-힣A-Za-z]+\s*/,'')}</button>`).join('')}<button class="mo ${inMore||MENU?'on':''}" onclick="toggleMenu()"><i>⋯</i>더보기</button></nav>`;
   const sheet=MENU?`<div class="mbg" onclick="if(event.target===this)toggleMenu()"><div class="msh"><h4>더보기</h4>${MORE.map(m=>`<button class="${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`:'';
   $('#app').innerHTML=`<div class="ttl"><h1>🃏 ${esc([D.ally,D.who].filter(Boolean).join(' '))} · 덱 검색기</h1>${acctSel()}<button class="sbtn on dbtn" onclick="showDon()">☕ 후원</button></div>
   <div class="sbar"><span class="m">현재: <b>${esc(NAME[TAB]||'')}</b></span><span class="sp"></span>
