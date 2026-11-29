@@ -1,0 +1,50 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+@page{size:A4;margin:13mm 14mm}
+*{box-sizing:border-box}body{font-family:'Noto Sans CJK KR','Noto Sans CJK SC',sans-serif;color:#1d2b28;font-size:10.5pt;line-height:1.45;margin:0}
+h1{font-size:23pt;margin:0 0 2px;color:#0f4c43}.sub{color:#5d6f6a;font-size:10pt;margin-bottom:14px}
+h2{font-size:13pt;margin:16px 0 6px;padding:4px 10px;background:#e6f3ef;border-left:4px solid #1f8f7a;color:#0f4c43}
+ol,ul{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}
+table{width:100%;border-collapse:collapse;margin-top:4px}td,th{border:1px solid #cfdcd8;padding:5px 8px;text-align:left;vertical-align:top}
+th{background:#f3f8f6;font-size:10.5pt}code{background:#eef3f1;padding:1px 6px;border-radius:4px;font-family:inherit;font-weight:700;color:#0f4c43}
+.note{background:#fff7e0;border:1px solid #ecd58a;border-radius:6px;padding:7px 10px;margin-top:8px;font-size:10.5pt}
+img{max-width:100%;border:1px solid #cfdcd8;border-radius:6px;margin:6px 0}.who{display:inline-block;background:#1f8f7a;color:#fff;font-size:9pt;padding:1px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+</style></head><body>
+<h1>인사 매뉴얼<span class="who">간부·관리자</span></h1><div class="sub">삼국지 천하결전 동맹 봇 · <code>/인사</code> 상황판 사용법</div>
+
+<h2>1. 열기</h2>
+<ol>
+<li>디스코드에서 <code>/인사</code>를 입력하면 <b>본인 전용 링크</b>가 나옵니다. 링크는 <b>12시간</b> 동안만 유효하고, <b>외부에 공유하면 안 됩니다.</b></li>
+<li>날짜를 정하려면 <code>/인사 기준일:261102</code>처럼 <b>년월일 6자리</b>를 넣습니다. 비우면 가장 최근 데이터입니다. 그 날짜 데이터가 없으면 있는 날짜를 알려 줍니다.</li>
+<li>간부 이상만 쓸 수 있습니다. "권한이 없습니다"가 나오면 관리자에게 권한을 요청하세요.</li>
+</ol>
+
+<h2>2. 데이터는 어디서 오나</h2>
+<ul>
+<li>게임(PC)에서 받은 <b>인사파일(MemberWeek.xlsx)</b>이 기준입니다. 관리자가 <code>/명단업데이트</code>에 파일을 첨부해 올리면 상황판이 바로 바뀝니다. (인사파일은 <b>PC에서만</b> 받을 수 있습니다)</li>
+<li>받는 법과 파일 위치는 <b>#인사정보</b> 채널의 안내 이미지를 보세요.</li>
+<li>인사파일이 이틀 이상 쌓이기 전이거나 새로 들어온 멤버는 <b>집계 중</b>으로 표시됩니다.</li>
+</ul>
+
+<h2>3. 화면 구성</h2>
+<table>
+<tr><th style="width:24%">메뉴</th><th>보는 내용</th></tr>
+<tr><td>🏠 현황</td><td>동맹 전체 요약입니다.</td></tr>
+<tr><td>⚠️ 이슈</td><td>인사 이슈 목록입니다. 이름에 마우스를 올리거나 눌러 상세를 봅니다. 칩 색은 <b>액티브 판정</b>입니다.</td></tr>
+<tr><td>👥 명단</td><td>멤버 명부입니다. 열 제목을 눌러 정렬하고 필터로 걸러 봅니다. 캐릭터 ID는 이 화면에 나오지 않습니다.</td></tr>
+<tr><td>📈 활동 기록</td><td>주간 활동(번영·무훈 등) 변화와 지난 기록을 봅니다.</td></tr>
+<tr><td>더보기 · 기준표</td><td>판정 기준을 그대로 공개합니다. 권한이 있으면 <b>수치 조정</b>도 할 수 있습니다.</td></tr>
+<tr><td>더보기 · 전투 등급</td><td>도감 보유 장수로 겹치지 않는 덱을 최대 5부대 짰을 때 완성되는 부대 수로 등급을 나눕니다. 도감을 입력하지 않은 사람은 일반입니다.</td></tr>
+<tr><td>더보기 · 부계정</td><td>본계에 연결된 부계정입니다. 통계와 점수에서 제외되고, <b>무훈·공헌이 일정 기간 그대로면 미접</b>으로 분류합니다.</td></tr>
+<tr><td>더보기 · 등록</td><td>예비·블랙리스트 등 인사 변동을 등록합니다. 권한이 허용된 간부만 쓰며, 결과는 <b>#인사관리</b> 채널에 기록됩니다.</td></tr>
+<tr><td>더보기 · 유저검색</td><td>CID 기준으로 닉네임 이력, 시즌별 소속, 경고를 찾아봅니다.</td></tr>
+<tr><td>더보기 · 톡방 참여자</td><td>톡방 참여자 명단을 관리합니다.</td></tr>
+</table>
+
+<h2>4. 주의할 점</h2>
+<ul>
+<li><b>간첩 의심 표시와 점수</b>는 관리자가 권한을 준 사람(관리자는 항상)만 볼 수 있습니다. 권한이 없는 간부에게는 이탈 위험 등만 보입니다.</li>
+<li>명단에서 빠진 사람은 <b>이탈</b>로 처리되고, 이탈 직전 수치가 보관됩니다. 다시 명단에 나타나면 자동으로 복귀 처리됩니다.</li>
+<li>한 번에 많은 CID가 사라지면 봇이 <b>대량 이탈 의심</b>으로 개별 처리를 보류합니다. 시트나 인사파일 오류일 수 있으니 확인 후 <code>/명단새로고침</code>을 실행하세요.</li>
+<li>링크가 만료되면 <code>/인사</code>를 다시 입력하세요.</li>
+</ul>
+</body></html>

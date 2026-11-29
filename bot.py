@@ -1726,6 +1726,44 @@ async def reco_guide(g, ch):
     await asyncio.to_thread(sv2)
 
 
+async def spec_post(g, ch, prefix, key, title):
+    """guides/<prefix>_spec_*.png(화면별 기능명세)를 채널에 한 번에 올린다. 이미지가 바뀌면 이전 글을 지우고 새로 올린다."""
+    me = g.me; files = sorted(GUIDE_DIR.glob(f"{prefix}_spec_*.png"), key=lambda f: int(re.sub(r"\D", "", f.stem) or 0))[:10]
+    if me is None or ch is None or not files or not ch.permissions_for(me).send_messages: return
+    ver = hashlib.sha1(b"".join(f.read_bytes() for f in files)).hexdigest()[:10]
+
+    def ld():
+        tok = _CTX.set(g.id)
+        try: return dict((dict(store_get("guide", GUIDE_PATH, {}) or {})).get(key) or {})
+        finally: _CTX.reset(tok)
+    cur = await asyncio.to_thread(ld)
+    if cur.get("ver") == ver and cur.get("ch") == ch.id: return
+    for mid in cur.get("ids", []):
+        try: await (await ch.fetch_message(mid)).delete()
+        except Exception: pass
+    try: m = await ch.send(title, files=[discord.File(f, filename=f.name) for f in files])
+    except Exception: log.warning("기능명세 이미지 게시 실패 %s %s", g.id, key, exc_info=True); return
+
+    def sv():
+        tok = _CTX.set(g.id)
+        try:
+            d = dict(store_get("guide", GUIDE_PATH, {}) or {}); d[key] = {"ver": ver, "ch": ch.id, "ids": [m.id]}; store_set("guide", GUIDE_PATH, d)
+        finally: _CTX.reset(tok)
+    await asyncio.to_thread(sv)
+
+
+async def specs_post(g):
+    """화면별 기능명세 이미지: 인사 → #인사정보, 추천 → #시즌추천덱(이미 있는 채널에만)."""
+    try:
+        ch = discord.utils.get(g.text_channels, name=HRINFO_CH)
+        if ch: await spec_post(g, ch, "hr", "hr_spec", "📋 **인사 상황판 화면별 기능명세** — 화면마다 번호 표시와 기능 설명입니다. 내용이 바뀌면 제작자가 `/메뉴얼업데이트`로 새 버전으로 교체합니다.")
+    except Exception: log.warning("인사 기능명세 게시 실패 %s", g.id, exc_info=True)
+    try:
+        ch = discord.utils.get(g.text_channels, name=RECOCH)
+        if ch: await spec_post(g, ch, "reco", "reco_spec", "📋 **/추천 화면별 기능명세** — 화면마다 번호 표시와 기능 설명입니다. 내용이 바뀌면 제작자가 `/메뉴얼업데이트`로 새 버전으로 교체합니다.")
+    except Exception: log.warning("추천 기능명세 게시 실패 %s", g.id, exc_info=True)
+
+
 async def channels_setup(g, force=False):
     """분류된 안내 채널(관리: 인사정보·공성정보 / 공략: 시즌추천덱)을 준비하고 채널 목록 순서를 맞춘다."""
     if g.id == GUILD_ID: await remove_guide_cats(g); await dedupe_cats(g)                       # 중복 카테고리 자동 정리는 홈서버만(다른 서버는 관리자가 /카테고리정리로). 중복 '생성' 방지는 모든 서버 공통
@@ -6663,7 +6701,7 @@ async def cmd_manual_update(it: discord.Interaction, 강제: bool = False):
     for g in list(bot.guilds):
         if g.id != GUILD_ID and g.id not in LICENSED: continue
         try:
-            a, u = await guide_post(g, force=강제); await start_post(g, force=강제)
+            a, u = await guide_post(g, force=강제); await start_post(g, force=강제); await specs_post(g)
             if g.id != GUILD_ID: await setting_channel(g, None)
         except Exception: log.exception("메뉴얼 업데이트 실패 %s", g.id); a = u = None
         (ok if (a or u) else bad).append(g.name)
