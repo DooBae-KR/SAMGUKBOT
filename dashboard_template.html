@@ -142,7 +142,7 @@ body>header .sub{color:#d5e7dc}
 <div class="adm" id="adm" hidden><b>명단 업데이트</b><label>명단 엑셀 <input type="file" id="fr" accept=".xlsx,.xls,.csv"></label><button class="btn" id="aprev" disabled>확인</button><button class="btn pri" id="aapply" disabled>적용</button><span id="amsg"></span><label style="flex-basis:100%;display:block">톡방 참여자 <span class="lead" style="margin:0">(스프레드시트 톡방참여자 탭의 닉네임 열을 복사해 붙여넣으세요)</span><textarea id="tk" rows="3" style="display:block;width:100%;margin-top:6px"></textarea></label><button class="btn" id="atk">톡방 적용</button><span id="tmsg" style="color:var(--mute)"></span></div></div></header>
 <div class="ops-layout"><nav aria-label="인사 상황판 메뉴"><div class="wrap" id="nav"></div></nav>
 <main><div class="wrap">
-<section class="tab on" id="t0"></section><section class="tab" id="t1"></section><section class="tab" id="t2"></section><section class="tab" id="t3"></section><section class="tab" id="t4"></section><section class="tab" id="t5"></section><section class="tab" id="t6"></section><section class="tab" id="t7"></section><section class="tab" id="t8"></section>
+<section class="tab on" id="t0"></section><section class="tab" id="t1"></section><section class="tab" id="t2"></section><section class="tab" id="t3"></section><section class="tab" id="t4"></section><section class="tab" id="t5"></section><section class="tab" id="t6"></section><section class="tab" id="t7"></section><section class="tab" id="t8"></section><section class="tab" id="t9"></section>
 </div></main></div>
 <div id="tip"></div>
 <script>
@@ -158,6 +158,35 @@ if(CFG.edit&&CFG.talkNames)TALK=new Set(CFG.talkNames);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 let TMSG='',TEDIT=null,TQ='';
+// 카카오톡 캡처 → 닉네임 읽기 → 명단 매핑
+let KTEXT='',KALIAS={},KIGN=new Set(),KACC=new Set(),KBUSY='';
+const gk=c=>/[가-힣]/.test(c)?0:/[A-Za-z0-9]/.test(c)?1:2;
+const kcmp=(a,b)=>{const x=gk(a[0]||''),y=gk(b[0]||'');return x!==y?x-y:a.localeCompare(b,'ko')};
+const knorm=s=>String(s||'').replace(/[（(][^)）]*[)）]?/g,'').split('/')[0].replace(/^[一-鿿]\s*[|ㅣ]?\s*/,'').replace(/[^가-힣A-Za-z0-9]/g,'').toLowerCase();
+function klev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function kmap(lines){
+  const idx=new Map();D.forEach(d=>{const k=knorm(d.n);if(k&&!idx.has(k))idx.set(k,d.n)});
+  const seen=new Set(),out={exact:[],fuzzy:[],none:[]};
+  for(const raw of lines){const name=raw.trim();if(!name||seen.has(name))continue;seen.add(name);const n=knorm(name);if(!n)continue;
+    const al=(CFG.talkAlias||{})[name]||KALIAS[name];if(al&&D.some(d=>d.n===al)){out.exact.push({k:name,n:al,via:'저장된 연결'});continue}
+    if(idx.has(n)){out.exact.push({k:name,n:idx.get(n),via:n===name.toLowerCase()?'':'이름 정리 후 일치'});continue}
+    let best=null,bd=9,tie=false;const lim=n.length>=6?2:n.length>=3?1:0;
+    for(const [k,v] of idx){const d=klev(n,k);if(d<=lim){if(d<bd){bd=d;best=v;tie=false}else if(d===bd&&v!==best)tie=true}}
+    if(best&&!tie)out.fuzzy.push({k:name,n:best});else out.none.push({k:name})}
+  return out}
+let _tess=null;
+function loadTess(){return _tess||(_tess=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{_tess=null;no(new Error('글자 인식 도구를 불러오지 못했습니다. 인터넷 연결을 확인하거나 닉네임을 직접 붙여넣어 주세요.'))};document.head.appendChild(s)}))}
+function prepImg(file){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{
+  const sx=Math.round(im.width*0.17),sw=Math.round(im.width*0.79),sy=Math.round(im.height*0.10),sh=Math.round(im.height*0.88),k=2,c=document.createElement('canvas');c.width=sw*k;c.height=sh*k;
+  const x=c.getContext('2d');x.drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),a=d.data;
+  for(let i=0;i<a.length;i+=4){const g=.299*a[i]+.587*a[i+1]+.114*a[i+2],v=g>150?255:0;a[i]=a[i+1]=a[i+2]=v}x.putImageData(d,0,0);URL.revokeObjectURL(u);c.toBlob(b=>ok(b),'image/png')};im.onerror=()=>no(new Error('이미지를 열 수 없습니다.'));im.src=u})}
+async function kread(files){
+  const T=await loadTess();const w=await T.createWorker('kor+eng');await w.setParameters({tessedit_pageseg_mode:'6'});const out=[];
+  try{for(let i=0;i<files.length;i++){KBUSY=`캡처 ${i+1}/${files.length}장 읽는 중… (처음에는 언어 데이터를 받느라 1분 정도 걸릴 수 있습니다)`;tabTalk();
+    const b=await prepImg(files[i]);const r=await w.recognize(b);out.push(...r.data.text.split(/\n/).map(x=>x.trim()).filter(x=>x.replace(/[^가-힣A-Za-z0-9]/g,'').length>=1))}}
+  finally{await w.terminate()}
+  return out}
+async function kalias(pairs){try{const r=await fetch('/api/talk?t='+encodeURIComponent(CFG.tok),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'alias',pairs})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('오류 '+r.status));CFG={...CFG,talkAlias:j.alias};return true}catch(e){TMSG='❌ '+e.message;return false}}
 function prep(){if(TALK)D.forEach(d=>d.t=TALK.has(d.n)?1:0);D.forEach((d,i)=>d.i=i);rc=pctr(D.map(d=>d.c));rm=pctr(D.map(d=>d.m))}
 const ACC={'액티브':'--jade','저조':'--ash','경고':'--gold','쟁 미참여':'--verm','집계 중':'--blue'};
 const PAL=['--jade','--gold','--blue','--verm','--ash','#b48ad6','#e08fb0','#9bd36c'];
@@ -268,7 +297,7 @@ const COLS=[
  {h:'지역',s:d=>d.reg||'재기',f:d=>d.reg||'재기'},{h:'톡방',s:d=>d.t,f:d=>d.t?'참여':'비참여'},{h:'무훈 등급',s:d=>d.wrank||9999,f:d=>(d.wg?acTag2(d.wg):'')+(d.tok?' '+acTag2('토돼지'):'')},{h:'누적 무훈',s:d=>d.wv||0,f:d=>f(d.wv||0)},
  {h:'활동유형',s:d=>d.rk?d.rk.ty:'',f:d=>d.rk?d.rk.ty:''},{h:'이탈 위험',n:1,s:d=>d.rk&&d.rk.r!=null?d.rk.r:-1,f:d=>d.rk&&d.rk.r!=null?d.rk.r:''},
  {h:'공성위탁',s:d=>d.rk?d.rk.sg:0,f:d=>d.rk&&d.rk.sg?(d.rk.sg===2?'필요':'관찰'):''}].concat(CFG.spy?[{h:'간첩 의심',n:1,s:d=>d.rk&&d.rk.sp?d.rk.sp.s:-1,f:d=>d.rk&&d.rk.sp&&d.rk.sp.lv>=2?(d.rk.sp.lv===3?'간첩 의심 ':'주의 ')+d.rk.sp.s:''}]:[]);
-let RMSG='';
+let RMSG='';let PQ='',PR=null,PMSG='',PRU=null,PBL=null,PTAB='s';
 let rosterView=()=>[];
 let M={ac:'',q:'',j:'',g:'',t:'',a:''};
 const ALTCOL=['닉네임','직위','직업','조','주간 무훈','주간 공헌','번영','지역','톡방'];
@@ -428,11 +457,11 @@ function tabRank(){
   $('rkcsv').onclick=()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=[['등급','이름','부대 수','부대 편성','도감']].concat(G.flatMap(g=>by(g).map(d=>[g,d.n,d.bk.n,us(d).join(' / '),d.bk.x?'입력':'없음'])));
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='전투등급.csv';a.click()}
 }
-function build(){derive();tabSummary();tabRoster();tabIssues();tabAct();tabRules();tabRank();tabAlt();if(CFG.edit)tabTalk();if(CFG.reg&&(CFG.reg.add||CFG.reg.alt))tabReg()}
+function build(){derive();tabSummary();tabRoster();tabIssues();tabAct();tabRules();tabRank();tabAlt();if(CFG.edit)tabTalk();if(CFG.reg&&(CFG.reg.add||CFG.reg.alt))tabReg();if(CFG.people)tabPeople()}
 const renderMeta=()=>{document.getElementById('meta').textContent=`명단 ${CFG.rosterFile}, 기준일 ${CFG.rosterDate}. 톡방 목록 ${CFG.talkFile}, 업데이트 ${CFG.talkDate}. 캐릭터 ID는 표시하지 않습니다.`};
-const TABN={0:'현황',1:'명단',2:'이슈',3:'활동 기록',4:'기준표',5:'전투 등급',6:'톡방 관리',7:'부계정',8:'등록'};
+const TABN={0:'현황',1:'명단',2:'이슈',3:'활동 기록',4:'기준표',5:'전투 등급',6:'톡방 관리',7:'부계정',8:'등록',9:'유저검색'};
 const NAVMAIN=[[0,'🏠','현황'],[2,'⚠️','이슈'],[1,'👥','명단'],[3,'📈','활동 기록'],[-1,'⋯','더보기']];
-const MORE=[[5,'🎖️','전투 등급'],[7,'👤','부계정'],[4,'📋','기준표']].concat(CFG.edit?[[6,'💬','톡방 관리']]:[]).concat(CFG.reg&&(CFG.reg.add||CFG.reg.alt)?[[8,'➕','등록']]:[]);
+const MORE=[[5,'🎖️','전투 등급'],[7,'👤','부계정'],[4,'📋','기준표']].concat(CFG.people?[[9,'🔎','유저검색']]:[]).concat(CFG.edit?[[6,'💬','톡방 관리']]:[]).concat(CFG.reg&&(CFG.reg.add||CFG.reg.alt)?[[8,'➕','등록']]:[]);
 document.getElementById('nav').innerHTML=NAVMAIN.map(([i,ic,n])=>`<button data-i="${i}"><span class="pl">${ic}</span>${n}</button>`).join('');
 document.body.insertAdjacentHTML('beforeend','<div class="sheetbg" id="mbg"></div><div class="msheet" id="msh"><div class="gr"></div>'+MORE.map(([i,ic,n])=>`<button data-m="${i}"><span>${ic}</span>${n}</button>`).join('')+'</div>');
 let CURT=0;
@@ -532,6 +561,54 @@ function tabReg(){
   if($('ralt'))$('ralt').onclick=()=>go({op:'alt_add',main:$('rm').value,names:$('rnm').value},$('ralt'),['rm','rnm']);
 }
 
+
+// ---------- 유저검색 탭 (CID·닉네임 · 시즌별 소속 · 닉네임 변경 · 외부 인원 · 경고 · 공유 블랙리스트) ----------
+async function pApi(body){
+  const r=await fetch('/api/hrpeople?t='+encodeURIComponent(CFG.tok),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('오류 '+r.status));return j}
+const SIDEN={ally:'아군',enemy:'적',neutral:'중립'},SIDEC={ally:'#1f7a5a',enemy:'#b3261e',neutral:'#6b6f76'};
+function tabPeople(){
+  const P=CFG.people||{},IN='font:14px var(--sans);padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--text)',BT='background:var(--gold);color:#17201e;border-color:var(--gold);font-weight:700';
+  const tabs=[['s','검색'],['x','외부 인원'],['r','시즌 롤업'],['b','블랙리스트']];
+  const chip=(l,c)=>`<span style="display:inline-block;font-size:12px;font-weight:700;color:#fff;background:${c};border-radius:8px;padding:1px 7px">${l}</span>`;
+  const card=p=>`<div class="blk" style="margin:10px 0;padding:12px 14px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">${esc(p.nick||'(닉네임 없음)')}</b>${p.side?chip(SIDEN[p.side]||p.side,SIDEC[p.side]||'#6b6f76'):chip('이 서버 기록 없음','#6b6f76')}${p.pending?chip('CID 미확인','#8a5a00'):''}${p.bl?chip(p.bl.shared?'공유 블랙리스트':'블랙리스트','#17201e'):''}${p.warns.length?chip('경고 '+p.warns.length,'#b36b00'):''}</div>
+    <div class="lead" style="margin:4px 0">CID <code>${esc(p.cid)}</code> · 처음 ${esc(p.first||'-')} · 마지막 ${esc(p.last||'-')}</div>
+    ${p.bl?`<p class="lead" style="margin:4px 0;color:#b3261e">⛔ ${esc(p.bl.reason||'사유 없음')}${p.bl.shared&&!p.bl.mine?' (다른 서버가 공유한 기록)':''}</p>`:''}
+    <h4 style="margin:10px 0 4px">닉네임 변경 이력</h4>${p.nicks.length?`<div class="tw"><table><thead><tr><th>닉네임</th><th>처음 확인</th><th>마지막 확인</th></tr></thead><tbody>${p.nicks.map(n=>`<tr><td>${esc(n.nick)}</td><td>${esc(n.first||'')}</td><td>${esc(n.last||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="lead">기록 없음</p>'}
+    <h4 style="margin:10px 0 4px">시즌별 소속</h4>${p.seasons.length?`<div class="tw"><table><thead><tr><th>시즌</th><th>구분</th><th>닉네임</th><th>직업</th><th>출처</th></tr></thead><tbody>${p.seasons.map(x=>`<tr><td>${x.season}</td><td>${chip(SIDEN[x.side]||x.side,SIDEC[x.side]||'#6b6f76')}</td><td>${esc(x.nick||'')}</td><td>${esc(x.job||'')}</td><td>${esc({roster:'명단',manual:'직접 입력',upload:'엑셀',history:'지난 시즌 기록'}[x.source]||x.source||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="lead">이 서버에서 함께한 시즌 기록이 없습니다.</p>'}
+    ${p.stat?`<p class="lead" style="margin:8px 0 0">최근 수치(${esc(String(p.stat.snap_date||'').slice(0,10))}): ${esc(p.stat.title||'-')} · 번영 ${p.stat.prosperity??'-'} · 주간 무훈 ${p.stat.war_merit??'-'} · 주간 공헌 ${p.stat.contribution??'-'}</p>`:''}
+    ${p.warns.length?`<h4 style="margin:10px 0 4px">경고</h4>${p.warns.map(w=>`<div class="lead" style="margin:2px 0">• [${esc(w.kind)}] ${esc(w.reason||'')} — ${esc(w.by_name||'')} ${esc(String(w.at||'').slice(0,10))}${P.edit?` <button class="btn" data-wc="${w.id}">해제</button>`:''}</div>`).join('')}`:''}
+    ${P.edit?`<div class="filters" style="margin-top:10px"><select data-side="${esc(p.cid)}" style="${IN}"><option value="">구분 변경…</option><option value="아군">아군</option><option value="적">적</option><option value="중립">중립</option></select><input data-wr="${esc(p.cid)}" placeholder="경고 사유" size="18" style="${IN}"><button class="btn" data-wa="${esc(p.cid)}" data-n="${esc(p.nick)}">경고 기록</button><button class="btn" data-ba="${esc(p.cid)}" data-n="${esc(p.nick)}">블랙리스트 등록(공유)</button>
+    ${p.pending?`<input data-mg="${esc(p.cid)}" placeholder="실제 CID(숫자)" size="12" inputmode="numeric" style="${IN}"><button class="btn" data-mgb="${esc(p.cid)}">CID로 병합</button>`:''}</div>`:''}</div>`;
+  let body='';
+  if(PTAB==='s')body=`<div class="filters"><input id="pq" placeholder="CID 또는 닉네임 (일부만 입력해도 됩니다)" size="26" value="${esc(PQ)}" style="${IN}"><button class="btn" id="pgo" style="${BT}">검색</button></div>
+    <p class="lead">옛 닉네임으로도 찾을 수 있습니다. 시즌마다 아군·적·중립이 달라져도 CID로 같은 사람으로 묶입니다.</p>${PR===null?'':(PR.length?PR.map(card).join(''):'<p class="lead">검색 결과가 없습니다.</p>')}`;
+  else if(PTAB==='x')body=P.edit?`<p class="lead">적·중립 인원을 이번 시즌에 등록합니다. 명단 엑셀은 디스코드 <b>/외부인원</b> 명령어로 올리고, 여기서는 직접 입력하거나 붙여넣습니다. CID 없이 닉네임만 넣으면 임시 항목으로 저장되고, 나중에 CID가 들어오면 자동으로 합쳐집니다.</p>
+    <div class="filters"><select id="xs" style="${IN}"><option>적</option><option>중립</option><option>아군</option></select><input id="xc" placeholder="CID(선택)" size="12" inputmode="numeric" style="${IN}"><input id="xn" placeholder="닉네임" size="14" maxlength="25" style="${IN}"><input id="xj" placeholder="직업(선택)" size="8" maxlength="10" style="${IN}"><button class="btn" id="xadd" style="${BT}">추가</button></div>
+    <h4 style="margin:14px 0 4px">여러 명 붙여넣기</h4><textarea id="xt" rows="6" placeholder="한 줄에 한 명: &#10;12345678 홍길동&#10;12345679&#9;김철수&#9;천공&#10;닉네임만도 가능" style="width:100%;${IN}"></textarea><div class="filters" style="margin-top:6px"><button class="btn" id="xpaste" style="${BT}">붙여넣은 목록 반영</button></div>`:'<p class="lead">외부 인원 등록 권한(/외부인원)이 없습니다.</p>';
+  else if(PTAB==='r')body=PRU===null?'<p class="lead">불러오는 중…</p>':(PRU.length?`<div class="tw"><table><thead><tr><th>시즌</th><th>아군</th><th>적</th><th>중립</th><th>합류</th><th>이탈</th><th>닉변</th><th>적·중립→아군 / 아군→적</th></tr></thead><tbody>${PRU.slice().reverse().map(x=>`<tr><td>${x.season}</td><td>${x.ally}</td><td>${x.enemy}</td><td>${x.neutral}</td><td>${x.joined??'-'}</td><td>${x.left??'-'}</td><td>${x.renamed??'-'}</td><td>${(x.to_ally||[]).map(a=>esc(a.nick||a.cid)).join(', ')||'-'} / ${(x.to_enemy||[]).map(a=>esc(a.nick||a.cid)).join(', ')||'-'}</td></tr>`).join('')}</tbody></table></div><p class="lead">시즌 기록은 현재 명단 반영·시즌 시작·/사람백필 때 쌓입니다.</p>`:'<p class="lead">아직 시즌 기록이 없습니다. 디스코드에서 /사람백필 을 한 번 실행해 주세요.</p>');
+  else body=PBL===null?'<p class="lead">불러오는 중…</p>':`<p class="lead">공유로 등록된 CID는 다른 서버의 인증·등록에서도 차단됩니다. 이 서버에서 볼 수 있는 항목 ${PBL.length}건.</p>${P.edit?`<div class="filters"><input id="bc" placeholder="CID(숫자)" size="12" inputmode="numeric" style="${IN}"><input id="bn" placeholder="닉네임" size="12" maxlength="25" style="${IN}"><input id="br" placeholder="사유" size="22" maxlength="150" style="${IN}"><label class="lead" style="margin:0"><input type="checkbox" id="bs" checked> 모든 서버에 공유</label><button class="btn" id="badd" style="${BT}">등록</button></div>`:''}
+    <div class="tw"><table><thead><tr><th>닉네임</th><th>CID</th><th>사유</th><th>범위</th><th></th></tr></thead><tbody>${PBL.map(b=>`<tr><td>${esc(b.nick||'')}</td><td>${esc(b.cid)}</td><td>${esc(b.reason||'')}</td><td>${b.shared?'공유':'이 서버만'}${b.mine?'':' · 타 서버 등록'}</td><td>${P.edit&&b.mine?`<button class="btn" data-br="${esc(b.cid)}">해제</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+  $('t9').innerHTML=`<section class="blk"><h2>유저검색</h2><div class="filters" role="tablist">${tabs.map(([k,l])=>`<button class="btn" data-pt="${k}" style="${PTAB===k?BT:''}">${l}</button>`).join('')}</div>${body}<div class="lead" id="pmsg" style="white-space:pre-wrap;margin-top:12px">${esc(PMSG)}</div></section>`;
+  const say=m=>{PMSG=m;if($('pmsg'))$('pmsg').textContent=m};
+  const run=async(b,after)=>{say('처리 중…');try{const j=await pApi(b);PMSG=j.msg||'완료';await (after&&after(j))}catch(e){PMSG='❌ '+e.message}tabPeople()};
+  const research=async()=>{if(PQ){try{PR=(await pApi({op:'search',q:PQ})).results}catch(e){}}};
+  document.querySelectorAll('#t9 [data-pt]').forEach(b=>b.onclick=async()=>{PTAB=b.dataset.pt;PMSG='';
+    if(PTAB==='r'){PRU=null;tabPeople();try{PRU=(await pApi({op:'rollup'})).rollup}catch(e){PRU=[];PMSG='❌ '+e.message}}
+    if(PTAB==='b'){PBL=null;tabPeople();try{PBL=(await pApi({op:'bl_list'})).bl}catch(e){PBL=[];PMSG='❌ '+e.message}}tabPeople()});
+  const go=async()=>{PQ=$('pq').value.trim();if(!PQ){PR=null;return tabPeople()}say('검색 중…');try{PR=(await pApi({op:'search',q:PQ})).results;PMSG=''}catch(e){PMSG='❌ '+e.message}tabPeople()};
+  if($('pgo')){$('pgo').onclick=go;$('pq').onkeydown=e=>{if(e.key==='Enter')go()}}
+  document.querySelectorAll('#t9 [data-wc]').forEach(b=>b.onclick=()=>run({op:'warn_clear',id:b.dataset.wc},research));
+  document.querySelectorAll('#t9 [data-wa]').forEach(b=>b.onclick=()=>{const r=b.closest('.blk').querySelector('[data-wr]').value;run({op:'warn_add',cid:b.dataset.wa,nick:b.dataset.n,reason:r},research)});
+  document.querySelectorAll('#t9 [data-ba]').forEach(b=>b.onclick=()=>{const r=(b.closest('.blk').querySelector('[data-wr]')||{}).value||'';run({op:'bl_add',cid:b.dataset.ba,nick:b.dataset.n,reason:r,shared:true},research)});
+  document.querySelectorAll('#t9 [data-side]').forEach(b=>b.onchange=()=>{if(b.value)run({op:'side_set',cid:b.dataset.side,side:b.value},research)});
+  document.querySelectorAll('#t9 [data-mgb]').forEach(b=>b.onclick=()=>run({op:'merge',src:b.dataset.mgb,dst:b.closest('.blk').querySelector('[data-mg]').value.trim()},research));
+  if($('xadd'))$('xadd').onclick=()=>run({op:'ext_add',side:$('xs').value,cid:$('xc').value,nick:$('xn').value,job:$('xj').value});
+  if($('xpaste'))$('xpaste').onclick=()=>run({op:'ext_paste',side:$('xs')?$('xs').value:'적',text:$('xt').value});
+  if($('badd'))$('badd').onclick=()=>run({op:'bl_add',cid:$('bc').value.trim(),nick:$('bn').value,reason:$('br').value,shared:$('bs').checked},async()=>{PBL=(await pApi({op:'bl_list'})).bl});
+  document.querySelectorAll('#t9 [data-br]').forEach(b=>b.onclick=()=>run({op:'bl_remove',cid:b.dataset.br},async()=>{PBL=(await pApi({op:'bl_list'})).bl}));
+}
+
 // ---------- 톡방 관리 탭 ----------
 async function talkApi(body){
   const r=await fetch('/api/talk?t='+encodeURIComponent(CFG.tok),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -540,20 +617,46 @@ async function talkDo(body,ok){
   try{const j=await talkApi(body);TALK=new Set(j.names);CFG={...CFG,talkFile:'대시보드 톡방 관리',talkDate:j.date};TEDIT=null;TMSG=ok(j);refresh()}
   catch(e){TMSG='❌ '+e.message;tabTalk()}}
 function tabTalk(){
-  const have=new Set(D.map(d=>d.n)),all=[...(TALK||[])].sort((a,b)=>a.localeCompare(b,'ko')),ghost=all.filter(n=>!have.has(n));
-  const list=all.filter(n=>!TQ||n.includes(TQ));
+  const have=new Set(D.map(d=>d.n)),dc=new Set(D.filter(d=>d.dc).map(d=>d.n)),all=[...(TALK||[])].sort(kcmp),ghost=all.filter(n=>!have.has(n));
+  const q=TQ.trim().toLowerCase(),list=all.filter(n=>!q||n.toLowerCase().includes(q)||knorm(n).includes(knorm(q)));
+  const R=kmap(KTEXT.split(/\n/)),fz=R.fuzzy.filter(f=>!KACC.has(f.k)),unm=R.none.filter(x=>!KIGN.has(x.k));
+  const accepted=[...R.exact,...R.fuzzy.filter(f=>KACC.has(f.k))],hit=new Set(accepted.map(x=>x.n));
+  const notin=KTEXT.trim()?D.filter(d=>!hit.has(d.n)&&TALK&&TALK.has(d.n)).map(d=>d.n).sort(kcmp):[];
+  const opts=D.map(d=>d.n).filter(n=>!hit.has(n)).sort(kcmp);
+  const nDc=all.filter(n=>dc.has(n)).length;
   $('t6').innerHTML=`<section class="blk"><h2>톡방 참여자 관리</h2>
-  <p class="lead">여기서 고친 목록이 곧바로 현황·명부·분석의 톡방 참여 표시에 반영됩니다. 현재 ${all.length}명이고, 명단에 없는 이름은 ${ghost.length}명입니다. 한 번 이 탭에서 저장하면 구글 시트 톡방참여자 탭 대신 여기 목록을 기준으로 합니다.</p>
+  <p class="lead">여기서 고친 목록이 곧바로 현황·명부·분석의 톡방 참여 표시에 반영됩니다. 현재 ${all.length}명(그중 디코 참여 ${nDc}명)이고, 명단에 없는 이름은 ${ghost.length}명입니다. 한 번 이 탭에서 저장하면 구글 시트 톡방참여자 탭 대신 여기 목록을 기준으로 합니다.</p>
+  <div class="blk" style="border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0"><b>카카오톡 대화상대 캡처로 갱신</b>
+   <p class="lead" style="margin:4px 0 8px">카카오톡 <b>대화상대 목록</b> 캡처를 여러 장 올리면 닉네임을 읽어 명단과 맞춰 보고, <b>명단과 연결되지 않는 카카오톡 닉네임</b>을 따로 알려 드립니다. 이미지는 서버로 보내지 않고 이 브라우저 안에서만 읽습니다.</p>
+   <div class="filters"><input type="file" id="kimg" accept="image/*" multiple><button class="btn" id="kread"${KBUSY?' disabled':''}>이미지에서 닉네임 읽기</button><span class="lead" style="margin:0">${esc(KBUSY)}</span></div>
+   <textarea id="ktext" rows="5" placeholder="읽은 닉네임이 한 줄에 하나씩 나옵니다. 잘못 읽은 글자는 여기서 직접 고치거나, 닉네임을 직접 붙여넣어도 됩니다." style="width:100%;margin-top:8px;font:14px var(--sans);padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--text)">${esc(KTEXT)}</textarea>
+   ${KTEXT.trim()?`<div style="margin-top:10px"><b>매핑 결과</b> <span class="lead" style="margin:0">읽은 닉네임 ${R.exact.length+R.fuzzy.length+R.none.length}개 · 일치 ${R.exact.length} · 확인 필요 ${fz.length} · <b style="color:var(--verm)">매핑 안 됨 ${unm.length}</b> · 명단에 있지만 캡처에 없음 ${notin.length}</span>
+    ${unm.length?`<h3 style="margin:10px 0 4px">⚠ 매핑 안 된 카카오톡 닉네임 ${unm.length}</h3><p class="lead" style="margin:0 0 6px">글자를 잘못 읽었거나 명단에 없는 사람일 수 있습니다. 명단 이름과 연결하면 다음부터 자동으로 같은 사람으로 봅니다.</p>
+     <div class="tw"><table><tbody>${unm.map(x=>`<tr><td><b>${esc(x.k)}</b></td><td><select data-link="${esc(x.k)}"><option value="">명단과 연결…</option>${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select> <button class="btn" data-ign="${esc(x.k)}">무시</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="lead">매핑 안 된 닉네임이 없습니다.</p>'}
+    ${fz.length?`<h3 style="margin:10px 0 4px">확인 필요 (비슷한 이름)</h3><div class="tw"><table><tbody>${fz.map(f=>`<tr><td>${esc(f.k)} → <b>${esc(f.n)}</b></td><td><button class="btn" data-acc="${esc(f.k)}" data-to="${esc(f.n)}">맞아요</button> <button class="btn" data-ign="${esc(f.k)}">아니에요</button></td></tr>`).join('')}</tbody></table></div>`:''}
+    <details style="margin-top:8px"><summary>일치 ${R.exact.length}명 보기</summary><p class="lead">${R.exact.map(x=>esc(x.k)+' → <b>'+esc(x.n)+'</b>').join(' · ')}</p></details>
+    ${notin.length?`<details><summary>명단에 있지만 이번 캡처에 없는 사람 ${notin.length}명</summary><p class="lead">${notin.map(esc).join(', ')}</p></details>`:''}
+    <div class="filters" style="margin-top:8px"><button class="btn" id="kset" style="background:var(--gold);color:#17201e;border-color:var(--gold);font-weight:700">이 ${hit.size}명으로 톡방 목록 교체</button><button class="btn" id="kaddb">이 ${hit.size}명을 목록에 추가만</button></div></div>`:''}
+  </div>
   <div class="filters"><textarea id="tadd" rows="3" placeholder="추가할 닉네임을 줄바꿈이나 쉼표로 구분해 붙여넣으세요" style="flex:1;min-width:240px;font:14px var(--sans);padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--text)"></textarea>
    <button class="btn" id="tadd_b" style="background:var(--gold);color:#17201e;border-color:var(--gold);font-weight:700">추가</button></div>
   <div class="filters"><input id="tq" placeholder="목록에서 검색" size="16" value="${esc(TQ)}"><button class="btn" id="tclean"${ghost.length?'':' disabled'}>명단에 없는 이름 ${ghost.length}명 정리</button>
    <button class="btn" id="tclear"${all.length?'':' disabled'}>전체 비우기</button><span class="lead" style="margin:0" id="tm">${esc(TMSG)}</span></div>
+  <p class="lead" style="margin:4px 0">가나다순(한글 → 영문·숫자)${q?` · 검색 결과 ${list.length}명`:''}</p>
   <div class="tw"><table><thead><tr><th style="cursor:default">닉네임</th><th style="cursor:default">명단</th><th style="cursor:default;width:150px">관리</th></tr></thead><tbody>
-  ${list.map(n=>`<tr data-n="${esc(n)}"><td>${TEDIT===n?`<input class="ren" value="${esc(n)}" maxlength="40" size="18">`:esc(n)}</td>
+  ${list.map(n=>`<tr data-n="${esc(n)}"><td>${TEDIT===n?`<input class="ren" value="${esc(n)}" maxlength="40" size="18">`:esc(n)}${dc.has(n)?' <span class="pill" style="font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--jade);color:var(--jade)">디코</span>':''}</td>
    <td>${have.has(n)?'<span style="color:var(--jade)">명단 있음</span>':'<span style="color:var(--verm)">명단에 없음</span>'}</td>
    <td>${TEDIT===n?'<button class="btn rsave">저장</button> <button class="btn rcancel">취소</button>':'<button class="btn redit">수정</button> <button class="btn rdel">삭제</button>'}</td></tr>`).join('')||'<tr><td colspan="3" style="color:var(--mute)">표시할 이름이 없습니다.</td></tr>'}
   </tbody></table></div></section>`;
   $('tq').oninput=e=>{TQ=e.target.value;const pos=e.target.selectionStart;tabTalk();const q=$('tq');q.focus();q.setSelectionRange(pos,pos)};
+  $('ktext').onchange=e=>{KTEXT=e.target.value;KIGN.clear();KACC.clear();setTimeout(tabTalk,0)};
+  $('kread').onclick=async()=>{const f=[...$('kimg').files];if(!f.length){TMSG='캡처 이미지를 먼저 선택해 주세요.';return tabTalk()}
+    try{const L=await kread(f);KTEXT=(KTEXT.trim()?KTEXT.trim()+'\n':'')+[...new Set(L)].join('\n');KIGN.clear();KACC.clear();KBUSY='';TMSG='✅ '+L.length+'줄을 읽었습니다. 잘못 읽은 글자는 위 칸에서 고쳐 주세요.'}catch(e){KBUSY='';TMSG='❌ '+e.message}tabTalk()};
+  document.querySelectorAll('#t6 [data-ign]').forEach(b=>b.onclick=()=>{KIGN.add(b.dataset.ign);KACC.delete(b.dataset.ign);tabTalk()});
+  document.querySelectorAll('#t6 [data-acc]').forEach(b=>b.onclick=async()=>{KACC.add(b.dataset.acc);await kalias({[b.dataset.acc]:b.dataset.to});tabTalk()});
+  document.querySelectorAll('#t6 [data-link]').forEach(sel=>sel.onchange=async()=>{if(!sel.value)return;if(await kalias({[sel.dataset.link]:sel.value}))TMSG='✅ 연결했습니다. 다음부터는 자동으로 같은 사람으로 봅니다.';tabTalk()});
+  if($('kset'))$('kset').onclick=()=>{if(hit.size&&confirm(`톡방 참여자를 ${hit.size}명으로 교체할까요? (지금 ${all.length}명)`))talkDo({op:'set',names:[...hit]},j=>`✅ 톡방 참여자를 ${j.names.length}명으로 바꿨습니다.`)};
+  if($('kaddb'))$('kaddb').onclick=()=>{if(hit.size)talkDo({op:'add',names:[...hit]},j=>`✅ 추가했습니다. 현재 ${j.names.length}명`)};
   $('tadd_b').onclick=()=>{const names=$('tadd').value.split(/[\n\t,]+/).map(x=>x.trim()).filter(Boolean);if(!names.length){TMSG='추가할 닉네임을 입력해 주세요.';return tabTalk()}
     talkDo({op:'add',names},j=>`✅ 추가했습니다. 현재 ${j.names.length}명`)};
   $('tclean').onclick=()=>{if(ghost.length&&confirm(`명단에 없는 ${ghost.length}명을 톡방 목록에서 지울까요?`))talkDo({op:'remove',names:ghost},j=>`✅ ${ghost.length}명을 정리했습니다. 현재 ${j.names.length}명`)};

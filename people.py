@@ -1,0 +1,295 @@
+"""사람(CID) 중심 인사 기록: 닉네임 이력·시즌별 소속·외부 인원·공유 블랙리스트·경고·유저검색.
+bot.py의 DB 함수를 직접 가져오지 않고 req(method, path, body=None, prefer=None, cache=0)·upsert(table, rows, conflict)를 받아 쓴다(시험하기 쉽게).
+서버 격리 원칙: 아군·적·중립 구분, 시즌 소속, 경고, 닉네임 이력은 모두 서버(guild_id) 기준으로만 읽고 쓴다. 서버 간에 공유하는 것은 '공유' 블랙리스트뿐이다."""
+import re, urllib.parse, datetime
+
+SIDES = {"ally": "아군", "enemy": "적", "neutral": "중립"}
+SIDE_IN = {"아군": "ally", "동맹": "ally", "ally": "ally", "적": "enemy", "적군": "enemy", "enemy": "enemy", "중립": "neutral", "neutral": "neutral"}
+_Q = lambda s: urllib.parse.quote(str(s), safe="")
+
+
+def _IN(vals):
+    """in.(...) 목록: 값마다 큰따옴표로 감싸 쉼표·괄호가 들어 있어도 깨지지 않게 한다."""
+    return "(" + ",".join('"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"' for v in vals) + ")"
+
+
+def today_kst():
+    return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+
+
+def clean_nick(s): return re.sub(r"\s+", " ", str(s or "")).strip()[:25]
+
+
+def valid_cid(c): c = str(c or "").strip(); return c.isascii() and c.isdigit() and 4 <= len(c) <= 14
+
+
+def temp_cid(gid, nick): return f"N:{gid}:{clean_nick(nick)}"
+
+
+def is_temp(gid, cid): return str(cid).startswith(f"N:{gid}:")
+
+
+def _chunks(a, n):
+    for i in range(0, len(a), n): yield a[i:i + n]
+
+
+def _fetch_in(req, table, col, vals, select, extra="", per=100):
+    out = []
+    for part in _chunks(list(vals), per):
+        out += req("GET", f"{table}?{col}=in.{_Q(_IN(part))}{extra}&select={select}&limit=5000") or []
+    return out
+
+
+def _min(*a): a = [x for x in a if x]; return min(a) if a else None
+def _max(*a): a = [x for x in a if x]; return max(a) if a else None
+
+
+def _put_nicks(req, upsert, gid, items):
+    """items: {(cid,nick): (first,last)} → 기존 이력과 합쳐(처음=가장 이른 날, 마지막=가장 늦은 날) 저장."""
+    if not items: return
+    old = {}
+    for r in _fetch_in(req, "sam_person_nick", "cid", {k[0] for k in items}, "cid,nick,first_seen,last_seen", f"&guild_id=eq.{gid}"): old[(r["cid"], r["nick"])] = r
+    out = []
+    for (cid, nick), (f, l) in items.items():
+        o = old.get((cid, nick)) or {}
+        out.append({"cid": cid, "nick": nick, "guild_id": gid, "first_seen": _min(f, o.get("first_seen")), "last_seen": _max(l, o.get("last_seen"))})
+    upsert("sam_person_nick", out, "cid,nick,guild_id")
+
+
+def sync_allies(req, upsert, gid, season, day=None):
+    """현재 서버 명단(sam_emp)을 사람·닉네임 이력·이번 시즌 소속으로 옮긴다(여러 번 실행해도 같은 결과). → 처리 인원"""
+    day = day or today_kst()
+    emp = req("GET", f"sam_emp?guild_id=eq.{gid}&select=cid,name,job&order=cid&limit=100000") or []
+    if not emp: return 0
+    have = {r["cid"]: r for r in _fetch_in(req, "sam_person", "cid", [e["cid"] for e in emp], "cid,first_seen")}
+    pe, items, se = [], {}, []
+    for e in emp:
+        cid, nick = e["cid"], clean_nick(e.get("name"))
+        row = {"cid": cid, "pending": False, "first_seen": _min((have.get(cid) or {}).get("first_seen"), day), "last_seen": day}
+        if nick: row["nick"] = nick; items[(cid, nick)] = (day, day)
+        pe.append(row)
+        se.append({"guild_id": gid, "season": season, "cid": cid, "nick": nick, "side": "ally", "job": e.get("job") or "", "source": "roster"})
+    upsert("sam_person", pe, "cid"); _put_nicks(req, upsert, gid, items); upsert("sam_person_season", se, "guild_id,season,cid")
+    return len(emp)
+
+
+def backfill_history(req, upsert, gid):
+    """sam_user_history(지난 시즌 보관분)에서 시즌별 소속·닉네임 이력을 복원한다. 이미 있는 값은 더 이른/늦은 날짜로만 넓힌다. → 복원한 (시즌,CID) 수"""
+    rows = req("GET", f"sam_user_history?guild_id=eq.{gid}&select=season,cid,nick,job,kind,snap_date&order=season,cid,snap_date,kind&limit=100000") or []
+    sea, items, pe = {}, {}, {}
+    for r in rows:
+        if r.get("kind") not in ("stat", "left"): continue
+        d = str(r.get("snap_date") or "")[:10] or None; nick = clean_nick(r.get("nick")); k = (r["season"], r["cid"])
+        cur = sea.get(k)
+        if cur is None or (d or "") >= (cur["_d"] or ""):                      # 시즌 안에서 가장 늦은 날짜의 닉네임·직업을 그 시즌 값으로
+            sea[k] = {"guild_id": gid, "season": r["season"], "cid": r["cid"], "nick": nick or (cur or {}).get("nick", ""), "side": "ally", "job": r.get("job") or (cur or {}).get("job", ""), "source": "history", "_d": d}
+        if nick:
+            f, l = items.get((r["cid"], nick), (d, d)); items[(r["cid"], nick)] = (_min(f, d), _max(l, d))
+        p = pe.setdefault(r["cid"], {"cid": r["cid"], "pending": False, "first_seen": d, "last_seen": d})
+        p["first_seen"] = _min(p["first_seen"], d); p["last_seen"] = _max(p["last_seen"], d)
+    if not sea: return 0
+    have = {r["cid"]: r for r in _fetch_in(req, "sam_person", "cid", list(pe), "cid,first_seen,last_seen")}
+    out = []
+    for c, p in pe.items():
+        h = have.get(c)
+        if h: p = {"cid": c, "first_seen": _min(p["first_seen"], h.get("first_seen")), "last_seen": _max(p["last_seen"], h.get("last_seen"))}
+        else: last = max((v for (s, cc), v in sea.items() if cc == c), key=lambda v: v["_d"] or "", default=None); p = {**p, "nick": (last or {}).get("nick") or None}
+        out.append(p)
+    upsert("sam_person", out, "cid")
+    old_se = {(r["season"], r["cid"]) for r in req("GET", f"sam_person_season?guild_id=eq.{gid}&select=season,cid&order=season,cid&limit=100000") or []}
+    upsert("sam_person_season", [{k: v for k, v in s.items() if k != "_d"} for kk, s in sea.items() if kk not in old_se], "guild_id,season,cid")
+    _put_nicks(req, upsert, gid, items)
+    return len(sea)
+
+
+def add_external(req, upsert, gid, season, side, entries, day=None, source="manual"):
+    """적·중립(또는 아군) 인원을 이 서버·이번 시즌에 넣는다. entries=[{cid?, nick, job?}]. CID가 없으면 서버별 임시 ID로 넣고 나중에 병합한다.
+    같은 닉네임의 임시 항목이 있는데 이번에 CID가 오면 자동으로 합친다. 같은 닉네임의 CID가 이미 이 서버에 있으면 임시 항목을 만들지 않고 알려 준다.
+    → (처리 수, 자동 병합 수, 메모 목록)"""
+    side = SIDE_IN.get(str(side).strip().lower()) or SIDE_IN.get(str(side).strip()) or "enemy"
+    day = day or today_kst(); notes = []; ok = []
+    for e in entries:
+        nick = clean_nick(e.get("nick")); cid = str(e.get("cid") or "").strip()
+        if cid and not valid_cid(cid): notes.append(f"CID 형식 오류: {cid}"); continue
+        if cid or nick: ok.append({"cid": cid, "nick": nick, "job": clean_nick(e.get("job"))[:10]})
+    if not ok: return 0, 0, notes
+    nicks = {x["nick"] for x in ok if x["nick"]}
+    known = {}                                                      # 이 서버에서 이미 아는 닉네임 → 실제 CID들
+    for r in _fetch_in(req, "sam_person_nick", "nick", nicks, "cid,nick", f"&guild_id=eq.{gid}") if nicks else []:
+        if not str(r["cid"]).startswith("N:"): known.setdefault(r["nick"], set()).add(r["cid"])
+    temps = {r["cid"] for r in _fetch_in(req, "sam_person", "cid", [temp_cid(gid, n) for n in nicks], "cid")} if nicks else set()
+    merged = 0; todo = []
+    for x in ok:
+        if not x["cid"]:
+            if x["nick"] in known: notes.append(f"{x['nick']}: 같은 닉네임의 CID가 이미 있습니다({'/'.join(sorted(known[x['nick']])[:2])}) — CID를 직접 입력해 주세요"); continue
+            x["cid"] = temp_cid(gid, x["nick"]); x["pend"] = True
+        elif x["nick"] and temp_cid(gid, x["nick"]) in temps:
+            merge_person(req, upsert, gid, temp_cid(gid, x["nick"]), x["cid"]); merged += 1
+        todo.append(x)
+    if not todo: return 0, merged, notes
+    have = {r["cid"]: r for r in _fetch_in(req, "sam_person", "cid", [x["cid"] for x in todo], "cid,first_seen")}
+    pe, items, se = [], {}, []
+    for x in todo:
+        row = {"cid": x["cid"], "pending": bool(x.get("pend")), "first_seen": _min((have.get(x["cid"]) or {}).get("first_seen"), day), "last_seen": day}
+        if x["nick"]: row["nick"] = x["nick"]; items[(x["cid"], x["nick"])] = (day, day)
+        pe.append(row); se.append({"guild_id": gid, "season": season, "cid": x["cid"], "nick": x["nick"], "side": side, "job": x["job"], "source": source})
+    upsert("sam_person", pe, "cid"); _put_nicks(req, upsert, gid, items); upsert("sam_person_season", se, "guild_id,season,cid")
+    return len(todo), merged, notes
+
+
+def merge_person(req, upsert, gid, src, dst):
+    """이 서버의 임시 항목(N:서버번호:닉네임) src의 기록을 실제 CID dst로 옮기고 src를 지운다. 닉네임 이력·시즌 소속·경고·블랙리스트가 함께 넘어간다.
+    다른 서버 기록은 건드리지 않는다(임시 ID는 서버별이므로 src에는 다른 서버 기록이 없다)."""
+    if not is_temp(gid, src): raise ValueError("이 서버의 임시 항목(CID 미확인)만 병합할 수 있습니다.")
+    if not valid_cid(dst): raise ValueError("합칠 CID는 숫자로 입력해 주세요.")
+    s = (req("GET", f"sam_person?cid=eq.{_Q(src)}&select=*&limit=1") or [None])[0]
+    d = (req("GET", f"sam_person?cid=eq.{_Q(dst)}&select=*&limit=1") or [None])[0]
+    nk = req("GET", f"sam_person_nick?cid=eq.{_Q(src)}&guild_id=eq.{gid}&select=*&limit=5000") or []
+    if s or nk:
+        row = {"cid": dst, "pending": False, "first_seen": _min((s or {}).get("first_seen"), (d or {}).get("first_seen")), "last_seen": _max((s or {}).get("last_seen"), (d or {}).get("last_seen"))}
+        if not (d or {}).get("nick") and (s or {}).get("nick"): row["nick"] = s["nick"]
+        upsert("sam_person", [row], "cid")
+    if nk: _put_nicks(req, upsert, gid, {(dst, r["nick"]): (r.get("first_seen"), r.get("last_seen")) for r in nk})
+    ss = req("GET", f"sam_person_season?cid=eq.{_Q(src)}&guild_id=eq.{gid}&select=*&limit=5000") or []
+    have = {r["season"] for r in req("GET", f"sam_person_season?cid=eq.{_Q(dst)}&guild_id=eq.{gid}&select=season&limit=5000") or []}
+    mv = [{**{k: v for k, v in r.items() if k != "updated_at"}, "cid": dst} for r in ss if r["season"] not in have]
+    if mv: upsert("sam_person_season", mv, "guild_id,season,cid")
+    req("PATCH", f"sam_warn?cid=eq.{_Q(src)}&guild_id=eq.{gid}", {"cid": dst}, prefer="return=minimal")
+    bl = (req("GET", f"sam_blacklist?cid=eq.{_Q(src)}&guild_id=eq.{gid}&select=*&limit=1") or [None])[0]
+    if bl and not req("GET", f"sam_blacklist?cid=eq.{_Q(dst)}&guild_id=eq.{gid}&select=cid&limit=1"): upsert("sam_blacklist", [{**bl, "cid": dst}], "cid,guild_id")
+    for t in ("sam_blacklist", "sam_person_season", "sam_person_nick"): req("DELETE", f"{t}?cid=eq.{_Q(src)}&guild_id=eq.{gid}", prefer="return=minimal")
+    req("DELETE", f"sam_person?cid=eq.{_Q(src)}", prefer="return=minimal")
+
+
+def set_side(req, upsert, gid, season, cid, side):
+    """이 서버·이번 시즌의 구분만 바꾼다. 이 서버에서 아는 사람이어야 한다."""
+    side = SIDE_IN.get(str(side).strip())
+    if not side: raise ValueError("구분이 올바르지 않습니다.")
+    if not known_here(req, gid, cid): raise ValueError("이 서버에서 등록되지 않은 사람입니다.")
+    nick = ((req("GET", f"sam_person?cid=eq.{_Q(cid)}&select=nick&limit=1") or [{}])[0] or {}).get("nick") or ""
+    cur = (req("GET", f"sam_person_season?guild_id=eq.{gid}&season=eq.{int(season)}&cid=eq.{_Q(cid)}&select=job&limit=1") or [{}])[0] or {}
+    upsert("sam_person_season", [{"guild_id": gid, "season": int(season), "cid": cid, "nick": nick, "side": side, "job": cur.get("job") or "", "source": "manual"}], "guild_id,season,cid")
+    return side
+
+
+def known_here(req, gid, cid):
+    """이 서버의 시즌 소속·닉네임 이력에 있는 사람인지."""
+    return bool(req("GET", f"sam_person_season?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=cid&limit=1") or req("GET", f"sam_person_nick?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=cid&limit=1"))
+
+
+def parse_paste(text):
+    """붙여넣은 표(탭·쉼표·공백 구분) → entries. 숫자만 있는 칸은 CID, 나머지는 닉네임. 머리글 줄은 건너뛴다.
+    예) '12345678 홍길동' / '홍길동' / '12345678\t홍길동\t천공' / 'CID,닉네임'"""
+    out, bad = [], []
+    for ln in str(text or "").splitlines():
+        ln = ln.strip()
+        if not ln: continue
+        parts = [p.strip() for p in re.split(r"\t|,|;", ln) if p.strip()]
+        if len(parts) == 1 and " " in parts[0] and re.match(r"^\d{4,14}\s", parts[0]): parts = parts[0].split(None, 1)
+        low = [re.sub(r"\s+", "", p).lower() for p in parts]
+        if any(p in ("cid", "캐릭터id", "캐릭터아이디") for p in low) or ("닉네임" in low and not any(p.isdigit() for p in low)): continue
+        cid = next((p for p in parts if p.isdigit() and 4 <= len(p) <= 14), "")
+        rest = [p for p in parts if p != cid]
+        nick = clean_nick(rest[0]) if rest else ""
+        job = clean_nick(rest[1])[:10] if len(rest) > 1 else ""
+        if not cid and not nick: bad.append(ln); continue
+        out.append({"cid": cid, "nick": nick, "job": job})
+    return out, bad
+
+
+# ---------- 블랙리스트(서버 간 공유) ----------
+def bl_visible(req, gid, cid=None, cache=0):
+    """이 서버에서 볼 수 있는 블랙리스트: 공유된 것 + 이 서버가 등록한 것. 같은 CID가 여러 서버에 있으면 이 서버 것을 먼저."""
+    path = f"sam_blacklist?or=(shared.eq.true,guild_id.eq.{gid})&select=*&order=created_at.desc&limit=5000"
+    if cid: path = f"sam_blacklist?cid=eq.{_Q(cid)}&or=(shared.eq.true,guild_id.eq.{gid})&select=*&limit=20"
+    rows = req("GET", path, cache=cache) or []
+    return sorted(rows, key=lambda r: 0 if r.get("guild_id") == gid else 1)
+
+
+def bl_add(req, upsert, gid, cid, nick, reason, by, shared=True):
+    cid = str(cid).strip()
+    if not valid_cid(cid): raise ValueError("CID는 숫자만 입력해 주세요.")
+    old = (req("GET", f"sam_blacklist?cid=eq.{_Q(cid)}&guild_id=eq.{gid}&select=nick&limit=1") or [None])[0]
+    nick = clean_nick(nick) or (old or {}).get("nick") or ""
+    upsert("sam_blacklist", [{"cid": cid, "guild_id": gid, "nick": nick, "reason": str(reason or "")[:150], "shared": bool(shared), "added_by": str(by)[:30]}], "cid,guild_id")
+    return "수정" if old else "등록"
+
+
+def bl_remove(req, gid, cid):
+    """이 서버가 등록한 항목만 해제한다(다른 서버 항목은 건드리지 못함)."""
+    cid = str(cid).strip()
+    if not req("GET", f"sam_blacklist?cid=eq.{_Q(cid)}&guild_id=eq.{gid}&select=cid&limit=1"): raise ValueError("이 서버가 등록한 블랙리스트에 없는 CID입니다.")
+    req("DELETE", f"sam_blacklist?cid=eq.{_Q(cid)}&guild_id=eq.{gid}", prefer="return=minimal")
+
+
+# ---------- 경고 ----------
+def warn_add(req, gid, cid, nick, kind, reason, by):
+    cid = str(cid or "").strip()
+    if not cid or len(cid) > 60 or not known_here(req, gid, cid): raise ValueError("이 서버에서 등록된 사람이 아닙니다.")
+    req("POST", "sam_warn", [{"guild_id": gid, "cid": cid, "nick": clean_nick(nick), "kind": (str(kind).strip() or "경고")[:10], "reason": str(reason or "")[:200], "by_name": str(by)[:30], "cleared": False}], prefer="return=minimal")
+
+
+def warn_clear(req, gid, wid):
+    try: wid = int(wid)
+    except (TypeError, ValueError): raise ValueError("경고 번호가 올바르지 않습니다.")
+    req("PATCH", f"sam_warn?guild_id=eq.{gid}&id=eq.{wid}", {"cleared": True}, prefer="return=minimal")
+
+
+# ---------- 유저검색 ----------
+def search(req, gid, q, limit=15):
+    """CID(숫자) 또는 닉네임 일부로 이 서버와 관련된 사람을 찾아 시즌별 소속·닉네임 변경·경고·블랙리스트를 모아 돌려준다.
+    (이 서버의 닉네임 이력·시즌 소속에 있는 사람 + 공유 블랙리스트에 오른 CID만 대상 — 다른 서버의 기록은 보이지 않는다)"""
+    q = clean_nick(q)
+    if len(q) < 2: return []
+    cids = []
+    def add(c):
+        if c not in cids: cids.append(c)
+    if q.isdigit() and len(q) >= 4:
+        for r in req("GET", f"sam_person_season?guild_id=eq.{gid}&cid=like.{_Q(q + '*')}&select=cid&limit={limit}") or []: add(r["cid"])
+        for r in req("GET", f"sam_person_nick?guild_id=eq.{gid}&cid=like.{_Q(q + '*')}&select=cid&limit={limit}") or []: add(r["cid"])
+        for r in req("GET", f"sam_blacklist?cid=eq.{_Q(q)}&or=(shared.eq.true,guild_id.eq.{gid})&select=cid&limit=1") or []: add(r["cid"])
+    else:
+        for r in req("GET", f"sam_person_nick?guild_id=eq.{gid}&nick=ilike.{_Q('*' + re.sub(r'[*%_]', '', q) + '*')}&select=cid&order=last_seen.desc&limit=200") or []: add(r["cid"])
+    cids = cids[:limit]
+    if not cids: return []
+    pers = {r["cid"]: r for r in _fetch_in(req, "sam_person", "cid", cids, "*")}
+    nicks, seas, warns, bls = {}, {}, {}, {}
+    for r in _fetch_in(req, "sam_person_nick", "cid", cids, "cid,nick,first_seen,last_seen", f"&guild_id=eq.{gid}&order=first_seen"): nicks.setdefault(r["cid"], []).append(r)
+    for r in _fetch_in(req, "sam_person_season", "cid", cids, "cid,season,nick,side,job,source", f"&guild_id=eq.{gid}&order=season"): seas.setdefault(r["cid"], []).append(r)
+    for r in _fetch_in(req, "sam_warn", "cid", cids, "cid,id,kind,reason,by_name,at", f"&guild_id=eq.{gid}&cleared=eq.false&order=at.desc"): warns.setdefault(r["cid"], []).append(r)
+    for r in _fetch_in(req, "sam_blacklist", "cid", cids, "*", f"&or=(shared.eq.true,guild_id.eq.{gid})"): bls.setdefault(r["cid"], []).append(r)
+    out = []
+    for cid in cids:
+        p = pers.get(cid) or {"cid": cid}
+        sl = sorted(seas.get(cid, []), key=lambda r: r["season"]); last = sl[-1] if sl else None
+        bl = sorted(bls.get(cid, []), key=lambda r: 0 if r.get("guild_id") == gid else 1); bl = bl[0] if bl else None
+        stat = None
+        if len(cids) <= 5 and not str(cid).startswith("N:"):
+            stat = (req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=snap_date,title,prosperity,war_merit,contribution,siege_count&order=snap_date.desc&limit=1") or [None])[0]
+        out.append({"cid": cid, "nick": p.get("nick") or (last or {}).get("nick") or "", "side": (last or {}).get("side") or "", "pending": str(cid).startswith("N:"), "first": p.get("first_seen"), "last": p.get("last_seen"),
+                    "nicks": [{"nick": n["nick"], "first": n.get("first_seen"), "last": n.get("last_seen")} for n in nicks.get(cid, [])],
+                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid} if bl else None), "stat": stat})
+    return out
+
+
+# ---------- 시즌 롤업 ----------
+def rollup(req, gid, cache=0):
+    """시즌별 아군·적·중립 수와 직전 시즌 대비 변화(합류·이탈·아군↔적 전환, 닉네임 변경)를 계산한다. 이탈=직전 시즌 아군 중 이번 시즌 명단에 아예 없는 사람."""
+    rows = req("GET", f"sam_person_season?guild_id=eq.{gid}&select=season,cid,nick,side&order=season,cid&limit=100000", cache=cache) or []
+    by = {}
+    for r in rows: by.setdefault(r["season"], {})[r["cid"]] = r
+    out, prev = [], None
+    for s in sorted(by):
+        cur = by[s]; cnt = {"ally": 0, "enemy": 0, "neutral": 0}
+        for v in cur.values(): cnt[v["side"] if v["side"] in cnt else "neutral"] += 1
+        item = {"season": s, "ally": cnt["ally"], "enemy": cnt["enemy"], "neutral": cnt["neutral"], "total": len(cur)}
+        if prev is not None:
+            p = by[prev]
+            item["joined"] = sum(1 for c, v in cur.items() if v["side"] == "ally" and (c not in p or p[c]["side"] != "ally"))
+            item["left"] = sum(1 for c, v in p.items() if v["side"] == "ally" and c not in cur)
+            item["to_enemy"] = [{"cid": c, "nick": v.get("nick") or ""} for c, v in cur.items() if v["side"] == "enemy" and c in p and p[c]["side"] == "ally"]
+            item["to_neutral"] = [{"cid": c, "nick": v.get("nick") or ""} for c, v in cur.items() if v["side"] == "neutral" and c in p and p[c]["side"] == "ally"]
+            item["to_ally"] = [{"cid": c, "nick": v.get("nick") or ""} for c, v in cur.items() if v["side"] == "ally" and c in p and p[c]["side"] in ("enemy", "neutral")]
+            item["renamed"] = sum(1 for c, v in cur.items() if c in p and (v.get("nick") or "") and (p[c].get("nick") or "") and v["nick"] != p[c]["nick"])
+        out.append(item); prev = s
+    return out

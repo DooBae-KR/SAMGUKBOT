@@ -4,6 +4,7 @@
 """
 import urllib.parse, urllib.error, urllib.request, hmac, hashlib, unicodedata
 import http.client, concurrent.futures
+import people
 import gzip, uuid, base64, tempfile, os, json, re, csv, io, shutil, logging, urllib.request, datetime, asyncio, time, copy, threading, queue, contextvars
 from aiohttp import web
 from pathlib import Path
@@ -242,6 +243,8 @@ _SB_PAGE = 1000                                                     # Supabase(P
 _SB_TB = {                                                          # 이어받기용 정렬 기준 열(없으면 중간에 행이 빠지거나 겹칠 수 있다)
     "sam_emp_stat": ("guild_id", "cid", "snap_date"), "sam_emp": ("guild_id", "cid"), "sam_emp_alt": ("guild_id", "alt_cid"),
     "sam_emp_left": ("guild_id", "cid", "left_date"), "sam_emp_event": ("at", "cid", "kind"), "sam_auth_log": ("at", "discord_id", "cid"), "sam_store": ("guild_id", "name"),
+    "sam_user_history": ("guild_id", "season", "cid", "snap_date", "kind"), "sam_person_season": ("guild_id", "season", "cid"), "sam_person_nick": ("guild_id", "cid", "nick"),
+    "sam_person": ("cid",), "sam_blacklist": ("cid", "guild_id"),
 }
 _SB_CACHE, _SB_GEN, _SB_CACHE_BYTES = {}, [0], [0]
 _SB_LOCK = threading.Lock()
@@ -607,9 +610,34 @@ class VerifyModal(CtxModal, title="연맹 인증"):
         await it.followup.send(f"✅ 인증 완료! 별명: **{make_nick(job, nick)}** · 역할: **{role}**" + "\n📌 인증이 완료되면 `/추천`의 **장수 도감·전법** 탭에서 **보유한 장수와 전법을 등록**해 주세요~" + ("\n" + "\n".join(notes) if notes else ""), ephemeral=True)
 
 
+_BL = {"at": 0.0, "map": {}, "busy": False}
+
+
+def bl_refresh():
+    """공유 블랙리스트 전체를 메모리에 올린다(실패하면 이전 값을 유지하고 경고를 남긴다)."""
+    try:
+        m = {}
+        for r in _sb_req("GET", "sam_blacklist?select=cid,guild_id,nick,reason,shared&limit=100000") or []: m.setdefault(r["cid"], []).append(r)
+        _BL["map"] = m; _BL["at"] = time.time()
+    except Exception as e: log.warning("공유 블랙리스트 갱신 실패(이전 값 유지): %s", e)
+    finally: _BL["busy"] = False
+
+
+def bl_shared(uid, gid):
+    """메모리의 공유 블랙리스트에서 이 서버가 볼 수 있는 항목(이 서버 것 우선). 갱신은 뒤에서 하므로 이벤트 루프를 막지 않는다."""
+    if time.time() - _BL["at"] > 60 and not _BL["busy"]:
+        _BL["busy"] = True; threading.Thread(target=bl_refresh, daemon=True).start()
+    rows = [r for r in _BL["map"].get(uid, []) if r.get("shared") or r.get("guild_id") == gid]
+    rows.sort(key=lambda r: 0 if r.get("guild_id") == gid else 1)
+    return rows[0] if rows else None
+
+
 def bl_get(uid, db=None):
-    """블랙리스트(관리 페이지에서 등록한 CID)에 있으면 그 기록을, 아니면 None."""
-    return ((db or db_load()).get("bl") or {}).get(Roster.norm_uid(uid))
+    """블랙리스트(관리 페이지에서 등록한 CID + 다른 서버가 공유한 CID)에 있으면 그 기록을, 아니면 None."""
+    uid = Roster.norm_uid(uid); e = ((db or db_load()).get("bl") or {}).get(uid)
+    if e or not SB_ON: return e
+    r = bl_shared(uid, cur_gid())
+    return {"name": r.get("nick") or "", "memo": ("[공유] " if r.get("guild_id") != cur_gid() else "") + (r.get("reason") or ""), "t": "", "by": "shared"} if r else None
 
 
 async def bl_alert(guild, who, uid, where):
@@ -1271,6 +1299,7 @@ class Bot(discord.Client):
         super().__init__(intents=intents); self.tree = GuildTree(self)
 
     async def setup_hook(self):
+        if SB_ON: _BL["busy"] = True; threading.Thread(target=bl_refresh, daemon=True).start()      # 공유 블랙리스트 미리 읽기
         if SB_ON:                                                  # 홈 서버도 DB 명단(시트로 제어하지 않음)
             try: n = await asyncio.to_thread(roster_load_db, GUILD_ID); log.info("DB에서 명단 %d명 로드", n)
             except Exception as e: log.warning("DB 명단 로드 실패: %s", e)
@@ -2470,7 +2499,8 @@ CMD_HELP = {
            ("/공성예약", "공성 시각 예약(30분 전 간부 호출)"), ("/공성예약취소", "공성 예약 취소"),
            ("/정철설정", "정철 보유량 맞추기"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
            ("/동맹원추가", "게임 엑셀(오전 8시 반영)에 아직 없는 동맹원을 직접 추가"),
-           ("/부캐대리", "다른 사람의 부계정을 대신 등록(/부캐 본캐 지정, /인사 페이지 등록 탭)")],
+           ("/부캐대리", "다른 사람의 부계정을 대신 등록(/부캐 본캐 지정, /인사 페이지 등록 탭)"),
+           ("/외부인원", "적·중립 인원을 명단 엑셀 또는 CID·닉네임으로 등록 (/인사 페이지 유저검색 탭에서도 가능)")],
     "관리자": [("/업적부여", "후원자(☕·💎) 업적 부여·회수"), ("/시즌종료", "이번 시즌 결산 통계(애니메이션 페이지) 만들기"), ("/카테고리정리", "중복 카테고리(관리·봇·시작하기)를 합치고 빈 '공략' 카테고리를 삭제"), ("/시즌결산삭제", "보관된 지난 시즌 결산 하나 삭제"), ("/시즌시작", "새 시즌 시작: 동맹원 명단(CID·닉네임 엑셀 또는 MemberWeek)으로 처음부터 집계"), ("/관리", "관리 페이지: 톡방 참여자·동맹원 추가·관리자 권한 부여(DB 실시간 연동)")],
 }
 
@@ -2552,8 +2582,30 @@ def talk_apply(body):
         else: raise ValueError("알 수 없는 요청입니다.")
         if len(cur) > TALK_MAX: raise ValueError(f"톡방 인원은 최대 {TALK_MAX}명까지입니다.")
         date = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
-        store_set("talk", TALK_PATH, {"names": sorted(cur), "date": date})
+        store_set("talk", TALK_PATH, {"names": sorted(cur), "date": date, "alias": talk_alias_get()})
         return sorted(cur), date
+
+
+def talk_alias_get():
+    """카카오톡 닉네임 → 명단 이름 연결(캡처로 갱신할 때 한 번 연결해 두면 다음부터 자동)."""
+    d = store_get("talk", TALK_PATH, None)
+    a = d.get("alias") if isinstance(d, dict) else None
+    return dict(a) if isinstance(a, dict) else {}
+
+
+def talk_alias_set(pairs):
+    """pairs: {카톡닉네임: 명단이름 또는 ''(연결 해제)} → 전체 연결표"""
+    with _talk_lock:
+        d = store_get("talk", TALK_PATH, None); d = dict(d) if isinstance(d, dict) else {}
+        d.setdefault("names", sorted(roster.talk) if "names" not in d else d["names"]); al = talk_alias_get()
+        for k, v in (pairs or {}).items():
+            k = re.sub(r"\s+", " ", str(k)).strip()[:60]; v = re.sub(r"\s+", " ", str(v or "")).strip()[:TALK_NAME_MAX]
+            if not k: continue
+            if v: al[k] = v
+            else: al.pop(k, None)
+        if len(al) > 3000: raise ValueError("연결 정보가 너무 많습니다.")
+        d["alias"] = al; store_set("talk", TALK_PATH, d)
+        return al
 
 
 ACT_WARN = 50000          # 일 무훈 이 값 이하 = 경고, 연속 2판정일 = 쟁 미참여
@@ -2986,6 +3038,18 @@ def render_html(tok=None, snap=None):
             if x: d["bk"] = {"c": x["cl"], "n": x["n"], "d": x["d"], "x": 1 if x["dex"] else 0}
     except Exception: log.exception("전투 등급(대장·소대장) 계산 실패")
     _lap("전투 등급")
+    dcc, dcn = set(), set()                      # 디스코드 참여자: 인증된 CID(서버에 있는 사람) + 서버 표시 이름이 명단 이름과 같은 사람
+    try:
+        g = bot.get_guild(gid)
+        if g:
+            nk = lambda x: re.sub(r"[^0-9A-Za-z가-힣]", "", str(x or "")).lower()
+            present = {str(m.id) for m in g.members if not m.bot}
+            dcc = {c for c, did in (db_load().get("uid") or {}).items() if str(did) in present}
+            dcn = {nk(m.display_name) for m in g.members if not m.bot} | {nk(m.name) for m in g.members if not m.bot}
+            dcn.discard("")
+            for d in D:
+                if d.get("_c") in dcc or nk(d.get("n")) in dcn: d["dc"] = 1
+    except Exception: log.exception("디코 참여자 매핑 실패")
     comparison = act["comparison"] if act else None
     for d in D:
         if comparison:
@@ -2998,10 +3062,11 @@ def render_html(tok=None, snap=None):
            "comparison": {k: comparison[k] for k in ("date", "weekStart")} if comparison else None,
            "act": ({"dates": act["dates"], "quiet": act["quiet"], "n": act["n"], "warn": ACT_WARN,
                     "need": ACT_ACTIVE, "warObserved": act["warObserved"]} if act and act["n"] else None)}
-    if tok: cfg.update(edit=True, tok=tok, talkNames=sorted(names))
+    if tok: cfg.update(edit=True, tok=tok, talkNames=sorted(names), talkAlias=talk_alias_get())
     try:
         vu = int(str(tok).split(".")[0]) if tok else 0
         if vu: cfg["reg"] = {"add": staff_ok_uid(gid, vu, "/동맹원추가"), "alt": staff_ok_uid(gid, vu, "/부캐대리")}
+        if vu: cfg["people"] = {"edit": staff_ok_uid(gid, vu, "/외부인원"), "sb": bool(SB_ON)}
     except Exception: log.exception("등록 권한 계산 실패")
     body = tpl.replace("__D__", json.dumps(D, ensure_ascii=False)).replace("__CFG__", json.dumps(cfg, ensure_ascii=False))
     html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + body + "</html>"
@@ -3098,6 +3163,78 @@ async def web_hr(request):
     return resp
 
 
+async def web_hrpeople(request):
+    """/인사 페이지 '유저검색' 탭 API: 검색·외부 인원·병합·경고·블랙리스트·시즌 롤업. 인사 링크 토큰 + /인사 권한이 필요하다."""
+    t = request.query.get("t"); gid = hr_parse(t); set_gid(gid)
+    if gid is None: return web.json_response({"error": "링크가 만료되었습니다. 디스코드에서 /인사 를 다시 입력해 주세요."}, status=403)
+    if request.content_length and request.content_length > 100_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)
+    try: body = await request.json()
+    except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
+    if not isinstance(body, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
+    uid = int(str(t).split(".")[0]); op = body.get("op")
+    if not SB_ON: return web.json_response({"error": "DB가 연결되지 않아 사용할 수 없습니다."}, status=503)
+    g = bot.get_guild(gid); who = (lambda m: m.display_name if m else str(uid))(g.get_member(uid) if g else None)
+    def can(cmd): return staff_ok_uid(gid, uid, cmd)
+    try:
+        if not await asyncio.to_thread(lambda: (set_gid(gid), can("/인사"))[1]): return web.json_response({"error": "인사 권한이 없습니다."}, status=403)
+        no = int((await asyncio.to_thread(season_get)).get("no") or 1)
+        if op == "search":
+            r = await asyncio.to_thread(people.search, _sb_req, gid, str(body.get("q", ""))[:40])
+            return web.json_response({"results": r, "season": no})
+        if op == "rollup": return web.json_response({"rollup": await asyncio.to_thread(people.rollup, _sb_req, gid, SB_CACHE_SEC), "season": no})
+        if op == "bl_list":
+            bl = await asyncio.to_thread(people.bl_visible, _sb_req, gid)
+            leg = await asyncio.to_thread(lambda: (set_gid(gid), (db_load().get("bl") or {}))[1])
+            rows = [{"cid": b["cid"], "nick": b.get("nick") or "", "reason": b.get("reason") or "", "shared": bool(b.get("shared")), "mine": b.get("guild_id") == gid} for b in bl]
+            rows += [{"cid": c, "nick": v.get("name") or "", "reason": v.get("memo") or "", "shared": False, "mine": True} for c, v in leg.items() if c not in {r["cid"] for r in rows if r["mine"]}]
+            return web.json_response({"bl": rows, "season": no})
+        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set"):
+            if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
+        msg = ""
+        if op in ("ext_add", "ext_paste"):
+            side = str(body.get("side", "적"))
+            if op == "ext_add": ents, bad = [{"cid": str(body.get("cid", "")).strip(), "nick": body.get("nick", ""), "job": str(body.get("job", ""))[:10]}], []
+            else: ents, bad = people.parse_paste(str(body.get("text", ""))[:60000])
+            if not ents: raise ValueError("입력된 인원이 없습니다. 한 줄에 `CID 닉네임` 또는 `닉네임`만 적어 주세요.")
+            if len(ents) > 300: raise ValueError("한 번에 300명까지 넣을 수 있습니다. 더 많으면 디스코드 /외부인원 에 엑셀을 올려 주세요.")
+            n, m, notes = await asyncio.to_thread(people.add_external, _sb_req, _sb_rows, gid, no, side, ents)
+            msg = f"✅ {people.SIDES.get(people.SIDE_IN.get(side, 'enemy'), side)} {n}명 반영" + (f" · 임시 항목 {m}건을 CID로 병합" if m else "") + (f"\n⚠️ 건너뜀: {', '.join((notes + bad)[:6])}" if (notes or bad) else "")
+        elif op == "merge":
+            src, dst = str(body.get("src", "")).strip(), str(body.get("dst", "")).strip()
+            await asyncio.to_thread(people.merge_person, _sb_req, _sb_rows, gid, src, dst); msg = f"✅ 병합 완료 → CID {dst}"
+        elif op == "side_set":
+            side = await asyncio.to_thread(people.set_side, _sb_req, _sb_rows, gid, no, str(body.get("cid", "")).strip(), body.get("side", ""))
+            msg = f"✅ 이번 시즌 구분을 {people.SIDES[side]}(으)로 바꿨습니다."
+        elif op == "warn_add":
+            cid = str(body.get("cid", "")).strip(); nick = str(body.get("nick", ""))
+            await asyncio.to_thread(people.warn_add, _sb_req, gid, cid, nick, body.get("kind", "경고"), body.get("reason", ""), who); msg = "✅ 경고를 기록했습니다."
+            if g: await hr_notify(g, f"⚠️ **경고 기록** — **{nick or cid}** · CID `{cid}` · {str(body.get('reason', ''))[:100]} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+        elif op == "warn_clear":
+            await asyncio.to_thread(people.warn_clear, _sb_req, gid, body.get("id")); msg = "✅ 경고를 해제했습니다."
+        elif op == "bl_add":
+            cid = str(body.get("cid", "")).strip(); shared = bool(body.get("shared", True))
+            act = await asyncio.to_thread(people.bl_add, _sb_req, _sb_rows, gid, cid, body.get("nick", ""), body.get("reason", ""), uid, shared)
+            await asyncio.to_thread(bl_refresh); msg = f"✅ 블랙리스트 {act} ({'모든 서버 공유' if shared else '이 서버만'})"
+            if g: await hr_notify(g, f"⛔ **블랙리스트 {act}** — CID `{cid}` · **{people.clean_nick(body.get('nick', '')) or '-'}** · {'공유' if shared else '이 서버만'} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+        elif op == "bl_remove":
+            cid = str(body.get("cid", "")).strip()
+            def rmbl():
+                set_gid(gid); n = 0
+                try: people.bl_remove(_sb_req, gid, cid); n += 1
+                except ValueError: pass
+                db = db_load()
+                if (db.get("bl") or {}).pop(cid, None) is not None: db_save(db); n += 1          # 관리 페이지(기존) 블랙리스트에도 있으면 함께 해제
+                if not n: raise ValueError("이 서버가 등록한 블랙리스트에 없는 CID입니다.")
+                bl_refresh()
+            await asyncio.to_thread(rmbl); msg = "✅ 블랙리스트에서 뺐습니다."
+        else: return web.json_response({"error": "알 수 없는 요청입니다."}, status=400)
+        return web.json_response({"msg": msg})
+    except ValueError as e: return web.json_response({"error": str(e)}, status=400)
+    except Exception as e:
+        log.exception("유저검색 처리 실패")
+        return web.json_response({"error": ("DB에 사람 표가 없습니다. Supabase SQL Editor에서 migrations/002_people.sql 을 실행해 주세요." if "PGRST205" in str(e) or "42P01" in str(e) else "처리 중 오류가 발생했습니다.")}, status=500)
+
+
 async def web_hrreg(request):
     """/인사 페이지 '등록' 탭: 동맹원 추가·부계정 대리 등록. 인사 링크 토큰 + 명령어 권한(/동맹원추가, /부캐대리)이 있어야 한다."""
     t = request.query.get("t"); gid = hr_parse(t); set_gid(gid)
@@ -3159,7 +3296,12 @@ async def web_talk(request):
     try: body = await request.json()
     except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
     if not isinstance(body, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
-    try: names, date = await asyncio.to_thread(lambda: (set_gid(gid), talk_apply(body))[1])
+    try:
+        if body.get("op") == "alias":
+            if not isinstance(body.get("pairs"), dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
+            al = await asyncio.to_thread(lambda: (set_gid(gid), talk_alias_set(body["pairs"]))[1])
+            return web.json_response({"alias": al})
+        names, date = await asyncio.to_thread(lambda: (set_gid(gid), talk_apply(body))[1])
     except ValueError as e: return web.json_response({"error": str(e)}, status=400)
     return web.json_response({"names": names, "date": date})
 DEX_DIR = Path(os.environ.get("DEX_DIR", "dex"))
@@ -3878,6 +4020,9 @@ async def web_admin_api(request):
                 set_gid(gid); db = db_load(); d = (db.get("bl") or {}).pop(cid, None)
                 if d is None: raise ValueError("블랙리스트에 없는 CID입니다.")
                 db_save(db)
+                if SB_ON:
+                    try: _sb_req("DELETE", f"sam_blacklist?cid=eq.{cid}&guild_id=eq.{gid}", prefer="return=minimal"); bl_refresh()      # 유저검색에서 등록한 같은 CID도 함께 해제
+                    except Exception: pass
             await asyncio.to_thread(bd); msg = f"✅ 블랙리스트에서 뺐습니다: {cid}"
             await hr_notify(bot.get_guild(gid), f"✅ **블랙리스트 해제** — CID `{cid}` · 처리: 관리 페이지")
         elif op == "res_save":
@@ -4003,7 +4148,7 @@ async def start_web():
     if not WEB_PORT: return
     app = web.Application(middlewares=[gzip_mw]); app.router.add_get("/", web_index)
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
-    app.router.add_get("/tier", web_tier); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/hrreg", web_hrreg)
+    app.router.add_get("/tier", web_tier); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용
@@ -4070,6 +4215,14 @@ def _num(v):
 
 
 MANUAL_KEEP_DAYS = 3
+
+
+def people_sync(gid, season=None):
+    """명단 반영 후 사람(CID) 표·닉네임 이력·이번 시즌 소속을 갱신한다. 실패해도 명단 반영에는 영향 없음."""
+    try:
+        set_gid(gid); no = season or int((season_get() or {}).get("no") or 1)
+        return people.sync_allies(_sb_req, _sb_rows, gid, no)
+    except Exception: log.warning("사람 표 동기화 실패 (migrations/002_people.sql 실행 여부를 확인하세요)", exc_info=True); return 0
 
 
 def hr_import(now=None, rows=None, gid=GUILD_ID, reset=False, with_stat=True):
@@ -4169,6 +4322,7 @@ def hr_import(now=None, rows=None, gid=GUILD_ID, reset=False, with_stat=True):
     if moved: out.append(f"이탈자(sam_emp_left): {moved}명을 이탈 처리했습니다 — " + ", ".join(f"{r.get('name') or '-'}({r['cid']})" for r in gone[:8]) + (" 외" if moved > 8 else ""))
     if kept: out.append(f"수동 추가 {len(kept)}명은 아직 엑셀에 없어 유지했습니다: " + ", ".join(r.get('name') or r['cid'] for r in kept[:8]))
     if back: out.append(f"복귀: 이탈자 표에 있던 {len(back)}명이 다시 명단에 있어 이탈 해제했습니다.")
+    if not reset: people_sync(gid)                          # 새 시즌 시작(reset)은 시즌 번호가 정해진 뒤 따로 동기화
     return out, warn
 
 
@@ -4483,6 +4637,7 @@ def season_start_work(gid, rows, kind):
     st = season_get(); st["no"] = prev_no + 1; st["start"] = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d"); st["ended"] = None
     st["check"] = {"at": st["start"], "kept": kept, "alts": check, "dropped": [{"cid": a["alt_cid"], "name": a.get("alt_name") or prev_names.get(a["alt_cid"], ""), "main": prev_names.get(a["main_cid"], a["main_cid"])} for a in gone_rows]}
     season_set(st)
+    people_sync(gid, int(st["no"]))                       # 새 시즌 소속 기록(이전 시즌 기록은 그대로 남는다)
     roster_load_db(gid)
     note.append(f"부캐 연결 {kept}건을 CID로 이어받음 · 닉네임이 다른 것 {len(check)}건 확인 필요")
     return st, out, warn, note, len(gone)
@@ -4696,6 +4851,58 @@ async def cmd_member_add(it: discord.Interaction):
     if not staff_ok(it, "/동맹원추가"): return await it.response.send_message(noperm_text(it), ephemeral=True)
     if not SB_ON: return await it.response.send_message("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
     await it.response.send_modal(MemberAddModal())
+
+
+@bot.tree.command(name="외부인원", description="[간부] 적·중립 인원을 등록합니다 (명단 엑셀을 올리거나 CID·닉네임을 직접 입력)")
+@app_commands.describe(구분="적 / 중립 / 아군", 파일="명단 엑셀(.xlsx) — 명단업데이트와 같은 양식(CID·닉네임, 게임 MemberWeek도 가능)", 목록="직접 입력: 한 줄에 `CID 닉네임` 또는 `닉네임`만 (줄바꿈·쉼표 구분, CID 없이 닉네임만 넣으면 나중에 CID로 병합)")
+@app_commands.choices(구분=[app_commands.Choice(name="적", value="적"), app_commands.Choice(name="중립", value="중립"), app_commands.Choice(name="아군", value="아군")])
+async def cmd_external(it: discord.Interaction, 구분: app_commands.Choice[str], 파일: discord.Attachment = None, 목록: str = ""):
+    await it.response.defer(ephemeral=True)
+    if not it.guild: return await it.followup.send("서버 안에서 사용해 주세요.", ephemeral=True)
+    if not staff_ok(it, "/외부인원"): return await it.followup.send(noperm_text(it), ephemeral=True)
+    if not SB_ON: return await it.followup.send("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
+    gid = cur_gid(); ents, bad = [], []
+    try:
+        if 파일 is not None:
+            if not 파일.filename.lower().endswith(".xlsx"): return await it.followup.send("❌ .xlsx 파일만 올릴 수 있습니다.", ephemeral=True)
+            tmp = Path(tempfile.gettempdir()) / f"ext_{gid}.xlsx"
+            try:
+                await 파일.save(tmp); kind, rows = await asyncio.to_thread(roster_rows_from_xlsx, tmp)
+            finally: tmp.unlink(missing_ok=True)
+            uidc = COL_UID + ["캐릭터 ID", "캐릭터ID", "CID"]
+            hi = next((i for i, r in enumerate(rows) if roster._find(r, uidc) is not None), None)
+            if hi is None: raise ValueError("CID 열을 찾지 못했습니다.")
+            H = [h.strip() for h in rows[hi]]; ic = roster._find(H, uidc); nc = next((i for i, h in enumerate(H) if h in ("멤버", "닉네임", "닉")), None); jc = next((i for i, h in enumerate(H) if h == "직업"), None)
+            for r in rows[hi + 1:]:
+                cid = Roster.norm_uid(r[ic]) if ic < len(r) else ""
+                if cid: ents.append({"cid": cid, "nick": r[nc] if nc is not None and nc < len(r) else "", "job": r[jc] if jc is not None and jc < len(r) else ""})
+        if 목록.strip():
+            e2, bad = people.parse_paste(목록); ents += e2
+        if not ents: return await it.followup.send("❌ 입력된 인원이 없습니다. 엑셀을 올리거나 `목록`에 `CID 닉네임`을 적어 주세요.", ephemeral=True)
+        if len(ents) > 3000: return await it.followup.send("❌ 한 번에 3000명까지 넣을 수 있습니다.", ephemeral=True)
+        no = int((await asyncio.to_thread(season_get)).get("no") or 1)
+        n, m, notes = await asyncio.to_thread(lambda: (set_gid(gid), people.add_external(_sb_req, _sb_rows, gid, no, 구분.value, ents, source="upload" if 파일 is not None else "manual"))[1])
+    except ValueError as e: return await it.followup.send(f"❌ {e}", ephemeral=True)
+    except Exception as e:
+        log.exception("외부 인원 등록 실패")
+        return await it.followup.send("❌ 실패: " + ("DB에 사람 표가 없습니다. Supabase에서 migrations/002_people.sql 을 먼저 실행해 주세요." if "PGRST205" in str(e) or "42P01" in str(e) else str(e)[:200]), ephemeral=True)
+    await it.followup.send(f"✅ **{구분.value}** {n}명을 시즌 {no}에 반영했습니다." + (f"\n임시 항목 {m}건을 CID로 병합했습니다." if m else "") + (f"\n⚠️ 건너뜀: {', '.join((notes + bad)[:6])}" if (notes or bad) else "")
+                           + "\n`/인사` 페이지 **유저검색** 탭에서 확인할 수 있습니다.", ephemeral=True)
+
+
+@bot.tree.command(name="사람백필", description="[관리자] 현재 명단과 지난 시즌 보관 기록으로 사람(CID)·닉네임 이력·시즌별 소속을 채웁니다")
+@admin_only
+async def cmd_people_backfill(it: discord.Interaction):
+    if not is_admin(it): return await it.response.send_message("관리자만 사용할 수 있습니다.", ephemeral=True)
+    if not SB_ON: return await it.response.send_message("DB가 연결되지 않았습니다.", ephemeral=True)
+    await it.response.defer(ephemeral=True); gid = cur_gid()
+    def work():
+        set_gid(gid); a = people.backfill_history(_sb_req, _sb_rows, gid); b = people.sync_allies(_sb_req, _sb_rows, gid, int(season_get().get("no") or 1)); return a, b
+    try: a, b = await asyncio.to_thread(work)
+    except Exception as e:
+        log.exception("사람 백필 실패")
+        return await it.followup.send("❌ 실패: " + ("DB에 사람 표가 없습니다. Supabase에서 migrations/002_people.sql 을 먼저 실행해 주세요." if "PGRST205" in str(e) or "42P01" in str(e) else str(e)[:200]), ephemeral=True)
+    await it.followup.send(f"✅ 지난 시즌 기록에서 {a}건, 현재 명단 {b}명을 사람 표에 반영했습니다. 여러 번 실행해도 안전합니다.", ephemeral=True)
 
 
 @bot.tree.command(name="db이관", description="[제작자] 구글 시트의 인사 명단 또는 장수 스탯(무장 탭)을 DB로 이관합니다")
@@ -6379,19 +6586,20 @@ async def cmd_admin_page(it: discord.Interaction):
 @bot.tree.command(name="인사", description="[간부] 인사데이터(상황판) 링크를 받습니다 (기준일을 넣으면 그날 데이터)")
 @app_commands.describe(기준일="보고 싶은 날짜 예) 261102 (비우면 가장 최근 데이터)")
 async def hr_link(it: discord.Interaction, 기준일: str = ""):
-    if not staff_ok(it, "/인사"): return await it.response.send_message(noperm_text(it), ephemeral=True)
-    if not roster.members: return await it.response.send_message("명단 데이터를 아직 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", ephemeral=True)
+    await it.response.defer(ephemeral=True)                                      # DB 조회가 느려도 3초 제한에 걸리지 않게 먼저 응답 예약
+    if not staff_ok(it, "/인사"): return await it.followup.send(noperm_text(it), ephemeral=True)
+    if not roster.members: return await it.followup.send("명단 데이터를 아직 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", ephemeral=True)
     gid = cur_gid(); want = None
     if 기준일.strip():
         want = parse_snap(기준일)
-        if not want: return await it.response.send_message("날짜를 읽지 못했습니다. 예) `/인사 261102` (년월일 6자리)", ephemeral=True)
+        if not want: return await it.followup.send("날짜를 읽지 못했습니다. 예) `/인사 261102` (년월일 6자리)", ephemeral=True)
         ex = await asyncio.to_thread(lambda: _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=eq.{want}&select=cid&limit=1") or [])
         if not ex:
             near = ", ".join(d[2:].replace("-", "") for d in await asyncio.to_thread(roster_snap_dates, gid, 6)) or "없음"
-            return await it.response.send_message(f"**{fmt_snap(want)}** 데이터가 없습니다. 있는 날짜(최근순): {near}", ephemeral=True)
+            return await it.followup.send(f"**{fmt_snap(want)}** 데이터가 없습니다. 있는 날짜(최근순): {near}", ephemeral=True)
     exp = int(time.time()) + HR_HOURS * 3600; snap = want or await asyncio.to_thread(roster_snap_date, gid)
     url = f"{PUBLIC_URL}/hr?t={hr_token(it.user.id, exp, gid)}" + (f"&d={want}" if want else "")
-    await it.response.send_message(f"📋 인사데이터 링크 (본인 전용 · {HR_HOURS}시간 유효 · 외부 공유 금지)\n{url}\n📅 **기준일 {fmt_snap(snap)}**" + (" (지정한 날짜)" if want else "") + f" · 멤버 {len(roster.members)}명 기준", ephemeral=True)
+    await it.followup.send(f"📋 인사데이터 링크 (본인 전용 · {HR_HOURS}시간 유효 · 외부 공유 금지)\n{url}\n📅 **기준일 {fmt_snap(snap)}**" + (" (지정한 날짜)" if want else "") + f" · 멤버 {len(roster.members)}명 기준", ephemeral=True)
 
 
 @bot.tree.command(name="인증해제", description="[관리자] CID의 인증 기록을 지우고 실패 횟수를 초기화합니다(재인증 허용)")
