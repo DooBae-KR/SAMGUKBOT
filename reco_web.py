@@ -816,10 +816,11 @@ async function saveDeck(){
   if(await mpost({op:'dsave',name,unit:ser(u)})){alert('저장했습니다. 시뮬레이션의 "저장한 편성"에서 불러올 수 있어요.');draw()}}
 async function delSaved(id){if(!confirm('저장한 편성을 삭제할까요?'))return;if(await mpost({op:'ddel',id})){draw()}}
 /* ===== 시뮬레이션 (좌: 내 덱·티어덱 불러오기 / 우: 티어덱 + 전법 수정, 50회 고정) ===== */
+const SIMRUNS=100;
 const SHD=Object.fromEntries(D.all.h.map(h=>[h.n,{nation:h.nation,troop:h.troop,st:h.st&&h.st.length?h.st:(h.bs||[]),sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.sdesc||'',season:h.season}]));
 const SSKD=Object.fromEntries(D.all.s.map(s=>[s.n,{type:s.type,rate:s.rate||'',desc:s.sdesc||s.desc||'',season:s.season}]));
 const normForm=s=>(s||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추행진':'추형진','기영진':'기형진','구형진':'구행진'}[x.trim()]||x.trim())).find(x=>D.forms[x])||'';
-let SIMU={L:{src:'',f:'',h:['','',''],t:[[],[],[]]},R:{src:'',f:'',h:['','',''],t:[[],[],[]]},up:0,runs:50,res:null};
+let SIMU={L:{src:'',f:'',h:['','',''],t:[[],[],[]]},R:{src:'',f:'',h:['','',''],t:[[],[],[]]},up:0,runs:100,res:null};
 function simFrom(val){
   const [k,v]=[val.slice(0,1),val.slice(2)];
   if(k==='m'){const u=US()[+v];if(!u)return null;return {src:val,f:normForm(u.form),h:u.heroes.map(x=>x.n||''),t:u.heroes.map(x=>(x.tac||[]).slice(0,2).map(t=>t.n))}}
@@ -833,7 +834,7 @@ function simGo(){
   const mk=u=>u.h.map((n,k)=>n?{n,sk:(u.t[k]||[]).filter(Boolean)}:null).filter(Boolean);
   const a=mk(SIMU.L),b=mk(SIMU.R);if(!a.length||!b.length){alert('좌·우 모두 덱을 불러오세요');return}
   SIMU.up=Math.max(0,Math.min(200,+document.getElementById('simup')?.value||0));
-  SIMU.runs=Math.max(1,Math.min(100,Math.round(+document.getElementById('simruns')?.value||50)));
+  SIMU.runs=SIMRUNS;
   SIMU.res=simRun(a,b,SHD,SSKD,{up:SIMU.up,troops:10000,f0:SIMU.L.f,f1:SIMU.R.f},SIMU.runs);
   const y=scrollY;draw();scrollTo(0,y)}
 function simSide(side){
@@ -853,14 +854,14 @@ function simSide(side){
 function sim(){
   if(!RECOMMEND[MODE].status)loadRecommendation(MODE);
   const r=SIMU.res,pc=x=>Math.round(x*1000)/10;
-  const rs=r?`<div class="unit"><div class="uh"><b>결과</b><span class="m">${r.runs}회</span></div>
+  const rs=r?`<div class="unit"><div class="uh"><b>결과</b><span class="m">${r.runs}회 고정</span></div>
     <p style="font-size:22px;margin:6px 0"><b>좌 ${pc(r.win/r.runs)}%</b> · 우 ${pc(r.loss/r.runs)}%${r.draw?` · 무 ${pc(r.draw/r.runs)}%`:''}</p>
     <p class="m">평균 ${r.turns.toFixed(1)}턴 · 생존 병력 좌 ${Math.round(r.rem[0]).toLocaleString()} / 우 ${Math.round(r.rem[1]).toLocaleString()}</p>
     <table><tr><th>진영</th><th>장수</th><th>준 피해</th><th>받은 피해</th><th>회복</th><th>생존률</th></tr>${Object.values(r.hero).map(o=>`<tr><td>${o.t?'우':'좌'}</td><td>${esc(o.n)}</td><td>${Math.round(o.dealt).toLocaleString()}</td><td>${Math.round(o.taken).toLocaleString()}</td><td>${Math.round(o.healed).toLocaleString()}</td><td>${Math.round(o.surv*100)}%</td></tr>`).join('')}</table>
     <details style="margin-top:8px"><summary>첫 전투 로그</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:360px;overflow:auto">${esc((r.sample.log||[]).join('\n'))}</pre></details></div>`:'';
-  return `<div class="m" style="margin-bottom:8px">왼쪽은 <b>내 추천·내 편성기·티어덱</b>을 골라 불러오고, 오른쪽은 <b>티어덱</b>을 불러온 뒤 <b>전법을 조금씩 바꿔</b> 비교합니다. 횟수는 <b>최대 100회</b>까지 정할 수 있습니다(기본 50회). 피해 공식은 실제 게임과 완전히 같지 않은 근사치라 승률은 참고용입니다(BETA).</div>
+  return `<div class="m" style="margin-bottom:8px">왼쪽은 <b>내 추천·내 편성기·티어덱</b>을 골라 불러오고, 오른쪽은 <b>티어덱</b>을 불러온 뒤 <b>전법을 조금씩 바꿔</b> 비교합니다. 횟수는 <b>100회 고정</b>입니다. 피해 공식은 실제 게임과 완전히 같지 않은 근사치라 승률은 참고용입니다(BETA).</div>
   <div style="display:flex;gap:10px;flex-wrap:wrap">${simSide('L')}${simSide('R')}</div>
-  <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><label class="m">횟수 <input id="simruns" class="sq" type="number" min="1" max="100" value="${SIMU.runs}" style="width:64px"> (최대 100)</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행</button></div>${rs}`}
+  <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행 (${SIMRUNS}회)</button></div>${rs}`}
 
 function mineBar(){const b=(k,l)=>`<button type="button" class="sbtn ${TAB===k?'on':''}" aria-pressed="${TAB===k}" onclick="setTab('${k}')">${l}</button>`;return `<div class="bar" role="group" aria-label="내 추천 메뉴">${b('mine','🃏 추천')}${b('build','🧩 편성기')}${b('market','🙋 편성대요청')}<span class="sp"></span><button type="button" class="sbtn" onclick="setTab('sim')">⚔ 시뮬레이션</button></div>`}
 function draw(){
