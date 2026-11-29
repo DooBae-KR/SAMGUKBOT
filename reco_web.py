@@ -138,7 +138,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const NAT={'촉':'#50aa6e','위':'#648cdc','오':'#dc645a','군':'#aaaaaa'};const KC={'한방딜':'burst','도트딜':'dot','일반딜':'norm','회복':'heal','지원':'sup'};
 let MODE='pvp';try{if(sessionStorage.getItem('rmode')==='dev')MODE='dev'}catch(e){}
 const RECOMMEND={pvp:{},dev:{}};
-const FR={dogam:'장수 도감',skdex:'전법 도감',chart:'상성 차트',mx:'상성표',fill:'부족한 것 메우기',guide:'상황 가이드',devg:'개척 가이드'};
+const FR={dogam:'장수 도감',skdex:'전법 도감',chart:'상성 차트',mx:'상성표',fill:'부족한 것 메우기',guide:'상황 가이드',devg:'개척 가이드',sim:'시뮬레이션 (BETA)'};
 const POPWIN=/[?&]pop=1/.test(location.search);const WINMODE=/[?&]win=1/.test(location.search);let EQ='';let TAB='mine';try{TAB=sessionStorage.getItem('rtab')||'mine';if(TAB==='own')TAB='mine'}catch(e){}
 async function post(o){try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...o})});const j=await r.json();if(!j.ok)alert(j.error||'실패');else location.reload()}catch(e){alert('네트워크 오류')}}
 function US(){return RECOMMEND[MODE].units||[]}
@@ -692,8 +692,8 @@ function draw(){
   const tb=(k,l,c)=>`<button class="tab ${c||''} ${TAB===k?'on':''}" onclick="setTab('${k}')">${l}</button>`;
   const NAME={mine:'내 추천',board:'자유게시판',rank:'티어덱',build:'편성기',market:'편성대요청',strat:'지략가',equip:'장비',...FR};
   const NAV=[['mine','🃏','내 추천'],['rank','📊','티어덱'],['build','🧩','편성기'],['market','🙋','편성대요청']];
-  const MORE=[['dogam','장수 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['skdex','전법 도감'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['fill','부족한 것 메우기'],['guide','상황 가이드'],['devg','개척 가이드']];
-  const MICON={dogam:'📖',board:'💬',strat:'🧠',skdex:'📜',equip:'🛡️',chart:'⚔️',mx:'🔢',fill:'🩹',guide:'❓',devg:'🌱'};
+  const MORE=[['dogam','장수 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['skdex','전법 도감'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['fill','부족한 것 메우기'],['guide','상황 가이드'],['devg','개척 가이드'],['sim','🧪 시뮬레이션 (BETA)']];
+  const MICON={dogam:'📖',board:'💬',strat:'🧠',skdex:'📜',equip:'🛡️',chart:'⚔️',mx:'🔢',fill:'🩹',guide:'❓',devg:'🌱',sim:'🧪'};
   const inMore=MORE.some(m=>m[0]===TAB);
   const nav=`<nav class="mb">${NAV.map(n=>`<button class="${TAB===n[0]?'on':''}" onclick="MENU=false;setTab('${n[0]}')"><i>${n[1]}</i>${n[2]}</button>`).join('')}${MORE.map(m=>`<button class="x ${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')"><i>${MICON[m[0]]||'•'}</i>${m[1].replace(/^[^\s가-힣A-Za-z]+\s*/,'')}</button>`).join('')}<button class="mo ${inMore||MENU?'on':''}" onclick="toggleMenu()"><i>⋯</i>더보기</button></nav>`;
   const sheet=MENU?`<div class="mbg" onclick="if(event.target===this)toggleMenu()"><div class="msh"><h4>더보기</h4>${MORE.map(m=>`<button class="${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`:'';
