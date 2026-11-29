@@ -16,6 +16,11 @@
 body{background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);min-height:100vh}
 a{color:var(--jade);text-decoration:none}a:hover{text-decoration:underline}
 .shell{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+/* 추천 페이지(/reco) 안에 끼워 넣을 때는 추천 페이지와 같은 색을 쓴다(기기가 밝은 화면이면 밝게) */
+body.emb{--bg:#0f1a18;--bg2:#0e1718;--card:#16262a;--card2:#0e1718;--line:#2b4448;--ink:#e8efe9;--mut:#8fa8a3;--gold:#f0c75e;--jade:#5fcfb1}
+@media (prefers-color-scheme: light){body.emb{--bg:#eef3f1;--bg2:#e3ece8;--card:#ffffff;--card2:#f4f8f6;--line:#cdd9d5;--ink:#1b2a27;--mut:#5d716c;--gold:#9a6b00;--jade:#0d8a6a;--red:#c0462f;--blue:#2b6ea8;--vio:#6f4fb5}
+ body.emb .tl{background:linear-gradient(160deg,#f6e3b5,#ead08a);color:#6b4a00;border-color:#d3b25f}body.emb .tl.t1{background:linear-gradient(160deg,#cfeee1,#a9dcc8);color:#0b6a50;border-color:#86c4ad}
+ body.emb .h .st{background:#000a}body.emb .tag.pvp{border-color:#e0a99f}body.emb .tag.dev{border-color:#9bbfe0}body.emb .tag.g{border-color:#d8c184}}
 body.emb .shell{display:block}body.emb aside{display:none}body.emb #acctbar{left:0}@media(max-width:760px){#acctbar{left:0!important;padding:9px 14px!important}}
 aside{background:var(--bg2);border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto}
 .logo{font:800 20px var(--serif);letter-spacing:-.5px;line-height:1.2;padding:0 8px 4px}
@@ -555,17 +560,17 @@ chart(){return DSEASON===1?chartView('s1','시즌1 상성 차트'):chartView('s2
 c1(){return chartView('s1','시즌1 상성 차트')},
 c2(){return chartView('s2','시즌2 상성 차트')},
 skdex(){
-  const names=Object.keys(SKD).filter(n=>((SKD[n]||{}).season||1)<=DSEASON).sort((x,y)=>{const G=['전설','영웅'],T=['액티브','추격','패시브','지휘'],f=(n,A,k)=>{const i=A.indexOf((SKD[n]||{})[k]);return i<0?9:i};return f(x,G,'grade')-f(y,G,'grade')||x.localeCompare(y,'ko')});const used=s=>DECKS.filter(d=>d.heroes.some(h=>Object.values(h.sk||{}).some(a=>a.includes(s))));
+  const names=Object.keys(SKD).filter(n=>((SKD[n]||{}).season||1)<=DSEASON).sort((x,y)=>(OWNSK.has(x)?1:0)-(OWNSK.has(y)?1:0)||x.localeCompare(y,'ko'));   /* 미등록(보유 안 함) 먼저, 그다음 가나다순 */const used=s=>DECKS.filter(d=>d.heroes.some(h=>Object.values(h.sk||{}).some(a=>a.includes(s))));
   const hit=names.filter(n=>used(n).length).length;
-  return `<h1>전법 도감</h1>${dsBar()}<p class="sub">전법 ${names.length}종 (시트 기준 · 시즌2 포함). 영상에서 추천된 전법은 ${hit}종입니다. 카드를 눌러 따로 가진 전법을 표시하면 덱의 전법 %에 반영됩니다. 장수 전용 전법은 장수를 가지면 자동 보유라 여기에는 없습니다.</p>
+  return `<h1>전법 도감</h1>${dsBar()}<p class="sub">전법 ${names.length}종 (시트 기준 · 시즌2 포함). 영상에서 추천된 전법은 ${hit}종입니다. 카드를 눌러 따로 가진 전법을 표시하면 덱의 전법 %에 반영됩니다. 정렬은 <b>미등록 전법이 먼저, 그다음 가나다순</b>입니다. 장수 전용 전법은 장수를 가지면 자동 보유라 여기에는 없습니다.</p>
   <div class="dogam sk">${names.map(n=>{const u=used(n),auto=false,man=OWNSK.has(n);
    return `<div class="dg ${auto||man?'on':''} ${u.length?'':'dim'}" data-ownsk="${n}" data-tip="s|${n}">${SKIMG(n)?`<img src="${SKIMG(n)}" loading="lazy" onerror="this.onerror=null;this.src=PH">`:`<img src="${PH}">`}<b>${n}${(SKD[n]||{}).season==2?' <i class="s2">S2</i>':''}</b><span class="bd">${auto?'':man?'보유':''}</span>${man?`<span class="gms">${[1,2,3,4,5].map(k=>`<b class="gm${(TRS[n]|0)>=k?' on':''}" data-sgem="${n}|${k}" title="돌 ${k}단계"></b>`).join('')}</span>`:''}<span>${u.length?'추천 '+u.length+'개 덱':'—'}</span></div>`}).join('')}</div>`;
 },
 dogam(){
   const names=Object.keys(HD).filter(n=>(HD[n].season||1)<=DSEASON).sort();
-  const used=names.slice().sort((x,y)=>{const o='촉위오군',f=n=>{const i=o.indexOf((HD[n]||{}).nation);return i<0?9:i};return f(x)-f(y)||x.localeCompare(y,'ko')});
+  const used=names.slice().sort((x,y)=>(OWN.has(x)?1:0)-(OWN.has(y)?1:0)||x.localeCompare(y,'ko'));   /* 미등록(보유 안 함) 먼저, 그다음 가나다순 */
   const rows=DECKS.map(d=>({d,s:stat(d)})).sort((a,b)=>b.s.tp-a.s.tp||(b.s.sp||0)-(a.s.sp||0));
-  return `<h1>장수 도감</h1><p class="sub">${dsBar()}가지고 있는 장수를 눌러 켜세요. 장수 전용 전법은 장수를 가지면 자동 보유입니다. 그 외 학습 전법은 전법 도감에서 따로 눌러야 하고, 덱 진행도(%)는 장수 + 전용 전법 + 학습 전법을 모두 합쳐 계산합니다. 선택은 자동으로 저장됩니다.</p>
+  return `<h1>장수 도감</h1><p class="sub">${dsBar()}가지고 있는 장수를 눌러 켜세요. 정렬은 <b>미등록 장수가 먼저, 그다음 가나다순</b>입니다. 장수 전용 전법은 장수를 가지면 자동 보유입니다. 그 외 학습 전법은 전법 도감에서 따로 눌러야 하고, 덱 진행도(%)는 장수 + 전용 전법 + 학습 전법을 모두 합쳐 계산합니다. 선택은 자동으로 저장됩니다.</p>
   <div class="bar"><b>보유 ${[...OWN].length}명 · 직접 고른 전법 ${OWNSK.size}개</b><button data-all>전체 선택</button><button data-clear>초기화</button></div>
   <div class="dogam">${used.map(n=>{const on=OWN.has(n);const sk=EXCL[n]?['전용: '+EXCL[n]]:[];
     const x=HD[n]||{};return `<div class="dg ${on?'on':''}" data-own="${n}" title="${esc(((x.sk||'')+' — '+(x.desc||'')).slice(0,300))}">${IMG(n)?`<img src="${IMG(n)}" loading="lazy" onerror="this.onerror=null;this.src=PH">`:`<img src="${PH}">`}<b>${n}${x.season==2?' <i class="s2">S2</i>':''}</b><span class="hi">${[x.nation,x.pos,x.troop].filter(Boolean).join(' · ')}</span><span>${on?(sk.length?sk.join(' · '):'전용 전법 미확인'):'미보유'}</span>${on?`<span class="trs" data-trs="${n}"><span class="gms">${[1,2,3,4,5].map(k=>`<b class="gm${trN(n)>=k?' on':''}" data-gem="${n}|${k}" title="돌 ${k}단계"></b>`).join('')}</span><button class="trb" data-trb="${n}">스탯 조율 · 남은 ${50+trN(n)*10-trA(n).reduce((a,b)=>a+b,0)}</button></span>`:''}</div>`}).join('')}</div>
