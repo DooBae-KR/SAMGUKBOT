@@ -315,7 +315,7 @@ function saveDraft() {
     draftWrite=draftWrite.then(()=>fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body})).catch(()=>{});
   },700);
 }
-async function mpost(o){try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...o})});const j=await r.json();if(!j.ok){alert(j.error||'실패');return false}if(j.mk)D.mk=j.mk;return true}catch(e){alert('네트워크 오류');return false}}
+async function mpost(o){try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...o})});const j=await r.json();if(!j.ok){alert(j.error||'실패');return false}if(j.mk)D.mk=j.mk;if(j.saved)D.saved=j.saved;return true}catch(e){alert('네트워크 오류');return false}}
 function focusBuildSlot(p) {
   if(!p)return;
   const selector=p.kind==='h'?`[data-du="${p.u}"][data-dk="${p.k}"]`:`[data-tu="${p.u}"][data-tk="${p.k}"][data-tj="${p.j}"]`;
@@ -604,8 +604,8 @@ function build() {
   return `<section class="builder-hero"><div><span class="builder-kicker">SAMGUKBOT · 시즌 ${D.season}</span><h2>5부대 편성기</h2><p>보유 장수·전법으로 편성 · 자동 저장</p></div><button type="button" class="sbtn on" onclick="if(confirm('보유 장수·전법에 맞춰 티어 순서대로 5부대를 자동 편성합니다. 지금 편성은 덮어씁니다.'))autoCompose()">자동 편성</button></section>
     ${ANS?`<div class="unit ansb"><div class="uh"><b>✍ 의뢰 답변 작성 중</b><span class="m">‘${esc(ANS.title)}’ · 의뢰자 <b>${esc(ANS.by)}</b>의 보유 장수 ${ANS.h.size}명·전법 ${ANS.s.size}개로만 편성할 수 있습니다</span></div></div>`:''}
     <div class="builder-board" role="group" aria-label="편성할 부대">${board}</div>
-    <div class="bar builder-tools"><button id="builder-all" type="button" class="sbtn" aria-pressed="${BUILDER_ALL}" onclick="toggleBuilderAll()">전체 보기</button>${ANS?'':`<button type="button" class="sbtn" onclick="MKT='req';setTab('market')">편성대요청</button>`}<button type="button" class="sbtn" onclick="shareWin()">창모드</button><span class="m">${BUILDER_ALL?'부대 간 이동은 끌어서 놓기 · 모바일은 길게 누르기':'장수·전법은 5부대에서 각각 한 번만 사용'}</span></div>
-    ${units}${ANS?`<div class="unit"><div class="uh"><b>답변 제출</b><span class="m">장수 ${n}명 · 다시 제출하면 내 답변이 교체됩니다</span></div>
+    <div class="bar builder-tools"><button id="builder-all" type="button" class="sbtn" aria-pressed="${BUILDER_ALL}" onclick="toggleBuilderAll()">전체 보기</button>${ANS?'':`<button type="button" class="sbtn on" onclick="saveDeck()">💾 저장하기</button><button type="button" class="sbtn" onclick="MKT='req';setTab('market')">편성대요청</button>`}<button type="button" class="sbtn" onclick="shareWin()">창모드</button><span class="m">${BUILDER_ALL?'부대 간 이동은 끌어서 놓기 · 모바일은 길게 누르기':'장수·전법은 5부대에서 각각 한 번만 사용'}</span></div>
+    ${ANS||!(D.saved||[]).length?'':`<div class="unit"><div class="uh"><b>💾 저장한 편성</b><span class="m">시뮬레이션에서 불러올 수 있어요</span></div><div class="bar">${D.saved.map(x=>`<span class="chip">${esc(x.name)} <a style="cursor:pointer" onclick="delSaved('${esc(x.id)}')" title="삭제">✕</a></span>`).join(' ')}</div></div>`}${units}${ANS?`<div class="unit"><div class="uh"><b>답변 제출</b><span class="m">장수 ${n}명 · 다시 제출하면 내 답변이 교체됩니다</span></div>
     <div class="bar"><input class="sq" style="flex:1;min-width:180px" maxlength="120" placeholder="한 줄 설명 (선택: 이 편성의 포인트)" value="${esc(AN)}" oninput="AN=this.value;saveAnsDraft()"></div>
     <div class="bar"><button class="sbtn on" onclick="submitAns()">✍ 답변 올리기</button><button class="sbtn" onclick="endAns()">취소(내 편성기로 복귀)</button></div></div>`:''}`;
 }
@@ -806,15 +806,24 @@ function simRun(side0,side1,HD,SKD,opt,runs){
 }
 
 
+
+/* ===== 편성 저장 (이름 붙여 보관 → 시뮬레이션에서 불러오기) ===== */
+D.saved=D.saved||[];
+async function saveDeck(){
+  const u=BLD[BUILDER_UNIT];if(!u||!u.h.some(Boolean)){alert('장수를 한 명 이상 넣어 주세요');return}
+  const def=(u.src||u.h.filter(Boolean).join(' ')||'내 편성').slice(0,20);
+  const name=prompt('저장할 이름 (같은 이름이면 덮어씁니다)',def);if(name===null)return;
+  if(await mpost({op:'dsave',name,unit:ser(u)})){alert('저장했습니다. 시뮬레이션의 "저장한 편성"에서 불러올 수 있어요.');draw()}}
+async function delSaved(id){if(!confirm('저장한 편성을 삭제할까요?'))return;if(await mpost({op:'ddel',id})){draw()}}
 /* ===== 시뮬레이션 (좌: 내 덱·티어덱 불러오기 / 우: 티어덱 + 전법 수정, 50회 고정) ===== */
-const SIMRUNS=50;
 const SHD=Object.fromEntries(D.all.h.map(h=>[h.n,{nation:h.nation,troop:h.troop,st:h.st&&h.st.length?h.st:(h.bs||[]),sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.sdesc||'',season:h.season}]));
 const SSKD=Object.fromEntries(D.all.s.map(s=>[s.n,{type:s.type,rate:s.rate||'',desc:s.sdesc||s.desc||'',season:s.season}]));
 const normForm=s=>(s||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추행진':'추형진','기영진':'기형진','구형진':'구행진'}[x.trim()]||x.trim())).find(x=>D.forms[x])||'';
-let SIMU={L:{src:'',f:'',h:['','',''],t:[[],[],[]]},R:{src:'',f:'',h:['','',''],t:[[],[],[]]},up:0,res:null};
+let SIMU={L:{src:'',f:'',h:['','',''],t:[[],[],[]]},R:{src:'',f:'',h:['','',''],t:[[],[],[]]},up:0,runs:50,res:null};
 function simFrom(val){
   const [k,v]=[val.slice(0,1),val.slice(2)];
   if(k==='m'){const u=US()[+v];if(!u)return null;return {src:val,f:normForm(u.form),h:u.heroes.map(x=>x.n||''),t:u.heroes.map(x=>(x.tac||[]).slice(0,2).map(t=>t.n))}}
+  if(k==='s'){const x=(D.saved||[]).find(y=>y.id===v);if(!x)return null;const q=x.u;return {src:val,f:q.f||'',h:[...q.h],t:q.t.map(a=>[...a])}}
   if(k==='b'){const u=BLD[+v];if(!u)return null;return {src:val,f:u.f||'',h:[...u.h],t:u.t.map(a=>a.filter(Boolean))}}
   if(k==='t'){const d=D.rank.decks.find(x=>x.name===v);if(!d)return null;return {src:val,f:normForm(d.form),h:d.cards.map(c=>c.n||''),t:d.cards.map(c=>(c.tac||[]).slice(0,2).map(t=>t.n))}}
   return null}
@@ -824,15 +833,17 @@ function simGo(){
   const mk=u=>u.h.map((n,k)=>n?{n,sk:(u.t[k]||[]).filter(Boolean)}:null).filter(Boolean);
   const a=mk(SIMU.L),b=mk(SIMU.R);if(!a.length||!b.length){alert('좌·우 모두 덱을 불러오세요');return}
   SIMU.up=Math.max(0,Math.min(200,+document.getElementById('simup')?.value||0));
-  SIMU.res=simRun(a,b,SHD,SSKD,{up:SIMU.up,troops:10000,f0:SIMU.L.f,f1:SIMU.R.f},SIMRUNS);
+  SIMU.runs=Math.max(1,Math.min(100,Math.round(+document.getElementById('simruns')?.value||50)));
+  SIMU.res=simRun(a,b,SHD,SSKD,{up:SIMU.up,troops:10000,f0:SIMU.L.f,f1:SIMU.R.f},SIMU.runs);
   const y=scrollY;draw();scrollTo(0,y)}
 function simSide(side){
   const u=SIMU[side],R=side==='R';
   const sks=D.all.s.filter(s=>(s.season||1)<=D.season).map(s=>s.n).sort((x,y)=>x.localeCompare(y,'ko'));
   const mine=US().map((x,i)=>x&&x.heroes.some(h=>h.n)?`<option value="m:${i}" ${u.src===`m:${i}`?'selected':''}>${i+1}부대 · ${esc(x.name||'자유 편성')}</option>`:'').join('');
   const bld=BLD.map((x,i)=>x.h.some(Boolean)?`<option value="b:${i}" ${u.src===`b:${i}`?'selected':''}>${i+1}부대 · ${esc(x.h.filter(Boolean).join(' '))}</option>`:'').join('');
+  const sv=(D.saved||[]).map(x=>`<option value="s:${esc(x.id)}" ${u.src==='s:'+x.id?'selected':''}>${esc(x.name)}</option>`).join('');
   const td=[...D.rank.decks].sort((a,b)=>tierNum(a.tier)-tierNum(b.tier)||a.idx-b.idx).map(d=>`<option value="t:${esc(d.name)}" ${u.src==='t:'+d.name?'selected':''}>${esc(d.tier)} ${esc(d.name)}</option>`).join('');
-  const sel=`<select class="sq" style="width:100%" onchange="simPick('${side}',this.value)"><option value="">${R?'티어덱 선택…':'내 덱 · 티어덱 선택…'}</option>${R?'':`<optgroup label="내 추천 (${MODE==='pvp'?'PvP':'개척'})">${mine}</optgroup><optgroup label="내 편성기">${bld}</optgroup>`}<optgroup label="티어덱">${td}</optgroup></select>`;
+  const sel=`<select class="sq" style="width:100%" onchange="simPick('${side}',this.value)"><option value="">${R?'티어덱 선택…':'내 덱 · 티어덱 선택…'}</option>${R?'':`<optgroup label="내 추천 (${MODE==='pvp'?'PvP':'개척'})">${mine}</optgroup><optgroup label="내 편성기">${bld}</optgroup><optgroup label="저장한 편성">${sv}</optgroup>`}<optgroup label="티어덱">${td}</optgroup></select>`;
   const cards=[0,1,2].map(k=>{const n=u.h[k],h=HM[n]||{};
     const sk=[0,1].map(j=>{const v=(u.t[k]||[])[j]||'';
       return R?`<select class="sq" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin-top:3px;font-size:12px" onchange="simSk(${k},${j},this.value)"><option value="">전법 ${j+1}</option>${sks.map(s=>`<option ${s===v?'selected':''}>${esc(s)}</option>`).join('')}</select>`
@@ -842,14 +853,14 @@ function simSide(side){
 function sim(){
   if(!RECOMMEND[MODE].status)loadRecommendation(MODE);
   const r=SIMU.res,pc=x=>Math.round(x*1000)/10;
-  const rs=r?`<div class="unit"><div class="uh"><b>결과</b><span class="m">${r.runs}회 고정</span></div>
+  const rs=r?`<div class="unit"><div class="uh"><b>결과</b><span class="m">${r.runs}회</span></div>
     <p style="font-size:22px;margin:6px 0"><b>좌 ${pc(r.win/r.runs)}%</b> · 우 ${pc(r.loss/r.runs)}%${r.draw?` · 무 ${pc(r.draw/r.runs)}%`:''}</p>
     <p class="m">평균 ${r.turns.toFixed(1)}턴 · 생존 병력 좌 ${Math.round(r.rem[0]).toLocaleString()} / 우 ${Math.round(r.rem[1]).toLocaleString()}</p>
     <table><tr><th>진영</th><th>장수</th><th>준 피해</th><th>받은 피해</th><th>회복</th><th>생존률</th></tr>${Object.values(r.hero).map(o=>`<tr><td>${o.t?'우':'좌'}</td><td>${esc(o.n)}</td><td>${Math.round(o.dealt).toLocaleString()}</td><td>${Math.round(o.taken).toLocaleString()}</td><td>${Math.round(o.healed).toLocaleString()}</td><td>${Math.round(o.surv*100)}%</td></tr>`).join('')}</table>
     <details style="margin-top:8px"><summary>첫 전투 로그</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:360px;overflow:auto">${esc((r.sample.log||[]).join('\n'))}</pre></details></div>`:'';
-  return `<div class="m" style="margin-bottom:8px">왼쪽은 <b>내 추천·내 편성기·티어덱</b>을 골라 불러오고, 오른쪽은 <b>티어덱</b>을 불러온 뒤 <b>전법을 조금씩 바꿔</b> 비교합니다. 횟수는 <b>${SIMRUNS}회 고정</b>입니다. 피해 공식은 실제 게임과 완전히 같지 않은 근사치라 승률은 참고용입니다(BETA).</div>
+  return `<div class="m" style="margin-bottom:8px">왼쪽은 <b>내 추천·내 편성기·티어덱</b>을 골라 불러오고, 오른쪽은 <b>티어덱</b>을 불러온 뒤 <b>전법을 조금씩 바꿔</b> 비교합니다. 횟수는 <b>최대 100회</b>까지 정할 수 있습니다(기본 50회). 피해 공식은 실제 게임과 완전히 같지 않은 근사치라 승률은 참고용입니다(BETA).</div>
   <div style="display:flex;gap:10px;flex-wrap:wrap">${simSide('L')}${simSide('R')}</div>
-  <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행 (${SIMRUNS}회)</button></div>${rs}`}
+  <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><label class="m">횟수 <input id="simruns" class="sq" type="number" min="1" max="100" value="${SIMU.runs}" style="width:64px"> (최대 100)</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행</button></div>${rs}`}
 
 function mineBar(){const b=(k,l)=>`<button type="button" class="sbtn ${TAB===k?'on':''}" aria-pressed="${TAB===k}" onclick="setTab('${k}')">${l}</button>`;return `<div class="bar" role="group" aria-label="내 추천 메뉴">${b('mine','🃏 추천')}${b('build','🧩 편성기')}${b('market','🙋 편성대요청')}<span class="sp"></span><button type="button" class="sbtn" onclick="setTab('sim')">⚔ 시뮬레이션</button></div>`}
 function draw(){

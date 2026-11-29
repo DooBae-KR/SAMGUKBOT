@@ -5848,7 +5848,7 @@ def _reco_page_core(did, season, token, with_units=True, only_units=False):
     stone = ""
     try: stone = "data:image/png;base64," + base64.b64encode((Path(__file__).parent / "assets" / "stone.png").read_bytes()).decode()
     except Exception: pass
-    return {"who": who, "season": season, "t": token, "units": units, "rank": {"decks": rk, "tacs": tacs[:20], "syn": sy}, "forms": {n: formations.cells(n) for n in formations.FORMS}, "equip": {"traits": equipment.TRAITS, "effects": equipment.EFFECTS}, "ski": {}, "ownsk": [_nk(x) for x in (dx.get("ownsk") or [])], "all": allx, "nu": sorted(NOT_USED), "ally": ally_label(cur_gid()), "don": _don_page(), "mk": mk_data(cid2 or ""), "draft": ((pref_get(did).get("draft") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or []), "own": {"h": sorted(dx.get("own") or []), "s": sorted(dx.get("ownsk") or []), "tr": {k: int((v or {}).get("n", 0)) for k, v in (dx.get("tr") or {}).items() if isinstance(v, dict)}, "tra": {k: (v or {}).get("a") or [] for k, v in (dx.get("tr") or {}).items() if isinstance(v, dict) and (v or {}).get("a")}, "trs": {k: int(v) for k, v in (dx.get("trs") or {}).items() if str(v).isdigit() and int(v) > 0}}, "stone": stone}, None
+    return {"who": who, "season": season, "t": token, "units": units, "rank": {"decks": rk, "tacs": tacs[:20], "syn": sy}, "forms": {n: formations.cells(n) for n in formations.FORMS}, "equip": {"traits": equipment.TRAITS, "effects": equipment.EFFECTS}, "ski": {}, "ownsk": [_nk(x) for x in (dx.get("ownsk") or [])], "all": allx, "nu": sorted(NOT_USED), "ally": ally_label(cur_gid()), "don": _don_page(), "mk": mk_data(cid2 or ""), "draft": ((pref_get(did).get("draft") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or []), "saved": ((pref_get(did).get("saved") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or []), "own": {"h": sorted(dx.get("own") or []), "s": sorted(dx.get("ownsk") or []), "tr": {k: int((v or {}).get("n", 0)) for k, v in (dx.get("tr") or {}).items() if isinstance(v, dict)}, "tra": {k: (v or {}).get("a") or [] for k, v in (dx.get("tr") or {}).items() if isinstance(v, dict) and (v or {}).get("a")}, "trs": {k: int(v) for k, v in (dx.get("trs") or {}).items() if str(v).isdigit() and int(v) > 0}}, "stone": stone}, None
 
 
 def reco_page_data(did, season, token, units=True):
@@ -6482,7 +6482,7 @@ async def web_reco_api(request):
         if err: return web.json_response({"ok": False, "error": err}, status=400)
         if any("없는" in l and "이름" in l for l in lines): return web.json_response({"ok": False, "error": "없는 이름입니다"}, status=400)
         return web.json_response({"ok": True})
-    elif op in ("mk_post", "mk_del", "mk_like", "mk_dis", "bd_post", "bd_del", "bd_com", "bd_cdel", "mk_list", "draft", "rq_post", "rq_del", "ans_post", "ans_del", "rq_adopt"):
+    elif op in ("mk_post", "mk_del", "mk_like", "mk_dis", "bd_post", "bd_del", "bd_com", "bd_cdel", "mk_list", "draft", "dsave", "ddel", "rq_post", "rq_del", "ans_post", "ans_del", "rq_adopt"):
         hd, skd = reco_defs()
         if op == "mk_post": err = await asyncio.to_thread(mk_post, did, b, hd, skd)
         elif op == "mk_del": err = await asyncio.to_thread(mk_del, did, str(b.get("id", "")))
@@ -6508,6 +6508,18 @@ async def web_reco_api(request):
             if not err:
                 ni = await asyncio.to_thread(_adopt_notify_info, rid0, aid0, bef)
                 if ni: asyncio.create_task(adopt_notify(*ni))
+        elif op in ("dsave", "ddel"):
+            dk = f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)
+            allsv = dict(pref_get(did).get("saved") or {}); cur = list(allsv.get(dk) or [])
+            if op == "ddel":
+                cur = [x for x in cur if x.get("id") != str(b.get("id", ""))]; err = None
+            else:
+                units, err = mk_clean([b.get("unit")], hd, skd, season, await asyncio.to_thread(_trmap, _my_cid(did)), await asyncio.to_thread(_trsmap, _my_cid(did)))
+                if not err:
+                    nm = (str(b.get("name") or "").strip() or "내 편성")[:20]
+                    cur = [x for x in cur if x.get("name") != nm] + [{"id": uuid.uuid4().hex[:10], "name": nm, "u": units[0], "ts": int(time.time())}]
+            if not err:
+                allsv[dk] = cur[-30:]; await asyncio.to_thread(lambda: pref_set(did, saved=allsv))
         elif op == "draft":
             units, err = mk_clean(b.get("units"), hd, skd, season, await asyncio.to_thread(_trmap, _my_cid(did)), await asyncio.to_thread(_trsmap, _my_cid(did))) if b.get("units") else ([], None)
             if not err:
@@ -6516,7 +6528,7 @@ async def web_reco_api(request):
         else: err = None
         if err: return web.json_response({"ok": False, "error": err}, status=400)
         if op in ("mk_post", "mk_like", "mk_del", "ans_post", "ans_del", "rq_adopt", "rq_del"): asyncio.create_task(strat_sync())
-        return web.json_response({"ok": True, "mk": await asyncio.to_thread(mk_data, _my_cid(did))})
+        return web.json_response({"ok": True, "mk": await asyncio.to_thread(mk_data, _my_cid(did)), "saved": ((pref_get(did).get("saved") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or [])})
     elif op == "pin":
         name = str(b.get("deck", "")); names = {d["name"] for d in tier_data()["S%d" % (season if season in (1, 2, 3) else 2)]}
         if name not in names: return web.json_response({"ok": False, "error": "없는 덱"}, status=400)
