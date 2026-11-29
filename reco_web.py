@@ -859,8 +859,8 @@ function simDetail(side,k){
     <div class="bar" style="gap:4px;flex-wrap:wrap"><span class="m">병종</span>${sel(troops,x.troop,`simX('${side}',${k},'troop',this.value)`,'병종')}</div>
     <div class="bar" style="gap:4px"><span class="m">병법</span><input class="sq" style="flex:1;min-width:0;font-size:12px" maxlength="40" placeholder="병법 입력" value="${esc(x.bf)}" onchange="simX('${side}',${k},'bf',this.value)"></div>
     <div class="bar" style="gap:4px"><label class="m"><input type="checkbox" ${x.sw?'checked':''} onchange="simX('${side}',${k},'sw',this.checked)"> 절세무기</label></div>
-    <div class="bar" style="gap:4px"><span class="m">특기</span>${sel(x.sw?SIM_EXC:SIM_BASE,x.tr,`simX('${side}',${k},'tr',this.value)`,x.sw?'전용 옵션':'기본 옵션')}</div>
-    <div class="bar" style="gap:4px"><span class="m">이펙트</span>${sel(SIM_EFF,x.ef[0],`simX('${side}',${k},'ef',this.value,0)`,'이펙트')}</div>
+    <div class="bar" style="gap:4px"><span class="m">특기</span>${sel(x.sw?SIM_EXC:SIM_BASE,x.tr,`simX('${side}',${k},'tr',this.value)`,x.sw?'전용 옵션 없음':'기본 옵션 없음')}</div>
+    <div class="bar" style="gap:4px"><span class="m">이펙트</span>${sel(SIM_EFF,x.ef[0],`simX('${side}',${k},'ef',this.value,0)`,'이펙트 없음')}</div>
     <div class="bar" style="gap:4px"><span class="m">돌</span>${sel(['1','2','3','4','5'],x.stone?String(x.stone):'',`simX('${side}',${k},'stone',this.value)`,'0단계')}<span class="m" style="color:${sum>cap?'#c0392b':'inherit'}">투자 ${sum}/${cap}</span></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:4px 0">${L.map((l,i)=>`<label class="m" style="display:flex;align-items:center;gap:3px;min-width:0;white-space:nowrap">${l}<input class="sq" type="number" min="0" max="99" value="${x.add[i]}" style="width:100%;min-width:0;box-sizing:border-box" onchange="simX('${side}',${k},'add',this.value,${i})"></label>`).join('')}</div></details>`}
 function simSide(side){
