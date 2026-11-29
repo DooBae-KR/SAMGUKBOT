@@ -956,12 +956,15 @@ const bfNames=t=>(Array.isArray(t)?t.join(' '):(t||'')).split(/[>\/·,\s]+/).fil
 const LEGBF=()=>{const o=new Set();(D.rank.decks||[]).forEach(d=>d.cards.forEach(c=>bfNames(c.bf).forEach(n=>o.add(n))));US().forEach(u=>u&&u.heroes.forEach(h=>bfNames((h.ti||{})['병법']).forEach(n=>o.add(n))));return [...o].filter(n=>!SBF[n])};
 const bfOpts=x=>[...new Set([...Object.keys(SBF),...LEGBF(),...x.bs.filter(Boolean)])];
 const SX0=(n,o={})=>({troop:(SHD[n]||{}).troop||'',bf:'',bs:[...bfNames(o.bf),'','',''].slice(0,3),sw:false,tr:'',ef:[''],stone:o.stone||0,add:(o.add||[0,0,0,0]).slice(0,4).map(v=>+v||0)});
+const ownSt=n=>+((TRS||D.own.tr||{})[n])||0;
+const mineX=(n,o={})=>{const st=o.stone||ownSt(n);let a=(o.add||[]).slice(0,4).map(v=>+v||0);if(!a.some(Boolean))a=((D.own.tra||{})[n]||[]).slice(0,4).map(v=>+v||0);
+  while(a.length<4)a.push(0);let c=50+10*st;a=a.map(v=>{v=Math.max(0,Math.min(v,c));c-=v;return v});return SX0(n,{...o,stone:st,add:a})};
 let SIMU={L:{src:'',f:'',h:['','',''],t:[[],[],[]],x:[SX0(''),SX0(''),SX0('')]},R:{src:'',f:'',h:['','',''],t:[[],[],[]],x:[SX0(''),SX0(''),SX0('')]},up:0,runs:100,res:null,op:new Set()};
 function simFrom(val){
   const [k,v]=[val.slice(0,1),val.slice(2)];
-  if(k==='m'){const u=US()[+v];if(!u)return null;return {src:val,f:normForm(u.form),h:u.heroes.map(x=>x.n||''),t:u.heroes.map(x=>(x.tac||[]).slice(0,2).map(t=>t.n)),x:u.heroes.map(x=>SX0(x.n||'',{add:x.add,stone:x.tr,bf:(x.ti||{})['병법']||[]}))}}
-  if(k==='s'){const x=(D.saved||[]).find(y=>y.id===v);if(!x)return null;const q=x.u;return {src:val,f:q.f||'',h:[...q.h],t:q.t.map(a=>[...a]),x:q.h.map((n,k)=>SX0(n,{add:(q.a||[])[k],stone:(D.own.tr||{})[n]}))}}
-  if(k==='b'){const u=BLD[+v];if(!u)return null;return {src:val,f:u.f||'',h:[...u.h],t:u.t.map(a=>a.filter(Boolean)),x:u.h.map((n,k)=>SX0(n,{add:(u.a||[])[k],stone:(D.own.tr||{})[n]}))}}
+  if(k==='m'){const u=US()[+v];if(!u)return null;return {src:val,f:normForm(u.form),h:u.heroes.map(x=>x.n||''),t:u.heroes.map(x=>(x.tac||[]).slice(0,2).map(t=>t.n)),x:u.heroes.map(x=>mineX(x.n||'',{add:x.add,stone:x.tr,bf:(x.ti||{})['병법']||[]}))}}
+  if(k==='s'){const x=(D.saved||[]).find(y=>y.id===v);if(!x)return null;const q=x.u;return {src:val,f:q.f||'',h:[...q.h],t:q.t.map(a=>[...a]),x:q.h.map((n,k)=>mineX(n,{add:(q.a||[])[k]}))}}
+  if(k==='b'){const u=BLD[+v];if(!u)return null;return {src:val,f:u.f||'',h:[...u.h],t:u.t.map(a=>a.filter(Boolean)),x:u.h.map((n,k)=>mineX(n,{add:(u.a||[])[k]}))}}
   if(k==='t'){const d=D.rank.decks.find(x=>x.name===v);if(!d)return null;return {src:val,f:normForm(d.form),h:d.cards.map(c=>c.n||''),t:d.cards.map(c=>(c.tac||[]).slice(0,2).map(t=>t.n)),x:d.cards.map(c=>SX0(c.n||'',{bf:c.bf||[]}))}}
   return null}
 function simPick(side,val){const u=val?simFrom(val):null;if(u){while(u.h.length<3)u.h.push('');while(u.t.length<3)u.t.push([]);while(u.x.length<3)u.x.push(SX0(''));SIMU[side]=u}SIMU.res=null;draw()}
