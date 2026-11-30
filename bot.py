@@ -5947,7 +5947,7 @@ def _reco_page_core(did, season, token, with_units=True, only_units=False):
                            "img": reco_img.url("HERO", n), "src": h.get("src", ""), "rank": rank.get(n), "tr": (e or {}).get("tr", 0), "add": (e or {}).get("add", [0, 0, 0, 0]),
                            "base": [b0[k] for k in ("atk", "intl", "lead", "init")] if b0 else None, "fin": [e[k] for k in ("atk", "intl", "lead", "init")] if e else None,
                            "tac": [{"n": t, "img": reco_img.url("SKI", t), "kind": info(t)["kind"], "type": info(t)["type"], "trait": info(t)["trait"], "why": w} for t, w in tac],
-                           "ti": {kk: (tier_cells(deck, kk)[h["slot"]] if h.get("slot") is not None and h["slot"] < len(tier_cells(deck, kk)) else []) for kk in ("스탯", "병법", "장비")} if deck else {},
+                           "ti": {kk: (tier_cells(deck, kk)[h["slot"]] if h.get("slot") is not None and h["slot"] < len(tier_cells(deck, kk)) else []) for kk in ("병종", "병종 특화", "스탯", "병법", "장비", "장비 속성", "장비 특기", "장비 특성", "탈것 특기")} if deck else {},
                            "eq": equipment.recommend(v.get("style", ""), [info(t)["type"] for t, _w in tac])})
         u = {"i": i, "heroes": heroes, "flow": {"start": fl["start"], "turn": [[a, b2, c, d2] for a, b2, c, d2 in fl["turn"]]}, "status": {"g": ss[0], "miss": ss[1]}}
         dform = (deck or {}).get("form", "")
@@ -5982,7 +5982,7 @@ def _reco_page_core(did, season, token, with_units=True, only_units=False):
             cards.append({"n": n, "alts": alts[1:], "nation": v.get("nation", ""), "pos": v.get("pos", ""), "troop": v.get("troop", ""), "sk": v.get("sk", ""), "sktype": v.get("sktype", ""), "img": reco_img.url("HERO", n), "tac": tac, "bf": (tier_cells(d, "병법")[k] if k < len(tier_cells(d, "병법")) else [])})
         return cards
     rk = [{"name": d["name"], "tier": d.get("tier", ""), "heroes": d["heroes"], "u": len(votes.get(vote_key(season, d["name"]), {}).get("u", [])), "d": len(votes.get(vote_key(season, d["name"]), {}).get("d", [])),
-           "net": score.get(d["name"], 0), "pin": d["name"] in pins, "idx": k, "note": d.get("note", ""), "form": d.get("form", ""), "slots": d["heroes"], "tc": next((r[1] for r in d.get("rows", []) if r[0] == "전법"), []), "ts": tier_cells(d, "스탯"),
+           "net": score.get(d["name"], 0), "pin": d["name"] in pins, "idx": k, "note": d.get("note", ""), "form": d.get("form", ""), "slots": d["heroes"], "tc": next((r[1] for r in d.get("rows", []) if r[0] == "전법"), []), "ts": tier_cells(d, "스탯"), "info": {kk: tier_cells(d, kk) for kk in ("병종", "병종 특화", "스탯", "병법", "장비", "장비 속성", "장비 특기", "장비 특성", "탈것 특기") if tier_cells(d, kk)},
            "cards": deck_cards(d)} for k, d in enumerate(decks)]
     rk.sort(key=lambda x: (-x["net"], -x["u"], x["idx"]))
     pre = f"T{season}|"; tacs = []
