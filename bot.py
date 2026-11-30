@@ -492,6 +492,23 @@ def _lpath(path, gid):
 _key_locks = {}                                   # 키별 로딩 잠금: 느린 네트워크 조회 동안 전역 _lock을 쥐지 않는다(이벤트 루프 정지 방지)
 
 
+_WARM = set()
+
+
+def store_warm(gid):
+    """서버의 저장 항목(sam_store)을 한 번에 읽어 메모리에 올린다. 스레드에서 호출. 이후 그 서버의 store_get 은 네트워크를 타지 않는다.
+    (처음 쓰는 항목마다 이벤트 루프에서 DB를 기다리며 봇 전체가 멈추던 문제 방지) 실패하면 표시하지 않고 예전처럼 항목별로 불러온다."""
+    if not SB_ON or gid in _WARM: return 0
+    rows = _sb_req("GET", f"sam_store?guild_id=eq.{gid}&select=name,data&limit=1000") or []
+    n = 0
+    with _lock:
+        for r in rows:
+            k = (gid, r.get("name"))
+            if r.get("data") is not None and k not in _cache: _cache[k] = r["data"]; n += 1
+        _WARM.add(gid)
+    return n
+
+
 def store_get(name, path, default):
     gid = cur_gid(); path = _lpath(path, gid); key = (gid, name)
     with _lock:
@@ -501,7 +518,8 @@ def store_get(name, path, default):
         with _lock:
             if key in _cache: return copy.deepcopy(_cache[key])      # 기다리는 사이 다른 스레드가 이미 불러왔거나 저장함
         data, migrate = None, False
-        if SB_ON:
+        if SB_ON and gid in _WARM: migrate = True      # 이미 서버 전체를 읽어 둔 뒤인데 캐시에 없으면 DB에도 없는 항목 → 네트워크 조회 생략(이벤트 루프 정지 방지)
+        elif SB_ON:
             for attempt in range(3):
                 try:
                     v = _sb_get(name, gid)
@@ -1325,6 +1343,10 @@ class GuildTree(app_commands.CommandTree):
 
     async def _ic(self, it: discord.Interaction):
         set_gid(it.guild_id)
+        if SB_ON and (GUILD_ID not in _WARM or (it.guild_id and it.guild_id not in _WARM)):
+            try:
+                for g_ in {GUILD_ID, it.guild_id} - {None, *_WARM}: await asyncio.to_thread(store_warm, g_)       # 첫 명령에서 저장소를 한꺼번에 읽어 둠
+            except Exception: log.warning("저장소 미리 읽기 실패", exc_info=True)
         if it.user.id != OWNER_ID and svbl_has(it.user.id):
             await it.response.send_message("이용할 수 없는 계정입니다.", ephemeral=True); return False
         if it.guild_id is None:
@@ -1337,12 +1359,20 @@ class GuildTree(app_commands.CommandTree):
         await it.response.send_message("🔒 아직 등록되지 않은 서버입니다. 서버 관리자가 `/동맹등록`으로 먼저 등록해 주세요.", ephemeral=True); return False
 
 
+async def warm_all():
+    """봇이 켜질 때 등록된 모든 서버의 저장소를 미리 읽어 둔다(스레드에서, 한 서버씩)."""
+    for gid in [GUILD_ID] + sorted(LICENSED - {GUILD_ID}):
+        try: await asyncio.to_thread(store_warm, gid)
+        except Exception: log.warning("저장소 미리 읽기 실패 %s", gid, exc_info=True)
+
+
 class Bot(discord.Client):
     def __init__(self):
         intents = discord.Intents.default(); intents.members = True
         super().__init__(intents=intents); self.tree = GuildTree(self)
 
     async def setup_hook(self):
+        asyncio.get_running_loop().set_default_executor(concurrent.futures.ThreadPoolExecutor(max_workers=int(os.environ.get("THREAD_POOL", "32")), thread_name_prefix="bot"))
         if SB_ON: _BL["busy"] = True; threading.Thread(target=bl_refresh, daemon=True).start()      # 공유 블랙리스트 미리 읽기
         if SB_ON:                                                  # 홈 서버도 DB 명단(시트로 제어하지 않음)
             try: n = await asyncio.to_thread(roster_load_db, GUILD_ID); log.info("DB에서 명단 %d명 로드", n)
@@ -1351,6 +1381,8 @@ class Bot(discord.Client):
             try: roster.load_csv_text(fetch_sheet_csv()); log.info("구글 시트(인사 탭)에서 명단 %d명 로드", len(roster.by_uid))
             except Exception as e: log.warning("시트 명단 로드 실패, 엑셀 사용: %s", e)
             refresh_talk()
+        try: await asyncio.to_thread(store_warm, GUILD_ID)
+        except Exception: log.warning("저장소 미리 읽기 실패", exc_info=True)
         await asyncio.to_thread(lambda: (db_load(), jc_load()))      # 시트에 저장된 인증·정철 상태를 미리 불러옴
         await start_web()
         self.add_view(VerifyView()); self.add_view(DipView()); self.add_view(InqView()); self.add_view(InqEscView()); self.add_view(InqResolveView()); self.add_view(InqRateView()); self.add_view(WelcomeView())
@@ -1392,7 +1424,9 @@ class Bot(discord.Client):
         if not idle_loop.is_running(): idle_loop.start()
         if not getattr(self, "_mon_task", None):
             self._mon_task = asyncio.create_task(monitor.sampler(lambda: self.latency, lambda: (len(self.guilds), sum((x.member_count or 0) for x in self.guilds))))
+            asyncio.create_task(monitor.heartbeat()); threading.Thread(target=monitor.watchdog, daemon=True, name="loop-watchdog").start()     # 루프 정지 원인 기록
         if not purge_loop.is_running(): purge_loop.start()
+        if SB_ON: asyncio.create_task(warm_all())
         try: await asyncio.to_thread(reco_servers_load); asyncio.create_task(reco_servers_setup())
         except Exception: log.exception("추천 전용 서버 목록 로드 실패")
         hg = self.get_guild(GUILD_ID)
@@ -1504,7 +1538,7 @@ async def sync_loop():
                 set_gid(gid); g = bot.get_guild(gid)
                 if g is None: continue
                 await asyncio.to_thread(roster_load_db, gid)
-                if gid == GUILD_ID: write_html()
+                if gid == GUILD_ID: await asyncio.to_thread(write_html)
                 await sync_members(g)
             except Exception: log.exception("서버 %s 동기화 실패", gid)
         set_gid(GUILD_ID); return
@@ -1512,8 +1546,8 @@ async def sync_loop():
         if SHEET_ID and ROSTER_GID:
             text = await asyncio.to_thread(fetch_sheet_csv); roster.load_csv_text(text)
             await asyncio.to_thread(refresh_talk)
-        else: roster.load()
-        write_html()
+        else: await asyncio.to_thread(roster.load)
+        await asyncio.to_thread(write_html)
         g = bot.get_guild(GUILD_ID)
         if g: await sync_members(g)
     except Exception: log.exception("주기 동기화 실패")
@@ -3332,7 +3366,7 @@ def write_html():
 
 async def web_index(request):
     if WEB_KEY and request.query.get("key") != WEB_KEY: return web.Response(status=403, text="접근 권한이 없습니다.")
-    html = render_html()
+    html = await asyncio.to_thread(render_html)
     if html is None: return web.Response(status=503, text="명단 데이터를 아직 불러오지 못했습니다. 관리자에게 문의하세요.")
     return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
 
