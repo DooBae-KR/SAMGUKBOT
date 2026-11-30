@@ -3509,34 +3509,50 @@ def hr_parse(t):
 
 HR_PAGE_FRESH_SEC = int(os.environ.get("HR_PAGE_FRESH_SEC", "20"))     # 이 시간 안이면 만들어 둔 페이지를 그대로 보여준다
 HR_PAGE_STALE_SEC = int(os.environ.get("HR_PAGE_STALE_SEC", "600"))    # 이 시간 안이면 낡은 페이지를 먼저 보여주고 뒤에서 새로 만든다
-_HR_PAGE, _HR_BUSY = {}, set()
+_HR_PAGE, _HR_BUSY = {}, {}
+_HR_BUILD_LIMIT = asyncio.Semaphore(1)
+_HR_PAGE_BYTES = 4_000_000
 
 
 async def web_hr(request):
     gid = hr_parse(request.query.get("t")); set_gid(gid)
     if gid is None: return web.Response(status=403, text="링크가 만료되었거나 올바르지 않습니다. 디스코드에서 /인사 를 다시 입력해 주세요.")
     snap = parse_snap(request.query.get("d")) if request.query.get("d") else None
-    t = request.query.get("t"); key = (gid, t, request.query.get("d") or "")
+    t = request.query.get("t"); key = (gid, t, snap or "")
     now = time.time(); ent = _HR_PAGE.get(key)
-    def _build():
-        gen = _SB_GEN[0]; set_gid(gid); h = render_html(t, snap)
-        if h is not None:
-            _HR_PAGE[key] = (time.time(), gen, h)
-            while len(_HR_PAGE) > 12: _HR_PAGE.pop(next(iter(_HR_PAGE)))
-        return h
-    def _bg():
-        try: _build()
-        except Exception as e: logging.warning("인사 페이지 백그라운드 갱신 실패: %s", e)
-        finally: _HR_BUSY.discard(key)
-    # 최근에 만든 페이지는 바로 보여주고(데이터가 바뀐 적 없을 때만), 오래됐으면 낡은 것을 먼저 보여준 뒤 뒤에서 새로 만든다
+    async def _build():
+        try:
+            async with _HR_BUILD_LIMIT:
+                gen = _SB_GEN[0]
+                html = await asyncio.to_thread(render_html, t, snap)
+                if html is not None:
+                    _HR_PAGE.pop(key, None)
+                    _HR_PAGE[key] = (time.time(), gen, html)
+                    while _HR_PAGE and (len(_HR_PAGE) > 8 or sum(len(v[2]) * 4 for v in _HR_PAGE.values()) > _HR_PAGE_BYTES):
+                        _HR_PAGE.pop(next(iter(_HR_PAGE)))
+                return html
+        finally:
+            _HR_BUSY.pop(key, None)
+    def _start():
+        task = _HR_BUSY.get(key)
+        if task is None:
+            task = asyncio.create_task(_build())
+            _HR_BUSY[key] = task
+            def _done(f):
+                if not f.cancelled() and f.exception() is not None:
+                    log.warning("인사 페이지 생성 실패: %s", f.exception())
+            task.add_done_callback(_done)
+        return task
     if ent and ent[1] == _SB_GEN[0] and now - ent[0] < HR_PAGE_STALE_SEC:
         html = ent[2]
-        if now - ent[0] >= HR_PAGE_FRESH_SEC and key not in _HR_BUSY:
-            _HR_BUSY.add(key); threading.Thread(target=_bg, daemon=True).start()
+        if now - ent[0] >= HR_PAGE_FRESH_SEC and (key in _HR_BUSY or len(_HR_BUSY) < 4):
+            _start()
     else:
-        html = await asyncio.to_thread(_build)
+        if key not in _HR_BUSY and len(_HR_BUSY) >= 4:
+            return web.Response(status=503, text="인사 페이지 생성 요청이 많습니다. 잠시 후 다시 시도해 주세요.", headers={"Retry-After": "3"})
+        html = await asyncio.shield(_start())
     if html is None: return web.Response(status=503, text="명단 데이터를 아직 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
-    resp = gz_html_response(request, html, key=("hr", key, len(html)))
+    resp = gz_html_response(request, html, key=("hr", key, hashlib.sha256(html.encode("utf-8")).digest()))
     resp.headers["X-Robots-Tag"] = "noindex"
     return resp
 
