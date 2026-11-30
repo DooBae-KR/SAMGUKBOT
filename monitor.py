@@ -62,6 +62,7 @@ def rss_mb():
 class Monitor:
     def __init__(self):
         self.lock = threading.Lock()
+        self._save_lock = threading.Lock()
         self.ring = collections.deque(maxlen=KEEP)
         self.started = time.time()
         self.cores, self.mem_limit = sys_limits()
@@ -104,7 +105,9 @@ class Monitor:
         if ts <= self.cur["t"]: return
         keep_t = self.cur["t"]
         self._finalize(); self._new_bucket(ts)
-        if time.time() - self._last_save > SAVE_EVERY: self._last_save = time.time(); self.save()
+        if time.time() - self._last_save > SAVE_EVERY:
+            self._last_save = time.time()
+            threading.Thread(target=self.save, name="monitor-save", daemon=True).start()
         return keep_t
 
     # ---------- 기록 ----------
@@ -247,12 +250,14 @@ class Monitor:
 
     # ---------- 저장 ----------
     def save(self):
+        if not self._save_lock.acquire(blocking=False): return
         try:
             with self.lock: data = list(self.ring)[-KEEP:]
             tmp = _PATH.with_suffix(".tmp"); tmp.write_text(json.dumps(data, ensure_ascii=False)); tmp.replace(_PATH)
             with self.lock: lg = {"errs": list(self.errs), "logs": list(self.logs)}
             tmp = _LPATH.with_suffix(".tmp"); tmp.write_text(json.dumps(lg, ensure_ascii=False)); tmp.replace(_LPATH)
         except Exception: pass
+        finally: self._save_lock.release()
 
     def _load(self):
         try:
@@ -317,7 +322,8 @@ def watchdog():
                 MON.stalls.append(cur)
             else:
                 cur["ms"] = round(gap)
-                if fr is not None: cur["last"] = _where(fr)
+                if fr is not None and gap - cur.get("last_sample_ms", 0) >= 1000:
+                    cur["last"] = _where(fr); cur["last_sample_ms"] = gap
         else: cur = None
 
 

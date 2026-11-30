@@ -311,9 +311,15 @@ def _sb_one(method, path, body=None, prefer=None, cache=0):
     if "/" in cr and cr.rsplit("/", 1)[1].isdigit(): total = int(cr.rsplit("/", 1)[1])
     if method == "GET" and key:
         with _SB_LOCK:
-            if gen == _SB_GEN[0] and len(txt) < 8_000_000:                  # 읽는 사이에 쓰기가 있었으면 저장하지 않는다
-                if _SB_CACHE_BYTES[0] + len(txt) > 64_000_000 or len(_SB_CACHE) > 400: _SB_CACHE.clear(); _SB_CACHE_BYTES[0] = 0
-                _SB_CACHE[key] = (time.time() + SB_CACHE_SEC, txt, total); _SB_CACHE_BYTES[0] += len(txt)
+            if gen == _SB_GEN[0] and len(txt) < 1_000_000:                  # 읽는 사이에 쓰기가 있었으면 저장하지 않는다
+                now = time.time()
+                for k in list(_SB_CACHE):
+                    if _SB_CACHE[k][0] <= now:
+                        _SB_CACHE_BYTES[0] -= len(_SB_CACHE.pop(k)[1])
+                if key in _SB_CACHE: _SB_CACHE_BYTES[0] -= len(_SB_CACHE.pop(key)[1])
+                while _SB_CACHE and (_SB_CACHE_BYTES[0] + len(txt) > 4_000_000 or len(_SB_CACHE) >= 128):
+                    _SB_CACHE_BYTES[0] -= len(_SB_CACHE.pop(next(iter(_SB_CACHE)))[1])
+                _SB_CACHE[key] = (now + min(cache, SB_CACHE_SEC), txt, total); _SB_CACHE_BYTES[0] += len(txt)
     return (json.loads(txt) if txt.strip() else None), total, False
 
 
@@ -355,7 +361,7 @@ def _sb_paged(path, lim, cache):
             if c is not None:
                 try: c.close()
                 except Exception: pass
-    chunks = [offs[i::4] for i in range(4) if offs[i::4]]
+    chunks = [offs[i::2] for i in range(2) if offs[i::2]]
     t0 = time.perf_counter()
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(chunks)) as ex: res = sorted((x for part in ex.map(get_chunk, chunks) for x in part), key=lambda x: x[0])
     if st is not None:
@@ -1462,7 +1468,7 @@ class Bot(discord.Client):
         super().__init__(intents=intents); self.tree = GuildTree(self)
 
     async def setup_hook(self):
-        asyncio.get_running_loop().set_default_executor(concurrent.futures.ThreadPoolExecutor(max_workers=int(os.environ.get("THREAD_POOL", "32")), thread_name_prefix="bot"))
+        asyncio.get_running_loop().set_default_executor(concurrent.futures.ThreadPoolExecutor(max_workers=int(os.environ.get("THREAD_POOL", "8")), thread_name_prefix="bot"))
         if SB_ON: _BL["busy"] = True; threading.Thread(target=bl_refresh, daemon=True).start()      # 공유 블랙리스트 미리 읽기
         if SB_ON:                                                  # 홈 서버도 DB 명단(시트로 제어하지 않음)
             try: n = await asyncio.to_thread(roster_load_db, GUILD_ID); log.info("DB에서 명단 %d명 로드", n)
@@ -6301,10 +6307,10 @@ def gz_html_response(request, html, key=None):
         return web.Response(text=html, content_type="text/html", headers=h)
     body = _GZC.get(key) if key is not None else None
     if body is None:
-        body = gzip.compress(html.encode("utf-8"), 4, mtime=0)
+        body = gzip.compress(html.encode("utf-8"), 1, mtime=0)
         if key is not None:
             _GZC[key] = body
-            while len(_GZC) > 24: _GZC.pop(next(iter(_GZC)))
+            while _GZC and (len(_GZC) > 8 or sum(map(len, _GZC.values())) > 2_000_000): _GZC.pop(next(iter(_GZC)))
     h["Content-Encoding"] = "gzip"
     return web.Response(body=body, content_type="text/html", charset="utf-8", headers=h)
 
