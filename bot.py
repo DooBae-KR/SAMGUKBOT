@@ -5,7 +5,7 @@
 import urllib.parse, urllib.error, urllib.request, hmac, hashlib, unicodedata
 import http.client, concurrent.futures
 import people
-import gzip, uuid, base64, tempfile, os, json, re, csv, io, shutil, logging, urllib.request, datetime, asyncio, time, copy, threading, queue, contextvars
+import traceback, gzip, uuid, base64, tempfile, os, json, re, csv, io, shutil, logging, urllib.request, datetime, asyncio, time, copy, threading, queue, contextvars
 from aiohttp import web
 from pathlib import Path
 from typing import Optional
@@ -97,6 +97,7 @@ logging.basicConfig(level=logging.INFO, format="[%(asctime)s] [%(levelname)s] %(
 for _h in logging.root.handlers: _h.setFormatter(KrFormatter("[%(asctime)s] [%(levelname)s] %(name)s: %(message)s", "%Y-%m-%d %H:%M:%S"))
 logging.getLogger("aiohttp.access").setLevel(logging.WARNING)      # 5초마다 오는 /health 접속 기록이 로그를 덮지 않게
 log = logging.getLogger("bot")
+monitor.install_log_capture()                                           # 경고 이상 로그를 모아 제작자 화면 '로그'에서 보게 함
 
 
 # ---------- 엑셀 ----------
@@ -1311,13 +1312,31 @@ async def start_finish(g):
     except Exception: log.exception("시작 가이드 정리 실패 %s", g.id)
 
 
+def err_hint(e):
+    """오류 종류별로 '왜 났는지' 한 줄 풀이. 제작자 로그 화면에 같이 보여준다."""
+    e = getattr(e, "original", None) or e; n = type(e).__name__; code = getattr(e, "code", None); st = getattr(e, "status", None); m = str(e)
+    if code == 10062 or "Unknown interaction" in m: return "디스코드가 정한 3초 안에 응답하지 못했습니다. 봇이 밀려 있었거나(이벤트 루프 지연) 첫 응답(defer)이 늦었습니다."
+    if code == 40060 or "already been acknowledged" in m: return "같은 명령에 응답이 두 번 갔습니다(이미 응답함). 코드 흐름 문제입니다."
+    if code == 10015 or "Unknown Webhook" in m: return "명령을 받은 지 15분이 지나 후속 응답을 보낼 수 없습니다."
+    if code in (50013, 50001) or isinstance(e, discord.Forbidden): return "봇 권한이 부족합니다(역할 순서·채널 권한 확인). 해당 서버에서 봇 역할이 대상 역할보다 위에 있어야 합니다."
+    if st == 429 or "rate limit" in m.lower(): return "디스코드 요청 제한(속도 제한)에 걸렸습니다. 짧은 시간에 너무 많은 변경을 했습니다."
+    if "Supabase" in m: return "DB(Supabase) 요청이 실패했습니다. 키·주소·표 구조 또는 DB 응답 지연을 확인하세요."
+    if isinstance(e, (TimeoutError, asyncio.TimeoutError)) or "timed out" in m: return "외부 서비스(DB·시트·디스코드) 응답을 기다리다 시간이 초과됐습니다."
+    if isinstance(e, (KeyError, AttributeError, TypeError, ValueError, IndexError)): return f"코드 오류({n})입니다. 아래 호출 경로의 마지막 줄이 발생 위치입니다."
+    return ""
+
+
 def mon_cmd_done(it, name, ok):
     """모니터링: 명령 하나가 끝났을 때(성공·오류) 걸린 시간을 기록한다. 실패해도 명령 처리에는 영향 없음."""
     try:
         t0 = it.extras.pop("mon_t0", None)
         if t0 is None: return
         MON.inflight = max(0, MON.inflight - 1)
-        MON.record_cmd(name or "?", it.guild_id, (time.perf_counter() - t0) * 1000, ok)
+        ms = (time.perf_counter() - t0) * 1000
+        MON.record_cmd(name or "?", it.guild_id, ms, ok)
+        if ok and ms > 2500:
+            MON.add_err("느린응답", name, it.guild_id, it.user.id, f"/{name} 처리에 {ms / 1000:.1f}초 걸렸습니다", ms=ms, delay=it.extras.get("mon_delay"),
+                        hint="첫 응답(defer)을 3초 안에 못 했다면 디스코드에 '응답하지 않습니다'가 떴을 수 있습니다. 오래 걸리는 작업은 먼저 defer 하세요.")
     except Exception: pass
 
 
@@ -1327,6 +1346,10 @@ class GuildTree(app_commands.CommandTree):
         """명령 처리 중 오류가 나도 '생각 중...'에서 멈추지 않게 안내 메시지를 보낸다."""
         cmd = getattr(it.command, "qualified_name", "?")
         log.error("명령 오류 /%s: %r", cmd, error, exc_info=error)
+        try:
+            ms = (time.perf_counter() - it.extras["mon_t0"]) * 1000 if "mon_t0" in it.extras else None; inner = getattr(error, "original", None) or error
+            MON.add_err("오류", cmd, it.guild_id, it.user.id, f"{type(inner).__name__}: {inner}", "".join(traceback.format_exception(type(inner), inner, inner.__traceback__))[-3000:], ms, it.extras.get("mon_delay"), err_hint(error))
+        except Exception: pass
         mon_cmd_done(it, cmd, False)
         msg = "⚠️ 처리 중 오류가 났습니다. 잠시 후 다시 시도해 주세요. 계속되면 간부에게 알려 주세요."
         try:
@@ -1336,6 +1359,13 @@ class GuildTree(app_commands.CommandTree):
 
     async def interaction_check(self, it: discord.Interaction):
         it.extras["mon_t0"] = time.perf_counter(); MON.inflight += 1                  # 모니터링: 명령 시작
+        try:
+            dl = (discord.utils.utcnow() - it.created_at).total_seconds(); it.extras["mon_delay"] = dl     # 디스코드가 명령을 보낸 뒤 봇이 받기까지 걸린 시간
+            if dl > 2.0:
+                nm = getattr(it.command, "qualified_name", "?")
+                MON.add_err("늦은수신", nm, it.guild_id, it.user.id, f"/{nm} 을(를) 디스코드가 보낸 지 {dl:.1f}초 뒤에야 처리를 시작했습니다", delay=dl,
+                            hint="3초 안에 응답해야 하므로 '애플리케이션이 응답하지 않습니다'가 뜨는 원인입니다. 봇이 다른 작업으로 밀려 있었거나(이벤트 루프 정지) 서버가 느립니다. 같은 시각의 '이벤트 루프 정지 기록'을 확인하세요.")
+        except Exception: pass
         try: ok = await self._ic(it)
         except BaseException: MON.inflight = max(0, MON.inflight - 1); raise
         if not ok: MON.inflight = max(0, MON.inflight - 1)
@@ -1424,7 +1454,7 @@ class Bot(discord.Client):
         if not idle_loop.is_running(): idle_loop.start()
         if not getattr(self, "_mon_task", None):
             self._mon_task = asyncio.create_task(monitor.sampler(lambda: self.latency, lambda: (len(self.guilds), sum((x.member_count or 0) for x in self.guilds))))
-            asyncio.create_task(monitor.heartbeat()); threading.Thread(target=monitor.watchdog, daemon=True, name="loop-watchdog").start()     # 루프 정지 원인 기록
+            monitor.install_log_capture(); asyncio.create_task(monitor.heartbeat()); threading.Thread(target=monitor.watchdog, daemon=True, name="loop-watchdog").start()     # 루프 정지 원인 기록
         if not purge_loop.is_running(): purge_loop.start()
         if SB_ON: asyncio.create_task(warm_all())
         try: await asyncio.to_thread(reco_servers_load); asyncio.create_task(reco_servers_setup())
@@ -4140,6 +4170,16 @@ async def web_owner_api(request):
             snap = MON.snapshot(mins)
             snap["topg"] = [[(bot.get_guild(int(k)).name if bot.get_guild(int(k)) else k), v] for k, v in snap["topg"]]
             return web.json_response(snap)
+        if op == "logs":                                     # 오류·지연·서버 로그 조회
+            def nm(g):
+                gg = bot.get_guild(int(g)) if str(g).isdigit() else None; return gg.name if gg else (str(g) if g else "")
+            def un(u):
+                x = bot.get_user(int(u)) if str(u).isdigit() else None; return (x.display_name if x else "") if u else ""
+            if b.get("view") == "log":
+                rows = MON.loglines(str(b.get("level") or ""), str(b.get("q") or "")[:60])
+            else:
+                rows = [{**e, "gn": nm(e["g"]), "un": un(e["u"])} for e in MON.errors(str(b.get("kind") or ""), str(b.get("q") or "")[:60])]
+            return web.json_response({"ok": True, "rows": rows, "sum": MON.log_summary()})
         if op == "svbl_list":
             return web.json_response({"ok": True, "users": [{"did": k, **v} for k, v in svbl_get().items()]})
         if op in ("svbl_preview", "svbl_add"):
