@@ -5575,16 +5575,31 @@ def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", ba
     pins = set(pins or ())                                                # 랭킹에서 '내 추천에 적용'한 덱은 항상 먼저
     order = sorted(range(len(decks)), key=lambda i: (decks[i]["name"] not in pins, -((len(decks) - i) + VOTE_W * votes.get(decks[i]["name"], 0) + matchup_bonus(decks[i]["name"], season)), i))      # 추천 점수 = 티어 순위 점수 + 투표 점수 + 시즌2 상성 점수
 
+    def tac_hit(d):
+        """덱의 추천 전법 중 내가 가진 전법 수(완성도 보조 점수). 칸마다 '>'·'/'로 이어진 후보는 하나라도 있으면 1."""
+        n = 0
+        for r in d.get("rows", []):
+            if r[0] != "전법": continue
+            for slot in r[1]:
+                for cell in slot:
+                    if any(_nk(t) in own_s for t in re.split(r"[/>+,]", cell) if t.strip()): n += 1
+        return n
+
     def pick(minc):
-        for i in order:
+        """티어 순서보다 완성도(보유 장수 수 → 보유 전법 수)를 먼저 본다. 같으면 기존 추천 순서. 랭킹에서 '적용'한 덱은 항상 먼저."""
+        cands = []
+        for pos, i in enumerate(order):
             d = decks[i]
             if i in usedD or d["name"] in banned: continue          # 내가 싫어요한 덱은 건너뛰고, 점수에 밀린 덱은 뒤 순위로
             got = []
             for slot in d["heroes"]:
                 alts = [a for a in slot.split("/") if a in own_h and a not in usedH and a not in got]
                 got.append(alts[0] if alts else None)
-            if sum(1 for g in got if g) >= minc: return i, got
-        return None
+            n = sum(1 for g in got if g)
+            if n >= minc: cands.append((d["name"] not in pins, -n, -tac_hit(d), pos, i, got))
+        if not cands: return None
+        c = min(cands)
+        return c[4], c[5]
 
     def sim(a, b):
         A, B = hd.get(a), hd.get(b)
