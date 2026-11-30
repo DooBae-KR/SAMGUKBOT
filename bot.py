@@ -3406,7 +3406,7 @@ def _hr_stat_cached(key, fn):
     return value
 
 
-def render_html(tok=None, snap=None):
+def render_html(tok=None, snap=None, detailed=True):
     """현재 명단/톡방 데이터로 상황판 HTML 문자열을 만든다. 데이터가 없으면 None. tok이 있으면(간부 링크) 톡방 관리 탭이 켜진다."""
     if not roster.members: return None
     _T = [time.perf_counter(), time.perf_counter(), []]
@@ -3426,11 +3426,13 @@ def render_html(tok=None, snap=None):
     _lap("부계 목록")
     stat_key = (gid, snap or today, _SB_GEN[0], _DATA_VER[0], hashlib.sha256(json.dumps([D, sorted(tset), alts], ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).digest())
     act = None
-    try: act = _hr_stat_cached(("activity", stat_key), lambda: activity_calc(gid, D, tset, set(alts), upto=snap))
+    try:
+        if detailed: act = _hr_stat_cached(("activity", stat_key), lambda: activity_calc(gid, D, tset, set(alts), upto=snap))
     except Exception: log.exception("액티브 계산 실패")
     _lap("활동 계산")
     rk = None
-    try: rk = risk_calc(gid, D, act, tset, alts, snap)
+    try:
+        if detailed: rk = _hr_stat_cached(("risk", stat_key), lambda: risk_calc(gid, D, act, tset, alts, snap))
     except Exception: log.exception("이탈 위험·간첩 의심 계산 실패")
     _lap("이탈 위험")
     spy_ok = False
@@ -3447,7 +3449,8 @@ def render_html(tok=None, snap=None):
             if not spy_ok: x["sp"] = None
             d["rk"] = x
     alt_idle = {}
-    try: alt_idle = _hr_stat_cached(("idle", stat_key), lambda: alt_idle_calc(gid, [c for c, mc in alts.items() if c in cn and mc in cn and mc != c], snap))
+    try:
+        if detailed: alt_idle = _hr_stat_cached(("idle", stat_key), lambda: alt_idle_calc(gid, [c for c, mc in alts.items() if c in cn and mc in cn and mc != c], snap))
     except Exception: log.exception("부계정 미접 계산 실패")
     _lap("부계 미접")
     for d in D:                                             # 부계정은 통계에서 빼고, 본계 줄에 이름·정보를 붙여 본계 판정을 따라간다
@@ -3459,7 +3462,7 @@ def render_html(tok=None, snap=None):
                                               "reg": d.get("reg", ""), "t": d.get("t", 0), "idle": ai.get("idle"), "since": ai.get("since", ""), "gap": ai.get("gap", 0)})
     D = [d for d in D if not (d.get("_c") in alts and alts[d["_c"]] in cn and alts[d["_c"]] != d["_c"])]
     try:
-        rd = _hr_stat_cached(("rank", stat_key), lambda: member_rank_data(gid, [d["_c"] for d in D if d.get("_c")]))
+        rd = _hr_stat_cached(("rank", stat_key), lambda: member_rank_data(gid, [d["_c"] for d in D if d.get("_c")])) if detailed else {}
         for d in D:
             x = rd.get(d.get("_c"))
             if x: d["bk"] = {"c": x["cl"], "n": x["n"], "d": x["d"], "x": 1 if x["dex"] else 0}
@@ -3569,13 +3572,13 @@ async def web_hr(request):
     gid = hr_parse(request.query.get("t")); set_gid(gid)
     if gid is None: return web.Response(status=403, text="링크가 만료되었거나 올바르지 않습니다. 디스코드에서 /인사 를 다시 입력해 주세요.")
     snap = parse_snap(request.query.get("d")) if request.query.get("d") else None
-    t = request.query.get("t"); key = (gid, t, snap or "")
+    t = request.query.get("t"); detailed = request.query.get("detail") == "1"; key = (gid, t, snap or "", detailed)
     now = time.time(); ent = _HR_PAGE.get(key)
     async def _build():
         try:
             async with _HR_BUILD_LIMIT:
                 gen = _SB_GEN[0]
-                html = await asyncio.to_thread(render_html, t, snap)
+                html = await asyncio.to_thread(render_html, t, snap, detailed)
                 if html is not None:
                     _HR_PAGE.pop(key, None)
                     _HR_PAGE[key] = (time.time(), gen, html)
@@ -3603,6 +3606,10 @@ async def web_hr(request):
             return web.Response(status=503, text="인사 페이지 생성 요청이 많습니다. 잠시 후 다시 시도해 주세요.", headers={"Retry-After": "3"})
         html = await asyncio.shield(_start())
     if html is None: return web.Response(status=503, text="명단 데이터를 아직 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
+    if not detailed:
+        link = "?t=" + urllib.parse.quote(t, safe="") + ("&amp;d=" + urllib.parse.quote(snap, safe="") if snap else "") + "&amp;detail=1"
+        notice = '<div style="padding:10px;background:#fff4d6;color:#573d00;text-align:center">기본 명단 모드 · 활동/이탈/전투 통계 미집계 · <a href="' + link + '">상세 분석 열기 (시간 소요)</a></div>'
+        html = html.replace("</style>", "</style>" + notice, 1)
     resp = gz_html_response(request, html, key=("hr", key, hashlib.sha256(html.encode("utf-8")).digest()))
     resp.headers["X-Robots-Tag"] = "noindex"
     return resp
