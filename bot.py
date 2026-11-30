@@ -4150,6 +4150,29 @@ async def web_owner(request):
     return web.Response(text=tpl.replace("__T__", request.query.get("t")), content_type="text/html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
 
+OWNER_SW = "self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{});"   # 앱 설치 조건용(캐시 없음: 항상 최신 화면·데이터)
+
+
+async def web_owner_manifest(request):
+    """제작자 모드를 안드로이드 홈 화면 앱으로 설치하기 위한 매니페스트(링크의 토큰이 start_url 에 들어간다)."""
+    t = request.query.get("t") or ""
+    if not await own_parse(t): return web.Response(status=403, text="forbidden")
+    m = {"name": "제작자 모드", "short_name": "제작자", "start_url": "/owner?t=" + t, "scope": "/", "display": "standalone", "orientation": "any",
+         "background_color": "#edf0ec", "theme_color": "#1d6b47", "lang": "ko",
+         "icons": [{"src": "/owner-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"}, {"src": "/owner-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
+    return web.Response(text=json.dumps(m, ensure_ascii=False), content_type="application/manifest+json", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
+
+async def web_owner_sw(request):
+    return web.Response(text=OWNER_SW, content_type="application/javascript", headers={"Cache-Control": "no-cache"})
+
+
+async def web_owner_icon(request):
+    n = request.match_info.get("n")
+    if n not in ("192", "512"): return web.Response(status=404)
+    return web.Response(body=(Path(__file__).parent / "assets" / f"owner-{n}.png").read_bytes(), content_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
 SVBL_PATH = Path(os.environ.get("SVBL_PATH", "svbl.json"))
 SB_KEEP_TABLES = ("sam_dex",)                                   # 서버 데이터를 지워도 남기는 표(장수·전법 도감)
 
@@ -4579,7 +4602,7 @@ async def start_web():
     app = web.Application(middlewares=[gzip_mw]); app.router.add_get("/", web_index)
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
     app.router.add_get("/tier", web_tier); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
-    app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
+    app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용

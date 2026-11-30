@@ -1,5 +1,6 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>제작자 모드</title>
+<link rel="manifest" href="/owner.webmanifest?t=__T__"><meta name="theme-color" content="#1d6b47"><link rel="icon" href="/owner-icon-192.png"><meta name="mobile-web-app-capable" content="yes">
 <style>
 /* ---------- 디자인 토큰: 먹색 바탕 + 옥색(정상) + 인장 붉은색(위험) ---------- */
 :root{color-scheme:light;--bg:#edf0ec;--surface:#fff;--sunk:#f4f6f3;--line:#d8dfd9;--ink:#15221b;--mute:#5d6e64;--jade:#1d6b47;--on-jade:#fff;--jade-soft:#e0eee6;--seal:#b3261e;--on-seal:#fff;--seal-soft:#fbe8e5;--gold:#946500;--gold-soft:#faefd0;--blue:#2457a6;--blue-soft:#e4ecf8;--shadow:0 1px 2px rgba(20,34,27,.06)}
@@ -144,6 +145,7 @@ textarea{min-height:90px;resize:vertical}
    화면은 UI 부품을 조합해 HTML 을 만들고, 클릭은 data-act 하나로 ACT 에 모인다.
    ===================================================================== */
 const T="__T__";
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/owner-sw.js').catch(()=>{});
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mf=(n,d=0)=>Number(n||0).toLocaleString('ko-KR',{maximumFractionDigits:d});
