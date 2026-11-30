@@ -1,161 +1,388 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>제작자 모드 · 전체 서버 채널 관리</title>
+<title>제작자 모드</title>
 <style>
-:root{color-scheme:light;--bg:#f3f8f3;--raise:#ffffff;--line:#d5e2d6;--text:#17261a;--mute:#5d7262;--jade:#2e7d32;--gold:#9a6b00;--verm:#c62828;--inp:#f7fbf7;--chip:#e3f3e4;--ok:#c8e6c9}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0d140e;--raise:#1a251b;--line:#2a3a2c;--text:#e6f0e7;--mute:#9bb09e;--jade:#66bb6a;--gold:#f0c75e;--verm:#ef9a9a;--inp:#121b13;--chip:#1d3320;--ok:#26442a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 'Noto Sans KR','Malgun Gothic',sans-serif}
-header{padding:18px 16px 12px;background:var(--jade);color:#fff}header .sub{color:rgba(255,255,255,.85)}h1{margin:0;font-size:21px}.sub{color:var(--mute);font-size:12.5px;margin-top:2px}
-.lay{display:grid;grid-template-columns:260px 1fr;min-height:calc(100vh - 70px)}
-aside{border-right:1px solid var(--line);padding:12px;overflow:auto;max-height:calc(100vh - 70px);position:sticky;top:0}
-main{padding:16px 18px 80px;min-width:0}
-input,select,textarea{background:var(--inp);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;width:100%}
-textarea{min-height:70px}
-.g{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer;border:1px solid transparent;margin-top:4px}
-.g:hover{background:var(--chip)}.g.on{background:var(--chip);border-color:var(--jade)}.g.home{border-color:var(--jade);background:var(--chip);margin-bottom:8px}
-.g img,.g .ph{width:34px;height:34px;border-radius:50%;background:var(--chip);flex:0 0 auto;display:grid;place-items:center;font-size:13px;color:var(--mute)}
-.g b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.g small{color:var(--mute);font-size:11.5px}
-.card{background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
-h2{margin:0 0 8px;font-size:17px}.mute{color:var(--mute);font-size:12.5px}
-.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px}.row>button{flex:0 0 auto}
-button.b{background:var(--jade);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:600 13.5px inherit;cursor:pointer}
-button.s{background:none;color:var(--mute);border:1px solid var(--line);border-radius:7px;padding:3px 9px;font-size:12px;cursor:pointer}
-button.s:hover{color:var(--text);border-color:var(--mute)}button.s.d{color:var(--verm);border-color:var(--verm)}
-.cat{margin-top:14px;padding:6px 10px;color:var(--gold);font-weight:700;font-size:13px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
-.ch{display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.ch .n{flex:1 1 200px;min-width:0;word-break:break-all}.ch .n small{color:var(--mute);margin-left:6px}.ch .ac{display:flex;gap:4px;flex-wrap:wrap}
-.ic{width:20px;text-align:center;color:var(--mute)}
-#toast{white-space:pre-line;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ok);color:var(--text);border:1px solid var(--jade);padding:10px 18px;border-radius:10px;display:none;max-width:90vw;z-index:9}
-#toast.err{background:var(--bad-bg,#fdeaea);border-color:var(--verm)}
-#msgs{max-height:260px;overflow:auto;font-size:13px;margin-top:8px}#msgs div{padding:4px 0;border-bottom:1px solid var(--line);word-break:break-all}#msgs b{color:var(--jade)}
-.mk{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}.mk>div{background:var(--inp);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.mk b{font-size:19px;display:block}.mk small{color:var(--mute);font-size:11.5px}
-.cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}.ct{position:relative}.ct h3{margin:0 0 2px;font-size:14px}.ct svg{width:100%;height:150px;display:block}.ct .lg{font-size:11.5px;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap}.ct .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
-.tp{position:absolute;pointer-events:none;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;white-space:nowrap;display:none;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.2)}
-.bar{height:9px;background:var(--line);border-radius:5px;overflow:hidden}.bar>i{display:block;height:100%}.st{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:700;font-size:13px;color:#fff}
-.rg button{margin-right:4px}.rg button.on{background:var(--jade);color:#fff;border-color:var(--jade)}
-html,body{overflow-x:hidden}.main-w,#main{min-width:0}.nt{border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px;line-height:1.55;border:1px solid var(--line);background:var(--inp)}.nt.w{border-color:#e69100;background:rgba(230,145,0,.12)}.nt.i{border-color:#1976d2;background:rgba(25,118,210,.10)}.nt b{display:block;margin-bottom:2px}.stl td{padding:3px 6px 3px 0;vertical-align:top}.stl code{font-size:11.5px;word-break:break-all}.tb{overflow-x:auto}.lr{border-bottom:1px solid var(--line);padding:8px 2px;cursor:pointer}.lr:hover{background:var(--inp)}.lr .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:13px}.lr .m{font-size:13px;margin-top:3px;word-break:break-word}.lr .hn{font-size:12.5px;margin-top:3px;color:#1976d2}.lr pre{display:none;margin:6px 0 0;padding:8px;background:var(--inp);border:1px solid var(--line);border-radius:8px;font-size:11.5px;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}.lr.open pre{display:block}.bd{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:700;color:#fff}.lt button{margin:0 4px 4px 0}.lt button.on{background:var(--jade);color:#fff;border-color:var(--jade)}
-@media(max-width:760px){.lay{grid-template-columns:1fr}aside{position:static;max-height:200px;border-right:0;border-bottom:1px solid var(--line)}}
+/* ---------- 디자인 토큰: 먹색 바탕 + 옥색(정상) + 인장 붉은색(위험) ---------- */
+:root{color-scheme:light;--bg:#edf0ec;--surface:#fff;--sunk:#f4f6f3;--line:#d8dfd9;--ink:#15221b;--mute:#5d6e64;--jade:#1d6b47;--on-jade:#fff;--jade-soft:#e0eee6;--seal:#b3261e;--on-seal:#fff;--seal-soft:#fbe8e5;--gold:#946500;--gold-soft:#faefd0;--blue:#2457a6;--blue-soft:#e4ecf8;--shadow:0 1px 2px rgba(20,34,27,.06)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b110e;--surface:#131c17;--sunk:#0f1713;--line:#24322a;--ink:#e6eee8;--mute:#92a499;--jade:#5dbd88;--on-jade:#07150d;--jade-soft:#16281d;--seal:#ef8b83;--on-seal:#2a0d0a;--seal-soft:#2a1411;--gold:#e6bf5a;--gold-soft:#2a2410;--blue:#92b6f2;--blue-soft:#14203a;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'Pretendard','Noto Sans KR','Malgun Gothic',system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+a{color:var(--jade)}
+code{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.sp{flex:1 1 auto}
+.mute{color:var(--mute)}
+/* ---------- 뼈대: 왼쪽 메뉴 + 본문 ---------- */
+.app{display:grid;grid-template-columns:228px minmax(0,1fr);min-height:100vh}
+.rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px;padding:18px 12px;background:var(--surface);border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px}
+.seal{width:36px;height:36px;border-radius:7px;background:var(--seal);color:var(--on-seal);display:grid;place-items:center;font:700 19px/1 'Noto Serif KR','Batang',serif;transform:rotate(-4deg)}
+.brand b{display:block;font-size:15px;line-height:1.2}.brand small{color:var(--mute);font-size:12px}
+.nv{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;position:relative}
+.nv:hover{background:var(--sunk)}
+.nv .ic{width:22px;text-align:center}
+.nv.on{background:var(--jade-soft);color:var(--jade)}
+.nv.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--jade)}
+.nv .dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--seal)}
+.rail .foot{margin-top:auto;padding:10px 8px 0;color:var(--mute);font-size:12px;line-height:1.5;border-top:1px solid var(--line)}
+.pg{padding:10px 30px 90px;max-width:1140px;width:100%;min-width:0}
+.pg>*+*{margin-top:16px}
+.ph{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.ph h1{font-size:23px;line-height:1.3}
+.ph .sub{color:var(--mute);font-size:13px}
+.crumb{font-size:13px;color:var(--mute)}.crumb a{color:var(--mute)}
+/* ---------- 컴포넌트 ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.card>.chd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 16px 0}
+.card>.chd h2{font-size:16px}.card>.chd .hint{color:var(--mute);font-size:12.5px}
+.card>.cb{padding:14px 16px 16px}
+.card>.cb>*+*{margin-top:10px}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.stat{background:var(--sunk);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat .sl{font-size:12px;color:var(--mute)}
+.stat b{font-size:21px;line-height:1.25;font-variant-numeric:tabular-nums}
+.stat small{font-size:12px;color:var(--mute)}
+.stat.bad b{color:var(--seal)}.stat.warn b{color:var(--gold)}.stat.ok b{color:var(--jade)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 13px;font-weight:600;font-size:13.5px;cursor:pointer;line-height:1.3;white-space:nowrap}
+.btn:hover{border-color:var(--mute)}
+.btn.primary{background:var(--jade);border-color:var(--jade);color:var(--on-jade)}
+.btn.danger{background:var(--seal);border-color:var(--seal);color:var(--on-seal)}
+.btn.line-danger{color:var(--seal);border-color:var(--seal)}
+.btn.sm{padding:3px 9px;font-size:12.5px;font-weight:500;border-radius:7px}
+.btn.ghost{background:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bd{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;background:var(--sunk);color:var(--mute);border:1px solid var(--line);white-space:nowrap}
+.bd.ok{background:var(--jade-soft);color:var(--jade);border-color:transparent}.bd.bad{background:var(--seal-soft);color:var(--seal);border-color:transparent}.bd.warn{background:var(--gold-soft);color:var(--gold);border-color:transparent}.bd.info{background:var(--blue-soft);color:var(--blue);border-color:transparent}
+input,select,textarea{width:100%;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+textarea{min-height:90px;resize:vertical}
+.fr{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.fr>input,.fr>select{flex:1 1 160px;width:auto}
+.fl{display:block}.fl>span{display:block;font-size:12.5px;color:var(--mute);margin-bottom:3px}
+.tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;margin-bottom:-1px;font-weight:600;font-size:14px;color:var(--mute);cursor:pointer}
+.tabs button.on{color:var(--jade);border-bottom-color:var(--jade)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:13px;cursor:pointer}
+.chips button.on{background:var(--jade);border-color:var(--jade);color:var(--on-jade)}
+.note{border:1px solid var(--line);border-left-width:4px;border-radius:9px;padding:10px 12px;font-size:13.5px;background:var(--surface)}
+.note b{display:block}
+.note.warn{border-left-color:var(--gold);background:var(--gold-soft)}.note.info{border-left-color:var(--blue);background:var(--blue-soft)}.note.bad{border-left-color:var(--seal);background:var(--seal-soft)}
+.empty{padding:22px 8px;text-align:center;color:var(--mute)}.empty small{display:block;margin-top:4px}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}.tbl th{text-align:left;font-weight:500;color:var(--mute);font-size:12.5px;padding:4px 8px 6px 0;border-bottom:1px solid var(--line)}.tbl td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}.tbl tr:last-child td{border-bottom:0}.tbl .r{text-align:right}
+.scroll{overflow-x:auto}
+.sk{border-radius:12px;background:linear-gradient(90deg,var(--sunk),var(--line),var(--sunk));background-size:200% 100%;height:84px;animation:sk 1.4s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+/* ---------- 서버 ---------- */
+.sv{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;text-decoration:none;color:inherit;min-width:0}
+.sv:hover{border-color:var(--jade)}
+.sv .av{width:44px;height:44px;border-radius:50%;background:var(--jade-soft);color:var(--jade);display:grid;place-items:center;font-weight:700;flex:0 0 auto;overflow:hidden}.sv .av img{width:100%;height:100%;object-fit:cover}
+.sv b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sv small{color:var(--mute);font-size:12.5px}
+.sv.home{border-color:var(--jade);background:var(--jade-soft)}
+.cat{display:flex;align-items:center;gap:8px;margin-top:14px;padding:6px 4px;font-weight:700;font-size:13.5px;border-bottom:2px solid var(--line)}
+.chn{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chn .n{flex:1 1 220px;min-width:0;word-break:break-all}.chn .n small{color:var(--mute);margin-left:6px;font-size:12px}
+.chn .ic{width:20px;text-align:center;color:var(--mute)}
+.chn .ac{display:flex;gap:4px;flex-wrap:wrap}
+/* ---------- 모니터링 ---------- */
+.gauge{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:center}
+.items>div{margin:6px 0}.items .t{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar>i{display:block;height:100%}
+.cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px}
+.ct{position:relative;min-width:0}.ct h3{font-size:13.5px;margin-bottom:2px}.ct svg{width:100%;height:150px;display:block}
+.ct .lg{font-size:12px;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap}.ct .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.tp{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;white-space:nowrap;display:none;z-index:5}
+/* ---------- 로그 ---------- */
+.lr{border-bottom:1px solid var(--line);padding:9px 2px;cursor:pointer}.lr:hover{background:var(--sunk)}
+.lr .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:13px}
+.lr .m{font-size:13.5px;margin-top:3px;word-break:break-word}.lr .hn{font-size:13px;margin-top:3px;color:var(--blue)}
+.lr pre{display:none;margin:6px 0 0;padding:8px;background:var(--sunk);border:1px solid var(--line);border-radius:8px;font:11.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}
+.lr.open pre{display:block}
+/* ---------- 확인창·알림 ---------- */
+.ov{position:fixed;inset:0;background:rgba(8,14,11,.55);display:grid;place-items:center;padding:16px;z-index:30}
+.dlg{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(480px,100%);max-height:90vh;overflow:auto}
+.dlg h3{font-size:17px;margin-bottom:8px}.dlg .db{font-size:14px;color:var(--mute);margin-bottom:10px;line-height:1.6}.dlg form>*+*{margin-top:10px}
+.dlg .da{display:flex;gap:8px;justify-content:flex-end}
+.msgs>div{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;word-break:break-all}.msgs b{color:var(--jade)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;max-width:90vw;z-index:40;font-size:14px;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .15s}
+#toast.show{opacity:1}#toast.err{background:var(--seal);color:var(--on-seal)}
+/* ---------- 모바일: 메뉴가 아래 탭으로 ---------- */
+@media(max-width:820px){
+ .app{grid-template-columns:1fr}
+ .rail{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line);z-index:20;justify-content:space-around}
+ .rail .brand,.rail .foot{display:none}
+ .nv{flex-direction:column;gap:0;padding:5px 2px;font-size:11.5px;flex:1;text-align:center;border-radius:8px}
+ .nv.on::before{display:none}.nv .dot{position:absolute;top:4px;right:calc(50% - 16px);margin:0}
+ .pg{padding:8px 14px 96px}
+ .top{padding:8px 14px 0}
+ .gauge{grid-template-columns:1fr}
+ #toast{bottom:76px}
+}
+.top{position:sticky;top:0;z-index:10;display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:10px 30px 0;pointer-events:none}
+.top>*{pointer-events:auto}
+.dc{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:#5865f2;cursor:pointer;box-shadow:var(--shadow)}
+.dc:hover{border-color:#5865f2}.dc svg{width:22px;height:22px;fill:currentColor}
+.dc small{display:none}
+@media(max-width:820px){.dc small{display:none}.dc{padding:0 10px}}
+.pk{display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow:auto;margin-top:6px}
+.pk .sv{width:100%;text-align:left;cursor:pointer;font:inherit}.pk .sv.on{border-color:var(--jade);background:var(--jade-soft)}
 </style></head><body>
-<header><h1>👑 제작자 모드 · 전체 서버 채널 관리</h1><div class="sub">봇이 들어가 있는 모든 서버를 관리합니다 (제작자 본인 전용 · 링크 공유 금지). 봇에 채널 관리 권한이 있어야 동작합니다.</div></header>
-<div class="lay"><aside><button class="b" id="tools" style="width:100%;margin-bottom:8px">🧰 도구·이용 현황</button><button class="b" id="mon" style="width:100%;margin-bottom:8px;background:#1565c0">📈 서버 모니터링</button><button class="b" id="lg" style="width:100%;margin-bottom:8px;background:#6a1b9a">📜 로그·오류</button><input id="gq" placeholder="서버 검색"><div id="gl"></div></aside>
-<main id="main"><div class="card"><h2>🃏 추천 전용 이용자 추가 <span class="mute">(본 서버)</span></h2><div class="mute" style="margin-bottom:8px">명단 없이 /추천만 쓸 수 있는 손님을 등록합니다. 본 서버에 #추천전용 채널과 '추천이용자' 역할이 없으면 만들어 줍니다. 상대가 서버에 들어온 뒤 한 번 더 누르면 역할이 부여됩니다.</div><div class="row"><input id="gd" placeholder="디스코드 사용자 ID (숫자 17~19자리)"><input id="gn" placeholder="표시 이름"><button class="b" id="gadd">추가</button></div></div>
-<div class="card"><h2>🔗 서버 ID 입력으로 추천 전용 지정</h2><div class="mute" style="margin-bottom:8px">봇이 이미 들어가 있는 서버의 ID(숫자)를 직접 입력하면 추천 전용 서버로 지정합니다. (본 서버 제외)</div><div class="row"><input id="rid" placeholder="서버 ID (숫자 17~19자리)"><button class="b" id="rapply">지정</button></div></div>
-<div class="card"><h2>📨 서버별 대표 관리자에게 메시지 보내기</h2><div class="mute" style="margin-bottom:8px">각 서버에서 가장 먼저 등록한 관리자 1명에게 봇이 DM을 보냅니다. (본 서버 제외, 같은 사람은 1번만)</div><textarea id="admsg" rows="4" maxlength="1800" placeholder="보낼 내용 (1800자 이내)" style="width:100%"></textarea><div class="row" style="margin-top:8px"><button class="b" id="admprev">받는 사람 확인</button><button class="b" id="admsend" disabled>발송</button></div><div id="admlist" class="mute" style="margin-top:8px"></div></div>
-<div class="card"><h2>🚫 차단 유저 (디스코드 ID)</h2><div class="mute" style="margin-bottom:8px">차단하면 그 사람이 주인이거나 등록한 서버에서 봇이 나가고, 서버 데이터는 삭제됩니다. 장수·전법 도감은 남습니다. 편성대요청·지략가는 영향이 없습니다. 차단된 사람은 봇 명령을 쓸 수 없고, 그 사람이 주인인 서버에 봇을 초대해도 바로 나갑니다.</div><div class="row"><input id="svid" placeholder="디스코드 유저 ID (숫자)"><input id="svmemo" placeholder="사유 메모 (선택)"><button class="b" id="svprev">영향 확인</button></div><div id="svout" class="mute" style="margin-top:8px"></div><button class="b" id="svgo" style="display:none;margin-top:8px"></button><div id="svlist" style="margin-top:10px"></div></div>
-<div class="card"><h2>📊 추천 전용 서버 이용 현황</h2><div id="rs" class="mute">불러오는 중…</div></div>
-<div class="card"><h2>🏠 봇이 소유한 추천 전용 서버 만들기</h2><div class="mute" style="margin-bottom:8px">봇이 직접 서버를 만들어 주인이 되고, #추천전용 채널과 영구 초대 링크를 만듭니다. 들어온 사람은 인증 없이 /추천만 쓸 수 있습니다. (봇이 들어간 서버가 10개 미만일 때만 가능)</div><div class="row"><input id="sn" placeholder="서버 이름 (비우면 '천하결전 추천덱')"><button class="b" id="snew">만들기</button></div><div id="snout" class="mute" style="margin-top:8px;word-break:break-all"></div></div><p class="mute">왼쪽에서 서버를 선택하세요.</p></main></div><div id="toast"></div>
+<div class="app">
+ <nav class="rail" aria-label="메뉴" id="rail"></nav>
+ <div>
+  <div class="top"><button class="dc" id="dcb" aria-haspopup="dialog" aria-label="서버 선택" title="서버 선택" data-act="picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.2.5a18 18 0 0 0-6.4 0L8.6 3a19.8 19.8 0 0 0-4.9 1.4C.6 9 0 13.5.3 18a19.9 19.9 0 0 0 6 3l.8-1.4c-.5-.2-1-.4-1.5-.7l.4-.3a14 14 0 0 0 12 0l.4.3c-.5.3-1 .5-1.5.7l.8 1.4a19.9 19.9 0 0 0 6-3c.4-5.2-.6-9.7-3.4-13.6ZM8.5 15.3c-1.2 0-2.1-1-2.1-2.3s.9-2.3 2.1-2.3 2.1 1 2.1 2.3-.9 2.3-2.1 2.3Zm7 0c-1.2 0-2.100-1-2.100-2.300s.9-2.300 2.100-2.300 2.100 1 2.100 2.300-.9 2.300-2.100 2.300Z"/></svg><small id="dcn"></small></button></div>
+  <main class="pg" id="pg" aria-live="polite"></main>
+ </div>
+</div>
+<div id="toast" role="status"></div>
 <script>
-const T="__T__",$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let G=[],GID=null,S=null;
-function toast(m,e){const t=$('#toast');t.textContent=m;t.className=e?'err':'';t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
-async function svload(){const j=await api({op:'svbl_list'});if(!j)return;$('#svlist').innerHTML=j.users.length?j.users.map(u=>'<div class="row" style="align-items:center"><span style="flex:1 1 200px"><b>'+esc(u.did)+'</b> <span class="mute">'+esc(u.memo||'')+' · '+esc(u.at||'')+'</span></span><button class="s d" data-svdel="'+esc(u.did)+'">해제</button></div>').join(''):'<span class="mute">차단된 유저가 없습니다.</span>'}
-async function api(o){try{const r=await fetch('/api/owner?t='+encodeURIComponent(T),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const j=await r.json();if(!r.ok||j.error){toast(j.error||'실패',1);return null}return j}catch(e){toast('네트워크 오류',1);return null}}
-async function loadG(){const j=await api({op:'guilds'});if(!j)return;G=j.guilds;drawG()}
-function drawG(){const q=$('#gq').value.trim().toLowerCase();$('#gl').innerHTML=G.filter(g=>!q||g.name.toLowerCase().includes(q)).map(g=>`<div class="g ${g.id===GID?'on':''} ${g.home?'home':''}" data-g="${g.id}">${g.icon?`<img src="${esc(g.icon)}">`:`<div class="ph">${esc(g.name.slice(0,1))}</div>`}<div style="min-width:0"><b>${esc(g.name)}</b><small>${g.home?'🏠 내 홈서버 · ':''}이용자 ${g.u}명 · 멤버 ${g.n}명${g.lic&&!g.home?' · 승인':''}</small></div></div>`).join('')||'<p class="mute">없음</p>'}
-async function loadC(){if(!GID)return;const j=await api({op:'channels',gid:GID});if(!j)return;S=j;draw()}
-const TI={text:'#',voice:'🔊',stage:'🎙',forum:'💬',news:'📢',category:'📁'};
-function chRow(c){return `<div class="ch"><span class="ic">${TI[c.type]||'#'}</span><div class="n">${esc(c.name)}<small>${c.id}${c.topic?' · '+esc(c.topic.slice(0,40)):''}</small></div><div class="ac">${c.text?`<button class="s" data-a="read" data-i="${c.id}">메시지 보기</button><button class="s" data-a="send" data-i="${c.id}">메시지 보내기</button><button class="s" data-a="topic" data-i="${c.id}">주제</button>`:''}<button class="s" data-a="rename" data-i="${c.id}" data-n="${esc(c.name)}">이름</button>${c.type!=='category'?`<button class="s" data-a="move" data-i="${c.id}">이동</button>`:''}<button class="s d" data-a="del" data-i="${c.id}" data-n="${esc(c.name)}">삭제</button></div></div>`}
-function draw(){if(!S)return;const cats=S.chs.filter(c=>c.type==='category'),by=id=>S.chs.filter(c=>c.type!=='category'&&c.cat===id);
- const opts='<option value="">(카테고리 없음)</option>'+cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
- $('#main').innerHTML=`<div class="card"><h2>${esc(S.name)}</h2><div class="mute">채널 ${S.chs.filter(c=>c.type!=='category').length}개 · 카테고리 ${cats.length}개 · 멤버 ${S.n}명</div>${(G.find(x=>x.id===GID)||{}).home?'':'<div style="margin-top:10px"><button class="s d" id="leave">🚪 봇 철수 + 이 서버 데이터 전부 삭제</button></div>'}</div>
- <div class="card"><h2>채널·카테고리 만들기</h2><div class="row"><input id="nn" placeholder="이름" maxlength="100"><select id="nt"><option value="text">텍스트 채널</option><option value="voice">음성 채널</option><option value="category">카테고리</option></select><select id="nc">${opts}</select><button class="b" id="mk">만들기</button></div></div>
- <div class="card"><h2>채널 목록</h2>${by(null).length?`<div class="cat">(카테고리 없음)</div>${by(null).map(chRow).join('')}`:''}${cats.map(c=>`<div class="cat">${TI.category} ${esc(c.name)}<span class="mute">${c.id}</span><span style="flex:1"></span><button class="s" data-a="rename" data-i="${c.id}" data-n="${esc(c.name)}">이름</button><button class="s d" data-a="del" data-i="${c.id}" data-n="${esc(c.name)}">삭제</button></div>${by(c.id).map(chRow).join('')||'<div class="mute" style="padding:6px 10px">비어 있음</div>'}`).join('')}</div>
- <div class="card" id="box" style="display:none"></div>`}
-function box(h){const b=$('#box');b.style.display='block';b.innerHTML=h;b.scrollIntoView({behavior:'smooth',block:'nearest'})}
-document.addEventListener('click',async e=>{
- const g=e.target.closest('[data-g]');if(g){GID=g.dataset.g;drawG();S=null;$('#main').innerHTML='<p class="mute">불러오는 중…</p>';loadC();return}
- if(e.target.id==='mon'){monOpen();return}
- if(e.target.id==='lg'){logOpen();return}
- if(e.target.id==='lcp'){logCopy();return}
- if(e.target.dataset&&e.target.dataset.lt){const[v,k]=e.target.dataset.lt.split('|');LGV=v;LGK=k;logLoad();return}
- if(e.target.dataset&&e.target.dataset.ll!==undefined){LGL=e.target.dataset.ll;logLoad();return}
- {const r=e.target.closest('[data-lr]');if(r&&!getSelection().toString()){r.classList.toggle('open');return}}
- if(e.target.dataset&&e.target.dataset.mr){MONR=+e.target.dataset.mr;monLoad();return}
- if(e.target.id==='tools'){GID=null;S=null;$('#main').innerHTML=HOME_HTML;drawG();loadRS();svload();return}
- if(e.target.id==='snew'){const j=await api({op:'newserver',name:$('#sn').value.trim()});if(j){toast('서버를 만들었습니다');$('#snout').innerHTML='공통 링크(누구나 사용): <a style="color:var(--jade)" href="'+esc(j.url)+'" target="_blank">'+esc(j.url)+'</a>';loadG()}return}
- if(e.target.id==='admprev'){const j=await api({op:'admin_dm_preview'});if(!j)return;window._adm=j.targets;$('#admlist').innerHTML=j.targets.length?('받는 사람 '+j.targets.length+'명<br>'+j.targets.map(x=>esc(x.name)+' ('+x.guilds.map(esc).join(', ')+')').join('<br>')):'받는 사람이 없습니다.';$('#admsend').disabled=!j.targets.length;$('#admsend').textContent='발송';return}
- if(e.target.id==='admsend'){const msg=$('#admsg').value.trim();if(!msg)return toast('보낼 내용을 입력하세요',1);const n=(window._adm||[]).length;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='정말 '+n+'명에게 보내기';setTimeout(()=>{e.target.dataset.sure='';e.target.textContent='발송'},5000);return}e.target.dataset.sure='';e.target.disabled=true;e.target.textContent='보내는 중…';const j=await api({op:'admin_dm_send',msg,n});e.target.textContent='발송';e.target.disabled=false;if(j)toast(j.msg||'완료');return}
- if(e.target.id==='svprev'){const did=$('#svid').value.trim();const j=await api({op:'svbl_preview',did});if(!j)return;$('#svout').innerHTML=j.servers.length?('철수·삭제될 서버 '+j.servers.length+'곳<br>'+j.servers.map(x=>esc(x.name)+' ('+esc(x.id)+')').join('<br>')):'철수할 서버는 없습니다. 차단만 등록됩니다.';const g=$('#svgo');g.style.display='';g.dataset.did=did;g.dataset.sure='';g.textContent='차단하기';return}
- if(e.target.id==='svgo'){const g=e.target;if(g.dataset.sure!=='1'){g.dataset.sure='1';g.textContent='정말 차단하고 서버 데이터를 삭제할까요? 한 번 더 누르세요';setTimeout(()=>{g.dataset.sure='';g.textContent='차단하기'},6000);return}g.dataset.sure='';g.disabled=true;const j=await api({op:'svbl_add',did:g.dataset.did,confirm:g.dataset.did,memo:$('#svmemo').value.trim()});g.disabled=false;if(j){toast(j.msg||'완료');g.style.display='none';$('#svout').textContent='';svload()}return}
- if(e.target.dataset&&e.target.dataset.svdel){const j=await api({op:'svbl_del',did:e.target.dataset.svdel});if(j){toast(j.msg||'완료');svload()}return}
- if(e.target.id==='rapply'){const gid=$('#rid').value.trim();if(!/^\d{15,20}$/.test(gid))return toast('서버 ID(숫자)를 입력하세요',1);const j=await api({op:'reco_apply',gid});if(j)toast(j.msg||'완료');return}
- if(e.target.id==='gadd'){const did=$('#gd').value.trim(),name=$('#gn').value.trim();if(!did)return toast('디스코드 ID를 입력하세요',1);const j=await api({op:'guest',did,name});if(j)toast(j.msg||'완료');return}
- if(e.target.id==='leave'){const nm=(G.find(x=>x.id===GID)||{}).name;const v=prompt(`봇이 '${nm}' 에서 나가고 이 서버의 저장 데이터가 모두 삭제됩니다. 되돌릴 수 없습니다.\n계속하려면 서버 이름을 정확히 입력하세요.`);if(v===null)return;const j=await api({op:'leave',gid:GID,confirm:v});if(j){toast(j.msg||'완료');GID=null;S=null;$('#main').innerHTML='<p class="mute">철수했습니다. 왼쪽에서 서버를 선택하세요.</p>';loadG()}return}
- if(e.target.id==='mk'){const name=$('#nn').value.trim();if(!name)return toast('이름을 입력하세요',1);const j=await api({op:'create',gid:GID,name,type:$('#nt').value,cat:$('#nc').value});if(j){toast('만들었습니다');loadC()}return}
- const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=b.dataset.i,n=b.dataset.n;
- if(a==='del'){if(!confirm(`'${n}' 을(를) 정말 삭제할까요? 되돌릴 수 없습니다.`))return;const j=await api({op:'delete',gid:GID,id:i});if(j){toast('삭제했습니다');loadC()}}
- else if(a==='rename'){const v=prompt('새 이름',n);if(!v||v===n)return;const j=await api({op:'rename',gid:GID,id:i,name:v});if(j){toast('이름을 바꿨습니다');loadC()}}
- else if(a==='topic'){const v=prompt('채널 주제(비우면 삭제)','');if(v===null)return;const j=await api({op:'topic',gid:GID,id:i,topic:v});if(j){toast('주제를 바꿨습니다');loadC()}}
- else if(a==='move'){const cats=S.chs.filter(c=>c.type==='category');box(`<h2>채널 이동</h2><div class="row"><select id="mv"><option value="">(카테고리 없음)</option>${cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><button class="b" id="mvgo" data-i="${i}">이동</button></div>`)}
- else if(a==='send'){box(`<h2>메시지 보내기 <span class="mute">(봇 이름으로 전송)</span></h2><textarea id="tx" maxlength="2000" placeholder="내용 (최대 2000자)"></textarea><div class="row" style="margin-top:8px"><button class="b" id="sg" data-i="${i}">보내기</button></div>`)}
- else if(a==='read'){const j=await api({op:'read',gid:GID,id:i});if(j)box(`<h2>최근 메시지</h2><div id="msgs">${j.msgs.map(m=>`<div><b>${esc(m.by)}</b> <span class="mute">${esc(m.at)}</span><br>${esc(m.text)}</div>`).join('')||'<span class="mute">없음</span>'}</div>`)}
-});
-document.addEventListener('click',async e=>{
- if(e.target.id==='mvgo'){const j=await api({op:'move',gid:GID,id:e.target.dataset.i,cat:$('#mv').value});if(j){toast('이동했습니다');loadC()}}
- if(e.target.id==='sg'){const text=$('#tx').value.trim();if(!text)return toast('내용을 입력하세요',1);const j=await api({op:'send',gid:GID,id:e.target.dataset.i,text});if(j){toast('보냈습니다');$('#tx').value=''}}
-});
-const HOME_HTML=document.querySelector('#main').innerHTML;
-async function loadRS(){const j=await api({op:'recostat'});if(!j)return;const s=j.stat;$('#rs').innerHTML=`<div class="row" style="margin-bottom:8px"><div><b style="font-size:22px;color:var(--jade)">${s.users}</b><br>누적 이용자(명)</div><div><b style="font-size:22px">${s.active_today}</b><br>오늘 이용자(명)</div><div><b style="font-size:22px">${s.today}</b><br>오늘 사용(회)</div><div><b style="font-size:22px">${s.week}</b><br>최근 7일(회)</div><div><b style="font-size:22px">${s.total}</b><br>누적 사용(회)</div></div><div class="mute">최근 7일: ${s.days.map(x=>x.d.slice(5)+' '+x.n).join(' · ')}</div>${s.top.length?'<table style="width:100%;margin-top:8px;font-size:13px"><tr><td>이용자</td><td>횟수</td><td>처음</td><td>마지막</td></tr>'+s.top.map(x=>`<tr><td>${esc(x.name)} <span class="mute">${x.id}</span></td><td>${x.n}</td><td>${esc(x.first)}</td><td>${esc(x.last)}</td></tr>`).join('')+'</table>':'<div class="mute">아직 이용 기록이 없습니다.</div>'}`}
-let MONT=null,MONR=60,MONJ=null;
-let LGT=null,LGK='',LGV='err',LGL='',LGQ='';
-const ft=t=>{const d=new Date(t*1000);return (d.getMonth()+1)+'/'+d.getDate()+' '+[d.getHours(),d.getMinutes(),d.getSeconds()].map(v=>String(v).padStart(2,'0')).join(':')},
- KC={'오류':'#c62828','늦은수신':'#e69100','느린응답':'#7b1fa2'},LC={ERROR:'#c62828',CRITICAL:'#880e4f',WARNING:'#e69100'};
-function logOpen(){GID=null;S=null;drawG();$('#main').innerHTML=`<div id="logv"><div class="card"><div class="row" style="align-items:center"><h2 style="margin:0;flex:1 1 auto">📜 로그·오류 <span class="mute">명령 오류와 지연 원인을 봅니다 · 15초마다 갱신</span></h2><button class="s" id="lcp">보이는 내용 복사</button></div>
- <div id="lgs" class="mk"></div><div class="lt" id="lgt" style="margin-top:6px"></div><input id="lq" placeholder="명령·서버·오류 내용 검색" style="margin:6px 0 4px;width:100%"><div id="lgl"><p class="mute">불러오는 중…</p></div></div></div>`;
- if(innerWidth<=760)setTimeout(()=>$('#main').scrollIntoView({behavior:'smooth',block:'start'}),50);logLoad();clearInterval(LGT);LGT=setInterval(()=>{if(!$('#logv')){clearInterval(LGT);return}logLoad()},15000)}
-async function logLoad(){const j=await api(LGV==='log'?{op:'logs',view:'log',level:LGL,q:LGQ}:{op:'logs',kind:LGK,q:LGQ});if(!j||!$('#logv'))return;LGJ=j;logDraw(j)}
-let LGJ=null;
-function logDraw(j){const sm=j.sum||{},e=sm.err||{},l=sm.log||{},n=(k)=>e[k]||0;
- $('#lgs').innerHTML=`<div><small>최근 24시간 명령 오류</small><b style="color:${n('오류')?'#c62828':'inherit'}">${n('오류')}</b></div><div><small>늦은 수신 (3초 초과 원인)</small><b style="color:${n('늦은수신')?'#e69100':'inherit'}">${n('늦은수신')}</b></div><div><small>느린 응답 (2.5초↑)</small><b>${n('느린응답')}</b></div><div><small>경고·오류 로그</small><b>${(l.ERROR||0)+(l.CRITICAL||0)} / ${l.WARNING||0}</b></div>`+(sm.cmds&&sm.cmds.length?`<div style="grid-column:1/-1"><small>오류가 잦은 명령</small><b style="font-size:14px">${sm.cmds.map(c=>'/'+esc(c[0])+' '+c[1]+'회').join(' · ')}</b></div>`:'');
- const tabs=[['err','','전체'],['err','오류','명령 오류'],['err','늦은수신','늦은 수신'],['err','느린응답','느린 응답'],['log','','서버 로그']];
- $('#lgt').innerHTML=tabs.map(([v,k,t])=>`<button class="s ${LGV===v&&(v==='log'||LGK===k)?'on':''}" data-lt="${v}|${k}">${t}</button>`).join('')+(LGV==='log'?'<span class="mute" style="margin-left:8px">수준</span> '+[['','전체'],['ERROR','오류'],['WARNING','경고']].map(([k,t])=>`<button class="s ${LGL===k?'on':''}" data-ll="${k}">${t}</button>`).join(''):'');
- const rows=j.rows||[];
- $('#lgl').innerHTML=rows.length?rows.map((x,i)=>LGV==='log'?`<div class="lr" data-lr="${i}"><div class="h"><span class="mute">${ft(x.t)}</span><span class="bd" style="background:${LC[x.lv]||'#78909c'}">${esc(x.lv)}</span><span class="mute">${esc(x.name)}</span></div><div class="m">${esc(x.msg)}</div>${x.tb?`<pre>${esc(x.tb)}</pre>`:''}</div>`
-  :`<div class="lr" data-lr="${i}"><div class="h"><span class="mute">${ft(x.t)}</span><span class="bd" style="background:${KC[x.k]||'#78909c'}">${esc(x.k)}</span><b>${x.cmd?'/'+esc(x.cmd):''}</b><span class="mute">${esc(x.gn||'')}${x.un?' · '+esc(x.un):''}${x.ms!=null?' · 처리 '+(x.ms/1000).toFixed(1)+'초':''}${x.dl!=null?' · 수신지연 '+x.dl+'초':''}</span></div><div class="m">${esc(x.msg)}</div>${x.hint?`<div class="hn">💡 ${esc(x.hint)}</div>`:''}${x.tb?`<pre>${esc(x.tb)}</pre>`:''}</div>`).join(''):'<div class="mute" style="padding:14px 4px">기록이 없습니다. 오류가 나면 여기에 시각·명령·원인이 쌓입니다. (봇을 다시 켜면 최근 7일치는 이어서 보입니다)</div>'}
-function logCopy(){const r=(LGJ&&LGJ.rows)||[];const t=r.slice(0,50).map(x=>LGV==='log'?`[${ft(x.t)}] ${x.lv} ${x.name}: ${x.msg}${x.tb?'\n'+x.tb:''}`:`[${ft(x.t)}] ${x.k} /${x.cmd} ${x.gn||''} ${x.msg}${x.hint?'\n→ '+x.hint:''}${x.tb?'\n'+x.tb:''}`).join('\n\n');
- (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('복사했습니다'),()=>toast('복사하지 못했습니다',1))}
+/* =====================================================================
+   구조: ① 도우미  ② UI 부품(UI.*)  ③ 확인창 ask()  ④ 라우터  ⑤ 화면(P.*)  ⑥ 동작(ACT.*)
+   화면은 UI 부품을 조합해 HTML 을 만들고, 클릭은 data-act 하나로 ACT 에 모인다.
+   ===================================================================== */
+const T="__T__";
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mf=(n,d=0)=>Number(n||0).toLocaleString('ko-KR',{maximumFractionDigits:d});
+const p2=v=>String(v).padStart(2,'0');
+const hm=t=>{const d=new Date(t*1000);return p2(d.getHours())+':'+p2(d.getMinutes())};
+const ft=t=>{const d=new Date(t*1000);return (d.getMonth()+1)+'/'+d.getDate()+' '+p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds())};
+const dur=s=>s>86400?Math.floor(s/86400)+'일 '+Math.floor(s%86400/3600)+'시간':s>=3600?Math.floor(s/3600)+'시간 '+Math.floor(s%3600/60)+'분':Math.max(1,Math.floor(s/60))+'분';
+const ago=t=>{const s=Date.now()/1000-t;return s<90?'방금':s<3600?Math.floor(s/60)+'분 전':s<86400?Math.floor(s/3600)+'시간 전':Math.floor(s/86400)+'일 전'};
 
-const mf=(n,d=0)=>Number(n||0).toLocaleString('ko-KR',{maximumFractionDigits:d}),hm=t=>{const d=new Date(t*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const stc=s=>s==='측정 중'?'#78909c':s==='정상'?'var(--jade)':s==='주의'?'#e69100':'var(--verm)',barc=p=>p<30?'var(--jade)':p<60?'#e69100':'var(--verm)';
-function monChart(title,pts,ser,o){o=o||{};const W=600,H=150,L=44,R=8,Tp=8,B=20,n=pts.length;if(!n)return`<div class="ct"><h3>${title}</h3><div class="mute">데이터를 모으는 중…</div></div>`;
+let toastT;
+function toast(m,err){const t=$('#toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',3600)}
+async function api(o){try{const r=await fetch('/api/owner?t='+encodeURIComponent(T),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const j=await r.json();if(!r.ok||j.error){toast(j.error||'요청에 실패했습니다',1);return null}return j}catch(e){toast('네트워크에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',1);return null}}
+
+/* ---------- ② UI 부품 ---------- */
+const dattr=d=>Object.entries(d||{}).map(([k,v])=>` data-${k}="${esc(v)}"`).join('');
+const UI={
+ badge:(t,tone='')=>`<span class="bd ${tone}">${esc(t)}</span>`,
+ btn:(label,act,o={})=>`<button class="btn ${o.tone||''} ${o.sm?'sm':''}" data-act="${act}"${dattr(o.data)}${o.id?` id="${o.id}"`:''}${o.disabled?' disabled':''}>${label}</button>`,
+ card:(o,body)=>`<section class="card ${o.cls||''}">${o.title?`<div class="chd"><h2>${o.title}</h2>${o.hint?`<span class="hint">${o.hint}</span>`:''}<span class="sp"></span>${o.actions||''}</div>`:''}<div class="cb">${body}</div></section>`,
+ stat:(label,value,o={})=>`<div class="stat ${o.tone||''}"><span class="sl">${label}</span><b>${value}</b>${o.hint?`<small>${o.hint}</small>`:''}</div>`,
+ tabs:(items,cur,act)=>`<div class="tabs" role="tablist">${items.map(([k,t])=>`<button role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" data-act="${act}" data-k="${esc(k)}">${t}</button>`).join('')}</div>`,
+ chips:(items,cur,act)=>`<div class="chips">${items.map(([k,t])=>`<button class="${k===cur?'on':''}" data-act="${act}" data-k="${esc(k)}">${t}</button>`).join('')}</div>`,
+ empty:(msg,hint)=>`<div class="empty"><p>${msg}</p>${hint?`<small>${hint}</small>`:''}</div>`,
+ note:(tone,title,body)=>`<div class="note ${tone}"><b>${title}</b>${body}</div>`,
+ field:(label,inner)=>`<label class="fl"><span>${label}</span>${inner}</label>`,
+ skeleton:(n=3)=>Array.from({length:n},()=>'<div class="sk"></div>').join(''),
+ head:(title,sub,right='')=>`<div class="ph"><div><h1>${title}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div><span class="sp"></span>${right}</div>`
+};
+
+/* ---------- ③ 확인창: prompt()/confirm() 대신 화면 안에서 묻는다 ---------- */
+function ask(o){return new Promise(res=>{
+ const prev=document.activeElement,d=document.createElement('div');d.className='ov';
+ const fld=(o.fields||[]).map(x=>UI.field(esc(x.label),x.type==='textarea'?`<textarea name="${x.id}" maxlength="${x.max||2000}" placeholder="${esc(x.ph||'')}">${esc(x.value||'')}</textarea>`:x.type==='select'?`<select name="${x.id}">${x.options.map(([v,t])=>`<option value="${esc(v)}"${v===x.value?' selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input name="${x.id}" value="${esc(x.value||'')}" placeholder="${esc(x.ph||'')}" maxlength="${x.max||100}" autocomplete="off">`)).join('');
+ d.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(o.title)}"><h3>${esc(o.title)}</h3>${o.body?`<div class="db">${o.body}</div>`:''}<form>${fld}<div class="da">${o.info?'':'<button type="button" class="btn ghost" data-x>취소</button>'}<button class="btn ${o.tone||'primary'}"${o.check?' disabled':''}>${esc(o.ok||'확인')}</button></div></form></div>`;
+ const f=$('form',d),vals=()=>Object.fromEntries([...new FormData(f)]);
+ const close=v=>{document.removeEventListener('keydown',key);d.remove();prev&&prev.focus&&prev.focus();res(v)};
+ const key=e=>{if(e.key==='Escape')close(null)};
+ document.addEventListener('keydown',key);
+ f.onsubmit=e=>{e.preventDefault();close(vals())};
+ f.oninput=()=>{if(o.check)$('.da .btn:last-child',d).disabled=!o.check(vals())};
+ d.onclick=e=>{if(e.target===d||e.target.closest('[data-x]'))close(null)};
+ document.body.appendChild(d);(($('input,textarea,select',d))||$('.da .btn:last-child',d)).focus()})}
+
+/* ---------- ④ 라우터: 주소(#/화면/…)가 곧 화면 상태라 새로고침·뒤로가기가 된다 ---------- */
+const NAV=[['overview','개요','🏠'],['servers','서버','🗂'],['monitor','모니터링','📈'],['logs','로그·오류','📜'],['tools','도구','🧰']];
+const R={page:'overview',a:'',b:''};let RID=0,TIMER=null,G=[],BADGE=0;
+const parse=()=>{const h=location.hash.replace(/^#\/?/,'').split('/');return{page:NAV.some(n=>n[0]===h[0])?h[0]:'overview',a:decodeURIComponent(h[1]||''),b:h[2]||''}};
+const go=h=>{location.hash=h};
+const live=id=>id===RID;
+function setPg(id,html){if(live(id))$('#pg').innerHTML=html}
+function drawNav(){$('#rail').innerHTML=NAV.map(([k,t,i])=>`<a class="nv ${R.page===k?'on':''}" href="#/${k}"${R.page===k?' aria-current="page"':''}><span class="ic">${i}</span>${t}${k==='logs'&&BADGE?'<span class="dot" title="최근 24시간 오류 있음"></span>':''}</a>`).join('')+`<div class="foot">이 링크는 만료되지 않습니다.<br>다른 사람에게 공유하지 마세요.</div>`}
+async function render(){
+ Object.assign(R,parse());const id=++RID;clearInterval(TIMER);TIMER=null;drawNav();
+ $('#pg').innerHTML=UI.skeleton();window.scrollTo(0,0);
+ const P_=P[R.page];
+ try{await P_(id)}catch(e){console.error(e);setPg(id,UI.note('bad','화면을 그리지 못했습니다',esc(e.message||e)))}
+}
+function poll(id,fn,ms=15000){TIMER=setInterval(()=>{if(live(id))fn(id)},ms)}
+addEventListener('hashchange',render);
+
+/* ---------- 차트(모니터링 공용) ---------- */
+function chart(title,pts,ser,o){o=o||{};const W=600,H=150,L=44,Rr=8,Tp=8,B=20,n=pts.length;if(!n)return`<div class="ct"><h3>${title}</h3><div class="mute">데이터를 모으는 중…</div></div>`;
  let mx=o.max||0;ser.forEach(s=>pts.forEach(p=>{if(p[s.k]>mx)mx=p[s.k]}));if(!mx)mx=1;mx=o.max||(mx<10?Math.ceil(mx*1.2*10)/10||1:Math.ceil(mx*1.15));
- const x=i=>L+(n<2?0:i*(W-L-R)/(n-1)),y=v=>Tp+(H-Tp-B)*(1-Math.min(v,mx)/mx);let g='';
- for(let k=0;k<=4;k++){const v=mx*k/4,yy=y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width="1"/><text x="${L-4}" y="${yy+3}" text-anchor="end" font-size="10" fill="var(--mute)">${mf(v,mx<10?1:0)}</text>`}
+ const x=i=>L+(n<2?0:i*(W-L-Rr)/(n-1)),y=v=>Tp+(H-Tp-B)*(1-Math.min(v,mx)/mx);let g='';
+ for(let k=0;k<=4;k++){const v=mx*k/4,yy=y(v);g+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width="1"/><text x="${L-4}" y="${yy+3}" text-anchor="end" font-size="10" fill="var(--mute)">${mf(v,mx<10?1:0)}</text>`}
  for(let k=0;k<4;k++){const i=Math.round((n-1)*k/3);g+=`<text x="${x(i)}" y="${H-5}" text-anchor="${k===0?'start':k===3?'end':'middle'}" font-size="10" fill="var(--mute)">${hm(pts[i].t)}</text>`}
- ser.forEach(s=>{if(o.bar){const bw=Math.max(1.5,(W-L-R)/n*.7);pts.forEach((p,i)=>{g+=`<rect x="${x(i)-bw/2}" y="${y(p[s.k])}" width="${bw}" height="${Math.max(0,H-B-y(p[s.k]))}" fill="${s.c}" opacity="${s.a||.85}"/>`})}
+ ser.forEach(s=>{if(o.bar){const bw=Math.max(1.5,(W-L-Rr)/n*.7);pts.forEach((p,i)=>{g+=`<rect x="${x(i)-bw/2}" y="${y(p[s.k])}" width="${bw}" height="${Math.max(0,H-B-y(p[s.k]))}" fill="${s.c}" opacity="${s.a||.85}"/>`})}
   else{const d=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p[s.k]).toFixed(1)).join(' ');if(s.area)g+=`<path d="${d} L${x(n-1)} ${H-B} L${x(0)} ${H-B}Z" fill="${s.c}" opacity=".13"/>`;g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="1.8" stroke-linejoin="round"/>`}});
- if(o.line)g+=`<line x1="${L}" x2="${W-R}" y1="${y(o.line)}" y2="${y(o.line)}" stroke="var(--verm)" stroke-dasharray="4 3" stroke-width="1"/>`;
+ if(o.line)g+=`<line x1="${L}" x2="${W-Rr}" y1="${y(o.line)}" y2="${y(o.line)}" stroke="var(--seal)" stroke-dasharray="4 3" stroke-width="1"/>`;
  const id='c'+Math.random().toString(36).slice(2,8);
  setTimeout(()=>{const el=document.getElementById(id);if(!el)return;const tp=el.querySelector('.tp'),sv=el.querySelector('svg');
-  sv.onmousemove=ev=>{const r=sv.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W;let i=Math.round((px-L)/((W-L-R)/Math.max(1,n-1)));i=Math.max(0,Math.min(n-1,i));const p=pts[i];
+  sv.onmousemove=ev=>{const r=sv.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W;let i=Math.round((px-L)/((W-L-Rr)/Math.max(1,n-1)));i=Math.max(0,Math.min(n-1,i));const p=pts[i];
    tp.style.display='block';tp.innerHTML='<b>'+hm(p.t)+'</b><br>'+ser.map(s=>`<i style="display:inline-block;width:8px;height:8px;background:${s.c};border-radius:2px"></i> ${s.n} ${mf(p[s.k],mx<10?1:0)}${o.u||''}`).join('<br>');
    const tx=(x(i)/W)*r.width;tp.style.left=Math.min(r.width-130,Math.max(0,tx-40))+'px';tp.style.top='22px'};sv.onmouseleave=()=>tp.style.display='none'},0);
  return`<div class="ct" id="${id}"><h3>${title}</h3><div class="lg">${ser.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}</div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}</svg><div class="tp"></div></div>`}
-function monDraw(j){MONJ=j;const sc=j.score,nw=j.now||{},lim=j.limits,p=j.pts,last=p[p.length-1]||{},col=stc(sc.state);
- const up=j.uptime,upS=up>86400?Math.floor(up/86400)+'일 '+Math.floor(up%86400/3600)+'시간':Math.floor(up/3600)+'시간 '+Math.floor(up%3600/60)+'분';
- const tot=j.tot,er=tot.cn?tot.ce/tot.cn*100:0,rpm=p.length?tot.cn/Math.max(1,p.length*j.step/60):0;
- const rg=[[60,'1시간'],[360,'6시간'],[1440,'24시간']].map(([m,t])=>`<button class="s ${MONR===m?'on':''}" data-mr="${m}">${t}</button>`).join('');
- const worst=sc.items.slice().sort((a,b)=>b.pct-a.pct)[0],hz=lim.cores&&lim.cores<0.5,st=j.stalls||[];
- const nts=(up<600?`<div class="nt i"><b>🔄 방금 켜졌습니다 (가동 ${upS})</b>재시작·배포 직후이거나 잠들었다 깨어난 직후입니다. 이 시간의 지연은 시작 작업(데이터 불러오기) 때문이라 점수는 2분 반 뒤부터 판정합니다.</div>`:'')
-  +(hz?`<div class="nt w"><b>⚠️ 서버 성능 한도가 낮습니다 — CPU ${lim.cores}코어 · 메모리 ${mf(lim.mem)}MB</b>이 한도에서는 짧은 계산도 몇 배로 늘어나고 동시에 여러 명령이 오면 줄을 서서 응답이 늦어집니다. 무료 플랜은 접속이 없으면 잠들었다 깨는 데 1분 안팎이 걸려 첫 명령이 실패하기도 합니다. 지연이 계속되면 유료 플랜(Starter 이상) 전환이 가장 확실한 해결입니다.</div>`:'');
- $('#monv').innerHTML=nts+`<div class="card"><div class="row" style="align-items:center"><h2 style="margin:0;flex:1 1 auto">📈 서버 모니터링 <span class="mute">15초마다 자동 갱신 · 봇이 켜져 있던 시간부터 기록</span></h2><div class="rg" style="flex:0 0 auto">${rg}</div></div>
- <div class="row" style="margin-top:12px;align-items:center"><div style="flex:0 0 200px;text-align:center"><svg viewBox="0 0 200 120" style="width:200px"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--line)" stroke-width="16" stroke-linecap="round"/><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${(sc.total/100*251.3).toFixed(1)} 300"/><text x="100" y="92" text-anchor="middle" font-size="34" font-weight="700" fill="${col}">${sc.total}</text><text x="100" y="112" text-anchor="middle" font-size="11" fill="var(--mute)">과부하 점수 (0~100)</text></svg><span class="st" style="background:${col}">${esc(sc.state)}</span>${worst&&worst.pct>=30&&!sc.warm?`<div class="mute" style="margin-top:6px;font-size:12px">가장 높은 항목: <b>${esc(worst.name)}</b> ${esc(worst.val)}</div>`:''}</div>
- <div style="flex:1 1 300px">${sc.items.map(i=>`<div style="margin:5px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span>${esc(i.name)} <span class="mute">${esc(i.desc)}</span></span><b>${esc(i.val)}</b></div><div class="bar"><i style="width:${Math.max(2,i.pct)}%;background:${barc(i.pct)}"></i></div></div>`).join('')}</div></div>
- <div class="mk"><div><small>CPU (한도 ${lim.cores}코어)</small><b>${mf(nw.cpu,0)}%</b></div><div><small>메모리 (한도 ${mf(lim.mem)}MB)</small><b>${mf(nw.mem)}MB</b></div><div><small>디스코드 지연</small><b>${nw.lat==null?'-':mf(nw.lat)+'ms'}</b></div><div><small>동시 처리 명령 / 웹</small><b>${nw.infl||0} / ${nw.winfl||0}</b></div><div><small>서버 수 · 멤버 수</small><b>${mf(nw.g)} · ${mf(nw.m)}</b></div><div><small>분당 명령(평균)</small><b>${mf(rpm,1)}</b></div><div><small>명령 오류율</small><b>${mf(er,1)}%</b></div><div><small>가동 시간</small><b style="font-size:15px">${upS}</b></div></div></div>
- <div class="card"><div class="cg">${monChart('CPU 사용률 (%)',p,[{k:'cpu',n:'평균',c:'#1976d2',area:1},{k:'cpux',n:'최대',c:'#e69100'}],{u:'%',max:100,line:80})}
- ${monChart('메모리 (MB)',p,[{k:'mem',n:'사용량',c:'#7b1fa2',area:1}],{u:'MB',max:lim.mem||0})}
- ${monChart('이벤트 루프 지연 (ms) — 봇이 밀리는 정도',p,[{k:'lag',n:'평균',c:'#2e7d32',area:1},{k:'lagp',n:'p95',c:'#e69100'},{k:'lagx',n:'최대',c:'#c62828'}],{u:'ms'})}
- ${monChart('명령 처리량 (분당 건수)',p,[{k:'cn',n:'명령',c:'#1976d2'},{k:'ce',n:'오류',c:'#c62828'}],{bar:1,u:'건'})}
- ${monChart('명령 응답 시간 (ms)',p,[{k:'cavg',n:'평균',c:'#2e7d32',area:1},{k:'cp95',n:'p95(최대 구간)',c:'#c62828'}],{u:'ms',line:3000})}
- ${monChart('디스코드 연결 지연 (ms)',p,[{k:'lat',n:'웹소켓 지연',c:'#00838f',area:1}],{u:'ms'})}
- ${monChart('웹 요청 (건)',p,[{k:'wn',n:'요청',c:'#1976d2'},{k:'we',n:'5xx 오류',c:'#c62828'}],{bar:1,u:'건'})}
- ${monChart('웹 응답 시간 (ms)',p,[{k:'wavg',n:'평균',c:'#2e7d32',area:1},{k:'wp95',n:'p95(최대 구간)',c:'#e69100'}],{u:'ms'})}</div></div>
- <div class="card"><h2>⏸️ 이벤트 루프 정지 기록 <span class="mute">0.3초 넘게 봇이 멈춘 순간과 그때 실행 중이던 코드</span></h2>${st.length?'<div class="tb"><table class="stl" style="width:100%;font-size:13px"><tr class="mute"><td>시각</td><td>멈춘 시간</td><td>실행 중이던 곳 (바깥 → 안쪽)</td></tr>'+st.map(x=>`<tr><td>${hm(x.t)}</td><td><b>${x.ms>=1000?(x.ms/1000).toFixed(1)+'초':x.ms+'ms'}</b></td><td><code>${(x.last||x.where||[]).map(esc).join(' → ')}</code></td></tr>`).join('')+'</table></div>':'<div class="mute">기록 없음 — 0.3초 이상 멈춘 적이 없습니다.</div>'}</div>
- <div class="cg"><div class="card"><h2>🐢 느린 명령 TOP <span class="mute">선택 기간 평균 응답시간</span></h2>${j.slow.length?'<table style="width:100%;font-size:13px"><tr class="mute"><td>명령</td><td>평균</td><td>최대</td><td>횟수</td></tr>'+j.slow.map(s=>`<tr><td>/${esc(s[0])}</td><td>${mf(s[1])}ms</td><td>${mf(s[2])}ms</td><td>${mf(s[3])}</td></tr>`).join('')+'</table>':'<div class="mute">기록 없음</div>'}</div>
- <div class="card"><h2>🔥 많이 쓴 명령 TOP</h2>${j.top.length?'<table style="width:100%;font-size:13px">'+j.top.map(s=>`<tr><td>/${esc(s[0])}</td><td style="text-align:right">${mf(s[1])}회</td></tr>`).join('')+'</table>':'<div class="mute">기록 없음</div>'}</div>
- <div class="card"><h2>🏠 서버별 명령 사용량 TOP <span class="mute">과부하 원인 서버 찾기</span></h2>${j.topg.length?'<table style="width:100%;font-size:13px">'+j.topg.map(s=>`<tr><td>${esc(s[0])}</td><td style="text-align:right">${mf(s[1])}회</td></tr>`).join('')+'</table>':'<div class="mute">기록 없음</div>'}</div></div>
- <div class="mute" style="margin:0 4px 20px">과부하 점수는 최근 5분의 이벤트 루프 지연·CPU·메모리·명령 응답·오류율·동시 처리 중 가장 나쁜 항목을 따릅니다. 30 미만 정상 · 60 미만 주의 · 그 이상 과부하. 기록은 5분마다 저장돼 봇을 다시 켜도 이어 보이지만, 서버의 디스크가 초기화되면 사라집니다.</div>`}
-async function monLoad(){const j=await api({op:'metrics',min:MONR});if(j&&$('#monv'))monDraw(j)}
-function monOpen(){GID=null;S=null;drawG();$('#main').innerHTML='<div id="monv"><p class="mute">불러오는 중…</p></div>';monLoad();if(innerWidth<=760)setTimeout(()=>$('#main').scrollIntoView({behavior:'smooth',block:'start'}),50);clearInterval(MONT);MONT=setInterval(()=>{if(!$('#monv')){clearInterval(MONT);return}monLoad()},15000)}
-document.addEventListener('input',e=>{if(e.target.id==='lq'){LGQ=e.target.value.trim();clearTimeout(window._lqt);window._lqt=setTimeout(logLoad,300)}});
-$('#gq').oninput=drawG;loadG();loadRS();svload();
+const stc=s=>s==='측정 중'?'var(--mute)':s==='정상'?'var(--jade)':s==='주의'?'var(--gold)':'var(--seal)';
+const barc=p=>p<30?'var(--jade)':p<60?'var(--gold)':'var(--seal)';
+
+/* ---------- ⑤ 화면 ---------- */
+const KIND={'오류':'bad','늦은수신':'warn','느린응답':'info'};
+const errRow=(x,i)=>`<div class="lr" data-act="rowtoggle"><div class="h"><span class="mute">${ft(x.t)}</span>${UI.badge(x.k,KIND[x.k]||'')}<b>${x.cmd?'/'+esc(x.cmd):''}</b><span class="mute">${esc(x.gn||'')}${x.un?' · '+esc(x.un):''}${x.ms!=null?' · 처리 '+(x.ms/1000).toFixed(1)+'초':''}${x.dl!=null?' · 수신지연 '+x.dl+'초':''}</span></div><div class="m">${esc(x.msg)}</div>${x.hint?`<div class="hn">${esc(x.hint)}</div>`:''}${x.tb?`<pre>${esc(x.tb)}</pre>`:''}</div>`;
+const stallTable=st=>st.length?`<div class="scroll"><table class="tbl"><tr><th>시각</th><th>멈춘 시간</th><th>실행 중이던 곳 (바깥 → 안쪽)</th></tr>${st.map(x=>`<tr><td>${hm(x.t)}</td><td><b>${x.ms>=1000?(x.ms/1000).toFixed(1)+'초':x.ms+'ms'}</b></td><td><code>${(x.last||x.where||[]).map(esc).join(' → ')}</code></td></tr>`).join('')}</table></div>`:UI.empty('멈춘 기록이 없습니다','0.3초 넘게 봇이 멈추면 이곳에 호출 경로가 남습니다.');
+
+const P={};
+
+/* 개요 — 첫 문장이 지금 상태를 말한다 */
+P.overview=async id=>{
+ const load=async()=>{
+  const [gj,mj,lj]=await Promise.all([api({op:'guilds'}),api({op:'metrics',min:60}),api({op:'logs',kind:''})]);
+  if(gj){G=gj.guilds;pickDefault()}
+  const sc=mj&&mj.score,nw=(mj&&mj.now)||{},sm=(lj&&lj.sum)||{},e=sm.err||{},rows=(lj&&lj.rows)||[];BADGE=(e['오류']||0)>0?1:0;drawNav();
+  const worst=sc&&sc.items.slice().sort((a,b)=>b.pct-a.pct)[0];
+  const verdict=!sc?'상태를 불러오지 못했습니다':sc.warm?'방금 켜져서 상태를 측정하는 중입니다':sc.state==='정상'?'지금 정상입니다':sc.state==='주의'?`조금 느려졌습니다 — ${esc(worst.name)} ${esc(worst.val)}`:`과부하입니다 — ${esc(worst.name)} ${esc(worst.val)}`;
+  const tone=!sc||sc.warm?'':sc.state==='정상'?'ok':sc.state==='주의'?'warn':'bad';
+  const mem=G.reduce((a,g)=>a+(g.n||0),0);
+  setPg(id,`${UI.head(`<span style="color:${sc&&!sc.warm?stc(sc.state):'inherit'}">${verdict}</span>`,sc?`가동 ${dur(mj.uptime)} · 서버 ${G.length}곳 · 멤버 ${mf(mem)}명`:'')}
+  <div class="stats">${UI.stat('최근 24시간 명령 오류',mf(e['오류']||0),{tone:(e['오류']||0)?'bad':'',hint:(sm.cmds&&sm.cmds[0])?'가장 잦음 /'+esc(sm.cmds[0][0]):'없음'})}
+   ${UI.stat('3초 넘게 늦게 받음',mf(e['늦은수신']||0),{tone:(e['늦은수신']||0)?'warn':'',hint:'응답하지 않음 표시의 원인'})}
+   ${UI.stat('이벤트 루프 지연',sc?esc(sc.items[0].val):'-',{tone:sc&&sc.items[0].pct>=60?'bad':sc&&sc.items[0].pct>=30?'warn':'',hint:'봇이 밀리는 정도'})}
+   ${UI.stat('CPU',mf(nw.cpu,0)+'%',{hint:mj?'한도 '+mj.limits.cores+'코어':''})}
+   ${UI.stat('메모리',mf(nw.mem)+'MB',{hint:mj?'한도 '+mf(mj.limits.mem)+'MB':''})}</div>
+  <div class="grid g2">
+   ${UI.card({title:'최근 오류와 지연',actions:UI.btn('모두 보기','nav',{sm:1,data:{to:'#/logs'}})},rows.length?rows.slice(0,4).map(errRow).join(''):UI.empty('최근 오류가 없습니다'))}
+   ${UI.card({title:'최근 봇 정지',actions:UI.btn('모니터링','nav',{sm:1,data:{to:'#/monitor'}})},stallTable((mj&&mj.stalls||[]).slice(0,3)))}
+  </div>
+  <div class="grid g3">
+   ${[['#/servers','🗂 서버 관리',`선택한 서버의 채널·철수 (오른쪽 위 아이콘으로 서버 변경)`],['#/tools/reco','🧰 추천 전용·손님','추천만 쓰는 서버와 사용자 관리'],['#/tools/block','🚫 차단 유저','차단과 서버 데이터 삭제']].map(([h,t,s])=>`<a class="sv" href="${h}"><div><b>${t}</b><small>${s}</small></div></a>`).join('')}
+  </div>`)};
+ await load();poll(id,load,30000)};
+
+/* 선택 서버 관리 (서버는 오른쪽 위 디스코드 아이콘 팝업에서 고른다) */
+let SEL=null;
+function pickDefault(){if(!SEL||!G.some(g=>g.id===SEL)){const h=G.find(g=>g.home)||G[0];SEL=h?h.id:null}$('#dcn').textContent=((G.find(g=>g.id===SEL)||{}).name)||''}
+/* 서버 상세: 채널 / 만들기 / 철수 */
+let SV=null,CQ='';
+P.servers=async id=>{
+ if(!G.length){const j=await api({op:'guilds'});if(j){G=j.guilds;pickDefault()}}
+ const gid=SEL,sub=R.a||'ch';
+ if(!gid){setPg(id,UI.head('서버','')+UI.empty('봇이 들어가 있는 서버가 없습니다'));return}
+ if(!SV||SV.gid!==gid){const j=await api({op:'channels',gid});if(!j){setPg(id,`${UI.note('bad','서버를 불러오지 못했습니다','봇이 이 서버에 없거나 권한이 없습니다. 오른쪽 위 디스코드 아이콘에서 다른 서버를 고를 수 있습니다.')}`);return}SV={gid,...j};CQ=''}
+  const g=G.find(x=>x.id===gid)||{},cats=SV.chs.filter(c=>c.type==='category'),by=cid=>SV.chs.filter(c=>c.type!=='category'&&c.cat===cid),nch=SV.chs.length-cats.length;
+ const TI={text:'#',voice:'🔊',stage:'🎙',forum:'💬',news:'📢',category:'📁'};
+ const q=CQ.toLowerCase(),ok=c=>!q||c.name.toLowerCase().includes(q);
+ const row=c=>`<div class="chn"><span class="ic">${TI[c.type]||'#'}</span><div class="n">${esc(c.name)}<small>${c.id}${c.topic?' · '+esc(c.topic.slice(0,40)):''}</small></div><div class="ac">${c.text?UI.btn('메시지','chread',{sm:1,data:{i:c.id,n:c.name}})+UI.btn('보내기','chsend',{sm:1,data:{i:c.id,n:c.name}}):''}${UI.btn('이름','chrename',{sm:1,data:{i:c.id,n:c.name}})}${c.text?UI.btn('주제','chtopic',{sm:1,data:{i:c.id,n:c.name}}):''}${c.type!=='category'?UI.btn('이동','chmove',{sm:1,data:{i:c.id,n:c.name}}):''}${UI.btn('삭제','chdel',{sm:1,tone:'line-danger',data:{i:c.id,n:c.name}})}</div></div>`;
+ const list=()=>{const none=by(null).filter(ok);const blocks=[];
+  if(none.length)blocks.push(`<div class="cat">(카테고리 없음)</div>${none.map(row).join('')}`);
+  cats.forEach(c=>{const ch=by(c.id).filter(ok);if(!ch.length&&q&&!ok(c))return;blocks.push(`<div class="cat">${TI.category} ${esc(c.name)}<span class="sp"></span>${UI.btn('이름','chrename',{sm:1,data:{i:c.id,n:c.name}})}${UI.btn('삭제','chdel',{sm:1,tone:'line-danger',data:{i:c.id,n:c.name}})}</div>${ch.map(row).join('')}`)});
+  return blocks.join('')||UI.empty('채널이 없습니다',q?'검색어를 지우면 전체가 보입니다.':'')};
+ const body=sub==='ch'?UI.card({title:'채널 목록',hint:`채널 ${nch}개 · 카테고리 ${cats.length}개`},`<input id="cq" placeholder="채널 이름 검색" value="${esc(CQ)}" aria-label="채널 이름 검색"><div id="cl">${list()}</div>`)
+  :sub==='new'?UI.card({title:'채널·카테고리 만들기'},`<div class="fr"><input id="nn" placeholder="이름" maxlength="100"><select id="nt"><option value="text">텍스트 채널</option><option value="voice">음성 채널</option><option value="category">카테고리</option></select><select id="nc"><option value="">(카테고리 없음)</option>${cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>${UI.btn('만들기','chmake',{tone:'primary'})}</div>`)
+  :UI.card({title:'봇 철수',hint:'되돌릴 수 없습니다'},g.home?UI.empty('본 서버에서는 철수할 수 없습니다'):`<p>봇이 이 서버에서 나가고, 이 서버의 저장 데이터(인증·명단·설정)가 모두 삭제됩니다. 장수·전법 도감은 남습니다.</p>${UI.btn('이 서버에서 봇 철수','leave',{tone:'danger'})}`);
+ setPg(id,`${UI.head(esc(SV.name),`멤버 ${mf(SV.n)}명${g.home?' · 내 홈서버':''}`,'')}
+  ${UI.tabs([['ch','채널'],['new','만들기'],['leave','철수']],sub,'svtab')}<div id="svbody">${body}</div>`);
+ const cq=$('#cq');if(cq)cq.oninput=()=>{CQ=cq.value.trim();$('#cl').innerHTML=list()}};
+
+/* 모니터링 */
+let MONR=60;
+P.monitor=async id=>{
+ const load=async()=>{const j=await api({op:'metrics',min:MONR});if(!j||!live(id))return;
+  const sc=j.score,nw=j.now||{},lim=j.limits,p=j.pts,tot=j.tot,er=tot.cn?tot.ce/tot.cn*100:0,rpm=p.length?tot.cn/Math.max(1,p.length*j.step/60):0,col=stc(sc.state);
+  const worst=sc.items.slice().sort((a,b)=>b.pct-a.pct)[0],hz=lim.cores&&lim.cores<0.5;
+  const rg=UI.chips([[60,'1시간'],[360,'6시간'],[1440,'24시간']],MONR,'monrange');
+  const notes=(j.uptime<600?UI.note('info',`방금 켜졌습니다 (가동 ${dur(j.uptime)})`,'재시작·배포 직후의 지연은 시작 작업 때문이라, 점수는 2분 반 뒤부터 판정합니다.'):'')+(hz?UI.note('warn',`서버 성능 한도가 낮습니다 — CPU ${lim.cores}코어 · 메모리 ${mf(lim.mem)}MB`,'이 한도에서는 짧은 계산도 몇 배로 늘어나고, 명령이 몰리면 줄을 서서 응답이 늦어집니다. 지연이 계속되면 유료 플랜(Starter 이상)으로 올리는 것이 가장 확실합니다.'):'');
+  const gauge=`<div class="gauge"><div style="text-align:center"><svg viewBox="0 0 200 120" style="width:200px" role="img" aria-label="과부하 점수 ${sc.total}"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--line)" stroke-width="16" stroke-linecap="round"/><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${(sc.total/100*251.3).toFixed(1)} 300"/><text x="100" y="92" text-anchor="middle" font-size="34" font-weight="700" fill="${col}">${sc.total}</text><text x="100" y="112" text-anchor="middle" font-size="11" fill="var(--mute)">과부하 점수 (0~100)</text></svg><div>${UI.badge(sc.state,sc.state==='정상'?'ok':sc.state==='주의'?'warn':sc.state==='측정 중'?'':'bad')}</div>${worst&&worst.pct>=30&&!sc.warm?`<div class="mute" style="margin-top:6px;font-size:12.5px">가장 높은 항목: <b>${esc(worst.name)}</b> ${esc(worst.val)}</div>`:''}</div>
+   <div class="items">${sc.items.map(i=>`<div><div class="t"><span>${esc(i.name)} <span class="mute">${esc(i.desc)}</span></span><b>${esc(i.val)}</b></div><div class="bar"><i style="width:${Math.max(2,i.pct)}%;background:${barc(i.pct)}"></i></div></div>`).join('')}</div></div>`;
+  const kpi=`<div class="stats">${UI.stat(`CPU (한도 ${lim.cores}코어)`,mf(nw.cpu,0)+'%')}${UI.stat(`메모리 (한도 ${mf(lim.mem)}MB)`,mf(nw.mem)+'MB')}${UI.stat('디스코드 지연',nw.lat==null?'-':mf(nw.lat)+'ms')}${UI.stat('동시 처리 명령 / 웹',(nw.infl||0)+' / '+(nw.winfl||0))}${UI.stat('서버 · 멤버',mf(nw.g)+' · '+mf(nw.m))}${UI.stat('분당 명령(평균)',mf(rpm,1))}${UI.stat('명령 오류율',mf(er,1)+'%')}${UI.stat('가동 시간',dur(j.uptime))}</div>`;
+  const tbl=(rows,cols)=>rows.length?`<table class="tbl">${cols?`<tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>`:''}${rows.join('')}</table>`:UI.empty('기록 없음');
+  setPg(id,`${UI.head('모니터링','15초마다 자동 갱신 · 봇이 켜져 있던 시간부터 기록',rg)}${notes}
+   ${UI.card({},gauge+kpi)}
+   ${UI.card({},`<div class="cg">${chart('CPU 사용률 (%)',p,[{k:'cpu',n:'평균',c:'#2f7fd0',area:1},{k:'cpux',n:'최대',c:'#d99100'}],{u:'%',max:100,line:80})}
+    ${chart('메모리 (MB)',p,[{k:'mem',n:'사용량',c:'#8e44ad',area:1}],{u:'MB',max:lim.mem||0})}
+    ${chart('이벤트 루프 지연 (ms) — 봇이 밀리는 정도',p,[{k:'lag',n:'평균',c:'#2e9a54',area:1},{k:'lagp',n:'p95',c:'#d99100'},{k:'lagx',n:'최대',c:'#d0453b'}],{u:'ms'})}
+    ${chart('명령 처리량 (분당 건수)',p,[{k:'cn',n:'명령',c:'#2f7fd0'},{k:'ce',n:'오류',c:'#d0453b'}],{bar:1,u:'건'})}
+    ${chart('명령 응답 시간 (ms)',p,[{k:'cavg',n:'평균',c:'#2e9a54',area:1},{k:'cp95',n:'p95(최대 구간)',c:'#d0453b'}],{u:'ms',line:3000})}
+    ${chart('디스코드 연결 지연 (ms)',p,[{k:'lat',n:'웹소켓 지연',c:'#1b9aaa',area:1}],{u:'ms'})}
+    ${chart('웹 요청 (건)',p,[{k:'wn',n:'요청',c:'#2f7fd0'},{k:'we',n:'5xx 오류',c:'#d0453b'}],{bar:1,u:'건'})}
+    ${chart('웹 응답 시간 (ms)',p,[{k:'wavg',n:'평균',c:'#2e9a54',area:1},{k:'wp95',n:'p95(최대 구간)',c:'#d99100'}],{u:'ms'})}</div>`)}
+   ${UI.card({title:'이벤트 루프 정지 기록',hint:'0.3초 넘게 봇이 멈춘 순간과 그때 실행 중이던 코드'},stallTable(j.stalls||[]))}
+   <div class="grid g3">
+    ${UI.card({title:'느린 명령',hint:'평균 응답시간'},tbl(j.slow.map(s=>`<tr><td>/${esc(s[0])}</td><td class="r">${mf(s[1])}ms</td><td class="r">${mf(s[3])}회</td></tr>`)))}
+    ${UI.card({title:'많이 쓴 명령'},tbl(j.top.map(s=>`<tr><td>/${esc(s[0])}</td><td class="r">${mf(s[1])}회</td></tr>`)))}
+    ${UI.card({title:'서버별 명령 사용량',hint:'과부하 원인 서버 찾기'},tbl(j.topg.map(s=>`<tr><td>${esc(s[0])}</td><td class="r">${mf(s[1])}회</td></tr>`)))}
+   </div>
+   <p class="mute" style="font-size:12.5px">과부하 점수는 최근 5분의 이벤트 루프 지연·CPU·메모리·명령 응답·오류율·동시 처리 중 가장 나쁜 항목을 따릅니다. 30 미만 정상 · 60 미만 주의 · 그 이상 과부하. 기록은 5분마다 저장돼 봇을 다시 켜도 이어 보이지만, 서버 디스크가 초기화되면 사라집니다.</p>`)};
+ await load();poll(id,load)};
+
+/* 로그·오류 */
+let LV='err',LK='',LL='',LQ='',LJ=null;
+P.logs=async id=>{
+ setPg(id,`${UI.head('로그·오류','명령 오류와 지연의 원인을 봅니다 · 15초마다 갱신',UI.btn('보이는 내용 복사','logcopy',{sm:1}))}
+  <div class="stats" id="lgs"></div><div id="lgt"></div><input id="lq" placeholder="명령·서버·오류 내용 검색" value="${esc(LQ)}" aria-label="로그 검색"><div class="card"><div class="cb" id="lgl"></div></div>`);
+ $('#lq').oninput=e=>{LQ=e.target.value.trim();clearTimeout(window._lqt);window._lqt=setTimeout(()=>load(id),300)};
+ const load=async()=>{const j=await api(LV==='log'?{op:'logs',view:'log',level:LL,q:LQ}:{op:'logs',kind:LK,q:LQ});if(!j||!live(id))return;LJ=j;const sm=j.sum||{},e=sm.err||{},l=sm.log||{};BADGE=(e['오류']||0)>0?1:0;drawNav();
+  $('#lgs').innerHTML=UI.stat('최근 24시간 명령 오류',e['오류']||0,{tone:e['오류']?'bad':''})+UI.stat('3초 넘게 늦게 받음',e['늦은수신']||0,{tone:e['늦은수신']?'warn':''})+UI.stat('느린 응답(2.5초↑)',e['느린응답']||0)+UI.stat('경고·오류 로그',((l.ERROR||0)+(l.CRITICAL||0))+' / '+(l.WARNING||0),{hint:'오류 / 경고'})+(sm.cmds&&sm.cmds.length?UI.stat('오류가 잦은 명령',sm.cmds.map(c=>'/'+esc(c[0])+' '+c[1]+'회').join(' · ')):'');
+  $('#lgt').innerHTML=UI.tabs([['err|','전체'],['err|오류','명령 오류'],['err|늦은수신','늦은 수신'],['err|느린응답','느린 응답'],['log|','서버 로그']],LV==='log'?'log|':'err|'+LK,'logtab')+(LV==='log'?`<div style="margin-top:10px">${UI.chips([['','전체'],['ERROR','오류'],['WARNING','경고']],LL,'loglevel')}</div>`:'');
+  const rows=j.rows||[];
+  $('#lgl').innerHTML=rows.length?rows.map(x=>LV==='log'?`<div class="lr" data-act="rowtoggle"><div class="h"><span class="mute">${ft(x.t)}</span>${UI.badge(x.lv,x.lv==='WARNING'?'warn':'bad')}<span class="mute">${esc(x.name)}</span></div><div class="m">${esc(x.msg)}</div>${x.tb?`<pre>${esc(x.tb)}</pre>`:''}</div>`:errRow(x)).join(''):UI.empty('기록이 없습니다','오류가 나면 시각·명령·원인이 이곳에 쌓입니다. 봇을 다시 켜도 최근 7일치는 이어서 보입니다.')};
+ window._logload=()=>load(id);await load();poll(id,load)};
+
+/* 도구 */
+let TK='reco',ADM=[];
+P.tools=async id=>{
+ TK=R.a||'reco';
+ const tab=UI.tabs([['reco','추천 전용'],['dm','관리자 메시지'],['block','차단']],TK,'toolstab');
+ let body='';
+ if(TK==='reco')body=`<div class="grid g2">
+   ${UI.card({title:'추천 전용 손님 추가',hint:'본 서버'},`<p class="mute">명단 없이 /추천만 쓸 수 있는 손님을 등록합니다. 본 서버에 #추천전용 채널과 '추천이용자' 역할이 없으면 만들어 줍니다. 상대가 서버에 들어온 뒤 한 번 더 누르면 역할이 부여됩니다.</p><div class="fr"><input id="gd" placeholder="디스코드 사용자 ID (숫자 17~19자리)"><input id="gn" placeholder="표시 이름">${UI.btn('추가','guest',{tone:'primary'})}</div>`)}
+   ${UI.card({title:'서버 ID로 추천 전용 지정'},`<p class="mute">봇이 이미 들어가 있는 서버의 ID(숫자)를 입력하면 추천 전용 서버로 지정합니다. (본 서버 제외)</p><div class="fr"><input id="rid" placeholder="서버 ID (숫자 17~19자리)">${UI.btn('지정','recoapply',{tone:'primary'})}</div>`)}
+   ${UI.card({title:'봇이 소유한 추천 전용 서버 만들기'},`<p class="mute">봇이 직접 서버를 만들어 주인이 되고, #추천전용 채널과 영구 초대 링크를 만듭니다. 들어온 사람은 인증 없이 /추천만 쓸 수 있습니다. (봇이 들어간 서버가 10개 미만일 때만 가능)</p><div class="fr"><input id="sn" placeholder="서버 이름 (비우면 '천하결전 추천덱')">${UI.btn('만들기','newserver',{tone:'primary'})}</div><div id="snout" class="mute" style="word-break:break-all"></div>`)}
+   ${UI.card({title:'추천 전용 서버 이용 현황'},'<div id="rs">'+UI.skeleton(1)+'</div>')}</div>`;
+ else if(TK==='dm')body=UI.card({title:'서버별 대표 관리자에게 메시지 보내기'},`<p class="mute">각 서버에서 가장 먼저 등록한 관리자 1명에게 봇이 DM을 보냅니다. (본 서버 제외, 같은 사람은 한 번만)</p><textarea id="admsg" maxlength="1800" placeholder="보낼 내용 (1800자 이내)"></textarea><div class="fr">${UI.btn('받는 사람 확인','admprev')}${UI.btn('발송','admsend',{tone:'primary',disabled:1,id:'admsend'})}</div><div id="admlist" class="mute"></div>`);
+ else body=UI.card({title:'차단 유저 (디스코드 ID)'},`<p class="mute">차단하면 그 사람이 주인이거나 등록한 서버에서 봇이 나가고, 서버 데이터는 삭제됩니다. 장수·전법 도감은 남습니다. 편성대요청·지략가는 영향이 없습니다. 차단된 사람은 봇 명령을 쓸 수 없고, 그 사람이 주인인 서버에 봇을 초대해도 바로 나갑니다.</p><div class="fr"><input id="svid" placeholder="디스코드 유저 ID (숫자)"><input id="svmemo" placeholder="사유 메모 (선택)">${UI.btn('영향 확인','svprev')}</div><div id="svout" class="mute"></div><div id="svgo"></div><h3 style="font-size:14px;margin-top:14px">차단 목록</h3><div id="svlist">${UI.skeleton(1)}</div>`);
+ setPg(id,`${UI.head('도구','추천 전용 서버, 관리자 메시지, 차단')}${tab}<div id="tb" style="margin-top:16px">${body}</div>`);
+ if(TK==='reco')loadReco();if(TK==='block')loadBlock()};
+async function loadReco(){const j=await api({op:'recostat'});if(!j||!$('#rs'))return;const s=j.stat;$('#rs').innerHTML=`<div class="stats">${UI.stat('누적 이용자',mf(s.users)+'명')}${UI.stat('오늘 이용자',mf(s.active_today)+'명')}${UI.stat('오늘 사용',mf(s.today)+'회')}${UI.stat('최근 7일',mf(s.week)+'회')}${UI.stat('누적 사용',mf(s.total)+'회')}</div><p class="mute" style="font-size:12.5px">최근 7일: ${s.days.map(x=>x.d.slice(5)+' '+x.n).join(' · ')}</p>${s.top.length?`<div class="scroll"><table class="tbl"><tr><th>이용자</th><th>횟수</th><th>처음</th><th>마지막</th></tr>${s.top.map(x=>`<tr><td>${esc(x.name)} <span class="mute">${esc(x.id)}</span></td><td>${x.n}</td><td>${esc(x.first)}</td><td>${esc(x.last)}</td></tr>`).join('')}</table></div>`:UI.empty('아직 이용 기록이 없습니다')}`}
+async function loadBlock(){const j=await api({op:'svbl_list'});if(!j||!$('#svlist'))return;$('#svlist').innerHTML=j.users.length?j.users.map(u=>`<div class="fr" style="border-bottom:1px solid var(--line);padding:6px 0"><span style="flex:1 1 220px"><b>${esc(u.did)}</b> <span class="mute">${esc(u.memo||'')} · ${esc(u.at||'')}</span></span>${UI.btn('해제','svdel',{sm:1,tone:'line-danger',data:{did:u.did}})}</div>`).join(''):UI.empty('차단된 유저가 없습니다')}
+
+/* ---------- ⑥ 동작 ---------- */
+const val=s=>($(s)||{value:''}).value.trim();
+const ACT={
+ nav:el=>go(el.dataset.to),
+ rowtoggle:el=>{if(!getSelection().toString())el.classList.toggle('open')},
+ svtab:el=>go('#/servers/'+el.dataset.k),
+ picker:async()=>{if(!G.length){const j=await api({op:'guilds'});if(j){G=j.guilds;pickDefault()}}
+  const d=document.createElement('div');d.className='ov';const prev=document.activeElement;
+  const list=q=>G.filter(g=>!q||g.name.toLowerCase().includes(q)).map(g=>`<button type="button" class="sv ${g.id===SEL?'on':''}" data-id="${g.id}"><div class="av">${g.icon?`<img src="${esc(g.icon)}" alt="">`:esc(g.name.slice(0,1))}</div><div style="min-width:0"><b>${esc(g.name)}</b><small>${g.home?'내 홈서버 · ':''}이용자 ${mf(g.u)}명 · 멤버 ${mf(g.n)}명${g.lic&&!g.home?' · 승인됨':''}</small></div></button>`).join('')||UI.empty('찾는 서버가 없습니다','이름 일부만 입력해 보세요.');
+  d.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-label="서버 선택"><h3>서버 선택</h3><div class="db">봇이 들어가 있는 서버 ${G.length}곳 · 이용자 많은 순</div><input id="pq" placeholder="서버 이름 검색" aria-label="서버 이름 검색"><div class="pk">${list('')}</div></div>`;
+  const close=()=>{document.removeEventListener('keydown',key);d.remove();prev&&prev.focus&&prev.focus()};const key=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',key);
+  d.onclick=e=>{if(e.target===d)return close();const b=e.target.closest('[data-id]');if(!b)return;SEL=b.dataset.id;SV=null;pickDefault();close();if(R.page==='servers')render();else toast('선택한 서버: '+$('#dcn').textContent)};
+  d.querySelector('#pq').oninput=e=>{d.querySelector('.pk').innerHTML=list(e.target.value.trim().toLowerCase())};
+  document.body.appendChild(d);d.querySelector('#pq').focus()},
+ toolstab:el=>go('#/tools/'+el.dataset.k),
+ monrange:el=>{MONR=+el.dataset.k;render()},
+ logtab:el=>{const[v,k]=el.dataset.k.split('|');LV=v;LK=k;window._logload()},
+ loglevel:el=>{LL=el.dataset.k;window._logload()},
+ logcopy:async()=>{const r=(LJ&&LJ.rows)||[];const t=r.slice(0,50).map(x=>LV==='log'?`[${ft(x.t)}] ${x.lv} ${x.name}: ${x.msg}${x.tb?'\n'+x.tb:''}`:`[${ft(x.t)}] ${x.k} /${x.cmd} ${x.gn||''} ${x.msg}${x.hint?'\n→ '+x.hint:''}${x.tb?'\n'+x.tb:''}`).join('\n\n');
+  try{await navigator.clipboard.writeText(t);toast('복사했습니다')}catch(e){toast('복사하지 못했습니다. 브라우저 권한을 확인해 주세요.',1)}},
+ /* 채널 */
+ chmake:async()=>{const name=val('#nn');if(!name)return toast('채널 이름을 입력해 주세요',1);const j=await api({op:'create',gid:SV.gid,name,type:$('#nt').value,cat:$('#nc').value});if(j){toast('만들었습니다');SV=null;go('#/servers')}},
+ chdel:async el=>{const n=el.dataset.n;const v=await ask({title:'채널 삭제',body:`<b>${esc(n)}</b> 을(를) 삭제합니다. 되돌릴 수 없습니다.`,ok:'삭제',tone:'danger'});if(!v)return;const j=await api({op:'delete',gid:SV.gid,id:el.dataset.i});if(j){toast('삭제했습니다');SV=null;render()}},
+ chrename:async el=>{const v=await ask({title:'이름 바꾸기',fields:[{id:'name',label:'새 이름',value:el.dataset.n}],ok:'바꾸기',check:x=>x.name.trim()&&x.name.trim()!==el.dataset.n});if(!v)return;const j=await api({op:'rename',gid:SV.gid,id:el.dataset.i,name:v.name.trim()});if(j){toast('이름을 바꿨습니다');SV=null;render()}},
+ chtopic:async el=>{const v=await ask({title:'채널 주제',body:'비워 두면 주제를 지웁니다.',fields:[{id:'topic',label:'주제',max:1024}],ok:'저장'});if(!v)return;const j=await api({op:'topic',gid:SV.gid,id:el.dataset.i,topic:v.topic});if(j){toast('주제를 저장했습니다');SV=null;render()}},
+ chmove:async el=>{const cats=SV.chs.filter(c=>c.type==='category');const v=await ask({title:'채널 이동',body:`<b>${esc(el.dataset.n)}</b> 을(를) 옮길 카테고리를 고르세요.`,fields:[{id:'cat',label:'카테고리',type:'select',options:[['','(카테고리 없음)'],...cats.map(c=>[c.id,c.name])]}],ok:'이동'});if(!v)return;const j=await api({op:'move',gid:SV.gid,id:el.dataset.i,cat:v.cat});if(j){toast('이동했습니다');SV=null;render()}},
+ chsend:async el=>{const v=await ask({title:'메시지 보내기',body:`<b>${esc(el.dataset.n)}</b> 에 봇 이름으로 보냅니다.`,fields:[{id:'text',label:'내용',type:'textarea',max:2000,ph:'최대 2000자'}],ok:'보내기',check:x=>x.text.trim()});if(!v)return;const j=await api({op:'send',gid:SV.gid,id:el.dataset.i,text:v.text.trim()});if(j)toast('보냈습니다')},
+ chread:async el=>{const j=await api({op:'read',gid:SV.gid,id:el.dataset.i});if(j)await ask({title:'최근 메시지',body:`<div class="msgs">${j.msgs.map(m=>`<div><b>${esc(m.by)}</b> <span class="mute">${esc(m.at)}</span><br>${esc(m.text)}</div>`).join('')||'<span class="mute">메시지가 없습니다</span>'}</div>`,ok:'닫기',info:1})},
+ leave:async()=>{const g=G.find(x=>x.id===SV.gid)||{name:SV.name};const v=await ask({title:'봇 철수',body:`봇이 <b>${esc(g.name)}</b> 에서 나가고 이 서버의 저장 데이터가 모두 삭제됩니다. 되돌릴 수 없습니다.<br>계속하려면 서버 이름을 그대로 입력하세요.`,fields:[{id:'confirm',label:'서버 이름',ph:g.name}],ok:'철수하고 데이터 삭제',tone:'danger',check:x=>x.confirm.trim()===g.name});if(!v)return;const j=await api({op:'leave',gid:SV.gid,confirm:v.confirm.trim()});if(j){toast(j.msg||'철수했습니다');SV=null;G=[];SEL=null;go('#/servers');render()}},
+ /* 추천 전용 */
+ guest:async()=>{const did=val('#gd'),name=val('#gn');if(!did)return toast('디스코드 사용자 ID를 입력해 주세요',1);const j=await api({op:'guest',did,name});if(j)toast(j.msg||'추가했습니다')},
+ recoapply:async()=>{const gid=val('#rid');if(!/^\d{15,20}$/.test(gid))return toast('서버 ID는 숫자 17~19자리입니다',1);const j=await api({op:'reco_apply',gid});if(j)toast(j.msg||'지정했습니다')},
+ newserver:async()=>{const j=await api({op:'newserver',name:val('#sn')});if(j){toast('서버를 만들었습니다');$('#snout').innerHTML='공통 링크(누구나 사용): <a href="'+esc(j.url)+'" target="_blank" rel="noopener">'+esc(j.url)+'</a>'}},
+ /* 관리자 DM */
+ admprev:async()=>{const j=await api({op:'admin_dm_preview'});if(!j)return;ADM=j.targets;$('#admlist').innerHTML=j.targets.length?'받는 사람 '+j.targets.length+'명<br>'+j.targets.map(x=>esc(x.name)+' ('+x.guilds.map(esc).join(', ')+')').join('<br>'):'받는 사람이 없습니다.';$('#admsend').disabled=!j.targets.length},
+ admsend:async()=>{const msg=val('#admsg');if(!msg)return toast('보낼 내용을 입력해 주세요',1);const v=await ask({title:'메시지 발송',body:`${ADM.length}명의 서버 관리자에게 DM을 보냅니다. 보낸 뒤에는 취소할 수 없습니다.`,ok:ADM.length+'명에게 보내기'});if(!v)return;const j=await api({op:'admin_dm_send',msg,n:ADM.length});if(j)toast(j.msg||'발송했습니다')},
+ /* 차단 */
+ svprev:async()=>{const did=val('#svid');const j=await api({op:'svbl_preview',did});if(!j)return;$('#svout').innerHTML=j.servers.length?'철수·삭제될 서버 '+j.servers.length+'곳<br>'+j.servers.map(x=>esc(x.name)+' ('+esc(x.id)+')').join('<br>'):'철수할 서버는 없습니다. 차단만 등록됩니다.';$('#svgo').innerHTML=UI.btn('차단하기','svgo',{tone:'danger',data:{did}})},
+ svgo:async el=>{const did=el.dataset.did;const v=await ask({title:'차단하고 서버 데이터 삭제',body:`<b>${esc(did)}</b> 을(를) 차단하고, 이 사람이 주인이거나 등록한 서버에서 봇이 나가며 서버 데이터가 삭제됩니다.`,ok:'차단하기',tone:'danger'});if(!v)return;const j=await api({op:'svbl_add',did,confirm:did,memo:val('#svmemo')});if(j){toast(j.msg||'차단했습니다');$('#svgo').innerHTML='';$('#svout').textContent='';loadBlock()}},
+ svdel:async el=>{const j=await api({op:'svbl_del',did:el.dataset.did});if(j){toast(j.msg||'해제했습니다');loadBlock()}}
+};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const f=ACT[el.dataset.act];if(f)f(el,e)});
+
+(async()=>{const j=await api({op:'guilds'});if(j){G=j.guilds;pickDefault()}if(!location.hash)location.hash='#/overview';else render()})();
 </script></body></html>
