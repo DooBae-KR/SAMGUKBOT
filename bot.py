@@ -3016,6 +3016,10 @@ def activity_comparison(rows, as_of):
     return {"date": latest_date, "weekStart": monday.isoformat(), "values": values}
 
 
+HR_DENSE = float(os.environ.get("HR_DENSE", "0.35"))      # 세력치 증가량의 σ/중앙값이 이 값 이하면 '밀집' → 분포 기준 적용
+HR_PZ = float(os.environ.get("HR_PZ", "1.0"))           # 밀집 구간에서 중앙값보다 σ의 몇 배 아래면 '미미'로 볼지
+
+
 def activity_calc(gid, members, tset, skip=(), upto=None):
     """sam_emp_stat 날짜별 주간 누적값 → 일 증가분(주 리셋 시 값 자체) → 제외일/경고/쟁 미참여/점수. members 순서대로 dict 목록(없으면 None)."""
     if not SB_ON: return None
@@ -3083,6 +3087,11 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
         totals[cid] = [L[-1]["prosperity"] - L[0]["prosperity"], round(sum(v[0] for v in vals)), round(sum(v[1] for v in vals))]
     peers = [v for cid,v in totals.items() if cid not in skip]
     refs = [(sum(max(0,v[k]) for v in peers)/len(peers) if RV["hr_mean"] else _med([max(0,v[k]) for v in peers])) for k in range(3)] if len(peers) >= 3 else None
+    p_line = None                                    # 세력치 '미미' 기준선: 증가량이 모여 있는(표준편차가 작은) 분포에서는 분포(중앙값 − k·σ)로, 흩어져 있으면 기존 중앙값 비율로
+    if refs is not None:
+        gains = [max(0, v[0]) for v in peers]; med = _med(gains); sig = 1.4826 * _med([abs(x - med) for x in gains])     # 로버스트 표준편차(상위 이상치에 휘둘리지 않음)
+        p_line = refs[0] * RV["hr_p"] / 100
+        if med > 0 and sig > 0 and sig / med <= HR_DENSE: p_line = max(0.0, min(med, med - HR_PZ * sig))
     out = []
     for m in members:
         cid = m.get("_c"); days = []; zm = []; zc = []
@@ -3108,10 +3117,11 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
         st = "집계 중"
         if v is not None and refs is not None:
             p, mlow, clow = [x <= 0 or x < ref * RV[key] / 100 for x,ref,key in zip(v,refs,("hr_p","hr_m","hr_c"))]
+            p = v[0] <= 0 or v[0] < p_line
             growth = not p if RV["hr_growth"] else v[0] > 0
             st = ("쟁 미참여" if RV["hr_war"] and streak >= 2 else
                   "저조" if p and mlow and clow else
-                  "경고" if growth and (mlow or clow if RV["hr_either"] else mlow and clow) else
+                  "주의" if growth and (mlow or clow if RV["hr_either"] else mlow and clow) else
                   "액티브" if not mlow and not clow else "관찰 필요")
         out.append({"days": days, "st": st, "sc": sc, "b": base, "warn": streak, "pg": pg, "hr_delta": v, "hr_ref": refs, "zm": round(k(zm), 1), "zc": round(k(zc), 1)})
     return {"dates": [d[5:] for d in dates], "quiet": [d[5:] for d in quiet], "rows": out, "n": len(valid),
