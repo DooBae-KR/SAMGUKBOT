@@ -183,9 +183,32 @@ function unit(u,i){
   if(u.status.g.length)lines.push(`<div><b>이상상태</b><span class="m">부여 ${esc(u.status.g.join(', '))}${u.status.miss.length?` · 부족 ${esc(u.status.miss.join(', '))}`:''}</span></div>`);
   return `<div class="unit reco-detail"><div class="uh"><span class="badge">${u.i}부대</span>${u.name?`<span class="m">${esc(u.tier)}</span><span class="nm">${esc(u.name)}</span><span class="tr" title="${esc(u.fw||'')}">${fm(u.form)}</span>`:`<span class="nm">자유 편성</span><span class="tr" title="${esc(u.fw||'')}">${fm(u.form)}</span>`}
   ${u.name?`<div class="votes">${vg('장수 조합',u.hv,i,'h')}${u.tset.length?vg('전법 조합',u.tv,i,'t'):''}</div>`:''}</div>
-  <div class="hs reco-heroes">${u.heroes.map(h=>`<div class="reco-hero-card">${hero(h)}${h.n?[0,1].map(k=>`<div class="tc">${h.tac[k]?tcell(h.tac[k]):'<span class="m">전법 부족</span>'}</div>`).join(''):''}</div>`).join('')}</div>${tinfo(u)}<details class="tinfo"><summary>행동 순서와 이상상태</summary><div class="flow">${lines.join('')}</div></details></div>`}
+  <div class="hs reco-heroes">${u.heroes.map(h=>`<div class="reco-hero-card">${hero(h)}${h.n?[0,1].map(k=>`<div class="tc">${h.tac[k]?tcell(h.tac[k]):'<span class="m">전법 부족</span>'}</div>`).join(''):''}</div>`).join('')}</div>${tinfo(u)}<details class="tinfo"><summary>행동 순서와 이상상태</summary><div class="flow">${lines.join('')}</div></details>${wrBox(i)}</div>`}
 const trMerge=(tr,sp)=>{const s=(sp||[]).join('/');return (tr||[]).map(t=>{const sw=/전환/.test(t),b=t.replace(/\s*-\s*전환|으로 전환/g,'');return s?`${b}-${s}${sw?'(전환)':''}`:t})};
 const TILB={'병종':'병종','병종 특화':'병종 특화','스탯':'스탯 투자','병법':'병법','장비':'장비 스탯','장비 속성':'장비 속성','장비 특기':'장비 특기','장비 특성':'장비 특성','탈것 특기':'탈것 특기'};
+let WRSEL=[];try{WRSEL=JSON.parse(sessionStorage.getItem('wrsel')||'[]').slice(0,3)}catch(e){}
+const WRC={};
+function wrSave(){try{sessionStorage.setItem('wrsel',JSON.stringify(WRSEL))}catch(e){}}
+function wrAdd(v){if(v&&!WRSEL.includes(v)&&WRSEL.length<3){WRSEL.push(v);wrSave();draw()}}
+function wrDel(v){WRSEL=WRSEL.filter(x=>x!==v);wrSave();draw()}
+function wrBox(i){
+  if(!D.rank||!(D.rank.decks||[]).length)return'';
+  const ds=D.rank.decks.slice().sort((a,b)=>tierNum(a.tier)-tierNum(b.tier)||a.idx-b.idx);
+  const full=WRSEL.length>=3;
+  const sel=`<select class="sq" ${full?'disabled':''} onchange="wrAdd(this.value);this.value=''"><option value="">${full?'최대 3개까지 선택됨':'상대할 티어덱 선택 (최대 3개)'}</option>${ds.filter(d=>!WRSEL.includes(d.name)).map(d=>`<option value="${esc(d.name)}">${esc(d.tier)} ${esc(d.name)}</option>`).join('')}</select>`;
+  const rows=WRSEL.map(n=>{const d=ds.find(x=>x.name===n);return `<div class="wr" data-wr="${i}|${esc(n)}" style="display:flex;align-items:center;gap:8px;margin:6px 0"><span style="min-width:120px"><b>${esc(n)}</b> <span class="m">${esc(d?d.tier:'')}</span></span><span class="wv m" style="flex:1">계산 중…</span><button type="button" class="sbtn" onclick="wrDel('${esc(n).replace(/'/g,"\\'")}')">×</button></div>`}).join('');
+  setTimeout(wrFill,0);
+  return `<details class="tinfo" open><summary>⚔ 티어덱 상대 승률 (시뮬 참고)</summary><div class="bar">${sel}</div>${rows||'<div class="m">상대할 티어덱을 고르면 이 부대의 예상 승률을 계산합니다.</div>'}<div class="m" style="font-size:11px;margin-top:6px">시뮬레이션 100회 결과이며 참고용입니다. 화공 지속 피해·병종 상성 등 일부 효과가 반영되지 않아 실제 전투와 다를 수 있습니다.</div></details>`}
+function wrFill(){
+  const els=[...document.querySelectorAll('[data-wr]')];let k=0;
+  const next=()=>{const el=els[k++];if(!el)return;const [i,n]=el.dataset.wr.split('|'),key=MODE+'|'+i+'|'+n,v=el.querySelector('.wv');
+    try{let r=WRC[key];if(!r){const A=simFrom('m:'+i),B=simFrom('t:'+n);if(!A||!B){v.textContent='계산할 수 없습니다';return setTimeout(next,0)}
+        const mk=u=>u.h.map((nm,q)=>nm?{n:nm,sk:(u.t[q]||[]).filter(Boolean),x:u.x[q]}:null).filter(Boolean);
+        const o=simRun(mk(A),mk(B),SHD,SSKD,{up:0,troops:10000,f0:A.f,f1:B.f},100);r=WRC[key]={w:o.win,l:o.loss,d:o.draw,n:o.runs}}
+      const p=Math.round(100*r.w/r.n);v.innerHTML=`<span style="display:inline-block;height:10px;border-radius:5px;background:#2e9f5f;width:${Math.max(2,p)}%;vertical-align:middle"></span> <b style="font-size:16px">${p}%</b> <span class="m">${r.w}승 ${r.l}패${r.d?` ${r.d}무`:''}</span>`}
+    catch(e){v.textContent='계산 실패'}
+    setTimeout(next,0)};
+  next()}
 function tinfo(u){if(!u.name||!u.heroes.some(h=>h.ti&&Object.values(h.ti).some(v=>(v||[]).length)))return'';
   const LB=TILB,KS=Object.keys(LB).filter(k=>!(k==='병종 특화'&&u.heroes.some(h=>((h.ti||{})['병종']||[]).length))&&u.heroes.some(h=>((h.ti||{})[k]||[]).length));
   return `<details class="tinfo"><summary>📋 티어덱 정보 — ${KS.map(k=>LB[k]).join('·')}${u.note?` <span class="m">${esc(u.note)}</span>`:''}</summary>`+KS.map(k=>`<div style="margin:8px 0 3px;font-weight:800;color:#8a5a00">▸ ${LB[k]}</div><div class="hs trow">${u.heroes.map(h=>`<div class="tc"><span class="m"><b>${LB[k]}</b> ${esc((k==='병종'?trMerge(h.ti[k],(h.ti||{})['병종 특화']):((h.ti||{})[k]||[])).join(' · ')||'-')}</span></div>`).join('')}</div>`).join('')+`</details>`}
