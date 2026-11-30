@@ -139,7 +139,22 @@ nav button.xp{display:none}
   .ops-layout main{min-width:0;padding:8px 0 40px}.ops-layout main>.wrap{padding:0}
 }
 @media(max-width:899px){body>header{padding-left:10px;padding-right:10px}.ops-layout nav button .pl{max-width:100%}}
-.altb{display:inline-block;font-size:11px;font-weight:700;background:#fff1d6;color:#8a5a00;border-radius:6px;padding:0 5px;margin-right:5px}#rb tr.altr{background:#fffaf0}</style>
+.altb{display:inline-block;font-size:11px;font-weight:700;background:#fff1d6;color:#8a5a00;border-radius:6px;padding:0 5px;margin-right:5px}#rb tr.altr{background:#fffaf0}
+/* 명부: 고정 닉네임 열, 열 설정, 쪽 이동, 상세 패널, 비교 창 */
+.rg{max-height:70vh;overflow:auto}.rg table{min-width:100%}.rg thead th{position:sticky;top:0;z-index:3;background:var(--raise2)}
+.rg .stk{position:sticky;left:0;z-index:2;background:var(--raise)}.rg thead .stk{z-index:4;background:var(--raise2)}.rg .ck{width:34px;text-align:center}
+.rg tr.grp td{background:var(--raise2);font-weight:700;cursor:pointer;color:var(--jade)}.rg tr.altr .stk{background:var(--raise2)}
+.btn.sm{padding:3px 10px;font-size:13px}.btn.on{border-color:var(--jade);color:var(--jade)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.cm{position:relative;display:inline-block}.cmp{position:absolute;z-index:20;top:100%;left:0;margin-top:4px;min-width:180px;max-height:55vh;overflow:auto;background:var(--raise2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.cmp label{display:block;padding:3px 0;white-space:nowrap}.cmp .btn{margin-top:6px;width:100%}
+.pager{display:flex;gap:12px;align-items:center;justify-content:center;padding:12px 0;color:var(--mute)}
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:8000;display:flex;justify-content:flex-end;align-items:stretch}
+.ovl .drw{width:min(420px,100%);background:var(--raise);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.ovl .mdl{width:min(900px,96%);margin:auto;max-height:88vh;background:var(--raise);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column}
+.ovh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}.ovh h3{margin:0;font-size:17px}
+.ovb{padding:14px 16px;overflow:auto}.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}.kv span{color:var(--mute)}
+.cmpt th,.cmpt td{white-space:nowrap}.cmpt td.top{color:var(--jade);font-weight:700}
+</style>
 <header><div class="wrap"><h1>연맹 인사 상황판</h1><p class="sub"><span id="meta"></span><span class="live" id="live"><i></i><span>시트 기준</span></span></p>
 <div class="adm" id="adm" hidden><b>명단 업데이트</b><label>명단 엑셀 <input type="file" id="fr" accept=".xlsx,.xls,.csv"></label><button class="btn" id="aprev" disabled>확인</button><button class="btn pri" id="aapply" disabled>적용</button><span id="amsg"></span><label style="flex-basis:100%;display:block">톡방 참여자 <span class="lead" style="margin:0">(스프레드시트 톡방참여자 탭의 닉네임 열을 복사해 붙여넣으세요)</span><textarea id="tk" rows="3" style="display:block;width:100%;margin-top:6px"></textarea></label><button class="btn" id="atk">톡방 적용</button><span id="tmsg" style="color:var(--mute)"></span></div></div></header>
 <div class="ops-layout"><nav aria-label="인사 상황판 메뉴"><div class="wrap" id="nav"></div></nav>
@@ -306,31 +321,79 @@ let M={ac:'',q:'',j:'',g:'',t:'',a:''};
 const ALTCOL=['닉네임','직위','직업','조','주간 무훈','주간 공헌','번영','지역','톡방'];
 const cellH=(c,d)=>d._alt?(c.h==='닉네임'?`<span class="altb">부</span><b>${d.n}</b> <span class="lead" style="margin:0">(${d.main})</span>${d.idle?' <b style="color:var(--bad,#c0392b)">미접</b>':''}`:ALTCOL.includes(c.h)?c.f(d):'<span class="lead" style="margin:0">—</span>'):c.f(d);
 const cellS=(c,d)=>d._alt?(ALTCOL.includes(c.h)?c.s(d):(c.n||c.h==='등급'?-1:'')):c.s(d);
+const GR_DEF=['닉네임','직위','직업','조','액티브 판정','등급','주간 무훈','주간 공헌','번영'];      // 처음 보이는 열(나머지는 '열 설정'에서 켠다)
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const GR={cols:new Set(lsGet('hr_cols',GR_DEF)),ps:lsGet('hr_ps',20),pg:0,grp:false,sel:new Set(),shut:new Set()};
+GR.cols.add('닉네임');
+const rkey=d=>d.n+(d._alt?'\u0001':'');
 function tabRoster(){
   const opt=(l,a)=>`<option value="">${l}</option>`+a.map(x=>`<option>${x}</option>`).join('');
   const u=k=>[...new Set(D.map(d=>d[k]))];
-  document.getElementById('t1').innerHTML=`<h2>멤버 명부</h2><p class="lead">열 제목을 누르면 정렬됩니다. 캐릭터 ID는 이 화면에 없습니다.</p><div class="filters">
+  document.getElementById('t1').innerHTML=`<h2>멤버 명부</h2><p class="lead">처음에는 ${GR.ps}명씩 보여 줍니다. 열 제목을 누르면 정렬되고, '상세'로 한 명의 모든 수치를, 체크한 2~4명은 '선택 비교'로 나란히 봅니다. 캐릭터 ID는 이 화면에 없습니다.</p><div class="filters">
    <input id="q" placeholder="닉네임 검색" size="14" aria-label="닉네임 검색">
    <select id="fj">${opt('직업 전체',u('j'))}</select><select id="fg">${opt('조 전체',u('g'))}</select>
    <select id="fac">${opt('액티브 판정 전체',AC_ORDER)}</select>
    <select id="ft"><option value="">톡방 전체</option><option value="1">톡방 참여</option><option value="0">톡방 비참여</option></select>
    <select id="fa"><option value="">본계+부계정</option><option value="no">본계만</option><option value="only">부계정만</option></select>
-   <button class="btn" id="csv">CSV로 저장</button><span class="lead" style="margin:0" id="cn"></span></div><div class="tw"><table id="rtab"><thead><tr>${COLS.map((c,i)=>`<th class="${c.n?'n':''}" data-i="${i}">${c.h}</th>`).join('')}</tr></thead><tbody id="rb"></tbody></table></div>`;
-  const rows=[...D,...altRows().map(a=>({...a,_alt:1,ac:'',score:0,grade:''}))];let view=[],col=6,dir=-1;
+   <button class="btn" id="rs0">초기화</button></div>
+   <div class="filters"><button class="btn" id="rgrp" aria-pressed="false">조별 그룹화</button>
+   <span class="cm"><button class="btn" id="rcm">열 설정 ▾</button><div class="cmp" id="rcmp" hidden>${COLS.map((c,i)=>`<label><input type="checkbox" data-c="${c.h}"${c.h==='닉네임'?' checked disabled':''}> ${c.h}</label>`).join('')}<button class="btn" id="rcr">기본 열로</button></div></span>
+   <select id="rps" aria-label="한 번에 보기">${[20,50,100,200].map(n=>`<option value="${n}">${n}명씩</option>`).join('')}</select>
+   <span class="lead" style="margin:0" id="cn"></span><span style="flex:1"></span><button class="btn" id="rcmpb" disabled>선택 비교</button><button class="btn" id="csv">CSV 출력</button></div>
+   <div class="tw rg"><table id="rtab"><thead></thead><tbody id="rb"></tbody></table></div><div class="pager" id="rpg"></div>`;
+  const rows=[...D,...altRows().map(a=>({...a,_alt:1,ac:'',score:0,grade:''}))];let view=[],col=COLS.findIndex(c=>c.h==='주간 무훈'),dir=-1;
+  const vis=()=>COLS.map((c,i)=>[c,i]).filter(([c])=>GR.cols.has(c.h));
   const render=()=>{
     view=rows.filter(d=>(!M.q||d.n.toLowerCase().includes(M.q))&&(!M.j||d.j===M.j)&&(!M.g||d.g===M.g)&&(!M.ac||d.ac===M.ac)&&(M.t===''||String(d.t)===M.t)&&(M.a===''||(M.a==='no'?!d._alt:!!d._alt)));
     view.sort((a,b)=>{const x=cellS(COLS[col],a),y=cellS(COLS[col],b);return (x>y?1:x<y?-1:0)*dir});
-    document.getElementById('rb').innerHTML=view.map((d,k)=>`<tr data-k="${k}"${d._alt?' class="altr"':''}>${COLS.map(c=>`<td class="${c.n?'n':''}">${cellH(c,d)}</td>`).join('')}</tr>`).join('');
-    const na=view.filter(d=>d._alt).length;document.getElementById('cn').textContent=`본계 ${view.length-na}명`+(na?` · 부계정 ${na}명`:'');};
+    const np=Math.max(1,Math.ceil(view.length/GR.ps));GR.pg=Math.min(GR.pg,np-1);const off=GR.pg*GR.ps,page=view.slice(off,off+GR.ps),V=vis();
+    const pageSel=page.filter(d=>!d._alt),allOn=pageSel.length>0&&pageSel.every(d=>GR.sel.has(rkey(d)));
+    document.querySelector('#rtab thead').innerHTML=`<tr><th class="ck"><input type="checkbox" id="rall" aria-label="이 페이지 전체 선택"${allOn?' checked':''}></th>${V.map(([c,i])=>`<th class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}" data-i="${i}">${c.h}${i===col?(dir<0?' ↓':' ↑'):''}</th>`).join('')}<th></th></tr>`;
+    let html='',last=null;
+    page.forEach((d,j)=>{const k=off+j;
+      if(GR.grp&&d.g!==last){last=d.g;const n=view.filter(x=>x.g===d.g).length,sh=GR.shut.has(d.g);html+=`<tr class="grp" data-g="${esc(d.g)}"><td colspan="${V.length+2}">${sh?'▸':'▾'} ${esc(d.g||'조 없음')} · ${n}명</td></tr>`}
+      if(GR.grp&&GR.shut.has(d.g))return;
+      html+=`<tr data-k="${k}"${d._alt?' class="altr"':''}><td class="ck">${d._alt?'':`<input type="checkbox" data-s="${k}" aria-label="${esc(d.n)} 선택"${GR.sel.has(rkey(d))?' checked':''}>`}</td>${V.map(([c])=>`<td class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}">${cellH(c,d)}</td>`).join('')}<td><button class="btn sm" data-d="${k}">상세</button></td></tr>`});
+    document.getElementById('rb').innerHTML=html||`<tr><td colspan="${V.length+2}" class="lead">조건에 맞는 인원이 없습니다. 검색어나 필터를 지워 보세요.</td></tr>`;
+    const na=view.filter(d=>d._alt).length;document.getElementById('cn').textContent=`조회 결과 ${view.length-na}명`+(na?` · 부계정 ${na}명`:'');
+    document.getElementById('rpg').innerHTML=view.length?`<button class="btn sm" data-p="-1"${GR.pg?'':' disabled'}>이전</button><span>${GR.pg+1} / ${np} 쪽 · ${off+1}–${Math.min(off+GR.ps,view.length)}번째</span><button class="btn sm" data-p="1"${GR.pg<np-1?'':' disabled'}>다음</button>`:'';
+    const cb=document.getElementById('rcmpb');cb.disabled=GR.sel.size<2||GR.sel.size>4;cb.textContent=GR.sel.size?`선택 비교 (${GR.sel.size})`:'선택 비교';cb.title=GR.sel.size>4?'비교는 최대 4명까지입니다':GR.sel.size<2?'2~4명을 체크하세요':'';
+  };
   rosterView=()=>view;
-  document.querySelectorAll('#rtab th').forEach(th=>th.onclick=()=>{const i=+th.dataset.i;dir=col===i?-dir:(COLS[i].n||COLS[i].h==='등급'?-1:1);col=i;render()});
-  const bind=(id,k,fn)=>document.getElementById(id).oninput=e=>{M[k]=fn?fn(e.target.value):e.target.value;render()};
-  bind('q','q',v=>v.trim().toLowerCase());bind('fa','a');bind('fj','j');bind('fg','g');bind('fac','ac');bind('ft','t');
-  document.getElementById('csv').onclick=()=>{const strip=s=>String(s).replace(/<[^>]+>/g,'').replace(/,/g,'');
+  const $r=id=>document.getElementById(id),redo=()=>{GR.pg=0;render()};
+  $r('rtab').addEventListener('click',e=>{
+    const th=e.target.closest('th[data-i]');if(th){const i=+th.dataset.i;dir=col===i?-dir:(COLS[i].n||COLS[i].h==='등급'?-1:1);col=i;GR.pg=0;render();return}
+    const g=e.target.closest('tr.grp');if(g){const k=g.dataset.g;GR.shut.has(k)?GR.shut.delete(k):GR.shut.add(k);render();return}
+    const dd=e.target.closest('[data-d]');if(dd){drawer(view[+dd.dataset.d]);return}
+    const ck=e.target.closest('[data-s]');if(ck){const d=view[+ck.dataset.s],k=rkey(d);if(ck.checked){if(GR.sel.size>=4){ck.checked=false;alert('비교는 최대 4명까지입니다.');return}GR.sel.add(k)}else GR.sel.delete(k);render();return}
+    if(e.target.id==='rall'){const pg=view.slice(GR.pg*GR.ps,GR.pg*GR.ps+GR.ps).filter(d=>!d._alt);if(e.target.checked){for(const d of pg){if(GR.sel.size>=4)break;GR.sel.add(rkey(d))}}else pg.forEach(d=>GR.sel.delete(rkey(d)));render()}});
+  $r('rpg').onclick=e=>{const b=e.target.closest('[data-p]');if(b){GR.pg+=+b.dataset.p;render();document.getElementById('t1').scrollIntoView({block:'start'})}};
+  let tq;const bind=(id,k,fn,wait)=>$r(id).oninput=e=>{const v=fn?fn(e.target.value):e.target.value;clearTimeout(tq);tq=setTimeout(()=>{M[k]=v;redo()},wait||0)};
+  bind('q','q',v=>v.trim().toLowerCase(),180);bind('fa','a');bind('fj','j');bind('fg','g');bind('fac','ac');bind('ft','t');
+  $r('rs0').onclick=()=>{M={ac:'',q:'',j:'',g:'',t:'',a:''};['q','fj','fg','fac','ft','fa'].forEach(i=>$r(i).value='');redo()};
+  $r('rps').value=String(GR.ps);$r('rps').onchange=e=>{GR.ps=+e.target.value;lsSet('hr_ps',GR.ps);redo()};
+  $r('rgrp').onclick=e=>{GR.grp=!GR.grp;e.target.setAttribute('aria-pressed',GR.grp);e.target.classList.toggle('on',GR.grp);if(GR.grp&&col!==COLS.findIndex(c=>c.h==='조')){col=COLS.findIndex(c=>c.h==='조');dir=1}redo()};
+  const cmp=$r('rcmp'),syncCm=()=>cmp.querySelectorAll('[data-c]').forEach(i=>i.checked=GR.cols.has(i.dataset.c));syncCm();
+  $r('rcm').onclick=e=>{e.stopPropagation();cmp.hidden=!cmp.hidden};document.addEventListener('click',e=>{if(!cmp.hidden&&!e.target.closest('.cm'))cmp.hidden=true});
+  cmp.onchange=e=>{const c=e.target.dataset.c;if(!c)return;e.target.checked?GR.cols.add(c):GR.cols.delete(c);GR.cols.add('닉네임');lsSet('hr_cols',[...GR.cols]);render()};
+  $r('rcr').onclick=()=>{GR.cols=new Set(GR_DEF);lsSet('hr_cols',GR_DEF);syncCm();render()};
+  $r('rcmpb').onclick=()=>{const L=rows.filter(d=>GR.sel.has(rkey(d)));const H=['직위','직업','조','액티브 판정','등급','점수','주간 무훈','주간 공헌','번영','누적 무훈','활동유형','이탈 위험','톡방'].map(h=>COLS.find(c=>c.h===h)).filter(Boolean);
+    modal(`선택 비교 · ${L.length}명`,`<div class="tw"><table class="cmpt"><thead><tr><th></th>${L.map(d=>`<th>${esc(d.n)}</th>`).join('')}</tr></thead><tbody>${H.map(c=>{const v=L.map(d=>c.n?c.s(d):null);const mx=c.n?Math.max(...v):null;return `<tr><th>${c.h}</th>${L.map((d,i)=>`<td class="${c.n?'n':''}${c.n&&v[i]===mx&&L.length>1&&v.filter(x=>x===mx).length===1?' top':''}">${cellH(c,d)||'—'}</td>`).join('')}</tr>`}).join('')}</tbody></table></div><p class="lead">숫자 열은 가장 높은 값을 강조합니다.</p>`)};
+  $r('csv').onclick=()=>{const strip=s=>String(s).replace(/<[^>]+>/g,'').replace(/,/g,'');
     const body=view.map(d=>COLS.map(c=>strip(cellH(c,d))).join(',')).join('\n');
     const text='﻿'+COLS.map(c=>c.h).join(',')+'\n'+body;const blob=new Blob([text],{type:'text/csv'});if(typeof claude!=='undefined'&&claude.use){claude.use('downloads').then(dl=>{if(dl)dl.save({filename:'연맹_명단.csv',data:blob}).catch(()=>{})}).catch(()=>{})}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='연맹_명단.csv';a.click()}};
   render();
 }
+/* 오른쪽 상세 패널·가운데 비교 창 (한 번에 하나만 열린다) */
+function closeOv(){document.querySelectorAll('.ovl').forEach(e=>e.remove());document.removeEventListener('keydown',ovKey)}
+function ovKey(e){if(e.key==='Escape')closeOv()}
+function ovOpen(cls,title,body){closeOv();const o=document.createElement('div');o.className='ovl';o.innerHTML=`<div class="${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="ovh"><h3>${title}</h3><button class="btn sm" data-x>닫기</button></div><div class="ovb">${body}</div></div>`;o.onclick=e=>{if(e.target===o||e.target.closest('[data-x]'))closeOv()};document.body.appendChild(o);document.addEventListener('keydown',ovKey);o.querySelector('[data-x]').focus()}
+const modal=(t,b)=>ovOpen('mdl',t,b);
+function drawer(d){if(!d)return;
+  const kv=COLS.map(c=>{const v=cellH(c,d);return v===''||v==null?'':`<div class="kv"><span>${c.h}</span><b>${v}</b></div>`}).join('');
+  const bk=d.bk?`<div class="kv"><span>전투 등급</span><b>${esc(d.bk.c)} · 완성 부대 ${d.bk.n}개</b></div>${d.bk.d&&d.bk.d.length?`<p class="lead" style="margin:2px 0 8px">${d.bk.d.map(u=>esc(u.n)).join(' · ')}</p>`:''}`:'';
+  const alts=d.altd&&d.altd.length?`<h4 style="margin:14px 0 6px">부계정</h4>${d.altd.map(a=>`<div class="kv"><span>${esc(a.n)}</span><b>${esc(a.j||'')} ${a.idle?'· 미접':''}</b></div>`).join('')}`:'';
+  ovOpen('drw',esc(d.n)+(d._alt?` <span class="lead" style="margin:0">(부계정 · 본계 ${esc(d.main||'')})</span>`:''),kv+bk+alts)}
 
 // ---------- 명부 우클릭: 부계정 등록·해제 ----------
 (function(){
