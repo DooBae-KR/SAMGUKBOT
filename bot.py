@@ -3266,14 +3266,15 @@ RANK_SK_RATIO = 0.8                                               # 대장 판�
 RANK_MAX_TIER = 2.0
 RANK_MAX_STEPS = 20000                                               # 덱 조합 탐색 상한(드문 최악의 경우 CPU 폭주 방지)
 _RK_CACHE = {}
-_RK_DECKS = []
+_RK_DECKS = {}
 
 
-def _rank_decks():
-    """시즌1·2 티어덱 중 티어 숫자가 RANK_MAX_TIER 이하인 덱(같은 장수 조합은 하나로, 티어 높은 순). → [(티어, 이름, [슬롯별 대체 포함 장수 목록])]"""
-    if not _RK_DECKS:
+def _rank_decks(no=0):
+    """no(현재 시즌)가 2 이상이면 그 시즌 티어덱(S{no})만, 아니면 시즌1·2 티어덱 중 티어 숫자가 RANK_MAX_TIER 이하인 덱(같은 장수 조합은 하나로, 티어 높은 순). → [(티어, 이름, [슬롯별 대체 포함 장수 목록])]"""
+    key = no if no >= 2 else 0
+    if key not in _RK_DECKS:
         td = tier_data(); seen = set(); L = []
-        for ki, k in enumerate(("S1", "S2")):
+        for ki, k in enumerate((f"S{no}",) if key and td.get(f"S{no}") else ("S1", "S2")):
             for oi, dk in enumerate(td.get(k) or []):
                 v = _tier_num(dk.get("tier"))
                 if v is None or v > RANK_MAX_TIER: continue
@@ -3283,18 +3284,18 @@ def _rank_decks():
                 key = tuple(sorted("/".join(sl) for sl in slots))
                 if len(slots) != 3 or key in seen: continue
                 seen.add(key); L.append((v, ki, oi, dk.get("tier"), dk.get("name") or "/".join(dk.get("heroes") or []), slots, sk))
-        _RK_DECKS.extend((t, n, sl, sk) for _v, _k, _o, t, n, sl, sk in sorted(L, key=lambda x: x[:3]))
-    return _RK_DECKS
+        _RK_DECKS[key] = [(t, n, sl, sk) for _v, _k, _o, t, n, sl, sk in sorted(L, key=lambda x: x[:3])]
+    return _RK_DECKS[key]
 
 
-def _rank_units(own_h, own_s, units=5, strict=False):
+def _rank_units(own_h, own_s, units=5, strict=False, no=0):
     """보유 장수로 장수가 겹치지 않는 0~2티어 완성 덱을 최대 units개까지 가장 많이 짠다(티어 높은 덱 우선). 전법은 부대당 6개(장수당 2개) 이상 보유해야 한다.
     strict=True(대장 판정): 덱 추천 전법(칸별 대체 포함)을 RANK_SK_RATIO 이상 보유한 덱만 세고, 한 전법은 한 부대에만 쓴다.
     → [{"t": 티어, "n": 덱 이름, "h": [배치된 장수 3명]}]"""
     nz = lambda x: str(x).replace(" ", "")                          # 덱 표기('허점공략')와 도감 이름('허점 공략')의 띄어쓰기 차이 흡수
-    own = set(own_h); osk = {nz(x) for x in own_s}; known = {nz(x) for x in reco_defs()[1]} if strict else set(); key = (tuple(sorted(own)), tuple(sorted(osk)) if strict else len(own_s) // 6, strict)
+    own = set(own_h); osk = {nz(x) for x in own_s}; known = {nz(x) for x in reco_defs()[1]} if strict else set(); key = (tuple(sorted(own)), tuple(sorted(osk)) if strict else len(own_s) // 6, strict, no)
     if key in _RK_CACHE: return _RK_CACHE[key]
-    cand = [d for d in _rank_decks() if all(any(a in own for a in sl) for sl in d[2])]
+    cand = [d for d in _rank_decks(no) if all(any(a in own for a in sl) for sl in d[2])]
     cap = min(units if strict else min(units, len(own_s) // 6), len(own) // 3); best = []          # 부대마다 장수 3명이 겹치지 않아야 하므로 보유 장수/3이 상한
 
     def assign(sl, j, used, pick):
@@ -3341,6 +3342,7 @@ def _rank_units(own_h, own_s, units=5, strict=False):
 def member_rank_data(gid, cids):
     """동맹원별로 장수가 겹치지 않는 0~2티어 완성 부대 수와 편성 → {cid: {"n", "d": [부대], "cl": 대장/소대장/일반, "dex": 도감 입력 여부}}. 스레드에서 호출."""
     hd, skd = reco_defs(); dexes = {}; bulk_ok = False
+    sno = int(season_get().get("no") or 1)                           # 시즌을 시작해 시즌2가 되면 시즌2 덱·시즌2까지의 장수·전법 기준으로 판정
     if SB_ON:
         try:
             for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = r.get("data") or {}
@@ -3351,9 +3353,9 @@ def member_rank_data(gid, cids):
         dx = dexes.get(c)
         if dx is None:                                                  # 일괄 조회에 없는 사람 = 도감 입력 없음 → 사람마다 DB를 또 묻지 않는다(예전 파일 방식 도감이 남아 있을 때만 개별 조회)
             dx = {} if bulk_ok and not os.path.exists(str(dex_path(c))) else (store_get(f"dex_{c}", dex_path(c), {}) or {})
-        oh = [h for h in dx.get("own") or [] if h in hd]; os_ = [t for t in dx.get("ownsk") or [] if t in skd]
-        ds = _rank_units(oh, os_) if len(oh) >= 3 else []
-        dg = _rank_units(oh, os_, strict=True) if len(oh) >= 3 and len(os_) >= 5 else []          # 전법 80% 이상 맞춘 덱
+        oh = [h for h in dx.get("own") or [] if h in hd and (sno < 2 or hd[h].get("season", 1) <= sno)]; os_ = [t for t in dx.get("ownsk") or [] if t in skd and (sno < 2 or skd[t].get("season", 1) <= sno)]
+        ds = _rank_units(oh, os_, no=sno) if len(oh) >= 3 else []
+        dg = _rank_units(oh, os_, strict=True, no=sno) if len(oh) >= 3 and len(os_) >= 5 else []          # 전법 80% 이상 맞춘 덱
         if len(dg) >= RANK_GENERAL: cl, ds = "대장", dg
         else: cl = "소대장" if len(ds) >= RANK_PLT else "일반"
         out[c] = {"n": len(ds), "d": ds, "cl": cl, "dex": bool(oh or os_), "ns": len(dg)}
