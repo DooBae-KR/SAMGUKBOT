@@ -1163,12 +1163,36 @@ GUIDE_PATH = Path(os.environ.get("GUIDE_PATH", "guide.json"))
 GUIDE_DIR = Path(__file__).parent / "guides"
 
 
+_GUIDE_LOCKS = {}
+
+
+def _chnorm(s): return re.sub(r"[^0-9A-Za-z가-힣]", "", s or "").lower()
+
+
 async def _guide_channel(g, name, public, prefix, topic, text, force=False, key=None, cat=None, extra=()):
-    """가이드 채널을 만들고(없으면) 가이드 이미지를 올린다. 이미지 내용이 바뀌면 이전 글을 지우고 새로 올린다. 만들 수 없으면 None."""
+    """가이드 채널을 만들고(없으면) 가이드 이미지를 올린다. 이미지 내용이 바뀌면 이전 글을 지우고 새로 올린다. 만들 수 없으면 None.
+    같은 채널이 동시에 두 번 만들어지지 않게 서버·채널별로 한 번에 하나만 실행하고, 이미 중복된 채널은 하나만 남기고 지운다."""
+    lk = _GUIDE_LOCKS.setdefault((g.id, name), asyncio.Lock())
+    async with lk: return await _guide_channel_run(g, name, public, prefix, topic, text, force, key, cat, extra)
+
+
+async def _guide_channel_run(g, name, public, prefix, topic, text, force=False, key=None, cat=None, extra=()):
     me = g.me
     files = (sorted(GUIDE_DIR.glob(prefix + "*.png")) + [f for f in extra if f.is_file()])[:10]          # extra: 다른 가이드의 이미지를 뒤에 덧붙임
     if me is None or not files: return None
-    ch = discord.utils.get(g.text_channels, name=name)
+    key = key or ("admin" if not public else "user")
+
+    def st0():
+        tok = _CTX.set(g.id)
+        try: return dict(store_get("guide", GUIDE_PATH, {}) or {})
+        finally: _CTX.reset(tok)
+    cur0 = (await asyncio.to_thread(st0)).get(key) or {}
+    cands = sorted([c for c in g.text_channels if c.name == name or _chnorm(c.name) == _chnorm(name) or c.id == cur0.get("ch")], key=lambda c: (c.id != cur0.get("ch"), c.id))
+    ch = cands[0] if cands else None
+    for dup in cands[1:]:                                                                   # 이름이 같은 중복 채널은 하나만 남긴다
+        try: await dup.delete(reason="가이드 채널 중복 정리")
+        except Exception as e: log.warning("중복 가이드 채널 삭제 실패 %s/%s: %r", g.id, name, e)
+    if ch is None and key == "start" and cur0.get("ch") and not force: return None          # 관리자가 일부러 지운 시작 안내는 다시 만들지 않는다
     if ch is None and time.time() - _log_fail.get((name, g.id), 0) > 3600:
         mine = discord.PermissionOverwrite(view_channel=True, send_messages=True, attach_files=True)
         ow = {g.default_role: discord.PermissionOverwrite(view_channel=True, send_messages=False, add_reactions=True) if public else discord.PermissionOverwrite(view_channel=False), g.me: mine}
@@ -1184,7 +1208,7 @@ async def _guide_channel(g, name, public, prefix, topic, text, force=False, key=
     if getattr(ch, "category", None) is not None and ch.category.name == BOT_CAT:       # 예전에 '봇' 카테고리로 옮겨졌다면 최상단으로 되돌린다
         try: await ch.edit(category=None, position=0, sync_permissions=False)
         except Exception as e: log.warning("가이드 채널을 최상단으로 옮기지 못했습니다 서버=%s: %r", g.id, e)
-    key = key or ("admin" if not public else "user"); ver = hashlib.sha1(b"".join(f.read_bytes() for f in files)).hexdigest()[:10]
+    ver = hashlib.sha1(b"".join(f.read_bytes() for f in files)).hexdigest()[:10]
 
     def st():
         tok = _CTX.set(g.id)
