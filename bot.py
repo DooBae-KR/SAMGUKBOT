@@ -1435,6 +1435,60 @@ async def err_stats_loop():
     except Exception: log.warning("오류 통계 저장 실패", exc_info=True)
 
 
+LOG_KEEP_DAYS = int(os.environ.get("LOG_KEEP_DAYS", "14"))               # sam_log 보관 일수(오류 누적 기록 sam_err_archive 는 지우지 않는다)
+_LOG_WARNED = [False]; _LOG_PURGE = [0.0]
+
+
+def _err_sig(e):
+    return f"{e['k']}|{e['cmd']}|{re.sub(r'[0-9]+', '#', str(e['msg']))[:80]}"
+
+
+def log_flush():
+    """모아 둔 사건을 sam_log 에 넣고, 오류·정지·느린응답은 원인별 누적(sam_err_archive)에 합친다. 스레드에서 호출."""
+    ev = MON.take_outbox()
+    if not ev: return 0
+    kst = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).isoformat()
+    try:
+        _sb_req("POST", "sam_log", [{"t": kst(e["t"]), "kind": e["k"], "lv": e["lv"] or None, "cmd": e["cmd"] or None, "msg": e["msg"], "tb": e["tb"] or None, "ms": e["ms"], "g": e["g"] or None} for e in ev], prefer="return=minimal")
+        arch = {}
+        for e in ev:
+            if e["k"] in ("늦은수신", "시작") or (e["k"] == "로그" and e["lv"] not in ("ERROR", "CRITICAL")): continue
+            day = (datetime.datetime.fromtimestamp(e["t"], datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+            a = arch.setdefault(_err_sig(e), {"kind": e["k"], "cmd": e["cmd"], "msg": e["msg"][:300], "tb": e["tb"], "days": {}, "max": 0})
+            a["days"][day] = a["days"].get(day, 0) + 1; a["max"] = max(a["max"], e["ms"] or 0)
+            if e["tb"]: a["tb"] = e["tb"]
+        sigs = list(arch)[:60]
+        old = {}
+        for i in range(0, len(sigs), 20):
+            q = ",".join('"' + x.replace('"', '') + '"' for x in sigs[i:i + 20])
+            for r in _sb_req("GET", f"sam_err_archive?sig=in.({urllib.parse.quote(q, safe='')})&select=sig,days,max_ms") or []: old[r["sig"]] = r
+        rows = []
+        for sig in sigs:
+            a = arch[sig]; o = old.get(sig) or {}; days = dict(o.get("days") or {})
+            for d, n in a["days"].items(): days[d] = days.get(d, 0) + n
+            ds = sorted(days)
+            rows.append({"sig": sig, "kind": a["kind"], "cmd": a["cmd"] or None, "msg": a["msg"], "tb": a["tb"] or None, "first_seen": ds[0], "last_seen": ds[-1], "total": sum(days.values()),
+                         "max_ms": max(a["max"], o.get("max_ms") or 0) or None, "days": days, "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()})
+        if rows: _sb_req("POST", "sam_err_archive?on_conflict=sig", rows, prefer="resolution=merge-duplicates,return=minimal")
+        if time.time() - _LOG_PURGE[0] > 6 * 3600:
+            _LOG_PURGE[0] = time.time()
+            cut = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=LOG_KEEP_DAYS)).isoformat()
+            _sb_req("DELETE", f"sam_log?t=lt.{urllib.parse.quote(cut, safe='')}", prefer="return=minimal")
+    except Exception as e:
+        if not _LOG_WARNED[0]:
+            _LOG_WARNED[0] = True; log.warning("로그 보관 실패(표가 없다면 migrations/003_sam_log.sql 실행): %s", str(e)[:200])
+        return 0
+    _LOG_WARNED[0] = False
+    return len(ev)
+
+
+@tasks.loop(minutes=10)
+async def log_flush_loop():
+    if not SB_ON: return
+    try: await asyncio.to_thread(log_flush)
+    except Exception: pass
+
+
 ERRSTAT_KEY = os.environ.get("ERRSTAT_KEY", "").strip()                 # 설정하면 /api/errstats 로 일 단위 오류 통계를 읽을 수 있다(자동 개선 작업용, 읽기 전용)
 
 
@@ -1524,6 +1578,7 @@ class Bot(discord.Client):
         if not purge_loop.is_running(): purge_loop.start()
         if SB_ON: asyncio.create_task(warm_all())
         if not err_stats_loop.is_running(): err_stats_loop.start()
+        if not log_flush_loop.is_running(): MON.out("시작", "", "봇 시작(재시작)"); log_flush_loop.start()
         try: await asyncio.to_thread(reco_servers_load); asyncio.create_task(reco_servers_setup())
         except Exception: log.exception("추천 전용 서버 목록 로드 실패")
         hg = self.get_guild(GUILD_ID)
