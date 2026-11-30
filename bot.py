@@ -3405,7 +3405,7 @@ def render_html(tok=None, snap=None):
     except Exception: log.exception("액티브 계산 실패")
     _lap("활동 계산")
     rk = None
-    try: rk = risk_calc(gid, D, act, tset, alts, snap)
+    try: rk = _hr_stat_cached(("risk", stat_key), lambda: risk_calc(gid, D, act, tset, alts, snap)) if act is not None else risk_calc(gid, D, act, tset, alts, snap)
     except Exception: log.exception("이탈 위험·간첩 의심 계산 실패")
     _lap("이탈 위험")
     spy_ok = False
