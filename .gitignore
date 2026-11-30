@@ -6,3 +6,4 @@ __pycache__/
 monitor.json
 monitor_log.json
 err_stats.json
+owner_link.json
