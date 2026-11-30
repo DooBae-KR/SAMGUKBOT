@@ -5235,7 +5235,7 @@ async def cmd_season_end(it: discord.Interaction):
     if again: return await it.followup.send(f"이미 종료된 시즌입니다. 결산 링크를 다시 드립니다 ({SEASON_LINK_DAYS}일 유효)\n{url}\n새 시즌은 `/시즌시작`으로 시작하세요.", ephemeral=True)
     try: await it.channel.send(season_summary(stats) + f"\n▶ 결산 영상처럼 보기 ({SEASON_LINK_DAYS}일 유효)\n{url}")
     except Exception: log.warning("시즌 결산 게시 실패", exc_info=True)
-    await it.followup.send(f"✅ 시즌 {stats['no']} 통계를 만들어 이 채널에 올렸습니다.\n{url}\n📌 시즌이 끝나 **서버 번호가 초기화**되었습니다. 새 시즌 서버 번호는 `/동맹등록`으로 다시 입력해 주세요.\n다음 시즌은 `/시즌시작`으로 새 명단을 넣으면 시작됩니다. (그전까지 인사 기록은 그대로 쌓입니다)", ephemeral=True)
+    await it.followup.send(f"✅ 시즌 {stats['no']} 통계를 만들어 이 채널에 올렸습니다.\n{url}\n📌 시즌이 끝나 **서버 번호가 초기화**되었습니다. 새 시즌 서버 번호는 `/동맹등록`으로 다시 입력해 주세요.\n새 시즌 명단(MemberWeek 또는 CID·닉네임 양식)은 `/명단업데이트`나 `/시즌시작`으로 올리면 바로 새 시즌 시작 데이터로 받습니다.", ephemeral=True)
 
 
 def season_archive_delete(no):
@@ -5343,9 +5343,17 @@ async def update_roster_tenant(it, 파일):
     try:
         await 파일.save(tmp)
         kind, rows = await asyncio.to_thread(roster_rows_from_xlsx, tmp)          # 게임 MemberWeek·CID/닉네임 양식을 자동으로 알아본다
+        if (await asyncio.to_thread(season_get)).get("ended"):                    # 시즌 종료 뒤 처음 받는 명단 = 새 시즌 시작 데이터
+            st, out, warn, note, nalt = await asyncio.to_thread(season_start_work, gid, rows, kind)
+            sy = await sync_members(it.guild); n = len(rows) - 1
+            await it.followup.send(f"🎌 **시즌 {st['no']} 시작** — 종료된 시즌 뒤에 받은 명단으로 새 시즌을 시작했습니다. 동맹원 {n}명 반영\n" + "\n".join("• " + x for x in note + out)
+                                   + (f"\n• 새 명단에 없는 부계정 연결 {nalt}건 정리" if nalt else "") + f"\n• 역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명"
+                                   + ("\n⚠️ " + "\n⚠️ ".join(warn) if warn else ""), ephemeral=True)
+            try: await it.channel.send(f"🎌 **시즌 {st['no']}가 시작되었습니다!** 동맹원 {n}명 · 인사 기록을 새로 집계합니다.")
+            except Exception: pass
+            return
         out, warn = await asyncio.to_thread(lambda: hr_import(None, rows, gid, with_stat=(kind == "week")))
         if kind == "simple": out.insert(0, "CID·닉네임 양식으로 인식했습니다 (무훈·공헌 등 수치는 게임 MemberWeek 파일을 올려야 쌓입니다)")
-        if (await asyncio.to_thread(season_get)).get("ended"): warn.append("지난 시즌이 종료된 상태입니다. 새 시즌으로 시작하려면 `/시즌시작`에 같은 파일을 첨부하세요. (이 파일은 지난 시즌 기록에 이어서 반영됩니다)")
         await asyncio.to_thread(roster_load_db, gid)
     except Exception as e:
         log.exception("명단 업로드 실패"); return await it.followup.send(f"❌ 실패: {str(e)[:300]}", ephemeral=True)
