@@ -5,3 +5,4 @@ __pycache__/
 *.zip
 monitor.json
 monitor_log.json
+err_stats.json

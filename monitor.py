@@ -68,7 +68,7 @@ class Monitor:
         self.inflight = 0; self.web_inflight = 0
         self._cpu_t = time.process_time(); self._cpu_w = time.time()
         self.live = {}
-        self.errs = collections.deque(maxlen=300); self.logs = collections.deque(maxlen=500)
+        self.dig = {}; self.errs = collections.deque(maxlen=300); self.logs = collections.deque(maxlen=500)
         self.stalls = collections.deque(maxlen=30); self.hb = time.perf_counter(); self.loop_tid = None
         self._new_bucket(int(time.time() // BUCKET) * BUCKET)
         self._last_save = time.time()
@@ -195,8 +195,27 @@ class Monitor:
                 "tot": {"cn": sum(x["cn"] for x in rows), "ce": sum(x["ce"] for x in rows), "wn": sum(x["wn"] for x in rows), "we": sum(x["we"] for x in rows)}}
 
     # ---------- 오류·로그 기록 ----------
+    def _digest(self, kind, cmd, msg, hint="", tb="", ms=None):
+        """일 단위 오류 통계(같은 원인끼리 묶음). bot 이 주기적으로 꺼내(take_digest) 저장소(err_stats)에 합친다."""
+        day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600))            # 한국 날짜
+        d = self.dig.setdefault(day, {"k": {}, "s": {}}); d["k"][kind] = d["k"].get(kind, 0) + 1
+        sig = f"{kind}|{cmd}|{re.sub(r'[0-9]+', '#', str(msg))[:80]}"
+        e = d["s"].get(sig)
+        if e is None:
+            if len(d["s"]) >= 25: return
+            e = d["s"][sig] = {"n": 0, "k": kind, "cmd": cmd, "msg": scrub(msg, 200), "hint": hint[:160], "tb": scrub(tb, 1000), "ms": 0}
+        e["n"] += 1
+        if ms: e["ms"] = max(e["ms"], round(ms))
+
+    def take_digest(self):
+        with self.lock: d, self.dig = self.dig, {}
+        return d
+
     def add_err(self, kind, cmd="", gid=None, uid=None, msg="", tb="", ms=None, delay=None, hint=""):
         """명령 오류·늦은 수신·느린 응답 한 건. kind: 오류 | 늦은수신 | 느린응답."""
+        try:
+            with self.lock: self._digest(kind, cmd or "", msg, hint, tb, ms)
+        except Exception: pass
         self.errs.append({"t": int(time.time()), "k": kind, "cmd": cmd or "", "g": str(gid or ""), "u": str(uid or ""), "msg": scrub(msg, 500),
                           "tb": scrub(tb, 3000), "ms": None if ms is None else round(ms), "dl": None if delay is None else round(delay, 2), "hint": hint})
 
@@ -258,6 +277,8 @@ class LogCapture(logging.Handler):
         try:
             tb = "".join(traceback.format_exception(*r.exc_info))[-3000:] if r.exc_info else ""
             MON.logs.append({"t": int(r.created), "lv": r.levelname, "name": r.name, "msg": scrub(r.getMessage(), 600), "tb": scrub(tb, 3000)})
+            if r.levelno >= logging.ERROR and not r.getMessage().startswith("명령 오류"):          # 명령 오류는 add_err 에서 이미 집계함
+                with MON.lock: MON._digest("로그", r.name, r.getMessage(), "", tb)
         except Exception: pass
 
 
