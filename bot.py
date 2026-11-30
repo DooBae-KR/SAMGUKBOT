@@ -1433,8 +1433,9 @@ ERRSTAT_KEY = os.environ.get("ERRSTAT_KEY", "").strip()                 # 설정
 
 
 async def web_errstats(request):
-    """일 단위 오류 통계(JSON). ERRSTAT_KEY 가 설정돼 있고 ?k= 가 같을 때만. 비밀(토큰·키)은 저장 단계에서 이미 가려져 있다."""
-    if len(ERRSTAT_KEY) < 16 or not hmac.compare_digest(request.query.get("k", ""), ERRSTAT_KEY): return web.Response(status=404, text="not found")
+    """일 단위 오류 통계(JSON). ?k=(ERRSTAT_KEY) 또는 ?t=(제작자 링크 토큰)가 맞을 때만. 비밀(토큰·키)은 저장 단계에서 이미 가려져 있다."""
+    k_ok = len(ERRSTAT_KEY) >= 16 and hmac.compare_digest(request.query.get("k", ""), ERRSTAT_KEY)
+    if not k_ok and not await own_parse(request.query.get("t")): return web.Response(status=404, text="not found")      # 제작자 링크 토큰(?t=)으로도 읽을 수 있다
     try: await asyncio.to_thread(err_stats_flush)                         # 아직 저장 안 된 최근 분까지 포함
     except Exception: log.warning("오류 통계 저장 실패", exc_info=True)
     def get():
