@@ -3356,6 +3356,31 @@ def alt_idle_calc(gid, cids, upto=None):
     return out
 
 
+_HR_STATS = {}
+_HR_STATS_LOCK = threading.Lock()
+_HR_STATS_TTL = 60
+
+
+def _hr_stat_cached(key, fn):
+    now = time.monotonic()
+    with _HR_STATS_LOCK:
+        ent = _HR_STATS.get(key)
+        if ent and now - ent[0] < _HR_STATS_TTL:
+            return copy.deepcopy(ent[1])
+    value = fn()
+    if value is not None:
+        # Serialized size is a conservative admission check; avoid retaining large result sets.
+        size = len(json.dumps(value, ensure_ascii=False, default=str).encode("utf-8"))
+        if size <= 250_000:
+            with _HR_STATS_LOCK:
+                for k in list(_HR_STATS):
+                    if now - _HR_STATS[k][0] >= _HR_STATS_TTL: _HR_STATS.pop(k)
+                _HR_STATS[key] = (time.monotonic(), copy.deepcopy(value), size)
+                while _HR_STATS and (len(_HR_STATS) > 12 or sum(v[2] for v in _HR_STATS.values()) > 750_000):
+                    _HR_STATS.pop(next(iter(_HR_STATS)))
+    return value
+
+
 def render_html(tok=None, snap=None):
     """현재 명단/톡방 데이터로 상황판 HTML 문자열을 만든다. 데이터가 없으면 None. tok이 있으면(간부 링크) 톡방 관리 탭이 켜진다."""
     if not roster.members: return None
@@ -3374,8 +3399,9 @@ def render_html(tok=None, snap=None):
         try: alts = {r["alt_cid"]: r["main_cid"] for r in (_sb_req("GET", f"sam_emp_alt?guild_id=eq.{gid}&select=alt_cid,main_cid&limit=100000", cache=SB_CACHE_SEC) or [])}
         except Exception: log.exception("부계정 목록 조회 실패")
     _lap("부계 목록")
+    stat_key = (gid, snap or today, _SB_GEN[0], _DATA_VER[0], hashlib.sha256(json.dumps([D, sorted(tset), alts], ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).digest())
     act = None
-    try: act = activity_calc(gid, D, tset, set(alts), upto=snap)
+    try: act = _hr_stat_cached(("activity", stat_key), lambda: activity_calc(gid, D, tset, set(alts), upto=snap))
     except Exception: log.exception("액티브 계산 실패")
     _lap("활동 계산")
     rk = None
@@ -3396,7 +3422,7 @@ def render_html(tok=None, snap=None):
             if not spy_ok: x["sp"] = None
             d["rk"] = x
     alt_idle = {}
-    try: alt_idle = alt_idle_calc(gid, [c for c, mc in alts.items() if c in cn and mc in cn and mc != c], snap)
+    try: alt_idle = _hr_stat_cached(("idle", stat_key), lambda: alt_idle_calc(gid, [c for c, mc in alts.items() if c in cn and mc in cn and mc != c], snap))
     except Exception: log.exception("부계정 미접 계산 실패")
     _lap("부계 미접")
     for d in D:                                             # 부계정은 통계에서 빼고, 본계 줄에 이름·정보를 붙여 본계 판정을 따라간다
@@ -3408,7 +3434,7 @@ def render_html(tok=None, snap=None):
                                               "reg": d.get("reg", ""), "t": d.get("t", 0), "idle": ai.get("idle"), "since": ai.get("since", ""), "gap": ai.get("gap", 0)})
     D = [d for d in D if not (d.get("_c") in alts and alts[d["_c"]] in cn and alts[d["_c"]] != d["_c"])]
     try:
-        rd = member_rank_data(gid, [d["_c"] for d in D if d.get("_c")])
+        rd = _hr_stat_cached(("rank", stat_key), lambda: member_rank_data(gid, [d["_c"] for d in D if d.get("_c")]))
         for d in D:
             x = rd.get(d.get("_c"))
             if x: d["bk"] = {"c": x["cl"], "n": x["n"], "d": x["d"], "x": 1 if x["dex"] else 0}
