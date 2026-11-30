@@ -3,13 +3,20 @@
 표준 라이브러리만 쓴다. 1분 단위로 지표를 모아 24시간치를 들고 있고, 5분마다 파일에 저장해 재시작 후에도 이어 본다.
 봇(bot.py)이 record_* 로 값을 넣고, 제작자 페이지가 snapshot()으로 읽는다.
 """
-import os, sys, time, json, traceback, threading, collections, asyncio
+import os, re, sys, time, json, logging, traceback, threading, collections, asyncio
 from pathlib import Path
 
 BUCKET = 60            # 초
 KEEP = 24 * 60         # 보관 개수(분) = 24시간
 SAVE_EVERY = 300       # 초
 _PATH = Path(os.environ.get("MONITOR_PATH", "monitor.json"))
+_LPATH = _PATH.with_name("monitor_log.json")
+_SECRET = re.compile(r"\d{6,}\.\d{8,}\.[0-9a-f]{16,}|eyJ[\w-]{20,}\.[\w-]{20,}\.[\w-]{20,}|[\w-]{24}\.[\w-]{6}\.[\w-]{27,}|(?i:bearer\s+)[\w.-]{12,}|(?i:(?:token|key|secret|authorization|apikey)[\"' :=]+)[^\s\"',}]{12,}")
+
+
+def scrub(x, n=600):
+    """로그에 비밀(토큰·키)이 섞여 보이지 않게 가리고 길이를 줄인다."""
+    return _SECRET.sub("«가림»", str(x))[:n]
 
 
 def _pct(vals, p):
@@ -61,6 +68,7 @@ class Monitor:
         self.inflight = 0; self.web_inflight = 0
         self._cpu_t = time.process_time(); self._cpu_w = time.time()
         self.live = {}
+        self.errs = collections.deque(maxlen=300); self.logs = collections.deque(maxlen=500)
         self.stalls = collections.deque(maxlen=30); self.hb = time.perf_counter(); self.loop_tid = None
         self._new_bucket(int(time.time() // BUCKET) * BUCKET)
         self._last_save = time.time()
@@ -186,14 +194,55 @@ class Monitor:
                 "stalls": list(reversed(list(self.stalls)))[:15], "limits": {"cores": round(self.cores, 2), "mem": round(self.mem_limit)}, "uptime": int(time.time() - self.started),
                 "tot": {"cn": sum(x["cn"] for x in rows), "ce": sum(x["ce"] for x in rows), "wn": sum(x["wn"] for x in rows), "we": sum(x["we"] for x in rows)}}
 
+    # ---------- 오류·로그 기록 ----------
+    def add_err(self, kind, cmd="", gid=None, uid=None, msg="", tb="", ms=None, delay=None, hint=""):
+        """명령 오류·늦은 수신·느린 응답 한 건. kind: 오류 | 늦은수신 | 느린응답."""
+        self.errs.append({"t": int(time.time()), "k": kind, "cmd": cmd or "", "g": str(gid or ""), "u": str(uid or ""), "msg": scrub(msg, 500),
+                          "tb": scrub(tb, 3000), "ms": None if ms is None else round(ms), "dl": None if delay is None else round(delay, 2), "hint": hint})
+
+    def errors(self, kind="", q="", limit=200):
+        q = (q or "").lower(); out = []
+        for e in reversed(self.errs):
+            if kind and e["k"] != kind: continue
+            if q and q not in (e["cmd"] + e["msg"] + e["hint"] + e["g"] + e["u"]).lower(): continue
+            out.append(e)
+            if len(out) >= limit: break
+        return out
+
+    def loglines(self, level="", q="", limit=200):
+        q = (q or "").lower(); out = []
+        for e in reversed(self.logs):
+            if level and e["lv"] != level: continue
+            if q and q not in (e["name"] + e["msg"]).lower(): continue
+            out.append(e)
+            if len(out) >= limit: break
+        return out
+
+    def log_summary(self, hours=24):
+        since = time.time() - hours * 3600; c = collections.Counter(); w = collections.Counter(); cmds = collections.Counter()
+        for e in self.errs:
+            if e["t"] >= since: c[e["k"]] += 1; cmds[e["cmd"] or "?"] += 1 if e["k"] == "오류" else 0
+        for e in self.logs:
+            if e["t"] >= since: w[e["lv"]] += 1
+        return {"err": dict(c), "log": dict(w), "cmds": [[k, v] for k, v in cmds.most_common(5) if v]}
+
     # ---------- 저장 ----------
     def save(self):
         try:
             with self.lock: data = list(self.ring)[-KEEP:]
             tmp = _PATH.with_suffix(".tmp"); tmp.write_text(json.dumps(data, ensure_ascii=False)); tmp.replace(_PATH)
+            with self.lock: lg = {"errs": list(self.errs), "logs": list(self.logs)}
+            tmp = _LPATH.with_suffix(".tmp"); tmp.write_text(json.dumps(lg, ensure_ascii=False)); tmp.replace(_LPATH)
         except Exception: pass
 
     def _load(self):
+        try:
+            d = json.loads(_LPATH.read_text()); cut = time.time() - 7 * 86400
+            for x in d.get("errs", []):
+                if isinstance(x, dict) and x.get("t", 0) >= cut: self.errs.append(x)
+            for x in d.get("logs", []):
+                if isinstance(x, dict) and x.get("t", 0) >= cut: self.logs.append(x)
+        except Exception: pass
         try:
             for x in json.loads(_PATH.read_text()):
                 if isinstance(x, dict) and "t" in x and x["t"] >= time.time() - KEEP * 60: self.ring.append(x)
@@ -201,6 +250,20 @@ class Monitor:
 
 
 MON = Monitor()
+
+
+class LogCapture(logging.Handler):
+    """경고(WARNING) 이상 로그를 메모리에 모아 제작자 화면에서 보게 한다. 봇 처리에는 영향 없음."""
+    def emit(self, r):
+        try:
+            tb = "".join(traceback.format_exception(*r.exc_info))[-3000:] if r.exc_info else ""
+            MON.logs.append({"t": int(r.created), "lv": r.levelname, "name": r.name, "msg": scrub(r.getMessage(), 600), "tb": scrub(tb, 3000)})
+        except Exception: pass
+
+
+def install_log_capture():
+    h = LogCapture(level=logging.WARNING)
+    if not any(isinstance(x, LogCapture) for x in logging.getLogger().handlers): logging.getLogger().addHandler(h)
 STALL_MS = 300
 _HERE = os.path.dirname(os.path.abspath(__file__))
 

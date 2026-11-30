@@ -4,3 +4,4 @@ jungchul.json
 __pycache__/
 *.zip
 monitor.json
+monitor_log.json
