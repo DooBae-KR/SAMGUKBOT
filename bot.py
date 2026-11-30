@@ -3254,6 +3254,7 @@ def _tier_num(t):
 RANK_GENERAL, RANK_PLT = 3, 1                                     # 대장: 장수가 겹치지 않는 0~2티어 덱 중 전법도 추천의 80% 이상 보유한 덱을 3개 이상 · 소대장: 장수만 맞는 덱 1개 이상 · 그 외 일반
 RANK_SK_RATIO = 0.8                                               # 대장 판정에 쓰는 덱 추천 전법 보유 비율
 RANK_MAX_TIER = 2.0
+RANK_MAX_STEPS = 20000                                               # 덱 조합 탐색 상한(드문 최악의 경우 CPU 폭주 방지)
 _RK_CACHE = {}
 _RK_DECKS = []
 
@@ -3284,7 +3285,7 @@ def _rank_units(own_h, own_s, units=5, strict=False):
     own = set(own_h); osk = {nz(x) for x in own_s}; known = {nz(x) for x in reco_defs()[1]} if strict else set(); key = (tuple(sorted(own)), tuple(sorted(osk)) if strict else len(own_s) // 6, strict)
     if key in _RK_CACHE: return _RK_CACHE[key]
     cand = [d for d in _rank_decks() if all(any(a in own for a in sl) for sl in d[2])]
-    cap = units if strict else min(units, len(own_s) // 6); best = []
+    cap = min(units if strict else min(units, len(own_s) // 6), len(own) // 3); best = []          # 부대마다 장수 3명이 겹치지 않아야 하므로 보유 장수/3이 상한
 
     def assign(sl, j, used, pick):
         if j == len(sl): return pick
@@ -3305,9 +3306,13 @@ def _rank_units(own_h, own_s, units=5, strict=False):
             if a: got.append(a)
         return got, tot
 
+    steps = [0]
+
     def rec(i, used, chosen, usk):
         nonlocal best
         if len(chosen) > len(best): best = list(chosen)
+        steps[0] += 1
+        if len(best) >= cap or steps[0] > RANK_MAX_STEPS: return         # 더 늘릴 수 없으면(상한 도달) 남은 조합은 볼 필요 없다 — 같은 결과를 훨씬 빨리 낸다
         if len(chosen) >= cap or i >= len(cand) or len(chosen) + len(cand) - i <= len(best): return
         t, n, sl, sk = cand[i]; pk = assign(sl, 0, used, [])
         if pk:
@@ -4194,7 +4199,7 @@ async def own_parse(t):
     """제작자 링크 검사 → 사용자 ID 또는 None (매 요청마다 제작자 본인인지 다시 확인). exp 가 0이면 만료 없는 영구 링크."""
     p = (t or "").split(".")
     if len(p) != 3 or not (p[0].isdigit() and p[1].isdigit()): return None
-    if int(p[1]) == 0: want = _own_sig(p[0], 0, own_ver())
+    if int(p[1]) == 0: want = _own_sig(p[0], 0, await asyncio.to_thread(own_ver))          # 처음 한 번 DB·시트를 읽을 수 있어 이벤트 루프 밖에서
     elif int(p[1]) < time.time(): return None
     else: want = _own_sig(p[0], p[1])
     if not hmac.compare_digest(p[2], want): return None
