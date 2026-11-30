@@ -3,7 +3,7 @@
 표준 라이브러리만 쓴다. 1분 단위로 지표를 모아 24시간치를 들고 있고, 5분마다 파일에 저장해 재시작 후에도 이어 본다.
 봇(bot.py)이 record_* 로 값을 넣고, 제작자 페이지가 snapshot()으로 읽는다.
 """
-import os, time, json, threading, collections, asyncio
+import os, sys, time, json, traceback, threading, collections, asyncio
 from pathlib import Path
 
 BUCKET = 60            # 초
@@ -61,6 +61,7 @@ class Monitor:
         self.inflight = 0; self.web_inflight = 0
         self._cpu_t = time.process_time(); self._cpu_w = time.time()
         self.live = {}
+        self.stalls = collections.deque(maxlen=30); self.hb = time.perf_counter(); self.loop_tid = None
         self._new_bucket(int(time.time() // BUCKET) * BUCKET)
         self._last_save = time.time()
         self._load()
@@ -135,10 +136,10 @@ class Monitor:
                          "winfl": self.web_inflight, "tasks": tasks, "thr": threading.active_count(), "g": guilds, "m": members}
 
     # ---------- 과부하 판정 ----------
-    def score(self, rows):
+    def score(self, rows, up=None):
         """최근 5분(없으면 현재 버킷)의 지표로 항목별 0~100 점수와 종합(가장 나쁜 항목). 점수가 높을수록 위험."""
         r = [x for x in rows[-5:]] or []
-        if not r: return {"total": 0, "state": "정상", "items": []}
+        if not r: return {"total": 0, "state": "정상", "items": [], "warm": False}
         avg = lambda k: sum(x[k] for x in r) / len(r)
         mx = lambda k: max(x[k] for x in r)
         cn = sum(x["cn"] for x in r); ce = sum(x["ce"] for x in r)
@@ -153,7 +154,8 @@ class Monitor:
         ]
         items = [{"name": n, "pct": round(v * 100), "val": s, "desc": d} for n, v, s, d in items]
         total = max(i["pct"] for i in items)
-        return {"total": total, "state": "정상" if total < 30 else ("주의" if total < 60 else "과부하"), "items": items}
+        warm = up is not None and up < 150                       # 켜진 지 2분 반 안: 시작 때의 일시적 지연이 섞여 있어 판정을 미룬다
+        return {"total": total, "state": "측정 중" if warm else ("정상" if total < 30 else ("주의" if total < 60 else "과부하")), "items": items, "warm": warm}
 
     # ---------- 조회 ----------
     def snapshot(self, minutes=60, maxpts=180):
@@ -163,7 +165,7 @@ class Monitor:
             if b["cpu"] or b["cmd"] or b["web"] or b["lag"]: rows.append(self._summarize(b))          # 진행 중인 이번 분도 보여준다
         since = time.time() - minutes * 60
         rows = [x for x in rows if x["t"] >= since and x["mem"]]          # 시스템 지표가 아직 없는 분은 건너뛴다
-        sc = self.score(rows)
+        sc = self.score(rows, time.time() - self.started)
         step = max(1, -(-len(rows) // maxpts)); pts = []
         for i in range(0, len(rows), step):
             g = rows[i:i + step]; n = len(g)
@@ -181,7 +183,7 @@ class Monitor:
                 o = slow.setdefault(k, [0, 0, 0]); o[0] += a * n; o[1] = max(o[1], mxx); o[2] += n
         slow_l = sorted(([k, round(v[0] / v[2]), v[1], v[2]] for k, v in slow.items() if v[2]), key=lambda x: -x[1])[:8]
         return {"ok": True, "now": live, "score": sc, "pts": pts, "step": step * 60, "top": top.most_common(8), "topg": topg.most_common(8), "slow": slow_l,
-                "limits": {"cores": round(self.cores, 2), "mem": round(self.mem_limit)}, "uptime": int(time.time() - self.started),
+                "stalls": list(reversed(list(self.stalls)))[:15], "limits": {"cores": round(self.cores, 2), "mem": round(self.mem_limit)}, "uptime": int(time.time() - self.started),
                 "tot": {"cn": sum(x["cn"] for x in rows), "ce": sum(x["ce"] for x in rows), "wn": sum(x["wn"] for x in rows), "we": sum(x["we"] for x in rows)}}
 
     # ---------- 저장 ----------
@@ -199,6 +201,47 @@ class Monitor:
 
 
 MON = Monitor()
+STALL_MS = 300
+_HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _where(frame):
+    """정지 순간 이벤트 루프 스레드의 호출 경로(우리 코드 안쪽 5단계 + 가장 안쪽 한 줄)."""
+    fs = traceback.extract_stack(frame)
+    mine = [f for f in fs if f.filename.startswith(_HERE)][-5:]
+    out = [f"{os.path.basename(f.filename)}:{f.lineno} {f.name}" for f in mine]
+    last = fs[-1] if fs else None
+    if last is not None:
+        tail = f"{os.path.basename(last.filename)}:{last.lineno} {last.name}"
+        if not out or out[-1] != tail: out.append(tail)
+    return out
+
+
+def watchdog():
+    """별도 스레드: 이벤트 루프가 STALL_MS 넘게 멈추면 그 순간 어디서 멈췄는지(호출 경로)를 기록한다. 원인 코드를 바로 알 수 있다."""
+    cur = None
+    while True:
+        time.sleep(0.1)
+        tid = MON.loop_tid
+        if not tid: continue
+        gap = (time.perf_counter() - MON.hb) * 1000
+        if gap > STALL_MS:
+            try: fr = sys._current_frames().get(tid)
+            except Exception: fr = None
+            if cur is None:
+                cur = {"t": int(time.time() - gap / 1000), "ms": round(gap), "where": _where(fr) if fr else []}
+                MON.stalls.append(cur)
+            else:
+                cur["ms"] = round(gap)
+                if fr is not None: cur["last"] = _where(fr)
+        else: cur = None
+
+
+async def heartbeat():
+    """이벤트 루프가 살아 있다는 신호(50ms마다). 멈추면 watchdog 이 알아챈다."""
+    MON.loop_tid = threading.get_ident()
+    while True:
+        MON.hb = time.perf_counter(); await asyncio.sleep(0.05)
 
 
 async def sampler(get_latency, get_counts):
