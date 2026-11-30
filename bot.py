@@ -3441,8 +3441,8 @@ def render_html(tok=None, snap=None):
     _lap("권한 확인")
     cn = {d.get("_c"): d for d in D}
     for i, d in enumerate(D):
-        if act and act["rows"][i]: d["a"] = act["rows"][i]
-        if rk and rk[i]:
+        if act and i < len(act.get("rows") or []) and act["rows"][i]: d["a"] = act["rows"][i]
+        if rk and i < len(rk) and rk[i]:
             x = dict(rk[i])
             if not spy_ok: x["sp"] = None
             d["rk"] = x
@@ -3477,7 +3477,7 @@ def render_html(tok=None, snap=None):
             for d in D:
                 if d.get("_c") in dcc or nk(d.get("n")) in dcn: d["dc"] = 1
     except Exception: log.exception("디코 참여자 매핑 실패")
-    comparison = act["comparison"] if act else None
+    comparison = act.get("comparison") if isinstance(act, dict) else None
     for d in D:
         if comparison:
             d["cmp"] = comparison["values"].get(d.get("_c"))
