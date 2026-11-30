@@ -212,16 +212,81 @@ function wrFill(){
 function tinfo(u){if(!u.name||!u.heroes.some(h=>h.ti&&Object.values(h.ti).some(v=>(v||[]).length)))return'';
   const LB=TILB,KS=Object.keys(LB).filter(k=>!(k==='병종 특화'&&u.heroes.some(h=>((h.ti||{})['병종']||[]).length))&&u.heroes.some(h=>((h.ti||{})[k]||[]).length));
   return `<details class="tinfo"><summary>📋 티어덱 정보 — ${KS.map(k=>LB[k]).join('·')}${u.note?` <span class="m">${esc(u.note)}</span>`:''}</summary>`+KS.map(k=>`<div style="margin:8px 0 3px;font-weight:800;color:#8a5a00">▸ ${LB[k]}</div><div class="hs trow">${u.heroes.map(h=>`<div class="tc"><span class="m"><b>${LB[k]}</b> ${esc((k==='병종'?trMerge(h.ti[k],(h.ti||{})['병종 특화']):((h.ti||{})[k]||[])).join(' · ')||'-')}</span></div>`).join('')}</div>`).join('')+`</details>`}
+// The same opponents, troop counts and trial count are used for every candidate.
+// Seeded trials make retries stable; swapping sides avoids a left-side advantage.
+function recommendationSeed(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
+function recommendationTeam(cards,mine=false){
+  return cards.map(h=>({n:h.n,sk:(h.tac||[]).map(t=>t.n),x:mine?{add:h.add||[0,0,0,0]}:{}}));
+}
+function recommendationValid(team){
+  return team.length===3&&new Set(team.map(h=>h.n)).size===3&&team.every(h=>{
+    const d=SHD[h.n],st=d&&d.st;
+    return d&&(d.season||1)<=D.season&&Array.isArray(st)&&st.length>=4&&st.slice(0,4).every(v=>Number.isFinite(parseFloat(v)))&&st.some(v=>+v>0)&&h.sk.every(n=>SSKD[n]&&(SSKD[n].season||1)<=D.season);
+  });
+}
+function chooseRecommendations(ranked){
+  const heroes=new Set(),skills=new Set(),out=[],nk=s=>s.replace(/[\s·\-]/g,'');
+  for(const u of ranked){
+    const hh=u.heroes.map(h=>h.n),ss=u.heroes.flatMap(h=>(h.tac||[]).map(t=>nk(t.n)));
+    if(new Set(hh).size!==3||new Set(ss).size!==ss.length||hh.some(n=>heroes.has(n))||ss.some(n=>skills.has(n)))continue;
+    hh.forEach(n=>heroes.add(n));ss.forEach(n=>skills.add(n));out.push({...u,i:out.length+1});
+    if(out.length===5)break;
+  }
+  return out;
+}
+async function rankRecommendations(candidates,progress=()=>{}){
+  if(!candidates.length)return [];
+  const opponents=(D.rank.decks||[]).slice().sort((a,b)=>tierNum(a.tier)-tierNum(b.tier)||a.idx-b.idx)
+    .map(d=>({name:d.name,form:normForm(d.form),team:recommendationTeam(d.cards)}))
+    .filter(d=>recommendationValid(d.team)).slice(0,5);
+  if(!opponents.length)throw new Error('시뮬레이션에 필요한 티어덱 능력치·전법 데이터가 없습니다.');
+  const ranked=[];
+  for(const [index,u] of candidates.entries()){
+    const a=recommendationTeam(u.heroes,true);
+    if(!recommendationValid(a))continue;
+    const matches=[];
+    for(const [j,d] of opponents.entries()){
+      let win=0,loss=0,draws=0;
+      const random=recommendationSeed(20261130+j);
+      for(let batch=0;batch<10;batch++){
+        const reverse=batch%2===1;
+        const r=simRun(reverse?d.team:a,reverse?a:d.team,SHD,SSKD,
+          {up:0,troops:10000,f0:reverse?d.form:normForm(u.form),f1:reverse?normForm(u.form):d.form,random},10);
+        win+=reverse?r.loss:r.win;loss+=reverse?r.win:r.loss;draws+=r.draw;
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+      matches.push({name:d.name,win,loss,draw:draws,runs:100});
+    }
+    const wins=matches.reduce((s,m)=>s+m.win,0),runs=matches.length*100;
+    ranked.push({...u,simulation:{rate:wins/runs,runs,matches}});
+    progress(index+1,candidates.length);
+  }
+  if(!ranked.length)throw new Error('완성된 3인 편성의 능력치·전법 데이터를 확인해 주세요.');
+  ranked.sort((a,b)=>b.simulation.rate-a.simulation.rate);
+  return chooseRecommendations(ranked);
+}
+function recommendationScore(u){
+  const r=u&&u.simulation;if(!r)return '';
+  return `<div class="unit"><b>티어덱 상대 모의 승률 ${(r.rate*100).toFixed(1)}%</b>
+    <p class="m">현재 시즌 상위 유효 티어덱 ${r.matches.length}개 · 상대당 100회 · 양쪽 배치 50회씩 · 무승부는 승리에 포함하지 않습니다.</p>
+    ${r.matches.map(m=>`<div>${esc(m.name)}: ${m.win}승 ${m.loss}패 ${m.draw}무</div>`).join('')}
+    <p class="m">병력 1만, 보유 장수의 분배 스탯 적용. 장비·병법 추가 효과는 양쪽 모두 제외합니다. 최대 60개 후보 중 모의 승률 순으로 중복 없이 선택하며, 전체 조합의 최적해나 실제 게임 승률을 보장하지 않습니다.</p></div>`;
+}
+
 async function loadRecommendation(mode,retry=false) {
   const state=RECOMMEND[mode];
   if(state.status&&!retry)return;
-  state.status='loading';
+  state.status='loading';state.progress='보유 편성 후보를 불러오는 중…';
   try{
     const response=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,op:'recommend',mode})});
     const data=await response.json();
     if(!response.ok||!data.ok)throw new Error(data.error||'추천을 불러오지 못했습니다.');
-    state.units=Array.isArray(data.units)?data.units.slice(0,5):[];
+    const candidates=Array.isArray(data.units)?data.units:[];
+    state.units=mode==='pvp'?await rankRecommendations(candidates,(done,total)=>{
+      state.progress=`티어덱 상대 승률 계산 중… ${done}/${total}`;
+      if(TAB==='mine'&&MODE===mode)draw();
+    }):candidates.slice(0,5);
     state.notice=data.notice;
     state.status='ready';
   }catch(error){
@@ -253,9 +318,9 @@ function useRecommendation() {
 function mine() {
   const state=RECOMMEND[MODE];
   if(!state.status)loadRecommendation(MODE);
-  const title=`<section class="reco-head"><div class="m">SAMGUKBOT · 시즌 ${D.season}</div><h2>내 추천 편성</h2><p class="m">보유 장수와 전법에 맞춘 5부대</p></section>`;
+  const title=`<section class="reco-head"><div class="m">SAMGUKBOT · 시즌 ${D.season}</div><h2>내 추천 편성</h2><p class="m">${MODE==='pvp'?'티어덱 상대 모의 승률 순 · 중복 없는 최대 5부대':'보유 장수와 전법에 맞춘 5부대'}</p></section>`;
   const modes=`<div class="bar"><button type="button" class="sbtn ${MODE==='pvp'?'on':''}" data-reco-mode="pvp" aria-pressed="${MODE==='pvp'}" onclick="setMode('pvp')">PvP</button><button type="button" class="sbtn ${MODE==='dev'?'on':''}" data-reco-mode="dev" aria-pressed="${MODE==='dev'}" onclick="setMode('dev')">개척</button><span class="sp"></span>${US().length&&!ANS?'<button type="button" class="sbtn" onclick="useRecommendation()">편성기에 가져오기</button>':''}</div>`;
-  if(state.status==='loading')return title+modes+'<p class="m" role="status">보유 목록을 바탕으로 추천을 계산하는 중입니다…</p>';
+  if(state.status==='loading')return title+modes+`<p class="m" role="status">${esc(state.progress)}</p>`;
   if(state.status==='error')return title+modes+`<p class="m" role="status">${esc(state.notice)}</p><button class="sbtn" type="button" onclick="retryRecommendation()">다시 시도</button>`;
   if(!US().length)return title+modes+`<div class="unit"><p>${esc(state.notice||'현재 보유 목록으로 만들 수 있는 추천 부대가 없습니다.')}</p><div class="bar"><button type="button" class="sbtn" onclick="setTab('dogam')">장수 도감</button><button type="button" class="sbtn" onclick="setTab('skdex')">전법 도감</button></div></div>`;
   const active=state.selected||0;
@@ -263,7 +328,7 @@ function mine() {
     const u=US()[index];
     return `<button type="button" class="sbtn ${index===active?'on':''}" data-reco-unit="${index}" aria-pressed="${index===active}" onclick="selectRecommendation(${index})" ${u?'':'disabled'}><b>${index+1}부대</b><small>${u?esc(u.name||'자유 편성'):'미편성'}</small></button>`;
   }).join('');
-  return title+modes+`<div class="reco-layout"><div class="reco-list" role="group" aria-label="추천 부대 선택">${buttons}</div>${unit(US()[active],active)}</div>`;
+  return title+modes+`<div class="reco-layout"><div class="reco-list" role="group" aria-label="추천 부대 선택">${buttons}</div><div>${recommendationScore(US()[active])}${unit(US()[active],active)}</div></div>`;
 }
 function rank(){const R=D.rank;
   const own=new Set(D.ownsk||[]),nk=s=>s.replace(/[\s·\-]/g,'');
@@ -831,7 +896,7 @@ function simBuild(side,HD,SKD,opt,form){
   });
 }
 function simOnce(A,B,opt,logOn){
-  const rnd=Math.random,L=[];
+  const rnd=opt.random||Math.random,L=[];
   const mk=(t,h)=>({...h,dr0:h.dr,team:t,hp:h.mx,add:{무력:0,지력:0,통솔:0,선공:0},drT:0,stack:{},dealt:0,taken:0,healed:0,
     crit:SIM.BASE_CRIT+h.fx.crit+h.sk.reduce((a,s)=>a+s.crit,0)});
   const T=[A.map(h=>mk(0,h)),B.map(h=>mk(1,h))];

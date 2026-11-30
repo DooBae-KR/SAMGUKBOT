@@ -5790,7 +5790,7 @@ def deck_tactics(st, own_s, used, hd, skd, skn):
             done = False
             for g in gtxt.split(">"):
                 ks = [_nk(x) for x in g.split("+") if x.strip()]
-                if ks and all(x in own_s and x not in used and x in skn for x in ks):
+                if ks and len(set(ks)) == len(ks) and len(ks) + sum(owner == h for owner in st.get("pin", {}).values()) <= 2 and all(x in own_s and x not in used and x in skn for x in ks):
                     for key in ks:
                         n = skn[key]; ti = tact_info(n, skd); used.add(key); st["G"] |= ti["g"]; st["U"] |= ti["u"]
                         if ti["heal"] or ti["kind"] == "회복": st["healed"] = True
@@ -5798,6 +5798,7 @@ def deck_tactics(st, own_s, used, hd, skd, skn):
                     done = True; break
             if done: continue
         for cell in cells[k][:2]:
+            if sum(owner == h for owner in st.get("pin", {}).values()) >= 2: break
             for nm in cell_names(cell):
                 key = _nk(nm)
                 if key in own_s and key not in used and key in skn:
@@ -5940,11 +5941,12 @@ def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", ba
         for k, g in enumerate(got):
             if g: continue
             want = deck["heroes"][k].split("/")[0] if deck else None
-            pool = [h for h in own_h if h not in usedH]
-            if not pool: hs.append({"n": None, "src": "보유 장수 부족"}); continue
+            pool = sorted(h for h in own_h if h not in usedH)
+            if not pool: hs.append({"n": None, "src": "보유 장수 부족", "position": k}); continue
             cur_u = [g2 for g2 in got if g2] + [x["n"] for x in hs if x["n"]]; sy = synergy_map()
             best = max(pool, key=lambda h: ((sim(want, h) if want else 0) + sum(sy.get(("hh", h, x), 0) for x in cur_u), -freq.get(h, 0), -ord(h[0])))
-            hs.append({"n": best, "src": f"{want} 대신" if want else "자유 편성"}); usedH.add(best)
+            hs.append({"n": best, "src": f"{want} 대신" if want else "자유 편성", "position": k}); usedH.add(best)
+        hs.sort(key=lambda h: h.get("slot", h.get("position", 0)))
         plan.append((deck, hs))
     sts = [unit_state(deck, hs, hd) for deck, hs in plan]
     for st, (_d, _h) in zip(sts, plan): st["dname"] = (_d or {}).get("name", ""); st["deck"] = _d; st["slots"] = {h["n"]: h["slot"] for h in _h if h.get("n") and "slot" in h}
@@ -5957,6 +5959,30 @@ def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", ba
         tac, ss = finish_tactics(st, hd, skd)
         res.append((deck, [(h, tac.get(h["n"], [])) for h in hs], ss))
     return res
+
+
+def recommendation_candidates(own_h, own_s, season, hd, skd, **preferences):
+    """Bounded alternative plans for browser simulation; all use owned, season-valid resources.
+
+    Rotate the preferred template to explore different allocations, including the
+    remaining units of each plan. Preserve bans and tactic dislikes. User pins
+    guide candidate generation, but simulated performance determines final order.
+    """
+    results, seen = [], set()
+    seeds = [None] + [d["name"] for d in reco_decks(season)
+                     if d["name"] not in preferences.get("banned", ())][:24]
+    for seed in seeds:
+        options = dict(preferences)
+        if seed is not None: options["pins"] = [seed]
+        for result in recommend_decks(own_h, own_s, season, hd, skd, **options):
+            deck, unit, _ = result
+            if len(unit) != 3 or any(not h["n"] for h, _ in unit): continue
+            signature = ((deck or {}).get("form", ""), tuple(
+                (h["n"], tuple(t for t, _ in tactics)) for h, tactics in unit))
+            if signature in seen: continue
+            seen.add(signature); results.append(result)
+            if len(results) >= 60: return results
+    return results
 
 
 def reco_chunks(text, lim=1900):
@@ -6198,7 +6224,7 @@ def reco_env(did):
     return (roster.by_uid.get(cid) or {}).get("name") or "내", hd, skd, dex.get("tr") or {}
 
 
-def reco_run(did, season):
+def reco_run(did, season, candidates=False):
     """내 도감(보유 장수·전법) 기준 추천 계산. → (오류 안내문 또는 None, 결과, 이름, 딜 방식, 장수 데이터, 전법 데이터)"""
     cid = RECO_CID.get() or next((c for c, d in db_load()["uid"].items() if str(d) == str(did)), None)
     if not cid: return "먼저 `/인증`으로 CID 인증을 해 주세요.", None, None, None, None, None, None
@@ -6207,7 +6233,8 @@ def reco_run(did, season):
     sd = tier_data()["SD"]; cfg = tier_sheet_cfg()
     hd, skd = {**sd["HD"], **cfg.get("hd", {})}, {**sd["SKD"], **cfg.get("skd", {})}
     deal = "도트딜"                                                  # 딜 방식은 고정(누적 딜 우선) — 사용자가 고르지 않음
-    res = recommend_decks(dex.get("own", []), dex.get("ownsk", []), season, hd, skd, deal=deal, banned=reco_banned(did, season), votes=reco_scores(season), tpen=reco_tpen(did, season), pins=reco_pins(did, season))
+    recommender = recommendation_candidates if candidates else recommend_decks
+    res = recommender(dex.get("own", []), dex.get("ownsk", []), season, hd, skd, deal=deal, banned=reco_banned(did, season), votes=reco_scores(season), tpen=reco_tpen(did, season), pins=reco_pins(did, season))
     who = (roster.by_uid.get(cid) or {}).get("name") or "내"
     dex_tr = dex.get("tr") or {}
     return None, res, who, deal, hd, skd, dex_tr
@@ -6263,10 +6290,10 @@ async def reco_deliver(it, did, season, first_edit=False, note=""):
     else: auto_delete(it, await it.followup.send(head[:1990], view=view, ephemeral=True))
 
 
-def _reco_page_core(did, season, token, with_units=True, only_units=False):
+def _reco_page_core(did, season, token, with_units=True, only_units=False, candidates=False):
     """추천덱 HTML 페이지에 쓸 데이터(장수 카드·전법·돌·턴 순서·평가 수·랭킹)."""
     if with_units:
-        err, res, who, deal, hd, skd, tr = reco_run(did, season)
+        err, res, who, deal, hd, skd, tr = reco_run(did, season, candidates=candidates)
         if err: return None, err
     else:                                                      # 페이지 열 때는 서버 추천 계산을 하지 않는다(과부하 방지) — 자동 편성 버튼은 브라우저에서 계산
         who, hd, skd, tr = reco_env(did); res = []
@@ -6938,7 +6965,7 @@ async def web_reco_api(request):
         if cached and time.time() - cached[0] < RECO_TTL: return web.json_response(cached[1])
         ctx = RECO_MODE.set(mode)
         try:
-            data, err = await asyncio.to_thread(_reco_page_core, did, season, None, only_units=True)
+            data, err = await asyncio.to_thread(_reco_page_core, did, season, None, only_units=True, candidates=mode == "pvp")
         except Exception:
             log.exception("추천 계산 실패 (%s)", mode)
             return web.json_response({"ok": False, "error": "추천 계산 중 오류가 났습니다. 다시 시도해 주세요."}, status=500)
