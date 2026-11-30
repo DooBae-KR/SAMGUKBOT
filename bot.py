@@ -10,6 +10,8 @@ from aiohttp import web
 from pathlib import Path
 from typing import Optional
 import formations, equipment
+import monitor
+from monitor import MON
 import discord
 from discord import app_commands
 from discord.ext import tasks
@@ -1291,12 +1293,23 @@ async def start_finish(g):
     except Exception: log.exception("시작 가이드 정리 실패 %s", g.id)
 
 
+def mon_cmd_done(it, name, ok):
+    """모니터링: 명령 하나가 끝났을 때(성공·오류) 걸린 시간을 기록한다. 실패해도 명령 처리에는 영향 없음."""
+    try:
+        t0 = it.extras.pop("mon_t0", None)
+        if t0 is None: return
+        MON.inflight = max(0, MON.inflight - 1)
+        MON.record_cmd(name or "?", it.guild_id, (time.perf_counter() - t0) * 1000, ok)
+    except Exception: pass
+
+
 class GuildTree(app_commands.CommandTree):
     """모든 명령 실행 전에: ① 처리할 서버를 정하고 ② 허가되지 않은 서버는 /동맹등록 외에는 막는다."""
     async def on_error(self, it: discord.Interaction, error: app_commands.AppCommandError):
         """명령 처리 중 오류가 나도 '생각 중...'에서 멈추지 않게 안내 메시지를 보낸다."""
         cmd = getattr(it.command, "qualified_name", "?")
         log.error("명령 오류 /%s: %r", cmd, error, exc_info=error)
+        mon_cmd_done(it, cmd, False)
         msg = "⚠️ 처리 중 오류가 났습니다. 잠시 후 다시 시도해 주세요. 계속되면 간부에게 알려 주세요."
         try:
             if it.response.is_done(): await it.followup.send(msg, ephemeral=True)
@@ -1304,6 +1317,13 @@ class GuildTree(app_commands.CommandTree):
         except Exception: log.warning("오류 안내 전송 실패", exc_info=True)
 
     async def interaction_check(self, it: discord.Interaction):
+        it.extras["mon_t0"] = time.perf_counter(); MON.inflight += 1                  # 모니터링: 명령 시작
+        try: ok = await self._ic(it)
+        except BaseException: MON.inflight = max(0, MON.inflight - 1); raise
+        if not ok: MON.inflight = max(0, MON.inflight - 1)
+        return ok
+
+    async def _ic(self, it: discord.Interaction):
         set_gid(it.guild_id)
         if it.user.id != OWNER_ID and svbl_has(it.user.id):
             await it.response.send_message("이용할 수 없는 계정입니다.", ephemeral=True); return False
@@ -1370,6 +1390,8 @@ class Bot(discord.Client):
         if not owner_sum_loop.is_running(): owner_sum_loop.start()
         if not donate_loop.is_running(): donate_loop.start()
         if not idle_loop.is_running(): idle_loop.start()
+        if not getattr(self, "_mon_task", None):
+            self._mon_task = asyncio.create_task(monitor.sampler(lambda: self.latency, lambda: (len(self.guilds), sum((x.member_count or 0) for x in self.guilds))))
         if not purge_loop.is_running(): purge_loop.start()
         try: await asyncio.to_thread(reco_servers_load); asyncio.create_task(reco_servers_setup())
         except Exception: log.exception("추천 전용 서버 목록 로드 실패")
@@ -1463,6 +1485,11 @@ async def verify_panel(g):
 
 
 bot = Bot()
+
+
+@bot.event
+async def on_app_command_completion(it: discord.Interaction, command):
+    mon_cmd_done(it, getattr(command, "qualified_name", "?"), True)
 bot.event(on_interaction)
 
 
@@ -4074,6 +4101,11 @@ async def web_owner_api(request):
         if op == "guest":                                    # 추천 전용 이용자 추가(본 서버, 추천만 쓸 수 있는 채널·역할)
             msg = await reco_guest_add(str(b.get("did", "")).strip(), str(b.get("name", "")).strip())
             return web.json_response({"ok": True, "msg": msg})
+        if op == "metrics":                                  # 서버 사용량·과부하 대시보드
+            mins = max(10, min(1440, int(b.get("min") or 60)))
+            snap = MON.snapshot(mins)
+            snap["topg"] = [[(bot.get_guild(int(k)).name if bot.get_guild(int(k)) else k), v] for k, v in snap["topg"]]
+            return web.json_response(snap)
         if op == "svbl_list":
             return web.json_response({"ok": True, "users": [{"did": k, **v} for k, v in svbl_get().items()]})
         if op in ("svbl_preview", "svbl_add"):
@@ -6084,7 +6116,16 @@ def gz_html_response(request, html, key=None):
 @web.middleware
 async def gzip_mw(request, handler):
     """큰 HTML·JSON 응답은 gzip으로 압축해 전송량을 줄인다."""
-    resp = await handler(request)
+    mon = not request.path.startswith("/api/owner"); t0 = time.perf_counter(); st = 500
+    if mon: MON.web_inflight += 1
+    try:
+        resp = await handler(request); st = getattr(resp, "status", 200)
+    except web.HTTPException as e: st = e.status; raise
+    finally:
+        if mon:
+            MON.web_inflight = max(0, MON.web_inflight - 1)
+            try: MON.record_web((time.perf_counter() - t0) * 1000, st)
+            except Exception: pass
     try:
         if (isinstance(resp, web.Response) and not resp.prepared and resp.content_type in ("text/html", "application/json", "text/css", "application/javascript")
                 and resp.body is not None and len(resp.body) > 1024 and "gzip" in request.headers.get("Accept-Encoding", "")

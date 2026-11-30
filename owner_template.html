@@ -27,10 +27,15 @@ button.s:hover{color:var(--text);border-color:var(--mute)}button.s.d{color:var(-
 #toast{white-space:pre-line;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ok);color:var(--text);border:1px solid var(--jade);padding:10px 18px;border-radius:10px;display:none;max-width:90vw;z-index:9}
 #toast.err{background:var(--bad-bg,#fdeaea);border-color:var(--verm)}
 #msgs{max-height:260px;overflow:auto;font-size:13px;margin-top:8px}#msgs div{padding:4px 0;border-bottom:1px solid var(--line);word-break:break-all}#msgs b{color:var(--jade)}
+.mk{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}.mk>div{background:var(--inp);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.mk b{font-size:19px;display:block}.mk small{color:var(--mute);font-size:11.5px}
+.cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}.ct{position:relative}.ct h3{margin:0 0 2px;font-size:14px}.ct svg{width:100%;height:150px;display:block}.ct .lg{font-size:11.5px;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap}.ct .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.tp{position:absolute;pointer-events:none;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;white-space:nowrap;display:none;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.bar{height:9px;background:var(--line);border-radius:5px;overflow:hidden}.bar>i{display:block;height:100%}.st{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:700;font-size:13px;color:#fff}
+.rg button{margin-right:4px}.rg button.on{background:var(--jade);color:#fff;border-color:var(--jade)}
 @media(max-width:760px){.lay{grid-template-columns:1fr}aside{position:static;max-height:240px;border-right:0;border-bottom:1px solid var(--line)}}
 </style></head><body>
 <header><h1>👑 제작자 모드 · 전체 서버 채널 관리</h1><div class="sub">봇이 들어가 있는 모든 서버를 관리합니다 (제작자 본인 전용 · 링크 공유 금지). 봇에 채널 관리 권한이 있어야 동작합니다.</div></header>
-<div class="lay"><aside><button class="b" id="tools" style="width:100%;margin-bottom:8px">🧰 도구·이용 현황</button><input id="gq" placeholder="서버 검색"><div id="gl"></div></aside>
+<div class="lay"><aside><button class="b" id="tools" style="width:100%;margin-bottom:8px">🧰 도구·이용 현황</button><button class="b" id="mon" style="width:100%;margin-bottom:8px;background:#1565c0">📈 서버 모니터링</button><input id="gq" placeholder="서버 검색"><div id="gl"></div></aside>
 <main id="main"><div class="card"><h2>🃏 추천 전용 이용자 추가 <span class="mute">(본 서버)</span></h2><div class="mute" style="margin-bottom:8px">명단 없이 /추천만 쓸 수 있는 손님을 등록합니다. 본 서버에 #추천전용 채널과 '추천이용자' 역할이 없으면 만들어 줍니다. 상대가 서버에 들어온 뒤 한 번 더 누르면 역할이 부여됩니다.</div><div class="row"><input id="gd" placeholder="디스코드 사용자 ID (숫자 17~19자리)"><input id="gn" placeholder="표시 이름"><button class="b" id="gadd">추가</button></div></div>
 <div class="card"><h2>🔗 서버 ID 입력으로 추천 전용 지정</h2><div class="mute" style="margin-bottom:8px">봇이 이미 들어가 있는 서버의 ID(숫자)를 직접 입력하면 추천 전용 서버로 지정합니다. (본 서버 제외)</div><div class="row"><input id="rid" placeholder="서버 ID (숫자 17~19자리)"><button class="b" id="rapply">지정</button></div></div>
 <div class="card"><h2>📨 서버별 대표 관리자에게 메시지 보내기</h2><div class="mute" style="margin-bottom:8px">각 서버에서 가장 먼저 등록한 관리자 1명에게 봇이 DM을 보냅니다. (본 서버 제외, 같은 사람은 1번만)</div><textarea id="admsg" rows="4" maxlength="1800" placeholder="보낼 내용 (1800자 이내)" style="width:100%"></textarea><div class="row" style="margin-top:8px"><button class="b" id="admprev">받는 사람 확인</button><button class="b" id="admsend" disabled>발송</button></div><div id="admlist" class="mute" style="margin-top:8px"></div></div>
@@ -57,6 +62,8 @@ function draw(){if(!S)return;const cats=S.chs.filter(c=>c.type==='category'),by=
 function box(h){const b=$('#box');b.style.display='block';b.innerHTML=h;b.scrollIntoView({behavior:'smooth',block:'nearest'})}
 document.addEventListener('click',async e=>{
  const g=e.target.closest('[data-g]');if(g){GID=g.dataset.g;drawG();S=null;$('#main').innerHTML='<p class="mute">불러오는 중…</p>';loadC();return}
+ if(e.target.id==='mon'){monOpen();return}
+ if(e.target.dataset&&e.target.dataset.mr){MONR=+e.target.dataset.mr;monLoad();return}
  if(e.target.id==='tools'){GID=null;S=null;$('#main').innerHTML=HOME_HTML;drawG();loadRS();svload();return}
  if(e.target.id==='snew'){const j=await api({op:'newserver',name:$('#sn').value.trim()});if(j){toast('서버를 만들었습니다');$('#snout').innerHTML='공통 링크(누구나 사용): <a style="color:var(--jade)" href="'+esc(j.url)+'" target="_blank">'+esc(j.url)+'</a>';loadG()}return}
  if(e.target.id==='admprev'){const j=await api({op:'admin_dm_preview'});if(!j)return;window._adm=j.targets;$('#admlist').innerHTML=j.targets.length?('받는 사람 '+j.targets.length+'명<br>'+j.targets.map(x=>esc(x.name)+' ('+x.guilds.map(esc).join(', ')+')').join('<br>')):'받는 사람이 없습니다.';$('#admsend').disabled=!j.targets.length;$('#admsend').textContent='발송';return}
@@ -82,5 +89,44 @@ document.addEventListener('click',async e=>{
 });
 const HOME_HTML=document.querySelector('#main').innerHTML;
 async function loadRS(){const j=await api({op:'recostat'});if(!j)return;const s=j.stat;$('#rs').innerHTML=`<div class="row" style="margin-bottom:8px"><div><b style="font-size:22px;color:var(--jade)">${s.users}</b><br>누적 이용자(명)</div><div><b style="font-size:22px">${s.active_today}</b><br>오늘 이용자(명)</div><div><b style="font-size:22px">${s.today}</b><br>오늘 사용(회)</div><div><b style="font-size:22px">${s.week}</b><br>최근 7일(회)</div><div><b style="font-size:22px">${s.total}</b><br>누적 사용(회)</div></div><div class="mute">최근 7일: ${s.days.map(x=>x.d.slice(5)+' '+x.n).join(' · ')}</div>${s.top.length?'<table style="width:100%;margin-top:8px;font-size:13px"><tr><td>이용자</td><td>횟수</td><td>처음</td><td>마지막</td></tr>'+s.top.map(x=>`<tr><td>${esc(x.name)} <span class="mute">${x.id}</span></td><td>${x.n}</td><td>${esc(x.first)}</td><td>${esc(x.last)}</td></tr>`).join('')+'</table>':'<div class="mute">아직 이용 기록이 없습니다.</div>'}`}
+let MONT=null,MONR=60,MONJ=null;
+const mf=(n,d=0)=>Number(n||0).toLocaleString('ko-KR',{maximumFractionDigits:d}),hm=t=>{const d=new Date(t*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const stc=s=>s==='정상'?'var(--jade)':s==='주의'?'#e69100':'var(--verm)',barc=p=>p<30?'var(--jade)':p<60?'#e69100':'var(--verm)';
+function monChart(title,pts,ser,o){o=o||{};const W=600,H=150,L=44,R=8,Tp=8,B=20,n=pts.length;if(!n)return`<div class="ct"><h3>${title}</h3><div class="mute">데이터를 모으는 중…</div></div>`;
+ let mx=o.max||0;ser.forEach(s=>pts.forEach(p=>{if(p[s.k]>mx)mx=p[s.k]}));if(!mx)mx=1;mx=o.max||(mx<10?Math.ceil(mx*1.2*10)/10||1:Math.ceil(mx*1.15));
+ const x=i=>L+(n<2?0:i*(W-L-R)/(n-1)),y=v=>Tp+(H-Tp-B)*(1-Math.min(v,mx)/mx);let g='';
+ for(let k=0;k<=4;k++){const v=mx*k/4,yy=y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width="1"/><text x="${L-4}" y="${yy+3}" text-anchor="end" font-size="10" fill="var(--mute)">${mf(v,mx<10?1:0)}</text>`}
+ for(let k=0;k<4;k++){const i=Math.round((n-1)*k/3);g+=`<text x="${x(i)}" y="${H-5}" text-anchor="${k===0?'start':k===3?'end':'middle'}" font-size="10" fill="var(--mute)">${hm(pts[i].t)}</text>`}
+ ser.forEach(s=>{if(o.bar){const bw=Math.max(1.5,(W-L-R)/n*.7);pts.forEach((p,i)=>{g+=`<rect x="${x(i)-bw/2}" y="${y(p[s.k])}" width="${bw}" height="${Math.max(0,H-B-y(p[s.k]))}" fill="${s.c}" opacity="${s.a||.85}"/>`})}
+  else{const d=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p[s.k]).toFixed(1)).join(' ');if(s.area)g+=`<path d="${d} L${x(n-1)} ${H-B} L${x(0)} ${H-B}Z" fill="${s.c}" opacity=".13"/>`;g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="1.8" stroke-linejoin="round"/>`}});
+ if(o.line)g+=`<line x1="${L}" x2="${W-R}" y1="${y(o.line)}" y2="${y(o.line)}" stroke="var(--verm)" stroke-dasharray="4 3" stroke-width="1"/>`;
+ const id='c'+Math.random().toString(36).slice(2,8);
+ setTimeout(()=>{const el=document.getElementById(id);if(!el)return;const tp=el.querySelector('.tp'),sv=el.querySelector('svg');
+  sv.onmousemove=ev=>{const r=sv.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W;let i=Math.round((px-L)/((W-L-R)/Math.max(1,n-1)));i=Math.max(0,Math.min(n-1,i));const p=pts[i];
+   tp.style.display='block';tp.innerHTML='<b>'+hm(p.t)+'</b><br>'+ser.map(s=>`<i style="display:inline-block;width:8px;height:8px;background:${s.c};border-radius:2px"></i> ${s.n} ${mf(p[s.k],mx<10?1:0)}${o.u||''}`).join('<br>');
+   const tx=(x(i)/W)*r.width;tp.style.left=Math.min(r.width-130,Math.max(0,tx-40))+'px';tp.style.top='22px'};sv.onmouseleave=()=>tp.style.display='none'},0);
+ return`<div class="ct" id="${id}"><h3>${title}</h3><div class="lg">${ser.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}</div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}</svg><div class="tp"></div></div>`}
+function monDraw(j){MONJ=j;const sc=j.score,nw=j.now||{},lim=j.limits,p=j.pts,last=p[p.length-1]||{},col=stc(sc.state);
+ const up=j.uptime,upS=up>86400?Math.floor(up/86400)+'일 '+Math.floor(up%86400/3600)+'시간':Math.floor(up/3600)+'시간 '+Math.floor(up%3600/60)+'분';
+ const tot=j.tot,er=tot.cn?tot.ce/tot.cn*100:0,rpm=p.length?tot.cn/Math.max(1,p.length*j.step/60):0;
+ const rg=[[60,'1시간'],[360,'6시간'],[1440,'24시간']].map(([m,t])=>`<button class="s ${MONR===m?'on':''}" data-mr="${m}">${t}</button>`).join('');
+ $('#monv').innerHTML=`<div class="card"><div class="row" style="align-items:center"><h2 style="margin:0;flex:1 1 auto">📈 서버 모니터링 <span class="mute">15초마다 자동 갱신 · 봇이 켜져 있던 시간부터 기록</span></h2><div class="rg" style="flex:0 0 auto">${rg}</div></div>
+ <div class="row" style="margin-top:12px;align-items:center"><div style="flex:0 0 200px;text-align:center"><svg viewBox="0 0 200 120" style="width:200px"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--line)" stroke-width="16" stroke-linecap="round"/><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${(sc.total/100*251.3).toFixed(1)} 300"/><text x="100" y="92" text-anchor="middle" font-size="34" font-weight="700" fill="${col}">${sc.total}</text><text x="100" y="112" text-anchor="middle" font-size="11" fill="var(--mute)">과부하 점수 (0~100)</text></svg><span class="st" style="background:${col}">${esc(sc.state)}</span></div>
+ <div style="flex:1 1 300px">${sc.items.map(i=>`<div style="margin:5px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span>${esc(i.name)} <span class="mute">${esc(i.desc)}</span></span><b>${esc(i.val)}</b></div><div class="bar"><i style="width:${Math.max(2,i.pct)}%;background:${barc(i.pct)}"></i></div></div>`).join('')}</div></div>
+ <div class="mk"><div><small>CPU (한도 ${lim.cores}코어)</small><b>${mf(nw.cpu,0)}%</b></div><div><small>메모리 (한도 ${mf(lim.mem)}MB)</small><b>${mf(nw.mem)}MB</b></div><div><small>디스코드 지연</small><b>${nw.lat==null?'-':mf(nw.lat)+'ms'}</b></div><div><small>동시 처리 명령 / 웹</small><b>${nw.infl||0} / ${nw.winfl||0}</b></div><div><small>서버 수 · 멤버 수</small><b>${mf(nw.g)} · ${mf(nw.m)}</b></div><div><small>분당 명령(평균)</small><b>${mf(rpm,1)}</b></div><div><small>명령 오류율</small><b>${mf(er,1)}%</b></div><div><small>가동 시간</small><b style="font-size:15px">${upS}</b></div></div></div>
+ <div class="card"><div class="cg">${monChart('CPU 사용률 (%)',p,[{k:'cpu',n:'평균',c:'#1976d2',area:1},{k:'cpux',n:'최대',c:'#e69100'}],{u:'%',max:100,line:80})}
+ ${monChart('메모리 (MB)',p,[{k:'mem',n:'사용량',c:'#7b1fa2',area:1}],{u:'MB',max:lim.mem||0})}
+ ${monChart('이벤트 루프 지연 (ms) — 봇이 밀리는 정도',p,[{k:'lag',n:'평균',c:'#2e7d32',area:1},{k:'lagp',n:'p95',c:'#e69100'},{k:'lagx',n:'최대',c:'#c62828'}],{u:'ms'})}
+ ${monChart('명령 처리량 (분당 건수)',p,[{k:'cn',n:'명령',c:'#1976d2'},{k:'ce',n:'오류',c:'#c62828'}],{bar:1,u:'건'})}
+ ${monChart('명령 응답 시간 (ms)',p,[{k:'cavg',n:'평균',c:'#2e7d32',area:1},{k:'cp95',n:'p95(최대 구간)',c:'#c62828'}],{u:'ms',line:3000})}
+ ${monChart('디스코드 연결 지연 (ms)',p,[{k:'lat',n:'웹소켓 지연',c:'#00838f',area:1}],{u:'ms'})}
+ ${monChart('웹 요청 (건)',p,[{k:'wn',n:'요청',c:'#1976d2'},{k:'we',n:'5xx 오류',c:'#c62828'}],{bar:1,u:'건'})}
+ ${monChart('웹 응답 시간 (ms)',p,[{k:'wavg',n:'평균',c:'#2e7d32',area:1},{k:'wp95',n:'p95(최대 구간)',c:'#e69100'}],{u:'ms'})}</div></div>
+ <div class="cg"><div class="card"><h2>🐢 느린 명령 TOP <span class="mute">선택 기간 평균 응답시간</span></h2>${j.slow.length?'<table style="width:100%;font-size:13px"><tr class="mute"><td>명령</td><td>평균</td><td>최대</td><td>횟수</td></tr>'+j.slow.map(s=>`<tr><td>/${esc(s[0])}</td><td>${mf(s[1])}ms</td><td>${mf(s[2])}ms</td><td>${mf(s[3])}</td></tr>`).join('')+'</table>':'<div class="mute">기록 없음</div>'}</div>
+ <div class="card"><h2>🔥 많이 쓴 명령 TOP</h2>${j.top.length?'<table style="width:100%;font-size:13px">'+j.top.map(s=>`<tr><td>/${esc(s[0])}</td><td style="text-align:right">${mf(s[1])}회</td></tr>`).join('')+'</table>':'<div class="mute">기록 없음</div>'}</div>
+ <div class="card"><h2>🏠 서버별 명령 사용량 TOP <span class="mute">과부하 원인 서버 찾기</span></h2>${j.topg.length?'<table style="width:100%;font-size:13px">'+j.topg.map(s=>`<tr><td>${esc(s[0])}</td><td style="text-align:right">${mf(s[1])}회</td></tr>`).join('')+'</table>':'<div class="mute">기록 없음</div>'}</div></div>
+ <div class="mute" style="margin:0 4px 20px">과부하 점수는 최근 5분의 이벤트 루프 지연·CPU·메모리·명령 응답·오류율·동시 처리 중 가장 나쁜 항목을 따릅니다. 30 미만 정상 · 60 미만 주의 · 그 이상 과부하. 기록은 5분마다 저장돼 봇을 다시 켜도 이어 보이지만, 서버의 디스크가 초기화되면 사라집니다.</div>`}
+async function monLoad(){const j=await api({op:'metrics',min:MONR});if(j&&$('#monv'))monDraw(j)}
+function monOpen(){GID=null;S=null;drawG();$('#main').innerHTML='<div id="monv"><p class="mute">불러오는 중…</p></div>';monLoad();clearInterval(MONT);MONT=setInterval(()=>{if(!$('#monv')){clearInterval(MONT);return}monLoad()},15000)}
 $('#gq').oninput=drawG;loadG();loadRS();svload();
 </script></body></html>
