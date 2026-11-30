@@ -4090,15 +4090,39 @@ async def reco_guest_add(did, name):
     return f"#{GUEST_CH} 채널과 '{GUEST_ROLE}' 역할 준비 완료.{note}"
 
 
-def own_token(uid, exp):
-    return f"{uid}.{exp}." + hmac.new(TIER_SECRET.encode(), f"own:{uid}:{exp}".encode(), hashlib.sha256).hexdigest()[:24]
+OWNLINK_PATH = Path(os.environ.get("OWNLINK_PATH", "owner_link.json"))
+
+
+def own_ver():
+    """영구 제작자 링크의 현재 버전. 올리면(재발급) 이전에 만든 영구 링크가 모두 무효가 된다."""
+    tok = _CTX.set(GUILD_ID)
+    try: return int((store_get("owner_link", OWNLINK_PATH, {}) or {}).get("v", 0))
+    finally: _CTX.reset(tok)
+
+
+def own_bump():
+    tok = _CTX.set(GUILD_ID)
+    try:
+        v = int((store_get("owner_link", OWNLINK_PATH, {}) or {}).get("v", 0)) + 1; store_set("owner_link", OWNLINK_PATH, {"v": v}); return v
+    finally: _CTX.reset(tok)
+
+
+def _own_sig(uid, exp, ver=0):
+    msg = f"own:{uid}:{exp}" if int(exp) else f"own:{uid}:0:{ver}"          # exp 0 = 만료 없는 영구 링크(버전으로만 무효화)
+    return hmac.new(TIER_SECRET.encode(), msg.encode(), hashlib.sha256).hexdigest()[:24]
+
+
+def own_token(uid, exp=0):
+    return f"{uid}.{exp}.{_own_sig(uid, exp, own_ver() if not exp else 0)}"
 
 
 async def own_parse(t):
-    """제작자 링크 검사 → 사용자 ID 또는 None (매 요청마다 제작자 본인인지 다시 확인)"""
+    """제작자 링크 검사 → 사용자 ID 또는 None (매 요청마다 제작자 본인인지 다시 확인). exp 가 0이면 만료 없는 영구 링크."""
     p = (t or "").split(".")
-    if len(p) != 3 or not (p[0].isdigit() and p[1].isdigit()) or int(p[1]) < time.time(): return None
-    want = hmac.new(TIER_SECRET.encode(), f"own:{p[0]}:{p[1]}".encode(), hashlib.sha256).hexdigest()[:24]
+    if len(p) != 3 or not (p[0].isdigit() and p[1].isdigit()): return None
+    if int(p[1]) == 0: want = _own_sig(p[0], 0, own_ver())
+    elif int(p[1]) < time.time(): return None
+    else: want = _own_sig(p[0], p[1])
     if not hmac.compare_digest(p[2], want): return None
     try: owner = await perm_owner()
     except Exception: return None
@@ -7028,12 +7052,15 @@ async def cmd_manual_update(it: discord.Interaction, 강제: bool = False):
     await it.followup.send(f"📚 메뉴얼 업데이트 완료 — 성공 {len(ok)}개 서버" + (f"\n⚠️ 실패(봇에 채널 관리 권한 필요): {', '.join(bad)}" if bad else "") + "\n(내용이 바뀐 서버만 새로 올립니다)" if not 강제 else f"📚 메뉴얼 강제 업데이트 — 성공 {len(ok)}개 서버" + (f"\n⚠️ 실패: {', '.join(bad)}" if bad else ""), ephemeral=True)
 
 
-@bot.tree.command(name="제작자모드", description="[제작자] 봇이 들어간 모든 서버의 채널을 관리하는 페이지 링크")
-async def cmd_owner_mode(it: discord.Interaction):
+@bot.tree.command(name="제작자모드", description="[제작자] 봇이 들어간 모든 서버의 채널을 관리하는 페이지 링크(만료 없음)")
+@app_commands.describe(재발급="이전에 만든 링크를 모두 무효로 하고 새 링크를 만듭니다(링크가 새어 나갔을 때)")
+async def cmd_owner_mode(it: discord.Interaction, 재발급: bool = False):
     owner = await perm_owner()
     if it.user.id != owner.id: return await it.response.send_message("제작자만 사용할 수 있습니다.", ephemeral=True)
-    exp = int(time.time()) + ADM_HOURS * 3600
-    await it.response.send_message(f"👑 제작자 모드 (본인 전용 · {ADM_HOURS}시간 유효 · 외부 공유 금지)\n{PUBLIC_URL}/owner?t={own_token(it.user.id, exp)}", ephemeral=True)
+    await it.response.defer(ephemeral=True)
+    if 재발급: await asyncio.to_thread(own_bump)
+    url = f"{PUBLIC_URL}/owner?t={await asyncio.to_thread(own_token, it.user.id, 0)}"
+    await it.followup.send(f"👑 제작자 모드 (본인 전용 · **만료 없음** · 외부 공유 금지)\n{url}\n" + ("이전에 만든 링크는 모두 무효가 되었습니다." if 재발급 else "링크가 새어 나갔다면 `/제작자모드 재발급:True` 로 이전 링크를 모두 무효로 하세요."), ephemeral=True)
 
 
 @bot.tree.command(name="카테고리정리", description="[관리자] 중복 카테고리(관리·봇·시작하기)를 합치고 빈 '공략' 카테고리를 삭제합니다")
