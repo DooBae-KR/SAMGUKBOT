@@ -70,7 +70,7 @@ class Monitor:
         self._cpu_t = time.process_time(); self._cpu_w = time.time()
         self.live = {}
         self.dig = {}; self.errs = collections.deque(maxlen=300); self.logs = collections.deque(maxlen=500)
-        self.stalls = collections.deque(maxlen=30); self.hb = time.perf_counter(); self.loop_tid = None
+        self.stalls = collections.deque(maxlen=30); self.outbox = collections.deque(maxlen=3000); self.hb = time.perf_counter(); self.loop_tid = None
         self._new_bucket(int(time.time() // BUCKET) * BUCKET)
         self._last_save = time.time()
         self._load()
@@ -210,6 +210,18 @@ class Monitor:
         e["n"] += 1
         if ms: e["ms"] = max(e["ms"], round(ms))
 
+    def out(self, kind, cmd, msg, tb="", ms=None, gid=None, lv=""):
+        """DB(sam_log·sam_err_archive)에 보낼 사건 한 건을 대기열에 둔다. bot 이 주기적으로 꺼내(take_outbox) 저장한다."""
+        try: self.outbox.append({"t": int(time.time()), "k": kind, "cmd": cmd or "", "msg": scrub(msg, 500), "tb": scrub(tb, 2000), "ms": None if ms is None else round(ms), "g": str(gid or ""), "lv": lv})
+        except Exception: pass
+
+    def take_outbox(self, n=1000):
+        out = []
+        while self.outbox and len(out) < n:
+            try: out.append(self.outbox.popleft())
+            except IndexError: break
+        return out
+
     def take_digest(self):
         with self.lock: d, self.dig = self.dig, {}
         return d
@@ -219,6 +231,7 @@ class Monitor:
         try:
             with self.lock: self._digest(kind, cmd or "", msg, hint, tb, ms)
         except Exception: pass
+        self.out(kind, cmd or "", msg, tb, ms, gid)
         self.errs.append({"t": int(time.time()), "k": kind, "cmd": cmd or "", "g": str(gid or ""), "u": str(uid or ""), "msg": scrub(msg, 500),
                           "tb": scrub(tb, 3000), "ms": None if ms is None else round(ms), "dl": None if delay is None else round(delay, 2), "hint": hint})
 
@@ -282,6 +295,7 @@ class LogCapture(logging.Handler):
         try:
             tb = "".join(traceback.format_exception(*r.exc_info))[-3000:] if r.exc_info else ""
             MON.logs.append({"t": int(r.created), "lv": r.levelname, "name": r.name, "msg": scrub(r.getMessage(), 600), "tb": scrub(tb, 3000)})
+            if not r.getMessage().startswith("명령 오류"): MON.out("로그", r.name, r.getMessage(), tb, None, None, r.levelname)
             if r.levelno >= logging.ERROR and not r.getMessage().startswith("명령 오류"):          # 명령 오류는 add_err 에서 이미 집계함
                 with MON.lock: MON._digest("로그", r.name, r.getMessage(), "", tb)
         except Exception: pass
@@ -324,7 +338,11 @@ def watchdog():
                 cur["ms"] = round(gap)
                 if fr is not None and gap - cur.get("last_sample_ms", 0) >= 1000:
                     cur["last"] = _where(fr); cur["last_sample_ms"] = gap
-        else: cur = None
+        else:
+            if cur is not None:
+                try: MON.out("정지", "", " > ".join(cur.get("last") or cur.get("where") or []) or "원인 불명", "", cur.get("ms"))
+                except Exception: pass
+            cur = None
 
 
 async def heartbeat():
