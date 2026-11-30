@@ -2934,7 +2934,9 @@ def talk_alias_set(pairs):
 
 # 기준표 수치: 서버마다 조정할 수 있다. 기본값은 예전 고정값과 같고, 바꾼 값만 서버별로 저장한다.
 RULES_PATH = Path(os.environ.get("RULES_PATH", "rules.json"))
-RULES_DEF = {                      # 키: (기본값, 최소, 최대)
+RULES_DEF = {
+    "hr_days": (7, 3, 30), "hr_p": (30, 0, 200), "hr_m": (30, 0, 200), "hr_c": (30, 0, 200),
+    "hr_mean": (0, 0, 1), "hr_either": (0, 0, 1), "hr_growth": (0, 0, 1), "hr_war": (1, 0, 1),                      # 키: (기본값, 최소, 최대)
     "warn": (50000, 0, 5_000_000), "need": (30, 1, 100), "quiet": (30, 0, 100),
     "t10": (10, 1, 99), "t30": (30, 1, 99), "t50": (50, 1, 99), "tokp": (140000, 0, 100_000_000),
     "wm": (55, 0, 100), "wc": (35, 0, 100), "wt": (10, 0, 100),
@@ -2971,6 +2973,7 @@ def rules_set(vals, reset=False):
             try: x = float(v)
             except (TypeError, ValueError): raise ValueError("숫자만 입력해 주세요.")
             if x != x or not (lo <= x <= hi): raise ValueError(f"'{k}' 값은 {lo:,}~{hi:,} 사이여야 합니다.")
+            if k in ("hr_days", "hr_mean", "hr_either", "hr_growth", "hr_war") and not x.is_integer(): raise ValueError("정수를 입력해 주세요.")
             new[k] = int(x) if x.is_integer() else round(x, 1)
         for a, b, c in RULES_ORDER:
             if not (new[a] <= new[b] <= new[c]): raise ValueError("퍼센트 기준은 앞 값이 뒤 값보다 크지 않아야 합니다(예: 10% ≤ 30% ≤ 50%).")
@@ -3018,7 +3021,7 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
     if not SB_ON: return None
     RV = rules_get(); ACT_WARN, ACT_QUIET, ACT_ACTIVE = RV["warn"], RV["quiet"] / 100, RV["need"]
     base = datetime.date.fromisoformat(upto) if upto else (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date()
-    since = (base - datetime.timedelta(days=ACT_DAYS + 7)).isoformat()
+    since = (base - datetime.timedelta(days=max(ACT_DAYS, int(RV["hr_days"])) + 7)).isoformat()
     rows = _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&snap_date=gte.{since}" + (f"&snap_date=lte.{upto}" if upto else "") + "&select=cid,snap_date,war_merit,contribution,prosperity,total_merit,total_contribution,siege_count&order=snap_date.asc&limit=100000", cache=SB_CACHE_SEC) or []
     by = {}
     for r in rows: by.setdefault(r["cid"], []).append(r)
@@ -3066,6 +3069,20 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
             sd = (sum((x - mu) ** 2 for x in core) / len(core)) ** .5 if core else 0
             stat[(kind, d)] = (mu, sd)
     def zs(z): return max(0, min(100, (max(-2, min(2.5, z)) + 2) / 4.5 * 100))
+    start = (D(latest) - datetime.timedelta(days=int(RV["hr_days"]))).isoformat()
+    totals = {}
+    for member in members:
+        cid = member.get("_c")
+        L = [r for r in by.get(cid, []) if start <= r["snap_date"] <= latest]
+        if not L or L[0]["snap_date"] != start or L[-1]["snap_date"] != latest: continue
+        if any(r.get("prosperity") is None for r in (L[0], L[-1])): continue
+        if any((D(b["snap_date"]) - D(a["snap_date"])).days != 1 for a,b in zip(L,L[1:])): continue
+        if any(r.get("war_merit") is None and r.get("total_merit") is None or r.get("contribution") is None and r.get("total_contribution") is None for r in L): continue
+        vals = [delta.get(r["snap_date"], {}).get(cid) for r in L[1:]]
+        if not vals or any(v is None for v in vals): continue
+        totals[cid] = [L[-1]["prosperity"] - L[0]["prosperity"], round(sum(v[0] for v in vals)), round(sum(v[1] for v in vals))]
+    peers = [v for cid,v in totals.items() if cid not in skip]
+    refs = [(sum(max(0,v[k]) for v in peers)/len(peers) if RV["hr_mean"] else _med([max(0,v[k]) for v in peers])) for k in range(3)] if len(peers) >= 3 else None
     out = []
     for m in members:
         cid = m.get("_c"); days = []; zm = []; zc = []
@@ -3087,8 +3104,16 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
             else: break
         k = lambda L: sum(L[-7:]) / len(L[-7:])
         base = round(k(zm) * RV["wm"] / 100 + k(zc) * RV["wc"] / 100, 1); sc = round(base + (RV["wt"] if m["n"] in tset else 0), 1)
-        st = "쟁 미참여" if streak >= 2 else "경고" if streak == 1 else "액티브" if sc >= ACT_ACTIVE else "저조"
-        out.append({"days": days, "st": st, "sc": sc, "b": base, "warn": streak, "pg": pg, "zm": round(k(zm), 1), "zc": round(k(zc), 1)})
+        v = totals.get(cid)
+        st = "집계 중"
+        if v is not None and refs is not None:
+            p, mlow, clow = [x <= 0 or x < ref * RV[key] / 100 for x,ref,key in zip(v,refs,("hr_p","hr_m","hr_c"))]
+            growth = not p if RV["hr_growth"] else v[0] > 0
+            st = ("쟁 미참여" if RV["hr_war"] and streak >= 2 else
+                  "저조" if p and mlow and clow else
+                  "경고" if growth and (mlow or clow if RV["hr_either"] else mlow and clow) else
+                  "액티브" if not mlow and not clow else "관찰 필요")
+        out.append({"days": days, "st": st, "sc": sc, "b": base, "warn": streak, "pg": pg, "hr_delta": v, "hr_ref": refs, "zm": round(k(zm), 1), "zc": round(k(zc), 1)})
     return {"dates": [d[5:] for d in dates], "quiet": [d[5:] for d in quiet], "rows": out, "n": len(valid),
             "comparison": comparison, "warObserved": bool(war_days)}
 
