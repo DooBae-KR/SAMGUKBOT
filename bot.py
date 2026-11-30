@@ -1389,6 +1389,46 @@ class GuildTree(app_commands.CommandTree):
         await it.response.send_message("🔒 아직 등록되지 않은 서버입니다. 서버 관리자가 `/동맹등록`으로 먼저 등록해 주세요.", ephemeral=True); return False
 
 
+ERRSTAT_PATH = Path(os.environ.get("ERRSTAT_PATH", "err_stats.json"))
+
+
+def err_stats_flush():
+    """모아 둔 일 단위 오류 통계를 저장소(err_stats, 홈 서버)에 합친다. 스레드에서 호출. 하루 한 번 도는 자동 개선 작업이 이걸 읽는다."""
+    delta = MON.take_digest()
+    if not delta: return 0
+    tok = _CTX.set(GUILD_ID)
+    try:
+        try:
+            st = store_get("err_stats", ERRSTAT_PATH, {}) or {}
+            for day, d in delta.items():
+                cur = st.setdefault(day, {"k": {}, "s": {}})
+                for k, n in d["k"].items(): cur["k"][k] = cur["k"].get(k, 0) + n
+                for sig, e in d["s"].items():
+                    o = cur["s"].get(sig)
+                    if o is None:
+                        if len(cur["s"]) < 25: cur["s"][sig] = e
+                    else: o["n"] += e["n"]; o["ms"] = max(o.get("ms", 0), e.get("ms", 0))
+            for day in sorted(st)[:-30]: st.pop(day, None)                # 30일치만 보관
+            store_set("err_stats", ERRSTAT_PATH, st)
+        except Exception:
+            with MON.lock:                                                  # 저장 실패 시 되돌려 다음 번에 다시 시도
+                for day, d in delta.items():
+                    c2 = MON.dig.setdefault(day, {"k": {}, "s": {}})
+                    for k, n in d["k"].items(): c2["k"][k] = c2["k"].get(k, 0) + n
+                    for sig, e in d["s"].items():
+                        if sig in c2["s"]: c2["s"][sig]["n"] += e["n"]
+                        else: c2["s"][sig] = e
+            raise
+    finally: _CTX.reset(tok)
+    return sum(sum(d["k"].values()) for d in delta.values())
+
+
+@tasks.loop(minutes=30)
+async def err_stats_loop():
+    try: await asyncio.to_thread(err_stats_flush)
+    except Exception: log.warning("오류 통계 저장 실패", exc_info=True)
+
+
 async def warm_all():
     """봇이 켜질 때 등록된 모든 서버의 저장소를 미리 읽어 둔다(스레드에서, 한 서버씩)."""
     for gid in [GUILD_ID] + sorted(LICENSED - {GUILD_ID}):
@@ -1457,6 +1497,7 @@ class Bot(discord.Client):
             monitor.install_log_capture(); asyncio.create_task(monitor.heartbeat()); threading.Thread(target=monitor.watchdog, daemon=True, name="loop-watchdog").start()     # 루프 정지 원인 기록
         if not purge_loop.is_running(): purge_loop.start()
         if SB_ON: asyncio.create_task(warm_all())
+        if not err_stats_loop.is_running(): err_stats_loop.start()
         try: await asyncio.to_thread(reco_servers_load); asyncio.create_task(reco_servers_setup())
         except Exception: log.exception("추천 전용 서버 목록 로드 실패")
         hg = self.get_guild(GUILD_ID)
@@ -6929,15 +6970,15 @@ def dex_edit(did, add_h="", add_s="", del_h="", del_s=""):
 async def cmd_reco(it: discord.Interaction, 시즌: app_commands.Choice[int] = None):
     if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
     did = it.user.id; note = ""
+    await it.response.defer(ephemeral=True)                                 # 3초 안에 먼저 응답(그 전에 스레드 대기·DB 조회를 하면 '애플리케이션이 응답하지 않았어요'가 뜬다)
     if 시즌 is None:
         saved = await asyncio.to_thread(lambda: pref_get(did).get("season"))
         if saved not in (1, 2, 3):                                          # 처음이면 시즌을 묻는다
-            await it.response.send_message((note + "\n\n" if note else "") + "어느 시즌 기준으로 편성할까요? (한 번 고르면 기억합니다)", view=SeasonPick(did), ephemeral=True)
+            await it.followup.send((note + "\n\n" if note else "") + "어느 시즌 기준으로 편성할까요? (한 번 고르면 기억합니다)", view=SeasonPick(did), ephemeral=True)
             return auto_delete(it)
         season = saved
     else:
         season = 시즌.value; await asyncio.to_thread(pref_set, did, season=season)
-    await it.response.defer(ephemeral=True)
     try: await asyncio.wait_for(reco_deliver(it, did, season, note=note), timeout=40)
     except asyncio.TimeoutError:
         log.error("/추천 시간 초과 did=%s", did)
