@@ -691,7 +691,7 @@ function strat(){const r=D.mk.rank;const md=['🥇','🥈','🥉'];
   return `<div class="m" style="margin-bottom:8px"><b>점수 = 받은 👍 + 채택×${D.mk.adopt_bonus}</b> 순위입니다(의뢰에 짜 준 편성·공유한 편성 모두 포함). <b>TOP3는 🧠 지략가</b>가 되어 마켓에 배지가 붙고, 디스코드 서버에서 <b>지략가 역할</b>을 받습니다(순위가 바뀌면 자동 회수·부여).</div>
   <table><tr><th>#</th><th>유저</th><th>점수</th><th>받은 👍</th><th>채택</th><th>공유 편성</th><th></th></tr>${r.map((x,i)=>`<tr ${x.me?'style="background:var(--card2)"':''}><td>${md[i]||i+1}</td><td><b>${esc(x.by)}</b>${x.me?' <span class="m">(나)</span>':''}</td><td><b>${x.score}</b></td><td>${x.likes}</td><td>${x.adopt}</td><td>${x.posts}</td><td>${x.strat?'<span class="strat">🧠 지략가</span>':''}</td></tr>`).join('')||'<tr><td colspan="7" class="m">아직 순위가 없습니다</td></tr>'}</table>`}
 /* ===== 전투 시뮬레이터 (BETA) 엔진 ===== */
-const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0};
+const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0,PM:3};
 function simParse(name,type,rate,desc){
   const s={name,type,rate:(parseFloat(rate)||100)/100,dmg:[],crit:0,dr:0,drAll:false,heal:0,heal1:false,grow:null,pierce:false,rep:1,guard:null,leech:0,react:null,ketsa:null};
   desc=(desc||'').replace(/\s+/g,' ');
@@ -840,7 +840,7 @@ function simOnce(A,B,opt,logOn){
     if(dp>0&&rnd()<dp){if(d.fx.tbase==='기병'&&(d.yc||0)<2&&d.hp>0){d.yc=(d.yc||0)+1;healTo(d,d,.55*S(d,'통솔')*1.5,'여유만만')}
       if(logOn)L.push({k:'dodge',r:round,t:turn,a:a.name,at:a.team,d:d.name,tag});if(d.hp>0)d.sk.forEach(q=>{if(q.yd)yong(d,q)});return 0}
     const drE=Math.max(0,Math.min(.9,d.dr+(d.drT>0?d.drX:0)+(d.gwT>=turn?d.gwX:0)-a.fx.pierce-a.sk.reduce((t,q)=>t+(q.sp?q.sp.pi:0),0))),tq=d.tianqi;
-    let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out+a.sk.reduce((t,q)=>t+(q.sp?q.sp.out:0),0)+(a.mwT===turn?a.mwV:0)+(kind==='책략'?a.sk.reduce((t,q)=>t+(q.ds?q.ds*turn:0),0):0))*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-drE)*(1+oB(a,d,kind,ty))*(1-iB(d,a,kind,ty))*simTroopMul(a.troop,d.troop);
+    let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out+a.sk.reduce((t,q)=>t+(q.sp?q.sp.out:0),0)+(a.mwT===turn?a.mwV:0)+(kind==='책략'?a.sk.reduce((t,q)=>t+(q.ds?q.ds*turn:0),0):0))*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-drE)*(pierce&&tag!=='화소연영'?SIM.PM:1)*(1+oB(a,d,kind,ty))*(1-iB(d,a,kind,ty))*simTroopMul(a.troop,d.troop);
     const cp=a.crit+(a.pcr||0)+(a.fx.critK[kind]||0)+(a.fx.tr==='책정'&&turn>=7?.12:0)+(a.fx.tr==='숙고'&&turn>=4&&kind==='책략'?.15:0)+(a.fx.tr==='효희'&&turn<=3&&kind==='병기'?.15:0);
     const cr=cp>rnd();if(cr)dm*=SIM.CRIT*(1+a.fx.critD+(a.fx.critDK[kind]||0)+(a.fx.tr==='숙고'&&turn>=4&&kind==='책략'?.15:0));
     T[d.team].forEach(g=>{if(g.hp>0)g.sk.forEach(s=>{if(s.guard&&turn<=s.guard.t&&rnd()<s.guard.p)d.guard=Math.min(2,(d.guard||0)+1)})});
@@ -969,7 +969,7 @@ function simOnce(A,B,opt,logOn){
     }
     all().forEach(h=>{if(h.hp<=0)return;h.sk.forEach(s=>{
       if(s.fy){if(turn===1&&s.fy.b){const t=alive(h.team).slice().sort((x,y)=>S(y,'무력')-S(x,'무력'))[0];if(t)t.au.out.병기+=s.fy.b}
-        if(h.fyT===turn)h.fyL.forEach(t=>{if(t.hp>0)hit(h,t,s.fy.c,'병기',true,s.name,h)})}
+        if(h.fyT===turn){const src=alive(h.team).slice().sort((x,y)=>S(y,'무력')-S(x,'무력'))[0]||h;h.fyL.forEach(t=>{if(t.hp>0)hit(src,t,s.fy.c,'병기',true,s.name,h)})}}
       if(s.hs){const al=alive(h.team).slice();for(let q=0;q<s.hs.n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];healTo(h,t,s.hs.h*S(h,'지력')*1.07,s.name)}}})});
     all().forEach(h=>{if(h.hp>0&&turn>=2)h.sk.forEach(s=>{if(s.yy&&rnd()<s.yy.pd&&alive(1-h.team).length)targets(h,s.yy.nd).forEach(d=>hit(h,d,s.yy.c,'책략',false,s.name,h))})});
     all().forEach(h=>{if(h.hp>0&&h.fx.tr==='선술'&&turn<=3){const t=alive(h.team).sort((x,y)=>x.hp-y.hp)[0];if(t)t.guard=Math.min(2,(t.guard||0)+1)}});
