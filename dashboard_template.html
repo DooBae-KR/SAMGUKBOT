@@ -478,6 +478,14 @@ function ruleForm(){
   box.querySelector('section').prepend(panel);
   for(const k of ['hr_p','hr_m','hr_c']){const input=field(k);if(!input)continue;input.min=0;input.max=200;input.step=1;const slider=document.createElement('input');slider.type='range';slider.min=0;slider.max=200;slider.step=1;slider.value=input.value;slider.setAttribute('aria-label',input.parentElement.textContent);input.after(slider);slider.oninput=()=>{input.value=slider.value};input.addEventListener('input',()=>{slider.value=input.value});}
   panel.onclick=e=>{const p=presets[e.target.dataset.preset];if(!p)return;keys.forEach((k,i)=>{const input=field(k);if(input){input.value=p[i];input.dispatchEvent(new Event('input'))}})};
+  const preview=document.createElement('div');preview.setAttribute('aria-live','polite');panel.after(preview);
+  const refreshPreview=()=>{
+    const v=Object.fromEntries(keys.map(k=>[k,Number(field(k)?.value)]));
+    if(v.hr_days!==Number(RV.hr_days)||v.hr_mean!==Number(RV.hr_mean)){preview.textContent='기간 또는 비교 방식 변경은 저장 후 서버 재집계가 필요합니다.';return}
+    if(keys.some(k=>!Number.isFinite(v[k]))||['hr_p','hr_m','hr_c'].some(k=>v[k]<0||v[k]>200)){preview.textContent='유효한 기준을 입력하세요.';return}
+    const counts={};for(const d of D){const a=d.a||{},x=a.hr_delta,r=a.hr_ref;let st='집계 중';if(a.b!=null&&Array.isArray(x)&&Array.isArray(r)&&x.length===3&&r.length===3&&x.every(Number.isFinite)&&r.every(Number.isFinite)){const [p,m,c]=x.map((n,i)=>n<=0||n<r[i]*v[['hr_p','hr_m','hr_c'][i]]/100);const growth=v.hr_growth?!p:x[0]>0;st=v.hr_war&&a.warn>=2?'쟁 미참여':p&&m&&c?'저조':growth&&(v.hr_either?m||c:m&&c)?'경고':!m&&!c?'액티브':'관찰 필요'}counts[st]=(counts[st]||0)+1}
+    preview.textContent='현재 집계 자료 기준 예상 판정: '+Object.entries(counts).map(([k,n])=>k+' '+n+'명').join(' · ');
+  };box.addEventListener('input',refreshPreview);panel.addEventListener('click',refreshPreview);refreshPreview();
   const msg=t=>{document.getElementById('rlMsg').textContent=t};
   const post=async body=>{try{const r=await fetch('/api/rules?t='+encodeURIComponent(CFG.tok),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('오류 '+r.status));msg('✅ 저장했습니다. 새 기준으로 다시 계산합니다…');setTimeout(()=>location.reload(),600)}catch(e){msg('❌ '+e.message)}};
   document.getElementById('rlSave').onclick=()=>{const v={};box.querySelectorAll('input[data-k]').forEach(i=>{if(i.value!=='')v[i.dataset.k]=Number(i.value)});post({op:'set',values:v})};
