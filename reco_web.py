@@ -733,6 +733,8 @@ function simParse(name,type,rate,desc){
   const rb=desc.match(/화공 상태를 보유한 적군 목표에게.*?연소 상태를 1스택 부여하며, [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 책략 피해.*?([\d.]+)\s*% 확률로/);if(rb){s.rb={c:+rb[1]/100,p:+rb[2]/100};s.dmg=[]}   /* 화소연영: 화공 보유자에게 연소 스택+책략 */
   if(/전체 적군에게 \d턴 동안 지속되는 화공/.test(desc))s.fireAll=true;
   const ds=desc.match(/매 턴 시작 시, 자신이 주는 책략 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(ds)s.ds=+ds[1]/100   /* 도광양회 */
+  const yt=desc.match(/전투 시작 후 (\d)턴 동안 전체 아군의 연타 확률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(yt)s.yt={t:+yt[1],p:+yt[2]/100,dis:/자신이 무장 해제/.test(desc)}   /* 정의의 희생 */
+  const ct=desc.match(/(\d)턴 동안 우군 (\d)명의 연타 확률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(ct)s.ct={t:+ct[1],n:+ct[2],p:+ct[3]/100}   /* 강철의 의지 */
   const gs=desc.match(/턴 시작 시, 전체 아군이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로 1스택의 방어.*?매 턴 확률이 ([\d.]+)\s*% 감소/);if(gs)s.gs={p:+gs[1]/100,dec:+gs[2]/100}   /* 금성의 철벽 */
   const gw=desc.match(/일반 공격 후, 랜덤 아군 (\d)명에게 1스택의 방어.*?받는 피해를 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 감소/);if(gw)s.gw={n:+gw[1],dr:+gw[2]/100}   /* 경무장 */
   const sp=desc.match(/자신의 관통이\(가\) [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%, 주는 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(sp)s.sp={pi:+sp[1]/100,out:+sp[2]/100}   /* 예리한 통찰 */
@@ -872,7 +874,7 @@ function simOnce(A,B,opt,logOn){
   const initRound=()=>{
     T.forEach(tm=>{tm.jb=0;tm.jm=0;tm.forEach(h=>{Object.assign(h,{add:{무력:0,지력:0,통솔:0,선공:0},stack:{},drT:0,drX:0,guard:0,dr:h.dr0,leech:0,ketsa:0,dajim:false,
       shin:0,feather:0,wcnt:0,pohui:0,pohuiT:-1,tao:0,taoT:-1,jy:0,hw:0,hwT:-1,tianqi:false,insT:-1,tcT:-1,disT:-1,silT:-1,taunt:null,dbT:-1,smT:-1,smK:'',leadDebT:-1,leadBufT:-1,
-      gwT:-1,gwX:0,bn:0,bnT:-1,bnS:null,fireT:-1,dodT:-1,dodX:0,mwT:-1,mwV:0,fyT:-1,fyL:[],ydT:-1,ydN:0,pb:{무력:0,지력:0,통솔:0,선공:0},pcr:0,pgan:0,pleech:0,pos:0,pool:null,prepT:{},floodT:-1,blood:0,bloodT:-1,ownDyn:h.fx.ownDyn,fk:0,imsiT:-1,yc:0,gc:0,gx:0,sm:1,au:{outAll:0,out:{병기:0,책략:0},inAll:0,in:{병기:0,책략:0},leech:{병기:0,책략:0}}})})});
+      gwT:-1,gwX:0,bn:0,bnT:-1,bnS:null,fireT:-1,ytT:-1,ytP:0,dodT:-1,dodX:0,mwT:-1,mwV:0,fyT:-1,fyL:[],ydT:-1,ydN:0,pb:{무력:0,지력:0,통솔:0,선공:0},pcr:0,pgan:0,pleech:0,pos:0,pool:null,prepT:{},floodT:-1,blood:0,bloodT:-1,ownDyn:h.fx.ownDyn,fk:0,imsiT:-1,yc:0,gc:0,gx:0,sm:1,au:{outAll:0,out:{병기:0,책략:0},inAll:0,in:{병기:0,책략:0},leech:{병기:0,책략:0}}})})});
     T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.drAll&&s.type!=='액티브')tm.forEach(a=>a.dr=1-(1-a.dr)*(1-s.dr));else if(s.dr&&s.type!=='액티브'&&!s.drAll)h.dr=1-(1-h.dr)*(1-s.dr)})));
     T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.leech)tm.forEach(a=>a.leech=Math.max(a.leech||0,s.leech));
       if(s.ketsa){const al=tm.filter(x=>true);const tg=al[Math.floor(rnd()*al.length)];tg.ketsa=s.ketsa.h;if(s.ketsa.jd){const m=tm.slice().sort((x,y)=>y.b.무력-x.b.무력)[0];m.dajim=true}}})));
@@ -902,6 +904,7 @@ function simOnce(A,B,opt,logOn){
     all().forEach(h=>{if(h.hp>0&&h.fx.sunbang&&turn===2)h.guard=Math.min(2,(h.guard||0)+1)});
     all().forEach(h=>{if(h.hp<=0)return;h.sk.forEach(s=>{
       if(s.mw){if(turn%2)T[h.team].forEach(x=>{x.mwT=turn;x.mwV=s.mw.d});else alive(h.team).forEach(t=>healTo(h,t,s.mw.h*S(h,'지력')*1.07,s.name))}
+      if(s.yt&&turn===1){T[h.team].forEach(x=>{x.ytT=s.yt.t;x.ytP=Math.max(x.ytP,s.yt.p)});if(s.yt.dis)h.disT=Math.max(h.disT,s.yt.t)}
       if(s.gs){const p=Math.max(0,s.gs.p-s.gs.dec*(turn-1));alive(h.team).forEach(t=>{if(rnd()<p)t.guard=Math.max(t.guard||0,1)})}
       if(s.hs&&rnd()<s.hs.p){const al=alive(h.team).slice(),n=2+(rnd()<.5?1:0);for(let q=0;q<n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];t.dodT=turn+1;t.dodX=s.hs.d}}})});
     all().forEach(h=>{if(h.hp<=0)return;const f=h.fx,en=alive(1-h.team),al=alive(h.team);
@@ -926,6 +929,7 @@ function simOnce(A,B,opt,logOn){
       const tt=a.taunt&&a.taunt.t>=turn&&a.taunt.by.hp>0?a.taunt.by:null;
       const d0=a.disT>=turn?null:(tt||targets(a,1)[0]);
       if(d0){const r=hit(a,d0,SIM.NORM,'병기',false,'일반 공격');if(r)grow(a,'병기');
+        if(a.ytT>=turn&&a.ytP>0&&a.hp>0&&rnd()<a.ytP){const d1=alive(1-a.team).length?targets(a,1)[0]:null;if(d1)hit(a,d1,SIM.NORM,'병기',false,'일반 공격(연타)')}
         if(a.fx.tr==='깃털')a.feather=Math.min(4,(a.feather||0)+1);
         if(r===2)a.sk.forEach(c=>{if(c.type==='패시브'&&c.dmg.length&&c.crit&&!c.eoa){for(let z=0;z<SIM.CHASE;z++)c.dmg.forEach(q=>hit(a,d0,q.c,q.k,q.pierce,c.name+'(추격)'))}});
         a.sk.filter(s=>s.type==='추격'&&s.dmg.length).forEach(s=>dealSkill(a,s,s.name));
@@ -948,6 +952,7 @@ function simOnce(A,B,opt,logOn){
           targets(a,P.n).forEach(d=>{hit(a,d,P.c+P.inc*a.pos,'책략',false,s.name,a)});return}
         if(has(a,'임시'))a.imsiT=turn+1;
         if(s.own&&a.fx.tr==='황천')alive(1-a.team).forEach(d=>{d.hw=d.hwT>=turn?Math.min(2,d.hw+1):1;d.hwT=turn+1});
+        if(s.ct){const al=alive(a.team).slice();for(let q=0;q<s.ct.n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];t.ytT=turn+s.ct.t-1;t.ytP=Math.max(t.ytP,s.ct.p)}}
         if(s.dr&&!s.drAll){a.drX=s.dr;a.drT=2}
         if(s.dmg.length){dealSkill(a,s,s.name);if(s.own&&a.fx.tr==='계승'&&tmHit[a.team]>=9&&rnd()<.25)dealSkill(a,s,s.name+'')}
         if(s.heal){const al=alive(a.team).slice().sort((x,y)=>x.hp/x.mx-y.hp/y.mx);const tg=s.heal1?[al[0]]:al;
