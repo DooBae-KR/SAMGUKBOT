@@ -1429,6 +1429,25 @@ async def err_stats_loop():
     except Exception: log.warning("오류 통계 저장 실패", exc_info=True)
 
 
+ERRSTAT_KEY = os.environ.get("ERRSTAT_KEY", "").strip()                 # 설정하면 /api/errstats 로 일 단위 오류 통계를 읽을 수 있다(자동 개선 작업용, 읽기 전용)
+
+
+async def web_errstats(request):
+    """일 단위 오류 통계(JSON). ERRSTAT_KEY 가 설정돼 있고 ?k= 가 같을 때만. 비밀(토큰·키)은 저장 단계에서 이미 가려져 있다."""
+    if len(ERRSTAT_KEY) < 16 or not hmac.compare_digest(request.query.get("k", ""), ERRSTAT_KEY): return web.Response(status=404, text="not found")
+    try: await asyncio.to_thread(err_stats_flush)                         # 아직 저장 안 된 최근 분까지 포함
+    except Exception: log.warning("오류 통계 저장 실패", exc_info=True)
+    def get():
+        tok = _CTX.set(GUILD_ID)
+        try: return store_get("err_stats", ERRSTAT_PATH, {}) or {}
+        finally: _CTX.reset(tok)
+    st = await asyncio.to_thread(get)
+    days = max(1, min(30, int(request.query.get("days", "3") or 3)))
+    keep = sorted(st)[-days:]
+    out = {d: {"k": st[d]["k"], "s": sorted(st[d]["s"].values(), key=lambda e: -e["n"])} for d in keep}
+    return web.json_response({"ok": True, "now": (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d %H:%M"), "days": out}, headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
+
 async def warm_all():
     """봇이 켜질 때 등록된 모든 서버의 저장소를 미리 읽어 둔다(스레드에서, 한 서버씩)."""
     for gid in [GUILD_ID] + sorted(LICENSED - {GUILD_ID}):
@@ -4537,6 +4556,7 @@ async def start_web():
     app.router.add_get("/tier", web_tier); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
+    app.router.add_get("/api/errstats", web_errstats)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", WEB_PORT).start()
