@@ -184,11 +184,11 @@ function unit(u,i){
   return `<div class="unit reco-detail"><div class="uh"><span class="badge">${u.i}부대</span>${u.name?`<span class="m">${esc(u.tier)}</span><span class="nm">${esc(u.name)}</span><span class="tr" title="${esc(u.fw||'')}">${fm(u.form)}</span>`:`<span class="nm">자유 편성</span><span class="tr" title="${esc(u.fw||'')}">${fm(u.form)}</span>`}
   ${u.name?`<div class="votes">${vg('장수 조합',u.hv,i,'h')}${u.tset.length?vg('전법 조합',u.tv,i,'t'):''}</div>`:''}</div>
   <div class="hs reco-heroes">${u.heroes.map(h=>`<div class="reco-hero-card">${hero(h)}${h.n?[0,1].map(k=>`<div class="tc">${h.tac[k]?tcell(h.tac[k]):'<span class="m">전법 부족</span>'}</div>`).join(''):''}</div>`).join('')}</div>${tinfo(u)}<details class="tinfo"><summary>행동 순서와 이상상태</summary><div class="flow">${lines.join('')}</div></details></div>`}
-const trJT=cells=>(cells||[]).map(c=>(c||[]).map(t=>{const sub=Object.keys(TRSUB).find(k=>t&&t.includes(k));return sub?`${sub}정통 · ${TRSUB[sub][2]}`:''}).filter(Boolean));
-const TILB={'병종':'병종','병종정통':'병종-병종정통','병종 특화':'병종 특화','스탯':'스탯 투자','병법':'병법','장비':'장비 스탯','장비 속성':'장비 속성','장비 특기':'장비 특기','장비 특성':'장비 특성','탈것 특기':'탈것 특기'};
+const trFmt=t=>{const sub=Object.keys(TRSUB).find(k=>t&&t.includes(k));return sub?`${sub}-${sub}정통${/전환/.test(t)?'(전환)':''}`:t};
+const TILB={'병종':'병종','병종 특화':'병종 특화','스탯':'스탯 투자','병법':'병법','장비':'장비 스탯','장비 속성':'장비 속성','장비 특기':'장비 특기','장비 특성':'장비 특성','탈것 특기':'탈것 특기'};
 function tinfo(u){if(!u.name||!u.heroes.some(h=>h.ti&&Object.values(h.ti).some(v=>(v||[]).length)))return'';
-  u.heroes.forEach(h=>{if(h.ti&&(h.ti['병종']||[]).length&&!h.ti['병종정통'])h.ti['병종정통']=trJT([h.ti['병종']])[0]||[]});const LB=TILB,KS=Object.keys(LB).filter(k=>u.heroes.some(h=>((h.ti||{})[k]||[]).length));
-  return `<details class="tinfo"><summary>📋 티어덱 정보 — ${KS.map(k=>LB[k]).join('·')}${u.note?` <span class="m">${esc(u.note)}</span>`:''}</summary>`+KS.map(k=>`<div style="margin:8px 0 3px;font-weight:800;color:#8a5a00">▸ ${LB[k]}</div><div class="hs trow">${u.heroes.map(h=>`<div class="tc"><span class="m"><b>${LB[k]}</b> ${esc(((h.ti||{})[k]||[]).join(' · ')||'-')}</span></div>`).join('')}</div>`).join('')+`</details>`}
+  const LB=TILB,KS=Object.keys(LB).filter(k=>u.heroes.some(h=>((h.ti||{})[k]||[]).length));
+  return `<details class="tinfo"><summary>📋 티어덱 정보 — ${KS.map(k=>LB[k]).join('·')}${u.note?` <span class="m">${esc(u.note)}</span>`:''}</summary>`+KS.map(k=>`<div style="margin:8px 0 3px;font-weight:800;color:#8a5a00">▸ ${LB[k]}</div><div class="hs trow">${u.heroes.map(h=>`<div class="tc"><span class="m"><b>${LB[k]}</b> ${esc(((h.ti||{})[k]||[]).map(k==='병종'?trFmt:x=>x).join(' · ')||'-')}</span></div>`).join('')}</div>`).join('')+`</details>`}
 async function loadRecommendation(mode,retry=false) {
   const state=RECOMMEND[mode];
   if(state.status&&!retry)return;
@@ -249,7 +249,7 @@ function rank(){const R=D.rank;
     <div class="m">${esc([h.pos,h.troop].filter(Boolean).join(' · '))}${h.alts.length?` · 대체 ${esc(h.alts.join('/'))}`:''}</div><div class="sk">${esc(h.sk)}${h.sktype?` (${esc(h.sktype)})`:''}</div>
     ${h.tac.map(t=>`<div class="tac" data-tip="${esc(tipHtml(t.n))}">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t ${own.has(nk(t.n))?'ownt':''}">${esc(t.n)}${own.has(nk(t.n))?' ✓':''}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc([t.type,t.trait].filter(Boolean).join('·'))}</span></div>${t.alt.length?`<div class="m">대체: ${esc(t.alt.join(' / '))}</div>`:''}</div></div>`).join('')}
     ${h.tac.length<2?'<div class="empty">추천 전법 정보 없음</div>':''}</div></div>`;
-  const dinfo=d=>{const I=Object.assign({},d.info||{});if(I['병종'])I['병종정통']=trJT(I['병종']);const KS=Object.keys(TILB).filter(k=>(I[k]||[]).some(c=>(c||[]).length));if(!KS.length)return'';
+  const dinfo=d=>{const I=Object.assign({},d.info||{});if(I['병종'])I['병종']=I['병종'].map(c=>(c||[]).map(trFmt));const KS=Object.keys(TILB).filter(k=>(I[k]||[]).some(c=>(c||[]).length));if(!KS.length)return'';
     return `<details class="tinfo" open><summary>📋 티어덱 정보 — ${KS.map(k=>TILB[k]).join('·')}</summary>`+KS.map(k=>`<div style="margin:8px 0 3px;font-weight:800;color:#8a5a00">▸ ${TILB[k]}</div><div class="hs trow">${d.cards.map((c,i)=>`<div class="tc"><span class="m"><b>${esc(c.n)}</b> ${esc(((I[k]||[])[i]||[]).join(' · ')||'-')}</span></div>`).join('')}</div>`).join('')+`</details>`};
   const detail=d=>{const cb=R.tacs.filter(t=>t.deck===d.name);const rated=cb.length?`<div class="flow"><div><b>평가된 전법 조합</b><span>${cb.map(t=>`${t.tset.map(x=>`<span class="chip">${esc(x)}</span>`).join('')} <span class="m">👍 ${t.u} 👎 ${t.d}</span>`).join('<br>')}</span></div></div>`:'';
     return `<div class="m" style="margin-bottom:6px">${fm(d.form)}${d.note?' · '+esc(d.note):''} · <span style="color:#2e9f5f;font-weight:700">✓</span> = 내가 보유한 전법 · 장수마다 추천 전법 2개</div><div class="hs">${d.cards.map(rhero).join('')}</div>${dinfo(d)}${rated}`};
