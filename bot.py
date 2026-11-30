@@ -1373,11 +1373,13 @@ class Bot(discord.Client):
     async def on_member_join(self, m: discord.Member):
         if not licensed(m.guild.id) or m.bot or m.guild.id in RECO_SERVERS: return
         set_gid(m.guild.id)
-        ch = await verify_channel(m.guild)
+        ch = await verify_channel(m.guild)                         # 채널에는 고정 안내 글(이미지+버튼)이 있다. 신규 유저에게는 공개 멘션 대신 개인 DM으로만 안내한다
+        f = GUIDE_DIR / "verify_example.png"
+        where = f"#{ch.name} 채널의 " if ch else ""
         try:
-            if ch: await ch.send(f"{m.mention} 환영합니다! 채팅창에 `/인증` 을 입력하면 나에게만 보이는 인증 창이 열립니다. CID · 직업 · 닉네임을 입력해 주세요.", view=VerifyView())
-            else: await m.send("환영합니다! 아래 **인증하기** 버튼을 눌러 CID · 직업 · 닉네임을 입력해 주세요. (서버에서 `/인증` 으로도 열 수 있습니다)", view=VerifyView())
-        except discord.Forbidden: log.warning("안내 메시지 전송 실패: %s", m)
+            await m.send(f"**{m.guild.name}** 에 오신 것을 환영합니다! 아래 **인증하기** 버튼을 눌러 CID · 직업 · 닉네임을 입력해 주세요. ({where}인증하기 버튼이나 `/인증` 으로도 열 수 있습니다)",
+                         file=discord.File(f, filename="인증_안내.png") if f.is_file() else discord.utils.MISSING, view=VerifyView())
+        except discord.Forbidden: log.warning("신규 유저 DM 안내 실패(DM 차단): %s", m)
 
 
 VERIFY_CH = "인증"
