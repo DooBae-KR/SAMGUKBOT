@@ -962,7 +962,7 @@ function simOnce(A,B,opt,logOn){
       const d0=a.disT>=turn?null:(tt||targets(a,1)[0]);
       if(d0){let k=0,dd=d0,tg='일반 공격';
         for(;;){normalAtk(a,dd,tg);
-          if(k<3&&a.ytT>=turn&&a.ytP>0&&a.hp>0&&alive(1-a.team).length&&rnd()<a.ytP){k++;dd=targets(a,1)[0];tg='일반 공격(연타)'}else break}}
+          if(k<9&&a.ytT>=turn&&a.ytP>0&&a.hp>0&&alive(1-a.team).length&&rnd()<a.ytP){k++;dd=targets(a,1)[0];tg='일반 공격(연타)'}else break}}
       a.sk.forEach(s=>{if(s.prep&&a.prepT[s.name]===turn){delete a.prepT[s.name];if(a.silT<turn&&alive(1-a.team).length)dealSkill(a,s,s.name)}});
       a.sk.filter(s=>s.type==='액티브').forEach(s=>{
         if(a.silT>=turn)return;
