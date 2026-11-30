@@ -691,7 +691,7 @@ function strat(){const r=D.mk.rank;const md=['🥇','🥈','🥉'];
   return `<div class="m" style="margin-bottom:8px"><b>점수 = 받은 👍 + 채택×${D.mk.adopt_bonus}</b> 순위입니다(의뢰에 짜 준 편성·공유한 편성 모두 포함). <b>TOP3는 🧠 지략가</b>가 되어 마켓에 배지가 붙고, 디스코드 서버에서 <b>지략가 역할</b>을 받습니다(순위가 바뀌면 자동 회수·부여).</div>
   <table><tr><th>#</th><th>유저</th><th>점수</th><th>받은 👍</th><th>채택</th><th>공유 편성</th><th></th></tr>${r.map((x,i)=>`<tr ${x.me?'style="background:var(--card2)"':''}><td>${md[i]||i+1}</td><td><b>${esc(x.by)}</b>${x.me?' <span class="m">(나)</span>':''}</td><td><b>${x.score}</b></td><td>${x.likes}</td><td>${x.adopt}</td><td>${x.posts}</td><td>${x.strat?'<span class="strat">🧠 지략가</span>':''}</td></tr>`).join('')||'<tr><td colspan="7" class="m">아직 순위가 없습니다</td></tr>'}</table>`}
 /* ===== 전투 시뮬레이터 (BETA) 엔진 ===== */
-const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3};
+const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0};
 function simParse(name,type,rate,desc){
   const s={name,type,rate:(parseFloat(rate)||100)/100,dmg:[],crit:0,dr:0,drAll:false,heal:0,heal1:false,grow:null,pierce:false,rep:1,guard:null,leech:0,react:null,ketsa:null};
   desc=(desc||'').replace(/\s+/g,' ');
@@ -766,7 +766,10 @@ function simFx(X,n,slot,troop){
   if(sub==='단창병'){f.dr+=.06;f.outS+=.03}
   if(sub==='중기병')f.stat+=10;
   return f}
-const simTroopMul=(a,d)=>1;   /* 병종 상성 배율 자리(실제 수치 미확인이라 1) */
+const SIM_TB=t=>t?(['창병','기병','궁병','방패병'].find(x=>t.includes(x))||''):'';
+const SIM_WIN={창병:'기병',기병:'방패병',방패병:'궁병',궁병:'창병'};   /* 상성: 앞이 뒤를 이김(창>기>방패>궁>창) */
+const SIM_BONUS={창병:{o:.021,d:.013},기병:{o:.014,d:.0195},방패병:{o:0,d:.033},궁병:{o:.014,d:.015}};   /* 궁병은 미관측(추정) */
+const simTroopMul=(a,d)=>{const x=SIM_TB(a),y=SIM_TB(d);if(!x||!y||x===y)return 1;return SIM_WIN[x]===y?1+SIM.TM:SIM_WIN[y]===x?1/(1+SIM.TM):1};   /* 병종 상성 배율(로그 승률로 보정) */
 function simBuild(side,HD,SKD,opt,form){
   const hs=side.filter(x=>x&&x.n&&HD[x.n]);
   const cnt={};hs.forEach(x=>{const n=HD[x.n].nation;cnt[n]=(cnt[n]||0)+1});
@@ -875,6 +878,8 @@ function simOnce(A,B,opt,logOn){
     T.forEach(tm=>{tm.jb=0;tm.jm=0;tm.forEach(h=>{Object.assign(h,{add:{무력:0,지력:0,통솔:0,선공:0},stack:{},drT:0,drX:0,guard:0,dr:h.dr0,leech:0,ketsa:0,dajim:false,
       shin:0,feather:0,wcnt:0,pohui:0,pohuiT:-1,tao:0,taoT:-1,jy:0,hw:0,hwT:-1,tianqi:false,insT:-1,tcT:-1,disT:-1,silT:-1,taunt:null,dbT:-1,smT:-1,smK:'',leadDebT:-1,leadBufT:-1,
       gwT:-1,gwX:0,bn:0,bnT:-1,bnS:null,fireT:-1,ytT:-1,ytP:0,dodT:-1,dodX:0,mwT:-1,mwV:0,fyT:-1,fyL:[],ydT:-1,ydN:0,pb:{무력:0,지력:0,통솔:0,선공:0},pcr:0,pgan:0,pleech:0,pos:0,pool:null,prepT:{},floodT:-1,blood:0,bloodT:-1,ownDyn:h.fx.ownDyn,fk:0,imsiT:-1,yc:0,gc:0,gx:0,sm:1,au:{outAll:0,out:{병기:0,책략:0},inAll:0,in:{병기:0,책략:0},leech:{병기:0,책략:0}}})})});
+    T.forEach(tm=>{const c={};tm.forEach(h=>{const b=SIM_TB(h.troop);if(b)c[b]=(c[b]||0)+1});const mb=Object.keys(c).find(b=>c[b]>=2),B=SIM_BONUS[mb];   /* 병종 보너스: 같은 병종 2명 이상(전투기록 관측) */
+      if(B)tm.forEach(h=>{h.au.outAll+=B.o;h.dr=1-(1-h.dr)*(1-B.d)})});
     T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.drAll&&s.type!=='액티브')tm.forEach(a=>a.dr=1-(1-a.dr)*(1-s.dr));else if(s.dr&&s.type!=='액티브'&&!s.drAll)h.dr=1-(1-h.dr)*(1-s.dr)})));
     T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.leech)tm.forEach(a=>a.leech=Math.max(a.leech||0,s.leech));
       if(s.ketsa){const al=tm.filter(x=>true);const tg=al[Math.floor(rnd()*al.length)];tg.ketsa=s.ketsa.h;if(s.ketsa.jd){const m=tm.slice().sort((x,y)=>y.b.무력-x.b.무력)[0];m.dajim=true}}})));
