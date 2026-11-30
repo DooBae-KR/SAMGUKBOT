@@ -5688,6 +5688,19 @@ def deck_tactics(st, own_s, used, hd, skd, skn):
     for h in st["hs"]:
         k = (st.get("slots") or {}).get(h)
         if k is None or k >= len(cells): continue
+        gc = tier_cells(st.get("deck"), "전법 묶음")
+        gtxt = gc[k][0] if k < len(gc) and gc[k] else ""
+        if gtxt:                                                     # 'A+B>C+D': 한 묶음이 모두 보유·미사용일 때만 함께 배정(앞 묶음 우선). 못 채우면 아래 칸별 후보로 진행
+            done = False
+            for g in gtxt.split(">"):
+                ks = [_nk(x) for x in g.split("+") if x.strip()]
+                if ks and all(x in own_s and x not in used and x in skn for x in ks):
+                    for key in ks:
+                        n = skn[key]; ti = tact_info(n, skd); used.add(key); st["G"] |= ti["g"]; st["U"] |= ti["u"]
+                        if ti["heal"] or ti["kind"] == "회복": st["healed"] = True
+                        st["picks"].append((n, "티어덱 추천")); st.setdefault("pin", {})[n] = h
+                    done = True; break
+            if done: continue
         for cell in cells[k][:2]:
             for nm in cell_names(cell):
                 key = _nk(nm)
