@@ -1360,7 +1360,9 @@ class Bot(discord.Client):
         asyncio.create_task(setting_backfill())
         for g in list(self.guilds):
             if g.id == GUILD_ID or licensed(g.id):
-                try: await perm_upgrade_sync(g)
+                try:
+                    await perm_upgrade_sync(g)
+                    if g.id not in RECO_SERVERS: await verify_panel(g)
                 except Exception: log.warning("권한 안내 실패 %s", g.id, exc_info=True)
         if WELCOME_GUILD and self.get_guild(WELCOME_GUILD): asyncio.create_task(welcome_post(self.get_guild(WELCOME_GUILD)))
         for g in list(self.guilds):                                  # 아직 등록 전인 서버에는 시작 가이드(등록·인사파일 방법)를 올려 둔다
@@ -1371,11 +1373,13 @@ class Bot(discord.Client):
     async def on_member_join(self, m: discord.Member):
         if not licensed(m.guild.id) or m.bot or m.guild.id in RECO_SERVERS: return
         set_gid(m.guild.id)
-        ch = await verify_channel(m.guild)
+        ch = await verify_channel(m.guild)                         # 채널에는 고정 안내 글(이미지+버튼)이 있다. 신규 유저에게는 공개 멘션 대신 개인 DM으로만 안내한다
+        f = GUIDE_DIR / "verify_example.png"
+        where = f"#{ch.name} 채널의 " if ch else ""
         try:
-            if ch: await ch.send(f"{m.mention} 환영합니다! 채팅창에 `/인증` 을 입력하면 나에게만 보이는 인증 창이 열립니다. CID · 직업 · 닉네임을 입력해 주세요.")
-            else: await m.send("환영합니다! 아래 **인증하기** 버튼을 눌러 CID · 직업 · 닉네임을 입력해 주세요. (서버에서 `/인증` 으로도 열 수 있습니다)", view=VerifyView())
-        except discord.Forbidden: log.warning("안내 메시지 전송 실패: %s", m)
+            await m.send(f"**{m.guild.name}** 에 오신 것을 환영합니다! 아래 **인증하기** 버튼을 눌러 CID · 직업 · 닉네임을 입력해 주세요. ({where}인증하기 버튼이나 `/인증` 으로도 열 수 있습니다)",
+                         file=discord.File(f, filename="인증_안내.png") if f.is_file() else discord.utils.MISSING, view=VerifyView())
+        except discord.Forbidden: log.warning("신규 유저 DM 안내 실패(DM 차단): %s", m)
 
 
 VERIFY_CH = "인증"
@@ -1404,6 +1408,34 @@ async def verify_channel(g):
                 await c.set_permissions(g.me, overwrite=discord.PermissionOverwrite(view_channel=True, send_messages=True, embed_links=True, attach_files=True), reason="인증 채널: 봇 권한")
         except Exception: log.warning("인증 채널 권한을 맞추지 못했습니다(봇에 '채널 관리' 권한 필요): %s", g.id)
     return c if c and ok(c) else None
+
+
+async def verify_panel(g):
+    """#인증에 '인증 방법 이미지 + [인증하기] 버튼' 고정 안내를 올린다. 이미지가 바뀌면 이전 글을 지우고 새로 올린다."""
+    f = GUIDE_DIR / "verify_example.png"
+    ch = await verify_channel(g)
+    if ch is None or g.me is None or not f.is_file() or not ch.permissions_for(g.me).attach_files: return
+    ver = hashlib.sha1(f.read_bytes()).hexdigest()[:10]
+    def ld():
+        tok = _CTX.set(g.id)
+        try: return dict((dict(store_get("guide", GUIDE_PATH, {}) or {})).get("verify") or {})
+        finally: _CTX.reset(tok)
+    cur = await asyncio.to_thread(ld)
+    if cur.get("ver") == ver and cur.get("ch") == ch.id: return
+    for mid in cur.get("ids", []):
+        try: await (await ch.fetch_message(mid)).delete()
+        except Exception: pass
+    try:
+        m = await ch.send("**연맹 인증** — 아래 **인증하기** 버튼을 누르고 CID · 직업 · 닉네임을 입력해 주세요. (CID 확인 방법은 이미지 참고)", file=discord.File(f, filename="인증_안내.png"), view=VerifyView())
+        try: await m.pin()
+        except Exception: pass
+    except Exception: log.warning("인증 안내 게시 실패 %s", g.id, exc_info=True); return
+    def sv():
+        tok = _CTX.set(g.id)
+        try:
+            d = dict(store_get("guide", GUIDE_PATH, {}) or {}); d["verify"] = {"ver": ver, "ch": ch.id, "ids": [m.id]}; store_set("guide", GUIDE_PATH, d)
+        finally: _CTX.reset(tok)
+    await asyncio.to_thread(sv)
 
 
 bot = Bot()
@@ -6774,6 +6806,7 @@ async def cmd_manual_update(it: discord.Interaction, 강제: bool = False):
         if g.id != GUILD_ID and g.id not in LICENSED: continue
         try:
             a, u = await guide_post(g, force=강제); await start_post(g, force=강제); await specs_post(g); await perm_upgrade_sync(g)
+            if g.id not in RECO_SERVERS: await verify_panel(g)
             if g.id != GUILD_ID: await setting_channel(g, None)
         except Exception: log.exception("메뉴얼 업데이트 실패 %s", g.id); a = u = None
         (ok if (a or u) else bad).append(g.name)
