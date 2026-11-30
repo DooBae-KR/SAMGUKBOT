@@ -691,7 +691,7 @@ function strat(){const r=D.mk.rank;const md=['🥇','🥈','🥉'];
   return `<div class="m" style="margin-bottom:8px"><b>점수 = 받은 👍 + 채택×${D.mk.adopt_bonus}</b> 순위입니다(의뢰에 짜 준 편성·공유한 편성 모두 포함). <b>TOP3는 🧠 지략가</b>가 되어 마켓에 배지가 붙고, 디스코드 서버에서 <b>지략가 역할</b>을 받습니다(순위가 바뀌면 자동 회수·부여).</div>
   <table><tr><th>#</th><th>유저</th><th>점수</th><th>받은 👍</th><th>채택</th><th>공유 편성</th><th></th></tr>${r.map((x,i)=>`<tr ${x.me?'style="background:var(--card2)"':''}><td>${md[i]||i+1}</td><td><b>${esc(x.by)}</b>${x.me?' <span class="m">(나)</span>':''}</td><td><b>${x.score}</b></td><td>${x.likes}</td><td>${x.adopt}</td><td>${x.posts}</td><td>${x.strat?'<span class="strat">🧠 지략가</span>':''}</td></tr>`).join('')||'<tr><td colspan="7" class="m">아직 순위가 없습니다</td></tr>'}</table>`}
 /* ===== 전투 시뮬레이터 (BETA) 엔진 ===== */
-const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0,PM:3,CR:2,SGB:0,SGK:230};
+const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0,PM:3,CB:.16,SGB:0,SGK:230};
 function simParse(name,type,rate,desc){
   const s={name,type,rate:(parseFloat(rate)||100)/100,dmg:[],crit:0,dr:0,drAll:false,heal:0,heal1:false,grow:null,pierce:false,rep:1,guard:null,leech:0,react:null,ketsa:null};
   desc=(desc||'').replace(/\s+/g,' ');
@@ -940,7 +940,7 @@ function simOnce(A,B,opt,logOn){
         for(;;){const r=hit(a,dd,SIM.NORM,'병기',false,tg);if(r)grow(a,'병기');
           if(a.fx.tr==='깃털')a.feather=Math.min(4,(a.feather||0)+1);
           if(r===2)a.sk.forEach(c=>{if(c.type==='패시브'&&c.dmg.length&&c.crit&&!c.eoa){for(let z=0;z<SIM.CHASE;z++)c.dmg.forEach(q=>hit(a,dd,q.c,q.k,q.pierce,c.name+'(추격)'))}});
-          a.sk.filter(s=>s.type==='추격'&&s.dmg.length&&(rnd()<Math.min(1,s.rate*SIM.CR))).forEach(s=>dealSkill(a,s,s.name));
+          a.sk.filter(s=>s.type==='추격'&&s.dmg.length&&(rnd()<Math.min(1,s.rate+a.fx.chase+a.fx.rateAll+SIM.CB))).forEach(s=>dealSkill(a,s,s.name));
           a.sk.forEach(s=>{if(s.gw){const al=alive(a.team).slice();for(let q=0;q<s.gw.n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];t.guard=Math.max(t.guard||0,1);t.gwT=turn+1;t.gwX=s.gw.dr}}});
           if(a.dajim&&rnd()<0.5){const t2=targets(a,1)[0];if(t2)hit(a,t2,1.0,'병기',false,'다짐')}
           if(k<3&&a.ytT>=turn&&a.ytP>0&&a.hp>0&&alive(1-a.team).length&&rnd()<a.ytP){k++;dd=targets(a,1)[0];tg='일반 공격(연타)'}else break}}
