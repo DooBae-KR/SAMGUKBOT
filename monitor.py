@@ -1,0 +1,216 @@
+"""서버 사용량·과부하 모니터링(제니퍼 같은 간이 APM).
+
+표준 라이브러리만 쓴다. 1분 단위로 지표를 모아 24시간치를 들고 있고, 5분마다 파일에 저장해 재시작 후에도 이어 본다.
+봇(bot.py)이 record_* 로 값을 넣고, 제작자 페이지가 snapshot()으로 읽는다.
+"""
+import os, time, json, threading, collections, asyncio
+from pathlib import Path
+
+BUCKET = 60            # 초
+KEEP = 24 * 60         # 보관 개수(분) = 24시간
+SAVE_EVERY = 300       # 초
+_PATH = Path(os.environ.get("MONITOR_PATH", "monitor.json"))
+
+
+def _pct(vals, p):
+    if not vals: return 0.0
+    s = sorted(vals); i = min(len(s) - 1, int(round((len(s) - 1) * p)))
+    return float(s[i])
+
+
+def _clamp(x): return 0.0 if x < 0 else (1.0 if x > 1 else x)
+
+
+def _read(path):
+    try: return Path(path).read_text().strip()
+    except Exception: return ""
+
+
+def sys_limits():
+    """컨테이너의 CPU 코어 수·메모리 한도(MB). 확인이 안 되면 호스트 값."""
+    cores = float(os.cpu_count() or 1)
+    t = _read("/sys/fs/cgroup/cpu.max").split()
+    if len(t) == 2 and t[0] != "max":
+        try: cores = max(0.05, float(t[0]) / float(t[1]))
+        except Exception: pass
+    mem = 0.0
+    for p in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
+        v = _read(p)
+        if v.isdigit() and int(v) < 1 << 50: mem = int(v) / 1048576; break
+    if not mem:
+        for ln in _read("/proc/meminfo").splitlines():
+            if ln.startswith("MemTotal:"): mem = int(ln.split()[1]) / 1024; break
+    return cores, mem
+
+
+def rss_mb():
+    for ln in _read("/proc/self/status").splitlines():
+        if ln.startswith("VmRSS:"): return int(ln.split()[1]) / 1024
+    try:
+        import resource
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    except Exception: return 0.0
+
+
+class Monitor:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.ring = collections.deque(maxlen=KEEP)
+        self.started = time.time()
+        self.cores, self.mem_limit = sys_limits()
+        self.inflight = 0; self.web_inflight = 0
+        self._cpu_t = time.process_time(); self._cpu_w = time.time()
+        self.live = {}
+        self._new_bucket(int(time.time() // BUCKET) * BUCKET)
+        self._last_save = time.time()
+        self._load()
+
+    # ---------- 버킷 ----------
+    def _new_bucket(self, ts):
+        self.cur = {"t": ts, "cpu": [], "mem": [], "lag": [], "lat": [], "load": [], "infl": 0, "winfl": 0, "tasks": [], "thr": [],
+                    "cmd": [], "cerr": 0, "web": [], "w5": 0, "cn": collections.Counter(), "cg": collections.Counter(),
+                    "cms": collections.defaultdict(list), "g": 0, "m": 0}
+
+    def _summarize(self, b):
+        cmd, web = b["cmd"], b["web"]
+        out = {"t": b["t"],
+               "cpu": round(sum(b["cpu"]) / len(b["cpu"]), 1) if b["cpu"] else 0, "cpux": round(max(b["cpu"]), 1) if b["cpu"] else 0,
+               "mem": round(sum(b["mem"]) / len(b["mem"]), 1) if b["mem"] else 0,
+               "lag": round(sum(b["lag"]) / len(b["lag"]), 1) if b["lag"] else 0, "lagp": round(_pct(b["lag"], .95), 1), "lagx": round(max(b["lag"]), 1) if b["lag"] else 0,
+               "lat": round(sum(b["lat"]) / len(b["lat"]), 1) if b["lat"] else 0,
+               "load": round(sum(b["load"]) / len(b["load"]), 2) if b["load"] else 0,
+               "infl": b["infl"], "winfl": b["winfl"], "tasks": max(b["tasks"]) if b["tasks"] else 0, "thr": max(b["thr"]) if b["thr"] else 0,
+               "cn": len(cmd), "ce": b["cerr"], "cavg": round(sum(cmd) / len(cmd)) if cmd else 0, "cp95": round(_pct(cmd, .95)), "cmax": round(max(cmd)) if cmd else 0,
+               "wn": len(web), "we": b["w5"], "wavg": round(sum(web) / len(web)) if web else 0, "wp95": round(_pct(web, .95)),
+               "g": b["g"], "m": b["m"],
+               "top": b["cn"].most_common(8), "topg": b["cg"].most_common(8),
+               "slow": sorted(((k, round(sum(v) / len(v)), round(max(v)), len(v)) for k, v in b["cms"].items()), key=lambda x: -x[1])[:8]}
+        return out
+
+    def _finalize(self):
+        self.ring.append(self._summarize(self.cur))
+
+    def _roll(self):
+        ts = int(time.time() // BUCKET) * BUCKET
+        if ts <= self.cur["t"]: return
+        keep_t = self.cur["t"]
+        self._finalize(); self._new_bucket(ts)
+        if time.time() - self._last_save > SAVE_EVERY: self._last_save = time.time(); self.save()
+        return keep_t
+
+    # ---------- 기록 ----------
+    def record_cmd(self, name, gid, ms, ok=True):
+        with self.lock:
+            self._roll(); b = self.cur
+            b["cmd"].append(ms); b["cn"][name] += 1
+            if gid: b["cg"][str(gid)] += 1
+            if len(b["cms"]) < 200 or name in b["cms"]: b["cms"][name].append(ms)
+            if not ok: b["cerr"] += 1
+
+    def record_web(self, ms, status):
+        with self.lock:
+            self._roll(); self.cur["web"].append(ms)
+            if status >= 500: self.cur["w5"] += 1
+
+    def record_lag(self, ms):
+        with self.lock: self._roll(); self.cur["lag"].append(ms)
+
+    def sample(self, latency_ms=None, guilds=0, members=0, tasks=0):
+        """10초마다 호출: CPU·메모리·부하 같은 시스템 지표."""
+        now = time.time(); cpu_t = time.process_time()
+        dw = max(1e-6, now - self._cpu_w); cpu = (cpu_t - self._cpu_t) / dw * 100 / max(0.05, self.cores)
+        self._cpu_t, self._cpu_w = cpu_t, now
+        mem = rss_mb()
+        try: ld = os.getloadavg()[0]
+        except Exception: ld = 0.0
+        with self.lock:
+            self._roll(); b = self.cur
+            if getattr(self, "_warm", False): b["cpu"].append(max(0.0, cpu))             # 첫 측정은 시작 직후라 기준점으로만 쓴다
+            self._warm = True; b["mem"].append(mem); b["load"].append(ld)
+            if latency_ms is not None and latency_ms == latency_ms: b["lat"].append(latency_ms)
+            b["infl"] = max(b["infl"], self.inflight); b["winfl"] = max(b["winfl"], self.web_inflight)
+            b["tasks"].append(tasks); b["thr"].append(threading.active_count())
+            if guilds: b["g"] = guilds; b["m"] = members
+            self.live = {"cpu": round(max(0.0, cpu), 1), "mem": round(mem, 1), "load": round(ld, 2), "lat": latency_ms, "infl": self.inflight,
+                         "winfl": self.web_inflight, "tasks": tasks, "thr": threading.active_count(), "g": guilds, "m": members}
+
+    # ---------- 과부하 판정 ----------
+    def score(self, rows):
+        """최근 5분(없으면 현재 버킷)의 지표로 항목별 0~100 점수와 종합(가장 나쁜 항목). 점수가 높을수록 위험."""
+        r = [x for x in rows[-5:]] or []
+        if not r: return {"total": 0, "state": "정상", "items": []}
+        avg = lambda k: sum(x[k] for x in r) / len(r)
+        mx = lambda k: max(x[k] for x in r)
+        cn = sum(x["cn"] for x in r); ce = sum(x["ce"] for x in r)
+        memp = mx("mem") / self.mem_limit * 100 if self.mem_limit else 0
+        items = [
+            ("이벤트 루프 지연", _clamp((mx("lagp") - 100) / 900), f"p95 {mx('lagp'):.0f}ms", "봇이 밀려 응답이 늦어지는 정도"),
+            ("CPU", _clamp((avg("cpu") - 60) / 40), f"{avg('cpu'):.0f}%", "프로세스 CPU 사용률(코어 한도 대비)"),
+            ("메모리", _clamp((memp - 70) / 25), f"{mx('mem'):.0f}MB ({memp:.0f}%)", "메모리 한도 대비 사용"),
+            ("명령 응답", _clamp((mx("cp95") - 1500) / 6500), f"p95 {mx('cp95')}ms", "디스코드 명령 처리 시간(3초 안에 응답해야 함)"),
+            ("명령 오류율", _clamp(((ce / cn if cn else 0) - .02) / .2), f"{(ce / cn * 100 if cn else 0):.1f}%", "최근 5분 명령 오류 비율"),
+            ("동시 처리", _clamp((mx("infl") - 15) / 45), f"명령 {mx('infl')}건", "동시에 처리 중인 명령 수"),
+        ]
+        items = [{"name": n, "pct": round(v * 100), "val": s, "desc": d} for n, v, s, d in items]
+        total = max(i["pct"] for i in items)
+        return {"total": total, "state": "정상" if total < 30 else ("주의" if total < 60 else "과부하"), "items": items}
+
+    # ---------- 조회 ----------
+    def snapshot(self, minutes=60, maxpts=180):
+        with self.lock:
+            self._roll(); rows = list(self.ring); live = dict(self.live)
+            b = self.cur
+            if b["cpu"] or b["cmd"] or b["web"] or b["lag"]: rows.append(self._summarize(b))          # 진행 중인 이번 분도 보여준다
+        since = time.time() - minutes * 60
+        rows = [x for x in rows if x["t"] >= since and x["mem"]]          # 시스템 지표가 아직 없는 분은 건너뛴다
+        sc = self.score(rows)
+        step = max(1, -(-len(rows) // maxpts)); pts = []
+        for i in range(0, len(rows), step):
+            g = rows[i:i + step]; n = len(g)
+            m = lambda k: round(sum(x[k] for x in g) / n, 2)
+            s = lambda k: sum(x[k] for x in g)
+            x_ = lambda k: max(x[k] for x in g)
+            pts.append({"t": g[0]["t"], "cpu": m("cpu"), "cpux": x_("cpux"), "mem": m("mem"), "lag": m("lag"), "lagp": x_("lagp"), "lagx": x_("lagx"), "lat": m("lat"),
+                        "infl": x_("infl"), "cn": s("cn"), "ce": s("ce"), "cavg": m("cavg"), "cp95": x_("cp95"), "wn": s("wn"), "we": s("we"),
+                        "wavg": m("wavg"), "wp95": x_("wp95"), "load": m("load")})
+        top, topg, slow = collections.Counter(), collections.Counter(), {}
+        for x in rows:
+            for k, v in x["top"]: top[k] += v
+            for k, v in x["topg"]: topg[k] += v
+            for k, a, mxx, n in x["slow"]:
+                o = slow.setdefault(k, [0, 0, 0]); o[0] += a * n; o[1] = max(o[1], mxx); o[2] += n
+        slow_l = sorted(([k, round(v[0] / v[2]), v[1], v[2]] for k, v in slow.items() if v[2]), key=lambda x: -x[1])[:8]
+        return {"ok": True, "now": live, "score": sc, "pts": pts, "step": step * 60, "top": top.most_common(8), "topg": topg.most_common(8), "slow": slow_l,
+                "limits": {"cores": round(self.cores, 2), "mem": round(self.mem_limit)}, "uptime": int(time.time() - self.started),
+                "tot": {"cn": sum(x["cn"] for x in rows), "ce": sum(x["ce"] for x in rows), "wn": sum(x["wn"] for x in rows), "we": sum(x["we"] for x in rows)}}
+
+    # ---------- 저장 ----------
+    def save(self):
+        try:
+            with self.lock: data = list(self.ring)[-KEEP:]
+            tmp = _PATH.with_suffix(".tmp"); tmp.write_text(json.dumps(data, ensure_ascii=False)); tmp.replace(_PATH)
+        except Exception: pass
+
+    def _load(self):
+        try:
+            for x in json.loads(_PATH.read_text()):
+                if isinstance(x, dict) and "t" in x and x["t"] >= time.time() - KEEP * 60: self.ring.append(x)
+        except Exception: pass
+
+
+MON = Monitor()
+
+
+async def sampler(get_latency, get_counts):
+    """이벤트 루프 지연(1초 간격 오차)과 10초마다 시스템 지표를 잰다. 봇 시작 때 create_task 로 돌린다."""
+    last_sys = 0.0
+    while True:
+        t0 = time.perf_counter()
+        await asyncio.sleep(1)
+        MON.record_lag(max(0.0, (time.perf_counter() - t0 - 1) * 1000))
+        if time.time() - last_sys >= 10:
+            last_sys = time.time()
+            try:
+                lat = get_latency(); g, m = get_counts()
+                MON.sample(lat * 1000 if lat == lat and lat is not None else None, g, m, len(asyncio.all_tasks()))
+            except Exception: pass
