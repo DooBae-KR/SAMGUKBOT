@@ -5604,7 +5604,10 @@ def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", ba
     def sim(a, b):
         A, B = hd.get(a), hd.get(b)
         if not A or not B: return 0
-        return 2 * len(set(A["style"].split()) & set(B["style"].split())) + (A["pos"] == B["pos"]) + (A["troop"] == B["troop"]) + (A["sktype"] == B["sktype"])
+        # 빈자리 대체 장수: 원래 장수의 고유 전법(특기 스킬)과 비슷한 형태 우선 — 스킬 종류·계열·부여 이상상태가 비슷할수록 높고, 위치·병종은 보조
+        ga, gb = status_of(A.get("desc"))[0], status_of(B.get("desc"))[0]
+        return (4 * (A["sktype"] == B["sktype"]) + 4 * (A.get("sktrait", "") == B.get("sktrait", "") and bool(A.get("sktrait")))
+                + 2 * len(set(A["style"].split()) & set(B["style"].split())) + 2 * len(ga & gb) + (A["pos"] == B["pos"]) + (A["troop"] == B["troop"]))
     for _ in range(units):
         sel = next((r for m in (2, 1) for r in [pick(m)] if r), None)
         deck, got = (decks[sel[0]], sel[1]) if sel else (None, [None, None, None])
