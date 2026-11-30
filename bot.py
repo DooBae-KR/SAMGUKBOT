@@ -5558,6 +5558,21 @@ def reco_decks(season):
     return dev_decks() if RECO_MODE.get() == "dev" else tier_data()["S%d" % (season if season in (1, 2, 3) else 2)]
 
 
+def skill_tags(h):
+    """장수 고유 전법 설명 → 효과 종류 집합: 치유 · 이상상태(부여) · 버프(증가·획득) · 방어(받는 피해 감소) · 책략딜 · 병기딜."""
+    d = re.sub(r"\s+", " ", (h or {}).get("desc") or ""); t = set()
+    if re.search(r"회복|치유", d): t.add("치유")
+    if status_of(d)[0]: t.add("이상상태")
+    if re.search(r"책략 ?피해", d): t.add("책략딜")
+    if re.search(r"병기 ?피해", d): t.add("병기딜")
+    if re.search(r"받는[^.]{0,20}피해[^.]{0,16}감소", d): t.add("방어")
+    if re.search(r"(발동률|묘책|간파|속도|확률|무력|지력|통솔|선공|회복 효과|치유율)[^.]{0,14}(증가|상승)|(우군|아군|자신|전체)[^.]{0,30}획득", d): t.add("버프")
+    if not t:
+        tr = (h or {}).get("sktrait", "")
+        t.add({"책략": "책략딜", "병기": "병기딜", "치유": "치유"}.get(tr, "버프"))
+    return t
+
+
 def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", banned=(), votes=None, tpen=None, pins=()):
     """티어덱 순서대로 5부대 편성. 한 번 쓴 장수·전법은 다시 쓰지 않는다.
     덱을 통째로 못 만들면 2명 이상, 그다음 1명 이상 보유한 덱을 고르고 빈자리는 같은 역할의 미사용 보유 장수로 채운다."""
@@ -5604,10 +5619,8 @@ def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", ba
     def sim(a, b):
         A, B = hd.get(a), hd.get(b)
         if not A or not B: return 0
-        # 빈자리 대체 장수: 원래 장수의 고유 전법(특기 스킬)과 비슷한 형태 우선 — 스킬 종류·계열·부여 이상상태가 비슷할수록 높고, 위치·병종은 보조
-        ga, gb = status_of(A.get("desc"))[0], status_of(B.get("desc"))[0]
-        return (4 * (A["sktype"] == B["sktype"]) + 4 * (A.get("sktrait", "") == B.get("sktrait", "") and bool(A.get("sktrait")))
-                + 2 * len(set(A["style"].split()) & set(B["style"].split())) + 2 * len(ga & gb) + (A["pos"] == B["pos"]) + (A["troop"] == B["troop"]))
+        # 빈자리 대체 장수: 원래 장수의 고유 전법과 '효과 종류'(치유·이상상태·버프·방어·책략딜·병기딜)가 비슷한 장수를 우선. 위치·병종은 보조
+        return 4 * len(skill_tags(A) & skill_tags(B)) + 2 * len(set(A["style"].split()) & set(B["style"].split())) + (A["pos"] == B["pos"]) + (A["troop"] == B["troop"])
     for _ in range(units):
         sel = next((r for m in (2, 1) for r in [pick(m)] if r), None)
         deck, got = (decks[sel[0]], sel[1]) if sel else (None, [None, None, None])
