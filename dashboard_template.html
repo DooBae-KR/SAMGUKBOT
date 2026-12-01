@@ -2,7 +2,6 @@
 <title>연맹 인사 상황판</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;800&display=swap');
 :root{color-scheme:dark;--bg:#0e1716;--raise:#14211f;--raise2:#1a2a27;--line:#263a36;--text:#e8e3d3;--mute:#93a49e;
 --jade:#5ecfb1;--gold:#e0b65a;--verm:#ea5a42;--blue:#7fa6d1;--ash:#78857f;
 --serif:'Noto Serif KR','Nanum Myeongjo','Batang',serif;--sans:'Noto Sans KR','Pretendard','Malgun Gothic','Apple SD Gothic Neo',sans-serif}
@@ -205,7 +204,8 @@ async function kread(files){
   return out}
 async function kalias(pairs){try{const r=await fetch('/api/talk?t='+encodeURIComponent(CFG.tok),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'alias',pairs})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('오류 '+r.status));CFG={...CFG,talkAlias:j.alias};return true}catch(e){TMSG='❌ '+e.message;return false}}
 function prep(){if(TALK)D.forEach(d=>d.t=TALK.has(d.n)?1:0);D.forEach((d,i)=>d.i=i);rc=pctr(D.map(d=>d.c));rm=pctr(D.map(d=>d.m))}
-const ACC={'액티브':'--jade','저조':'--ash','주의':'--gold','쟁 미참여':'--verm','집계 중':'--blue'};
+const ACC={'액티브':'--jade','저조':'--ash','주의':'--gold','쟁 미참여':'--verm','집계 중':'--blue','관찰 필요':'--blue','신규 유예':'--blue'};
+const ACB={'액티브':'active','주의':'warning','저조':'low','관찰 필요':'observe','집계 중':'pending','쟁 미참여':'war','신규 유예':'grace'};
 const PAL=['--jade','--gold','--blue','--verm','--ash','#b48ad6','#e08fb0','#9bd36c'];
 const RV=Object.assign({warn:50000,need:30,quiet:30,t10:10,t30:30,t50:50,tokp:140000,wm:55,wc:35,wt:10,g_s:10,g_a:30,g_b:70,ty:50,r_obs:30,r_cau:50,r_high:70,rw_core:45,rw_trend:15,rw_war:20,rw_stall:10,rw_talk:10,sgw:30,spy_min:60,spy_need:2},(CFG.rules&&CFG.rules.v)||{});   // 서버별 기준표 수치(기본값은 예전 고정값)
 const W={m:RV.wm,c:RV.wc,talk:RV.wt};
@@ -215,9 +215,18 @@ const AC_ORDER=['쟁 미참여','주의','저조','액티브','관찰 필요','�
 const cv=c=>c.startsWith('--')?`var(${c})`:c;
 const tag=(label,c)=>`<span class="tag" style="--c:${cv(c)}">${label}</span>`;
 const acTag2=s=>tag(s,'--gold');
-const acTag=s=>s?tag(s,ACC[s]||'--ash'):'';
+const acTag=s=>s?`<span class="hr-status hr-status--${ACB[s]||'pending'}">${s}</span>`:'';
+const HM={q:[0,0,0],on:true};
+function hmInit(){const v=[];D.forEach(d=>(d.a&&d.a.days||[]).forEach(x=>{if(!x.x&&x.m>0)v.push(x.m)}));v.sort((a,b)=>a-b);const at=p=>v.length?v[Math.min(v.length-1,Math.floor(v.length*p))]:0;HM.q=[at(.25),at(.5),at(.75)]}
+const hmLv=m=>m<=0?0:m<HM.q[0]?1:m<HM.q[1]?2:m<HM.q[2]?3:4;
+function hmCell(d,n){const days=d.a&&d.a.days;if(!days||!days.length)return '<span class="hr-hm-none">자료 없음</span>';
+  const by=new Map(days.map(x=>[x.d,x])),L=(CFG.act&&CFG.act.dates||days.map(x=>x.d)).slice(-(n||7));
+  return `<span class="hr-hm" role="img" aria-label="최근 ${L.length}일 활동">${L.map(dt=>{const x=by.get(dt);
+    if(!x||x.x)return `<i class="hr-hm0" title="${dt} 자료 없음"></i>`;
+    return `<i class="hr-hm${hmLv(x.m)+1}" title="${dt} 무훈 +${f(x.m)} · 공헌 +${f(x.c)}"></i>`}).join('')}</span>`}
 const lastM=d=>{const v=d.a&&d.a.days.filter(x=>!x.x);return v&&v.length?v[v.length-1].m:null};
 function derive(){
+  hmInit();
   const need=CFG.act?CFG.act.need:RV.need;
   D.forEach(d=>{
     d.jaegi=!d.reg;
@@ -313,7 +322,7 @@ const COLS=[
  {h:'점수',n:1,s:d=>d.score,f:d=>d.score.toFixed(1)},{h:'최근 일 무훈',n:1,s:d=>lastM(d)==null?-1:lastM(d),f:d=>lastM(d)==null?'':f(lastM(d))},
  {h:'주간 무훈',n:1,s:d=>d.m,f:d=>f(d.m)},{h:'주간 공헌',n:1,s:d=>d.c,f:d=>f(d.c)},{h:'번영',n:1,s:d=>d.p,f:d=>f(d.p)},
  {h:'지역',s:d=>d.reg||'재기',f:d=>d.reg||'재기'},{h:'톡방',s:d=>d.t,f:d=>d.t?'참여':'비참여'},{h:'무훈 등급',s:d=>d.wrank||9999,f:d=>(d.wg?acTag2(d.wg):'')+(d.tok?' '+acTag2('토돼지'):'')},{h:'누적 무훈',s:d=>d.wv||0,f:d=>f(d.wv||0)},
- {h:'활동유형',s:d=>d.rk?d.rk.ty:'',f:d=>d.rk?d.rk.ty:''},{h:'이탈 위험',n:1,s:d=>d.rk&&d.rk.r!=null?d.rk.r:-1,f:d=>d.rk&&d.rk.r!=null?d.rk.r:''},
+ {h:'7일 활동',s:d=>d.a&&d.a.days?d.a.days.reduce((t,x)=>t+(x.x?0:x.m),0):-1,f:d=>hmCell(d)},{h:'활동유형',s:d=>d.rk?d.rk.ty:'',f:d=>d.rk?d.rk.ty:''},{h:'이탈 위험',n:1,s:d=>d.rk&&d.rk.r!=null?d.rk.r:-1,f:d=>d.rk&&d.rk.r!=null?d.rk.r:''},
  {h:'공성위탁',s:d=>d.rk?d.rk.sg:0,f:d=>d.rk&&d.rk.sg?(d.rk.sg===2?'필요':'관찰'):''}].concat(CFG.spy?[{h:'간첩 의심',n:1,s:d=>d.rk&&d.rk.sp?d.rk.sp.s:-1,f:d=>d.rk&&d.rk.sp&&d.rk.sp.lv>=2?(d.rk.sp.lv===3?'간첩 의심 ':'주의 ')+d.rk.sp.s:''}]:[]);
 let RMSG='';let PQ='',PR=null,PMSG='',PRU=null,PBL=null,PTAB='s';
 let rosterView=()=>[];
@@ -323,39 +332,46 @@ const cellH=(c,d)=>d._alt?(c.h==='닉네임'?`<span class="altb">부</span><b>${
 const cellS=(c,d)=>d._alt?(ALTCOL.includes(c.h)?c.s(d):(c.n||c.h==='등급'?-1:'')):c.s(d);
 const GR_DEF=['닉네임','직위','직업','조','액티브 판정','등급','주간 무훈','주간 공헌','번영'];      // 처음 보이는 열(나머지는 '열 설정'에서 켠다)
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const GR={cols:new Set(lsGet('hr_cols',GR_DEF)),grp:false,sel:new Set(),shut:new Set()};
+const GR={cols:new Set(lsGet('hr_cols',GR_DEF)),grp:false,sel:new Set(),shut:new Set(),den:lsGet('hr_den',36)};
 GR.cols.add('닉네임');
 const rkey=d=>d.n+(d._alt?'\u0001':'');
 function tabRoster(){
   const opt=(l,a)=>`<option value="">${l}</option>`+a.map(x=>`<option>${x}</option>`).join('');
   const u=k=>[...new Set(D.map(d=>d[k]))];
-  document.getElementById('t1').innerHTML=`<h2>멤버 명부</h2><p class="lead">전체 명단을 한 화면에서 스크롤로 봅니다. 열 제목을 누르면 정렬되고, '상세'로 한 명의 모든 수치를, 체크한 2~4명은 '선택 비교'로 나란히 봅니다. 캐릭터 ID는 이 화면에 없습니다.</p><div class="filters">
-   <input id="q" placeholder="닉네임 검색" size="14" aria-label="닉네임 검색">
-   <select id="fj">${opt('직업 전체',u('j'))}</select><select id="fg">${opt('조 전체',u('g'))}</select>
-   <select id="fac">${opt('액티브 판정 전체',AC_ORDER)}</select>
-   <select id="ft"><option value="">톡방 전체</option><option value="1">톡방 참여</option><option value="0">톡방 비참여</option></select>
-   <select id="fa"><option value="">본계+부계정</option><option value="no">본계만</option><option value="only">부계정만</option></select>
+  document.getElementById('t1').innerHTML=`<div class="hr-page-heading"><div><h2>멤버 명부</h2><p class="lead">전체 명단을 한 화면에서 스크롤로 봅니다. 열 제목을 누르면 정렬되고, '상세'로 한 명의 판정 근거와 수치를, 체크한 2~4명은 '선택 비교'로 나란히 봅니다. 캐릭터 ID는 이 화면에 없습니다.</p></div><div class="hr-heading-meta" id="hrcnt"></div></div>
+   <div class="hr-summary" id="hrsum" role="group" aria-label="활동 판정별 인원"></div>
+   <div class="hr-toolbar"><div class="filters">
+   <input id="q" class="hr-input hr-search" placeholder="닉네임 검색" size="14" aria-label="닉네임 검색">
+   <select id="fj" class="hr-select">${opt('직업 전체',u('j'))}</select><select id="fg" class="hr-select">${opt('조 전체',u('g'))}</select>
+   <select id="fac" class="hr-select">${opt('활동 판정 전체',AC_ORDER)}</select>
+   <select id="ft" class="hr-select"><option value="">톡방 전체</option><option value="1">톡방 참여</option><option value="0">톡방 비참여</option></select>
+   <select id="fa" class="hr-select"><option value="">본계+부계정</option><option value="no">본계만</option><option value="only">부계정만</option></select>
    <button class="btn" id="rs0">초기화</button></div>
-   <div class="filters"><button class="btn" id="rgrp" aria-pressed="false">조별 그룹화</button>
-   <span class="cm"><button class="btn" id="rcm">열 설정 ▾</button><div class="cmp" id="rcmp" hidden>${COLS.map((c,i)=>`<label><input type="checkbox" data-c="${c.h}"${c.h==='닉네임'?' checked disabled':''}> ${c.h}</label>`).join('')}<button class="btn" id="rcr">기본 열로</button></div></span>
-   <span class="lead" style="margin:0" id="cn"></span><span style="flex:1"></span><button class="btn" id="rcmpb" disabled>선택 비교</button><button class="btn" id="csv">CSV 출력</button></div>
-   <div class="tw rg"><table id="rtab"><thead></thead><tbody id="rb"></tbody></table></div>`;
+   <div class="filters hr-toolbar-actions"><button class="btn" id="rgrp" aria-pressed="false">조별 그룹화</button><button class="btn" id="rhm" aria-pressed="false">활동 히트맵</button>
+   <select id="rden" class="hr-select" aria-label="행 밀도"><option value="30">조밀</option><option value="36">기본</option><option value="44">넓게</option></select>
+   <span class="cm"><button class="btn" id="rcm">열 설정 ▾</button><div class="cmp hr-popover" id="rcmp" hidden><input id="rcq" class="hr-input" placeholder="열 검색" aria-label="열 검색"><div class="hr-presets"><button class="btn sm" data-pr="def">기본 보기</button><button class="btn sm" data-pr="act">활동 분석</button><button class="btn sm" data-pr="hr">인사 관리</button><button class="btn sm" data-pr="war">전투 분석</button><button class="btn sm" data-pr="all">전체 표시</button></div><div id="rcl">${COLS.map(c=>`<label data-h="${c.h}"><input type="checkbox" data-c="${c.h}"${c.h==='닉네임'?' checked disabled':''}> ${c.h}</label>`).join('')}</div><button class="btn" id="rcr">기본 열로</button></div></span>
+   <span class="hr-spacer"></span><button class="btn" id="rcmpb" disabled>선택 비교</button><button class="btn" id="csv">CSV 출력</button></div></div>
+   <div class="tw rg hr-grid-wrapper"><table id="rtab" class="hr-grid"><thead></thead><tbody id="rb"></tbody></table></div>`;
   const rows=[...D,...altRows().map(a=>({...a,_alt:1,ac:'',score:0,grade:''}))];let view=[],col=COLS.findIndex(c=>c.h==='주간 무훈'),dir=-1;
   const vis=()=>COLS.map((c,i)=>[c,i]).filter(([c])=>GR.cols.has(c.h));
   const render=()=>{
     view=rows.filter(d=>(!M.q||d.n.toLowerCase().includes(M.q))&&(!M.j||d.j===M.j)&&(!M.g||d.g===M.g)&&(!M.ac||d.ac===M.ac)&&(M.t===''||String(d.t)===M.t)&&(M.a===''||(M.a==='no'?!d._alt:!!d._alt)));
     view.sort((a,b)=>{const x=cellS(COLS[col],a),y=cellS(COLS[col],b);return (x>y?1:x<y?-1:0)*dir});
     const off=0,page=view,V=vis();      // 쪽 나눔 없이 전체를 스크롤로 보여 준다(200명 규모)
-        document.querySelector('#rtab thead').innerHTML=`<tr><th class="ck"></th>${V.map(([c,i])=>`<th class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}" data-i="${i}">${c.h}${i===col?(dir<0?' ↓':' ↑'):''}</th>`).join('')}<th></th></tr>`;
-    let html='',last=null;
+        document.querySelector('#rtab thead').innerHTML=`<tr><th class="ck"></th>${V.map(([c,i])=>`<th class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}${i===col?' sorted':''}" data-i="${i}" tabindex="0" aria-sort="${i===col?(dir<0?'descending':'ascending'):'none'}">${c.h}<span class="hr-sort">${i===col?(dir<0?'↓':'↑'):'↕'}</span></th>`).join('')}<th></th></tr>`;
+    let html='',last=null,ri=0;
     page.forEach((d,j)=>{const k=off+j;
       if(GR.grp&&d.g!==last){last=d.g;const n=view.filter(x=>x.g===d.g).length,sh=GR.shut.has(d.g);html+=`<tr class="grp" data-g="${esc(d.g)}"><td colspan="${V.length+2}">${sh?'▸':'▾'} ${esc(d.g||'조 없음')} · ${n}명</td></tr>`}
       if(GR.grp&&GR.shut.has(d.g))return;
-      html+=`<tr data-k="${k}"${d._alt?' class="altr"':''}><td class="ck">${d._alt?'':`<input type="checkbox" data-s="${k}" aria-label="${esc(d.n)} 선택"${GR.sel.has(rkey(d))?' checked':''}>`}</td>${V.map(([c])=>`<td class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}">${cellH(c,d)}</td>`).join('')}<td><button class="btn sm" data-d="${k}">상세</button></td></tr>`});
-    document.getElementById('rb').innerHTML=html||`<tr><td colspan="${V.length+2}" class="lead">조건에 맞는 인원이 없습니다. 검색어나 필터를 지워 보세요.</td></tr>`;
-    const na=view.filter(d=>d._alt).length;document.getElementById('cn').textContent=`조회 결과 ${view.length-na}명`+(na?` · 부계정 ${na}명`:'');
+      const cls=['hr-grid-row',(ri++)%2?'hr-grid-row--alt':'',d._alt?'altr':'',GR.sel.has(rkey(d))?'hr-grid-row--selected':'',d.ac==='주의'?'hr-row--warning':d.ac==='저조'?'hr-row--low':d.ac==='쟁 미참여'?'hr-row--war':''].filter(Boolean).join(' ');
+      html+=`<tr data-k="${k}" class="${cls}"><td class="ck">${d._alt?'':`<input type="checkbox" data-s="${k}" aria-label="${esc(d.n)} 선택"${GR.sel.has(rkey(d))?' checked':''}>`}</td>${V.map(([c])=>`<td class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}">${cellH(c,d)}</td>`).join('')}<td><button class="btn sm" data-d="${k}">상세</button></td></tr>`});
+    document.getElementById('rb').innerHTML=html||`<tr><td colspan="${V.length+2}"><div class="hr-empty"><b>${D.length?'검색 결과가 없습니다':'표시할 명단이 없습니다'}</b><span>${D.length?'검색어나 필터를 지워 보세요.':'명단 엑셀을 반영하면 표시됩니다.'}</span></div></td></tr>`;
+    const na=view.filter(d=>d._alt).length;document.getElementById('hrcnt').innerHTML=`<b>${view.length-na}</b> / ${D.length}명`+(na?` · 부계정 ${na}명`:'')+`<small>${esc(CFG.rosterDate||'')} 기준</small>`;sumStrip();actFilters();
     const cb=document.getElementById('rcmpb');cb.disabled=GR.sel.size<2||GR.sel.size>4;cb.textContent=GR.sel.size?`선택 비교 (${GR.sel.size})`:'선택 비교';cb.title=GR.sel.size>4?'비교는 최대 4명까지입니다':GR.sel.size<2?'2~4명을 체크하세요':'';
   };
+  const sumStrip=()=>{const cnt={};D.forEach(d=>cnt[d.ac]=(cnt[d.ac]||0)+1);const keys=AC_ORDER.filter(k=>cnt[k]||['액티브','주의','저조','쟁 미참여','집계 중'].includes(k));
+    document.getElementById('hrsum').innerHTML=`<button class="hr-summary-item${M.ac?'':' hr-summary-item--selected'}" data-ac=""><span class="hr-summary-label">전체 인원</span><b class="hr-summary-value">${D.length}</b><em>본계 기준</em></button>`+keys.map(k=>`<button class="hr-summary-item${M.ac===k?' hr-summary-item--selected':''}" data-ac="${k}" aria-pressed="${M.ac===k}"><span class="hr-summary-label">${acTag(k)}</span><b class="hr-summary-value">${cnt[k]||0}</b><em>${D.length?Math.round((cnt[k]||0)/D.length*100):0}%</em></button>`).join('')};
+  const actFilters=()=>{[['q','q'],['fj','j'],['fg','g'],['fac','ac'],['ft','t'],['fa','a']].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.classList.toggle('hr-filter--active',M[k]!=='')})};
   rosterView=()=>view;
   const $r=id=>document.getElementById(id),redo=()=>{render();const w=document.querySelector('#t1 .tw.rg');if(w)w.scrollTop=0};
   $r('rtab').addEventListener('click',e=>{
@@ -366,11 +382,18 @@ function tabRoster(){
     });
     let tq;const bind=(id,k,fn,wait)=>$r(id).oninput=e=>{const v=fn?fn(e.target.value):e.target.value;clearTimeout(tq);tq=setTimeout(()=>{M[k]=v;redo()},wait||0)};
   bind('q','q',v=>v.trim().toLowerCase(),180);bind('fa','a');bind('fj','j');bind('fg','g');bind('fac','ac');bind('ft','t');
+  $r('hrsum').onclick=e=>{const b=e.target.closest('[data-ac]');if(!b)return;const v=b.dataset.ac;M.ac=M.ac===v?'':v;$r('fac').value=M.ac;redo()};
   $r('rs0').onclick=()=>{M={ac:'',q:'',j:'',g:'',t:'',a:''};['q','fj','fg','fac','ft','fa'].forEach(i=>$r(i).value='');redo()};
     $r('rgrp').onclick=e=>{GR.grp=!GR.grp;e.target.setAttribute('aria-pressed',GR.grp);e.target.classList.toggle('on',GR.grp);if(GR.grp&&col!==COLS.findIndex(c=>c.h==='조')){col=COLS.findIndex(c=>c.h==='조');dir=1}redo()};
   const cmp=$r('rcmp'),syncCm=()=>cmp.querySelectorAll('[data-c]').forEach(i=>i.checked=GR.cols.has(i.dataset.c));syncCm();
   $r('rcm').onclick=e=>{e.stopPropagation();cmp.hidden=!cmp.hidden};document.addEventListener('click',e=>{if(!cmp.hidden&&!e.target.closest('.cm'))cmp.hidden=true});
-  cmp.onchange=e=>{const c=e.target.dataset.c;if(!c)return;e.target.checked?GR.cols.add(c):GR.cols.delete(c);GR.cols.add('닉네임');lsSet('hr_cols',[...GR.cols]);render()};
+  cmp.onchange=e=>{const c=e.target.dataset.c;if(!c)return;e.target.checked?GR.cols.add(c):GR.cols.delete(c);GR.cols.add('닉네임');lsSet('hr_cols',[...GR.cols]);syncHm();render()};
+  const PRESET={def:GR_DEF,act:['닉네임','직업','조','액티브 판정','점수','최근 일 무훈','주간 무훈','주간 공헌','7일 활동','활동유형'],hr:['닉네임','직위','직업','조','톡방','지역','번영','이탈 위험','공성위탁'],war:['닉네임','직업','등급','무훈 등급','누적 무훈','주간 무훈','점수']};
+  $r('rcmp').querySelector('.hr-presets').onclick=e=>{const b=e.target.closest('[data-pr]');if(!b)return;GR.cols=new Set(b.dataset.pr==='all'?COLS.map(c=>c.h):PRESET[b.dataset.pr]);GR.cols.add('닉네임');lsSet('hr_cols',[...GR.cols]);syncCm();syncHm();render()};
+  $r('rcq').oninput=e=>{const v=e.target.value.trim();$r('rcl').querySelectorAll('label').forEach(l=>l.style.display=!v||l.dataset.h.includes(v)?'':'none')};
+  const syncHm=()=>{const on=GR.cols.has('7일 활동');$r('rhm').setAttribute('aria-pressed',on);$r('rhm').classList.toggle('on',on)};syncHm();
+  $r('rhm').onclick=()=>{GR.cols.has('7일 활동')?GR.cols.delete('7일 활동'):GR.cols.add('7일 활동');lsSet('hr_cols',[...GR.cols]);syncCm();syncHm();render()};
+  const wrapG=document.querySelector('#t1 .hr-grid-wrapper'),setDen=v=>{GR.den=+v;lsSet('hr_den',GR.den);wrapG.style.setProperty('--hr-row',GR.den+'px')};$r('rden').value=String(GR.den);setDen(GR.den);$r('rden').onchange=e=>setDen(e.target.value);
   $r('rcr').onclick=()=>{GR.cols=new Set(GR_DEF);lsSet('hr_cols',GR_DEF);syncCm();render()};
   $r('rcmpb').onclick=()=>{const L=rows.filter(d=>GR.sel.has(rkey(d)));const H=['직위','직업','조','액티브 판정','등급','점수','주간 무훈','주간 공헌','번영','누적 무훈','활동유형','이탈 위험','톡방'].map(h=>COLS.find(c=>c.h===h)).filter(Boolean);
     modal(`선택 비교 · ${L.length}명`,`<div class="tw"><table class="cmpt"><thead><tr><th></th>${L.map(d=>`<th>${esc(d.n)}</th>`).join('')}</tr></thead><tbody>${H.map(c=>{const v=L.map(d=>c.n?c.s(d):null);const mx=c.n?Math.max(...v):null;return `<tr><th>${c.h}</th>${L.map((d,i)=>`<td class="${c.n?'n':''}${c.n&&v[i]===mx&&L.length>1&&v.filter(x=>x===mx).length===1?' top':''}">${cellH(c,d)||'—'}</td>`).join('')}</tr>`}).join('')}</tbody></table></div><p class="lead">숫자 열은 가장 높은 값을 강조합니다.</p>`)};
@@ -385,10 +408,21 @@ function ovKey(e){if(e.key==='Escape')closeOv()}
 function ovOpen(cls,title,body){closeOv();const o=document.createElement('div');o.className='ovl';o.innerHTML=`<div class="${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="ovh"><h3>${title}</h3><button class="btn sm" data-x>닫기</button></div><div class="ovb">${body}</div></div>`;o.onclick=e=>{if(e.target===o||e.target.closest('[data-x]'))closeOv()};document.body.appendChild(o);document.addEventListener('keydown',ovKey);o.querySelector('[data-x]').focus()}
 const modal=(t,b)=>ovOpen('mdl',t,b);
 function drawer(d){if(!d)return;
-  const kv=COLS.map(c=>{const v=cellH(c,d);return v===''||v==null?'':`<div class="kv"><span>${c.h}</span><b>${v}</b></div>`}).join('');
-  const bk=d.bk?`<div class="kv"><span>전투 등급</span><b>${esc(d.bk.c)} · 완성 부대 ${d.bk.n}개</b></div>${d.bk.d&&d.bk.d.length?`<p class="lead" style="margin:2px 0 8px">${d.bk.d.map(u=>esc(u.n)).join(' · ')}</p>`:''}`:'';
-  const alts=d.altd&&d.altd.length?`<h4 style="margin:14px 0 6px">부계정</h4>${d.altd.map(a=>`<div class="kv"><span>${esc(a.n)}</span><b>${esc(a.j||'')} ${a.idle?'· 미접':''}</b></div>`).join('')}`:'';
-  ovOpen('drw',esc(d.n)+(d._alt?` <span class="lead" style="margin:0">(부계정 · 본계 ${esc(d.main||'')})</span>`:''),kv+bk+alts)}
+  const a=d.a,hr=a&&a.hr_delta,ref=a&&a.hr_ref,dash='<span class="hr-muted">—</span>';
+  const metric=(label,val,thr,note)=>`<tr><th scope="row">${label}</th><td class="n">${val==null?dash:(val>=0?'+':'')+f(val)}</td><td class="n">${thr==null?dash:f(thr)}</td><td>${val==null||thr==null?dash:val>=thr?'<span class="hr-ok">충족</span>':'<span class="hr-bad">미달</span>'}${note?`<small>${note}</small>`:''}</td></tr>`;
+  const mean=RV.hr_mean?'평균':'중앙값',pp=RV.hr_p==null?30:RV.hr_p,pm=RV.hr_m==null?30:RV.hr_m,pc=RV.hr_c==null?30:RV.hr_c;
+  const reasons={'액티브':'무훈과 공헌이 모두 상대 기준 이상입니다.','주의':'번영은 늘었지만 무훈 또는 공헌 증가량이 상대 기준에 못 미쳤습니다.','저조':'번영·무훈·공헌 증가량이 모두 상대 기준에 못 미쳤습니다.','쟁 미참여':`전쟁 판정일에 연속 ${a&&a.warn?a.warn:2}일 일 무훈이 ${f(CFG.act?CFG.act.warn:RV.warn)} 이하였습니다.`,'관찰 필요':'기준에 근접해 한 번 더 지켜볼 대상입니다.','집계 중':'인사파일이 이틀 이상 쌓이기 전이거나 신규 멤버라 아직 판정하지 않았습니다.'};
+  const judge=d._alt?'':`<section class="hr-detail-section"><h4>판정 사유</h4><div class="hr-detail-reason">${acTag(d.ac)}<p>${reasons[d.ac]||'판정 정보가 없습니다.'}</p></div>
+   ${hr&&ref?`<table class="hr-detail-table"><thead><tr><th></th><th class="n">실제 변화</th><th class="n">적용 기준</th><th>결과</th></tr></thead><tbody>
+   ${metric('번영',hr[0],null,`비교 ${mean} ${f(ref[0])}의 ${pp}%를 기준선으로 쓰되 분포에 따라 달라집니다`)}${metric('무훈',hr[1],ref[1]*pm/100,`${mean} ${f(ref[1])}의 ${pm}%`)}${metric('공헌',hr[2],ref[2]*pc/100,`${mean} ${f(ref[2])}의 ${pc}%`)}</tbody></table>`:'<p class="lead">비교할 기록이 부족해 지표를 계산하지 않았습니다(집계 중).</p>'}</section>`;
+  const days=a&&a.days&&a.days.length?`<section class="hr-detail-section"><h4>최근 활동</h4>${hmCell(d,14)}<div class="hr-detail-days">${a.days.slice(-7).map(x=>`<span><em>${x.d}</em>${x.x?'제외일':'+'+f(x.m)}</span>`).join('')}</div></section>`:'';
+  const met=(l,v)=>`<div class="hr-detail-metric"><span>${l}</span><b>${v}</b></div>`;
+  const nums=`<section class="hr-detail-section"><h4>활동 데이터</h4><div class="hr-detail-grid">${met('번영',f(d.p))}${met('주간 무훈',f(d.m))}${met('주간 공헌',f(d.c))}${d.tm!=null?met('누적 무훈',f(d.tm)):''}${d._alt?'':met('점수',d.score.toFixed(1)+' ('+d.grade+')')}${d.rk&&d.rk.r!=null?met('이탈 위험',d.rk.r):''}</div>${!d._alt&&med(D.map(x=>x.m))?`<p class="lead">연맹 중앙값 · 무훈 ${f(med(D.map(x=>x.m)))} · 공헌 ${f(med(D.map(x=>x.c)))} · 번영 ${f(med(D.map(x=>x.p)))}</p>`:''}</section>`;
+  const bk=d.bk?`<section class="hr-detail-section"><h4>전투 등급</h4><div class="kv"><span>등급</span><b>${esc(d.bk.c)} · 완성 부대 ${d.bk.n}개</b></div>${d.bk.d&&d.bk.d.length?`<p class="lead">${d.bk.d.map(u=>esc(u.n)).join(' · ')}</p>`:''}</section>`:'';
+  const alts=d.altd&&d.altd.length?`<section class="hr-detail-section"><h4>부계정</h4>${d.altd.map(x=>`<div class="kv"><span>${esc(x.n)}</span><b>${esc(x.j||'')} ${x.idle?'<span class="hr-status hr-status--low">미접</span>':''}</b></div>`).join('')}</section>`:'';
+  const etc=`<section class="hr-detail-section"><h4>기타</h4>${['직위','지역','톡방','활동유형','공성위탁'].map(h=>{const c=COLS.find(x=>x.h===h),v=c?cellH(c,d):'';return v===''||v==null||v==='—'?'':`<div class="kv"><span>${h}</span><b>${v}</b></div>`}).join('')}${d.dc!=null?`<div class="kv"><span>디스코드</span><b>${d.dc?'참여':'미확인'}</b></div>`:''}</section>`;
+  const head=`<div class="hr-drawer-profile"><div class="hr-drawer-name">${esc(d.n)}${d._alt?` <small>부계정 · 본계 ${esc(d.main||'')}</small>`:''}</div><div class="hr-drawer-tags">${[d.j,d.g&&d.g!=='--'?d.g:'',d.r].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}${d._alt?'':acTag(d.ac)}${d.bk?`<span class="hr-chip">${esc(d.bk.c)}</span>`:''}</div></div>`;
+  ovOpen('drw hr-drawer',esc(d.n),head+judge+nums+days+bk+alts+etc)}
 
 // ---------- 명부 우클릭: 부계정 등록·해제 ----------
 (function(){
