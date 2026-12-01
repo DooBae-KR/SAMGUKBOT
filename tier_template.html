@@ -74,6 +74,22 @@ h1{font:800 28px var(--serif);letter-spacing:-.5px}
 .hs.sm .h{max-width:78px}
 .link{font-size:12px;margin-left:6px;color:var(--mut)}
 .sec{margin:26px 0 10px;font:700 17px var(--serif)}
+.mxk{display:flex;align-items:center;gap:10px;margin:10px 0;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-weight:700;font-size:15px;cursor:pointer}
+.mxk input{width:22px;height:22px;accent-color:var(--jade)}
+.mxlg{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.mxlg span{padding:3px 7px;border-radius:6px;font-size:11px;font-weight:700}
+.mxlg .win2{background:#3aa17b;color:#07130f}.mxlg .win{background:#1b4a39;color:#7fe0bd}.mxlg .neu{background:#1c2623;color:var(--mut)}.mxlg .lose{background:#40241f;color:#f0a698}.mxlg .lose2{background:#c4503c;color:#fff}
+table.mxt{table-layout:fixed;width:100%;font-size:12px;text-align:center}
+table.mxt th,table.mxt td{padding:8px 0;border:1px solid var(--line);vertical-align:middle;word-break:keep-all}
+table.mxt th.rh{width:62px;text-align:left;padding:6px 5px;font-size:12px;color:var(--ink);line-height:1.3}
+table.mxt th.rh small{display:block;font-size:10px;color:var(--mut);font-weight:400}
+table.mxt th.vh{height:66px;padding:6px 0}table.mxt th.vh span{writing-mode:vertical-rl;text-orientation:upright;font-size:12px}
+table.mxt th.csel{color:var(--gold)}
+table.mxt td{font-size:11px;font-weight:700}table.mxt td.slf{color:var(--mut);background:var(--bg2);font-weight:400}table.mxt td.wide{padding:8px;font-size:12px}
+table.mxt tr.sel th.rh,table.mxt tr.sel td{outline:2px solid var(--gold);outline-offset:-2px}
+.mxbox{margin:10px 0;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.7}
+.mxbox .mxg i{font-style:normal;font-weight:700;margin-right:6px}.mxbox .w i{color:var(--jade)}.mxbox .l i,.mxbox .l2 i{color:#f0a698}
+.mxu{margin:14px 0 0;font-size:14px}.mxm{color:var(--jade);font-weight:700}.mxm.no{color:var(--mut);font-weight:400}
+@media(min-width:700px){table.mxt{font-size:14px}table.mxt td{font-size:13px}table.mxt th.rh{width:96px;font-size:14px}table.mxt th.vh span{font-size:14px}}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{border:1px solid var(--line);padding:9px 10px;vertical-align:top}
 th{background:var(--bg2);color:var(--mut);font-weight:500}
@@ -340,7 +356,24 @@ const MX={
   '손상향덱':[['win','유리 · 대황제에 강하다고 명시'],['none','근거 없음 · 실전 1패'],['win','유리 · 조곽순에 강하다고 명시'],null]
  }};
 const MX2={"cols":["조감초","여진악","악순주","태황유","태원마","쌍황육","손노육","조순사","장서각도원"],"m":[[0,2,1,1,2,-2,-2,-2,1],[-2,0,1,0,0,1,1,0,1],[-1,-1,0,2,2,-1,-1,-1,1],[-1,0,-2,0,1,0,0,-1,1],[-2,0,-2,-1,0,1,1,2,1],[2,-1,1,0,-1,0,1,1,-2],[2,-1,1,0,-1,-1,0,1,-2],[2,0,1,1,-2,-1,-1,0,-2],[-1,-1,-1,-1,-1,2,2,2,0]],"alias":{"조감초":"조감초","악순주":"주순악","손노사":"노손육","손노육":"노손육"}};
-const MX2L={2:["승리(勝)","win2"],1:["대승(優)","win"],0:["비등(무)","neu"],"-1":["불리(劣)","lose"],"-2":["대패(敗)","lose2"]};
+const MX2L={2:["승리","win2"],1:["대승","win"],0:["비등","neu"],"-1":["불리","lose"],"-2":["대패","lose2"]};
+/* 시즌2·3 상성표 — 모바일 한 화면 격자 + 덱을 누르면 요약 + '내 덱으로 상성보기' */
+let MXMY=false,MXSEL=-1;
+function mxGo(f){const y=scrollY;f();render();scrollTo(0,y)}
+function mxHeroes(j){const al=(MX2.alias||{})[MX2.cols[j]]||MX2.cols[j];const d=S2.find(x=>x.name===al);return d?d.heroes.map(h=>h.split('/')):null}
+function mxMyUnits(){const k=ACCT?DSEASON+':'+ACCT:''+DSEASON;const us=(CFG.drafts||{})[k]||[];
+  return us.map((u,i)=>{const hs=(u||[]).filter(Boolean);if(!hs.length)return null;let best=-1,bs=0;
+    MX2.cols.forEach((_,j)=>{const dh=mxHeroes(j);if(!dh)return;const sc=hs.filter(h=>dh.some(sl=>sl.includes(h))).length;if(sc>bs){bs=sc;best=j}});
+    return{n:i+1,hs,j:bs>=2?best:-1}}).filter(Boolean)}
+function mxGrid(rows,mark){const c=MX2.cols,m=MX2.m;
+  return `<table class="mxt"><tr><th class="rh"></th>${c.map((x,j)=>`<th class="vh ${mark===j?'csel':''}"><span>${esc(x)}</span></th>`).join('')}</tr>
+  ${rows.map(r=>r.j<0?`<tr><th class="rh">${r.label}</th><td colspan="${c.length}" class="slf wide">${r.msg}</td></tr>`
+   :`<tr class="${r.sel?'sel':''}"><th class="rh" ${r.click?`onclick="mxGo(()=>{MXSEL=${r.j}===MXSEL?-1:${r.j}})"`:''}>${r.label}</th>${m[r.j].map((v,j)=>r.j===j?'<td class="slf">—</td>':`<td class="${MX2L[v][1]}">${MX2L[v][0]}</td>`).join('')}</tr>`).join('')}</table>`}
+function mxSum(j,title){const c=MX2.cols,m=MX2.m,r=m[j],L=f=>{const a=c.filter((_,k)=>k!==j&&f(r[k],m[k][j]));return a.length?a.map(esc).join(', '):'없음'};
+  return `<div class="mxbox"><b>${title}</b>
+  <div class="mxg w"><i>이기는 상대</i> ${L(v=>v>0)}</div><div class="mxg n"><i>비등</i> ${L(v=>v===0)}</div>
+  <div class="mxg l"><i>지는 상대</i> ${L(v=>v<0)}</div><div class="mxg l2"><i>조심할 덱</i> ${L((v,b)=>b>0)}</div></div>`}
+
 const GUIDE=[
  ['상대가 후열 딜러에 의존할 때','손상향덱','75% 후열 저격으로 딜러를 먼저 제거하는 것이 핵심 구도.'],
  ['후열 저격·다타 덱이 많을 때','충의궁','대황제는 후열 저격에 약하다고 함. 충의궁이 손상향덱을 이긴 실전은 있으나 상성으로 보장되진 않음 (추론).'],
@@ -570,7 +603,7 @@ function simOnce(A,B,opt,logOn){
       /* 상태 부여(침묵·허약·화공…) */
       s.stat.forEach(x=>targets(a,x.n,x.side).forEach(t=>applyStat(a,t,x.name,x.t,tag)));
       /* 연소: 화공 상태인 목표에 스택, 지속 피해 */
-      if(s.burn){const t=s.stat.length&&burnT?burnT:burnT;if(t&&t.hp>0&&has(t,'화공')){const add=1+(rnd()<s.burn.p?1:0);t.burn={n:Math.min(9,(t.burn&&t.burn.until>turn?t.burn.n:0)+add),until:turn+2,src:a,coef:(s.dmg[0]||{c:1}).c,tag};lg(`${t.name} 연소 ${t.burn.n}중첩 (2턴)`);fireDebuff(t)}}
+      if(s.burn){const t=s.stat.length&&burnT?burnT:burnT;if(t&&t.hp>0&&has(t,'화공')){const add=1+(rnd()<s.burn.p?1:0);t.burn={n:Math.min(5,(t.burn&&t.burn.until>turn?t.burn.n:0)+add),until:turn+2,src:a,coef:(s.dmg[0]||{c:1}).c,tag};lg(`${t.name} 연소 ${t.burn.n}중첩 (2턴)`);fireDebuff(t)}}
     }
     if(s.heal){const al=alive(a.team).slice().sort((x,y)=>x.hp/x.mx-y.hp/y.mx);(s.heal1?[al[0]]:al).forEach(t=>{if(t)healTo(a,t,s.heal*S(a,'지력')*1.07,tag)})}
     if(s.dr&&!s.drAll&&s.type==='액티브'){a.drX=s.dr;a.drT=2}
@@ -582,7 +615,7 @@ function simOnce(A,B,opt,logOn){
       all().forEach(h=>{if(h.drT>0)h.drT--;h.trigN=0;h.dbN=0});
       /* ① 턴 시작: 지속 피해(연소) */
       all().forEach(h=>{if(h.hp>0&&h.burn){if(h.burn.until<=turn){h.burn=null;return}
-        const b=h.burn;hit(b.src,h,b.coef*0.2*b.n,'책략',false,'연소',b.src)}});
+        const b=h.burn;hit(b.src,h,0.6*b.n,'책략',false,'연소',b.src)}});
       /* ② 지휘 전법: 선공과 관계없이 전원 발동 */
       all().filter(h=>h.hp>0).forEach(h=>h.sk.filter(s=>s.type==='지휘'&&s.dmg.length&&!s.trig&&!s.onDebuff).forEach(s=>{if(alive(1-h.team).length)dealSkill(h,s,s.name)}));
       if(!alive(0).length||!alive(1).length){end=true;break}
@@ -785,11 +818,20 @@ dogam(){
    <span class="note">${brk(s)}${s.miss.length?` · 부족 장수: ${s.miss.join(', ')}`:''}${s.needSk.length?` · 필요 전법: ${s.needSk.join(', ')}`:''}${s.tp===100?' · 완성!':''}</span></div></div>`).join('')}</div>`;
 },
 mx(){
-  if(DSEASON>=2){const c=MX2.cols;
-    return `<h1>시즌2 상성표</h1><p class="sub">행 = 공격(내 덱), 열 = 방어(상대 덱). 승리(勝)·대패(敗)는 확실한 상성, 대승(優)·불리(劣)는 약한 상성입니다. 실전에서는 전법이 잘 터지는 쪽이 이기므로 경향으로만 보세요. 추천 순위에는 행 합계가 소폭 반영됩니다.</p>
-    <table><tr><th></th>${c.map(x=>`<th>${x}</th>`).join('')}<th>합계</th></tr>
-    ${MX2.m.map((r,i)=>`<tr><th>${c[i]}</th>${r.map((v,j)=>i===j?'<td>—</td>':`<td class="${MX2L[v][1]}">${MX2L[v][0]}</td>`).join('')}<td>${r.reduce((a,b)=>a+b,0)>0?'+':''}${r.reduce((a,b)=>a+b,0)}</td></tr>`).join('')}</table>
-    <p class="note">표의 덱 이름 중 악순주=주순악, 손노육=노손육으로 연결해 추천에 반영합니다. 장서각도원은 시즌2 티어표에 없어 추천에는 쓰이지 않습니다.</p>`}
+  if(DSEASON>=2){const c=MX2.cols,m=MX2.m;
+    const lg=`<div class="mxlg"><span class="win2">승리 확실히 유리</span><span class="win">대승 조금 유리</span><span class="neu">비등</span><span class="lose">불리 조금 불리</span><span class="lose2">대패 확실히 불리</span></div>`;
+    const ck=`<label class="mxk"><input type="checkbox" ${MXMY?'checked':''} onchange="mxGo(()=>{MXMY=this.checked;MXSEL=-1})"> 내 덱으로 상성보기</label>`;
+    const head=`<h1>시즌${DSEASON===3?'3 (시즌2 기준)':'2'} 상성표</h1>${ck}`;
+    if(MXMY){const U=mxMyUnits();
+      if(!U.length)return head+`<p class="note">저장된 내 편성이 없습니다. 「내 추천」의 편성기에서 부대를 편성하면 여기에 나타납니다.${CFG.t?'':' (디스코드에서 받은 내 링크로 열어야 내 편성을 불러옵니다)'}</p>`;
+      const rows=U.map(u=>({j:u.j,label:`${u.n}군${u.j>=0?`<small>${esc(c[u.j])}</small>`:''}`,msg:'상성표에 없는 덱'}));
+      return head+`<p class="sub">내 ${U.length}개 부대를 상성표의 덱과 장수로 맞춰 봤어요. 행 = 내 부대, 열 = 상대 덱.</p>${lg}${mxGrid(rows,-1)}
+      ${U.map(u=>`<div class="mxu"><b>${u.n}군</b> ${u.hs.map(esc).join(' · ')}${u.j>=0?` <span class="mxm">→ ${esc(c[u.j])} 덱으로 판정</span>`:` <span class="mxm no">상성표에 같은 덱이 없어요 (장수 2명 이상 겹쳐야 판정)</span>`}</div>${u.j>=0?mxSum(u.j,esc(c[u.j])+' 기준'):''}`).join('')}
+      <p class="note">참고용입니다. 실제로는 전법과 병종, 선공에 따라 결과가 달라집니다.</p>`}
+    const rows=c.map((x,j)=>({j,label:esc(x),sel:MXSEL===j,click:true})); 
+    return head+`<p class="sub">행 = 내 덱, 열 = 상대 덱. 덱 이름을 누르면 아래에 요약이 나옵니다.</p>${lg}${mxGrid(rows,MXSEL)}
+    ${MXSEL>=0?mxSum(MXSEL,esc(c[MXSEL])):'<p class="note">덱 이름을 눌러 보세요.</p>'}
+    <p class="note">악순주=주순악, 손노육=노손육으로 보고 추천에 반영합니다. 장서각도원은 시즌2 티어표에 없어 추천에는 쓰이지 않습니다. 참고용입니다.</p>`}
   const c=MX.cols;
   return `<h1>상성표</h1><p class="sub">행 = 내 덱, 열 = 상대 덱. 영상은 "상성이 100% 적용되지 않고 전법이 잘 터지는 쪽이 이긴다"고 말합니다. 경향으로만 보세요.</p>
   <table><tr><th></th>${c.map(x=>`<th>${x}</th>`).join('')}</tr>

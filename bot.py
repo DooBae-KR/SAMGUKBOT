@@ -4061,6 +4061,13 @@ async def web_tier(request):
         ad = await asyncio.to_thread(store_get, f"dex_{ac}", dex_path(ac), {})
         accts.append({"cid": ac, "name": an, "own": ad.get("own", []), "ownsk": ad.get("ownsk", []), "tr": ad.get("tr", {}), "trs": ad.get("trs", {})})
     cfg["accts"] = accts
+    try:   # 상성표 '내 덱으로 보기'용: 저장된 5부대 편성 초안의 장수 이름만 (본계 "시즌", 부계 "시즌:CID")
+        did = (db_load()["uid"] or {}).get(cid); okc = {a["cid"] for a in accts}
+        cfg["drafts"] = {k: [[str(h or "") for h in (u.get("h") or [])][:3] for u in (v or []) if isinstance(u, dict)]
+                         for k, v in ((pref_get(did).get("draft") or {}).items() if did else [])
+                         if isinstance(v, list) and (":" not in str(k) or str(k).split(":", 1)[1] in okc)}
+    except Exception:
+        cfg["drafts"] = {}
     cfg |= {"embed": request.query.get("embed") == "1", "season": int(request.query["s"]) if request.query.get("s") in ("1", "2", "3") else 0, "t": request.query["t"], "api": "/api/dex", "name": info.get("name", ""), "own": dex.get("own", []), "ownsk": dex.get("ownsk", []), "tr": dex.get("tr", {}), "trs": dex.get("trs", {}), "hs": {k: [v["atk"], v["intl"], v["lead"], v["init"]] for k, v in hero_stats().items()}}
     import reco_img
     tpl = await asyncio.to_thread(reco_img.tier_html); cj = json.dumps(cfg, ensure_ascii=False)

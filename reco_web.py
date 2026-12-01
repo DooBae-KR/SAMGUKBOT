@@ -945,7 +945,7 @@ function simOnce(A,B,opt,logOn){
     if(dp>0&&rnd()<dp){if(d.fx.tbase==='기병'&&(d.yc||0)<2&&d.hp>0){d.yc=(d.yc||0)+1;healTo(d,d,.55*S(d,'통솔')*1.5,'여유만만')}
       if(logOn)L.push({k:'dodge',r:round,t:turn,a:a.name,at:a.team,d:d.name,tag});if(d.hp>0)d.sk.forEach(q=>{if(q.yd)yong(d,q)});return 0}
     const drE=Math.max(0,Math.min(.9,d.dr+(d.drT>0?d.drX:0)+(d.gwT>=turn?d.gwX:0)-a.fx.pierce-a.sk.reduce((t,q)=>t+(q.sp?q.sp.pi:0),0)+(kind==='책략'&&d.zkT===turn?d.zkR||0:0))),tq=d.tianqi;
-    let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out+a.sk.reduce((t,q)=>t+(q.sp?q.sp.out:0),0)+(a.mwT===turn?a.mwV:0)+(kind==='책략'?a.sk.reduce((t,q)=>t+(q.ds?q.ds*turn:0),0)+a.tg:a.gj)+(a.yjT===turn?.2:0)+(a.sbT>=turn?.15*a.sbN:0))*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-drE)*(pierce&&tag!=='화소연영'?SIM.PM:1)*(1+oB(a,d,kind,ty))*(1-iB(d,a,kind,ty))*simTroopMul(a.troop,d.troop);
+    let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out+a.sk.reduce((t,q)=>t+(q.sp?q.sp.out:0),0)+(a.mwT===turn?a.mwV:0)+(kind==='책략'?a.sk.reduce((t,q)=>t+(q.ds?q.ds*turn:0),0)+a.tg:a.gj)+(a.yjT===turn?.2:0)+(a.sbT>=turn?.15*a.sbN:0))*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-drE)*(pierce&&tag!=='연소'?SIM.PM:1)*(1+oB(a,d,kind,ty))*(1-iB(d,a,kind,ty))*simTroopMul(a.troop,d.troop);
     const cp=a.crit+(a.pcr||0)+(a.fx.critK[kind]||0)+(a.fx.tr==='책정'&&turn>=7?.12:0)+(a.fx.tr==='숙고'&&turn>=4&&kind==='책략'?.15:0)+(a.fx.tr==='효희'&&turn<=3&&kind==='병기'?.15:0);
     const cr=cp>rnd();if(cr)dm*=SIM.CRIT*(1+a.fx.critD+(a.fx.critDK[kind]||0)+(a.fx.tr==='숙고'&&turn>=4&&kind==='책략'?.15:0));
     T[d.team].forEach(g=>{if(g.hp>0)g.sk.forEach(s=>{if(s.guard&&turn<=s.guard.t&&rnd()<s.guard.p)d.guard=Math.min(2,(d.guard||0)+1)})});
@@ -1049,7 +1049,7 @@ function simOnce(A,B,opt,logOn){
     const ord=all().filter(h=>h.hp>0).map(h=>[h,S(h,'선공')*(1+(rnd()-.5)*0.08)]).sort((x,y)=>y[1]-x[1]).map(x=>x[0]);
     for(const a of ord){
       if(a.hp<=0)continue;if(!alive(1-a.team).length){end=true;break}
-      if(a.bn>0&&a.bnT>=turn&&a.bnS&&a.bnS.hp>0)hit(a.bnS,a,1.1*a.bn,'책략',true,'화소연영',a.bnS);
+      if(a.bn>0&&a.bnT>=turn&&a.bnS&&a.bnS.hp>0)hit(a.bnS,a,0.6*a.bn,'책략',true,'연소',a.bnS);
       if(a.hp<=0)continue;
       if(a.fx.tbase==='창병'&&rnd()<.4)a.guard=Math.min(2,(a.guard||0)+1);
       if(a.ketsa)healTo(a,a,a.ketsa*(S(a,'지력')+S(a,'통솔'))/2*1.5,'결사');
@@ -1073,7 +1073,7 @@ function simOnce(A,B,opt,logOn){
         if(s.own&&a.ownDyn)a.ownDyn=0;
         if(s.prep){a.prepT[s.name]=turn+s.prep;return}
         if(s.rb){const en=alive(1-a.team);if(en.length)en[Math.floor(rnd()*en.length)].fireT=turn+1;
-          alive(1-a.team).filter(d=>d.fireT>=turn).forEach(d=>{if(d.bnT<turn)d.bn=0;d.bn=Math.min(8,d.bn+1+(rnd()<s.rb.p?1:0));d.bnT=turn+1;d.bnS=a;hit(a,d,s.rb.c,'책략',false,s.name,a)});return}
+          alive(1-a.team).filter(d=>d.fireT>=turn).forEach(d=>{if(d.bnT<turn)d.bn=0;d.bn=Math.min(5,d.bn+1+(rnd()<s.rb.p?1:0));d.bnT=turn+1;d.bnS=a;hit(a,d,s.rb.c,'책략',false,s.name,a)});return}
         if(s.pos){const P=s.pos,add=1+(rnd()<P.re?1:0);
           for(let q=0;q<add&&a.pos<P.max;q++){a.pos++;if(!a.pool)a.pool=[0,1,2,3,4,5,6,7];const k=a.pool.splice(Math.floor(rnd()*a.pool.length),1)[0];
             if(k===0)a.pb.지력+=20;else if(k===1)a.pb.통솔+=20;else if(k===2)a.pcr+=.15;else if(k===3)a.pgan+=.20;else if(k===4)a.pleech+=.10;else if(k===5)a.au.out.책략+=.08;else if(k===6)a.pb.선공+=20;else a.pb.무력+=20;a.au.outAll+=.01}
