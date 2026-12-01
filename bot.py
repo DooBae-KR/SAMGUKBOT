@@ -3271,6 +3271,8 @@ LOG_KEEP_DAYS = 30                                        # 인증 시도 로그
 SGW_LOW = 0.3                                             # 주 공성 횟수가 동맹 중앙값의 30% 미만이면 빈도 낮음
 NEW_DAYS = 14
 SPYPERM_PATH = DB_PATH.with_name("spyperm.json")
+NOTICE_PATH = DB_PATH.with_name("notices.json")          # 관리 페이지 공지글 보관함 (서버별)
+NOTICE_MAX, NOTICE_TITLE_MAX, NOTICE_BODY_MAX = 100, 40, 2000
 
 
 def spy_ids(gid):
@@ -4172,7 +4174,7 @@ def adm_state(gid):
             left.append({"c": r["cid"], "n": r.get("name") or "", "j": r.get("job") or "", "d": r.get("left_date") or "", "t": ls.get("title") or "", "p": ls.get("prosperity") or 0,
                          "w": ls.get("war_merit") or 0, "g": ls.get("contribution") or 0, "s": ls.get("siege_count") or 0, "sd": ls.get("snap_date") or ""})
     except Exception: log.exception("이탈자 목록 조회 실패")
-    return {"left": left, "blacklist": blk, "reserve": reserve, "alts": alts, "titles": known_titles(), "staffCmds": CMD_HELP["간부"], "cmdperm": {k: v for k, v in (store_get("cmdperm", CMDPERM_PATH, {}) or {}).items() if v and k != "__users"}, "cmduser": dict(((store_get("cmdperm", CMDPERM_PATH, {}) or {}).get("__users")) or {}), "tries": tr, "maxTries": MAX_TRIES, "cmds": CMD_HELP, "stats": cmd_stats_view(), "ally": ally, "talk": names, "talkDate": tdate, "members": mem, "admins": sorted(adm.values(), key=lambda a: (a["src"] != "owner", a["src"] != "discord", a["name"])), "spy": [{"id": str(i), "name": (lambda m: str(m) if m else "")((bot.get_guild(gid).get_member(i) if bot.get_guild(gid) else None))} for i in sorted(spy_ids(gid))], "season": (lambda sn: {"no": sn["no"], "start": sn["start"], "ended": sn["ended"], "check": sn.get("check"), "links": [{"no": a["no"], "at": a.get("at", ""), "url": ss_url(gid, a["no"])} for a in sn["archive"]][::-1]})(season_get()), "now": int(time.time())}
+    return {"left": left, "blacklist": blk, "reserve": reserve, "alts": alts, "titles": known_titles(), "staffCmds": CMD_HELP["간부"], "cmdperm": {k: v for k, v in (store_get("cmdperm", CMDPERM_PATH, {}) or {}).items() if v and k != "__users"}, "cmduser": dict(((store_get("cmdperm", CMDPERM_PATH, {}) or {}).get("__users")) or {}), "tries": tr, "maxTries": MAX_TRIES, "cmds": CMD_HELP, "stats": cmd_stats_view(), "ally": ally, "talk": names, "talkDate": tdate, "members": mem, "admins": sorted(adm.values(), key=lambda a: (a["src"] != "owner", a["src"] != "discord", a["name"])), "spy": [{"id": str(i), "name": (lambda m: str(m) if m else "")((bot.get_guild(gid).get_member(i) if bot.get_guild(gid) else None))} for i in sorted(spy_ids(gid))], "season": (lambda sn: {"no": sn["no"], "start": sn["start"], "ended": sn["ended"], "check": sn.get("check"), "links": [{"no": a["no"], "at": a.get("at", ""), "url": ss_url(gid, a["no"])} for a in sn["archive"]][::-1]})(season_get()), "notices": list((store_get("notices", NOTICE_PATH, {}) or {}).get("items") or []), "now": int(time.time())}
 
 
 async def adm_grant(gid, did, by):
@@ -4836,6 +4838,33 @@ async def web_admin_api(request):
             g = bot.get_guild(gid)
             if g: await sync_members(g); await hr_notify(g, f"🎌 **시즌 {nst['no']} 시작** — 동맹원 {len(rows) - 1}명 · 처리: 관리 페이지")
             msg = f"🎌 시즌 {nst['no']}을(를) 시작했습니다. 동맹원 {len(rows) - 1}명 반영" + ("\n" + "\n".join(note) if note else "") + ("\n⚠️ " + " / ".join(warn) if warn else "")
+        elif op == "notice_save":
+            title, text, nid = str(body.get("title", "")).strip(), str(body.get("body", "")).replace("\r\n", "\n").strip(), str(body.get("id", "")).strip()
+            if not title or len(title) > NOTICE_TITLE_MAX: raise ValueError(f"상황(제목)을 1~{NOTICE_TITLE_MAX}자로 입력해 주세요.")
+            if not text or len(text) > NOTICE_BODY_MAX: raise ValueError(f"공지 내용을 1~{NOTICE_BODY_MAX}자로 입력해 주세요.")
+            def ns():
+                tk = _CTX.set(gid)
+                try:
+                    cur = dict(store_get("notices", NOTICE_PATH, {}) or {}); items = list(cur.get("items") or [])
+                    hit = next((x for x in items if nid and x.get("id") == nid), None)
+                    if hit: hit.update({"title": title, "body": text}); act = "수정"
+                    else:
+                        if len(items) >= NOTICE_MAX: raise ValueError(f"공지글은 최대 {NOTICE_MAX}개까지 저장할 수 있습니다.")
+                        items.append({"id": uuid.uuid4().hex[:10], "title": title, "body": text}); act = "저장"
+                    cur["items"] = items; store_set("notices", NOTICE_PATH, cur); return act
+                finally: _CTX.reset(tk)
+            msg = f"✅ 공지글을 {await asyncio.to_thread(ns)}했습니다."
+        elif op == "notice_del":
+            nid = str(body.get("id", "")).strip()
+            def nd():
+                tk = _CTX.set(gid)
+                try:
+                    cur = dict(store_get("notices", NOTICE_PATH, {}) or {}); items = list(cur.get("items") or [])
+                    left = [x for x in items if x.get("id") != nid]
+                    if len(left) == len(items): raise ValueError("이미 삭제되었거나 없는 공지글입니다.")
+                    cur["items"] = left; store_set("notices", NOTICE_PATH, cur)
+                finally: _CTX.reset(tk)
+            await asyncio.to_thread(nd); msg = "✅ 공지글을 삭제했습니다."
         elif op != "state": raise ValueError("알 수 없는 요청입니다.")
         st = await asyncio.to_thread(lambda: (set_gid(gid), adm_state(gid))[1])
     except ValueError as e: return web.json_response({"error": str(e)}, status=400)
