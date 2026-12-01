@@ -68,7 +68,7 @@ header .wrap,.admin-layout{max-width:1160px}
 .nc-r{color:var(--c-r)}.nc-b{color:var(--c-b)}.nc-g{color:var(--c-g)}.nc-y{color:var(--c-y)}
 .nbody{white-space:pre-wrap;word-break:break-word;background:var(--admin-input);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:6px}
 .ntools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.ntools button{flex:0 0 auto;font-weight:700}
-.nitem{display:block}.nitem .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.nitem .hd b{flex:1;min-width:120px}
+.nfold{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.nitem{display:block}.nitem .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.nitem .hd b{flex:1;min-width:120px}
 </style></head><body>
 <header><div class="wrap"><h1>🛠️ 관리 페이지</h1><div class="sub"><span id="dot" class="live"></span><span id="ally">불러오는 중…</span> · DB와 4초마다 자동 동기화</div></div></header>
 <div class="admin-layout">
@@ -269,10 +269,10 @@ $("#trlist").innerHTML=S.tries.map(x=>`<li><span class="n">${esc(x.name||"(이�
  renderNotices();
  $("#alist").innerHTML=S.admins.map(x=>`<li><span class="n">${esc(x.name||"(이름 미확인)")} <span class="mute">${esc(x.id)}</span></span>${x.src=="owner"?'<span class="tag o">제작자</span>':x.src=="discord"?'<span class="tag">디스코드 관리자</span>':'<span class="tag o">부여됨</span>'}${x.src=="grant"&&x.id!=S.me?`<button class="b d" data-rev="${esc(x.id)}">권한 빼기</button>`:""}</li>`).join("")}
 const NCOLOR=s=>esc(s).replace(/\{([rbgy])\}([\s\S]*?)\{\1\}/g,(m,c,t)=>`<span class="nc-${c}">${t}</span>`);
-let NEDIT="";
+let NEDIT="";const NOPEN=new Set();
 function renderNotices(){const L=S.notices||[],q=$("#nq").value.trim().toLowerCase();
  $("#ncnt").textContent="("+L.length+"개)";
- $("#nlist").innerHTML=L.filter(x=>!q||(x.title+x.body).toLowerCase().includes(q)).map(x=>`<li class="nitem"><div class="hd"><b>${esc(x.title)}</b><button class="b" data-ncp="${esc(x.id)}">복사하기</button><button class="b g" data-ned="${esc(x.id)}">수정</button><button class="b d" data-ndl="${esc(x.id)}">삭제</button></div><div class="nbody">${NCOLOR(x.body)}</div></li>`).join("")||'<li class="mute">저장된 공지글이 없습니다</li>'}
+ $("#nlist").innerHTML=L.filter(x=>!q||(x.title+x.body).toLowerCase().includes(q)).map(x=>`<li class="nitem"><div class="hd"><b>${esc(x.title)}</b><button class="b" data-ncp="${esc(x.id)}">복사하기</button><button class="b g" data-ned="${esc(x.id)}">수정</button><button class="b d" data-ndl="${esc(x.id)}">삭제</button></div><div class="nbody${NOPEN.has(x.id)?"":" nfold"}" data-nfold="${esc(x.id)}" title="누르면 펼치기/접기">${NCOLOR(x.body)}</div></li>`).join("")||'<li class="mute">저장된 공지글이 없습니다</li>'}
 function noticeForm(id){NEDIT=id||"";const x=(S.notices||[]).find(n=>n.id===id);$("#nt").value=x?x.title:"";$("#nb").value=x?x.body:"";$("#nform-t").textContent=x?"수정":"저장";$("#nsave").textContent=x?"수정 저장":"저장";$("#ncancel").style.display=x?"":"none";npv()}
 function npv(){const v=$("#nb").value;$("#npv").innerHTML=v.trim()?NCOLOR(v):'<span class="mute">내용을 입력하면 색이 적용된 모습이 보입니다</span>'}
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;opacity:0";document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}a.remove();return ok}}
@@ -281,7 +281,7 @@ $("#ntc").querySelector(".ntools").onclick=e=>{const c=e.target.dataset.nc;if(!c
  if(a===b){t.value=v.slice(0,a)+tag+tag+v.slice(b);t.focus();t.setSelectionRange(a+3,a+3)}else{t.value=v.slice(0,a)+tag+v.slice(a,b)+tag+v.slice(b);t.focus();t.setSelectionRange(a,b+6)}npv()};
 $("#nsave").onclick=async()=>{if(await api({op:"notice_save",id:NEDIT,title:$("#nt").value,body:$("#nb").value}))noticeForm("")};
 $("#ncancel").onclick=()=>noticeForm("");
-$("#nlist").onclick=async e=>{const d=e.target.dataset;
+$("#nlist").onclick=async e=>{const f=e.target.closest("[data-nfold]");if(f){const i=f.dataset.nfold;NOPEN.has(i)?NOPEN.delete(i):NOPEN.add(i);f.classList.toggle("nfold",!NOPEN.has(i));return}const d=e.target.dataset;
  if(d.ncp){const x=(S.notices||[]).find(n=>n.id===d.ncp);if(x)toast(await copyText(x.body)?"📋 복사했습니다: "+x.title:"복사하지 못했습니다. 직접 선택해 복사해 주세요",0)}
  if(d.ned){noticeForm(d.ned);$("#nt").scrollIntoView({behavior:"smooth",block:"center"})}
  if(d.ndl&&confirm("이 공지글을 삭제할까요?")){if(NEDIT===d.ndl)noticeForm("");api({op:"notice_del",id:d.ndl})}};
