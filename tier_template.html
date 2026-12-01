@@ -461,6 +461,10 @@ function simParse(name,type,rate,desc){
   const rp=desc.match(/턴마다 최대 (\d)회/);if(rp)s.rep=Math.max(1,Math.round(+rp[1]*0.55));
   /* 이벤트 트리거형: "자신이 피해를 주거나 받으면 N% 확률로 ... 책략 피해 ... 매 턴 K회" (초선차전) */
   const tg=desc.match(/자신이 피해를 주거나 받으면 ([\d.]+)\s*%\s*확률로/);if(tg&&s.dmg.length){const mx=desc.match(/매 턴 (\d+)회 발동/);s.trig={p:+tg[1]/100,max:mx?+mx[1]:99}}
+  /* 심리 공격(=책략 공격) 위력 증가: 자신의 책략 피해에 가산 */
+  const pm2=desc.match(/자신의 심리 공격력(?:\(가\))? ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(pm2)s.psy=+pm2[2]/100;
+  /* 디버프 트리거형: "적군이 디버프 상태를 받으면 N% 확률로 ... 매 턴 최대 K회"(독설가) */
+  const db=desc.match(/적군이 디버프 상태를 받으면 ([\d.]+)\s*%\s*확률로/);if(db&&s.dmg.length){const mx=desc.match(/매 턴 최대 (\d+)회/);s.onDebuff={p:+db[1]/100,max:mx?+mx[1]:99};s.rep=1}
   const cm=desc.match(/회심 확률이 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(cm)s.crit=+cm[2]/100;
   const dm=desc.match(/(전체 아군이?|자신이?) 받는 피해가 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%\s*감소/);if(dm){s.dr=+dm[3]/100;s.drAll=dm[1][0]==='전'}
   const gd=desc.match(/(\d)턴 동안 전체 아군이 피해를 받기 직전 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로.*?방어/);if(gd)s.guard={t:+gd[1],p:+gd[3]/100};
@@ -522,18 +526,22 @@ function simOnce(A,B,opt,logOn){
   const healTo=(src,t,v,tag)=>{if(has(t,'군량 고갈'))v*=0.3;v=Math.min(t.mx-t.hp,Math.round(v));if(v>0){t.hp+=v;src.healed+=v;lg(`${src.name} → ${t.name} [${tag}] 회복 +${v.toLocaleString()}`)}};
   const targets=(a,n,side)=>{const pool=side==='모두'?all().filter(h=>h.hp>0):side==='아'?alive(a.team).slice():alive(1-a.team).slice();const r=[];while(r.length<n&&pool.length)r.push(pool.splice(Math.floor(rnd()*pool.length),1)[0]);return r};
   const breakPrep=(h,why)=>{if(h.prep){lg(`${h.name} 준비전법 [${h.prep.s.name}] 중지 (${why})`);h.prep=null}};
-  const applyStat=(src,tgt,name,n,tag)=>{tgt.st[name]=Math.max(tgt.st[name]||0,turn+n);lg(`${src.name} → ${tgt.name} [${tag}] ${name} ${n}턴`);if(SIM_BREAK.includes(name))breakPrep(tgt,name)};
+  const applyStat=(src,tgt,name,n,tag)=>{tgt.st[name]=Math.max(tgt.st[name]||0,turn+n);lg(`${src.name} → ${tgt.name} [${tag}] ${name} ${n}턴`);if(SIM_BREAK.includes(name))breakPrep(tgt,name);fireDebuff(tgt)};
+  /* 독설가류: 적군(tgt)이 디버프를 받으면 tgt의 적 진영 보유자가 판정(턴당 상한, 연쇄 없음) */
+  const fireDebuff=tgt=>{if(inTrig)return;alive(1-tgt.team).forEach(h=>h.sk.forEach(s=>{if(!s.onDebuff||h.dbN>=s.onDebuff.max||rnd()>=s.onDebuff.p)return;
+    const d=targets(h,1)[0];if(!d)return;h.dbN++;inTrig=true;s.dmg.forEach(g=>hit(h,d,g.c,g.k,g.pierce,s.name));inTrig=false}))};
   const grow=(a,kind)=>{a.sk.forEach(s=>{if(s.grow&&((s.grow.st==='무력')===(kind==='병기')))a.stack[s.name]=Math.min(s.grow.max,(a.stack[s.name]||0)+1)});
     ['무력','지력'].forEach(k=>{a.add[k]=a.sk.reduce((t,x)=>t+(x.grow&&x.grow.st===k?(a.stack[x.name]||0)*x.grow.v:0),0)})};
-  const initRound=()=>{T.forEach(tm=>tm.forEach(h=>{h.add={무력:0,지력:0,통솔:0,선공:0};h.stack={};h.drT=0;h.drX=0;h.guard=0;h.dr=h.dr0;h.leech=0;h.ketsa=0;h.dajim=false;h.st={};h.burn=null;h.prep=null;h.po=[];h.trigN=0}));
+  const initRound=()=>{T.forEach(tm=>tm.forEach(h=>{h.add={무력:0,지력:0,통솔:0,선공:0};h.stack={};h.drT=0;h.drX=0;h.guard=0;h.dr=h.dr0;h.leech=0;h.ketsa=0;h.dajim=false;h.st={};h.burn=null;h.prep=null;h.po=[];h.trigN=0;h.dbN=0;h.psy=0}));
     T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{
       if(s.drAll&&s.type!=='액티브')tm.forEach(a=>a.dr=1-(1-a.dr)*(1-s.dr));else if(s.dr&&s.type!=='액티브'&&!s.drAll)h.dr=1-(1-h.dr)*(1-s.dr);
+      if(s.psy)h.psy+=s.psy;
       if(s.leech)tm.forEach(a=>a.leech=Math.max(a.leech||0,s.leech));
       if(s.ketsa){const tg=tm[Math.floor(rnd()*tm.length)];tg.ketsa=s.ketsa.h;if(s.ketsa.jd){tm.slice().sort((x,y)=>y.b.무력-x.b.무력)[0].dajim=true}}})))};
   const hit=(a,d,coef,kind,pierce,tag,cr0)=>{
     if(d.hp<=0)return 0;const own=cr0||a;
     const atk=SIM.A+SIM.B*S(a,kind==='병기'?'무력':'지력');
-    let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out)*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-Math.min(0.9,d.dr+(d.drT>0?d.drX:0)));
+    let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out+(kind==='책략'?a.psy:0))*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-Math.min(0.9,d.dr+(d.drT>0?d.drX:0)));
     if(has(a,'허약'))dm*=0.3; if(has(d,'위협'))dm*=1.1;
     const cr=a.crit>rnd();if(cr)dm*=SIM.CRIT;
     T[d.team].forEach(g=>{if(g.hp>0)g.sk.forEach(s=>{if(s.guard&&turn<=s.guard.t&&rnd()<s.guard.p)d.guard=Math.min(2,(d.guard||0)+1)})});
@@ -562,7 +570,7 @@ function simOnce(A,B,opt,logOn){
       /* 상태 부여(침묵·허약·화공…) */
       s.stat.forEach(x=>targets(a,x.n,x.side).forEach(t=>applyStat(a,t,x.name,x.t,tag)));
       /* 연소: 화공 상태인 목표에 스택, 지속 피해 */
-      if(s.burn){const t=s.stat.length&&burnT?burnT:burnT;if(t&&t.hp>0&&has(t,'화공')){const add=1+(rnd()<s.burn.p?1:0);t.burn={n:Math.min(9,(t.burn&&t.burn.until>turn?t.burn.n:0)+add),until:turn+2,src:a,coef:(s.dmg[0]||{c:1}).c,tag};lg(`${t.name} 연소 ${t.burn.n}중첩 (2턴)`)}}
+      if(s.burn){const t=s.stat.length&&burnT?burnT:burnT;if(t&&t.hp>0&&has(t,'화공')){const add=1+(rnd()<s.burn.p?1:0);t.burn={n:Math.min(9,(t.burn&&t.burn.until>turn?t.burn.n:0)+add),until:turn+2,src:a,coef:(s.dmg[0]||{c:1}).c,tag};lg(`${t.name} 연소 ${t.burn.n}중첩 (2턴)`);fireDebuff(t)}}
     }
     if(s.heal){const al=alive(a.team).slice().sort((x,y)=>x.hp/x.mx-y.hp/y.mx);(s.heal1?[al[0]]:al).forEach(t=>{if(t)healTo(a,t,s.heal*S(a,'지력')*1.07,tag)})}
     if(s.dr&&!s.drAll&&s.type==='액티브'){a.drX=s.dr;a.drT=2}
@@ -571,12 +579,12 @@ function simOnce(A,B,opt,logOn){
     initRound();lg(`══ ${round}라운드 ══`);
     for(turn=1;turn<=SIM.TURNS&&!end;turn++){
       lg(`── ${turn}턴 ──`);
-      all().forEach(h=>{if(h.drT>0)h.drT--;h.trigN=0});
+      all().forEach(h=>{if(h.drT>0)h.drT--;h.trigN=0;h.dbN=0});
       /* ① 턴 시작: 지속 피해(연소) */
       all().forEach(h=>{if(h.hp>0&&h.burn){if(h.burn.until<=turn){h.burn=null;return}
         const b=h.burn;hit(b.src,h,b.coef*0.2*b.n,'책략',false,'연소',b.src)}});
       /* ② 지휘 전법: 선공과 관계없이 전원 발동 */
-      all().filter(h=>h.hp>0).forEach(h=>h.sk.filter(s=>s.type==='지휘'&&s.dmg.length&&!s.trig).forEach(s=>{if(alive(1-h.team).length)dealSkill(h,s,s.name)}));
+      all().filter(h=>h.hp>0).forEach(h=>h.sk.filter(s=>s.type==='지휘'&&s.dmg.length&&!s.trig&&!s.onDebuff).forEach(s=>{if(alive(1-h.team).length)dealSkill(h,s,s.name)}));
       if(!alive(0).length||!alive(1).length){end=true;break}
       /* ③ 선공 순서로 행동 */
       const ord=all().filter(h=>h.hp>0).map(h=>[h,S(h,'선공')*(1+(rnd()-.5)*0.08)]).sort((x,y)=>y[1]-x[1]).map(x=>x[0]);
@@ -586,7 +594,7 @@ function simOnce(A,B,opt,logOn){
         /* 준비전법: 준비 중 침묵·위협·공포가 걸리면 중지, 아니면 준비가 끝나는 행동에서 발동 */
         if(a.prep){if(SIM_BREAK.some(n=>has(a,n)))breakPrep(a,'제어 상태');else{a.prep.left--;if(a.prep.left<=0){const p=a.prep.s;a.prep=null;lg(`${a.name} 준비전법 [${p.name}] 발동`);dealSkill(a,p,p.name)}}}
         /* 패시브 */
-        a.sk.filter(s=>s.type==='패시브'&&s.dmg.length&&!s.crit&&!s.tend).forEach(s=>dealSkill(a,s,s.name));
+        a.sk.filter(s=>s.type==='패시브'&&s.dmg.length&&!s.crit&&!s.tend&&!s.onDebuff&&!s.trig).forEach(s=>dealSkill(a,s,s.name));
         /* 액티브 */
         if(!has(a,'침묵')&&!has(a,'공포'))a.sk.filter(s=>s.type==='액티브').forEach(s=>{
           if(a.prep&&a.prep.s===s)return;
