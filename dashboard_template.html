@@ -330,7 +330,7 @@ function tabRoster(){
     document.getElementById('rb').innerHTML=view.slice(offset,offset+gridPageSize).map((d,k)=>`<tr data-k="${offset+k}"${d._alt?' class="altr"':''}>${cols().map(({c})=>`<td class="${c.n?'n':''}">${cellH(c,d)}</td>`).join('')}</tr>`).join('');
     const na=view.filter(d=>d._alt).length;document.getElementById('cn').textContent=`본계 ${view.length-na}명`+(na?` · 부계정 ${na}명`:'');};
   rosterView=()=>view;
-  document.querySelectorAll('#rtab th').forEach(th=>th.onclick=()=>{const i=+th.dataset.i;dir=col===i?-dir:(COLS[i].n||COLS[i].h==='등급'?-1:1);col=i;render()});
+  document.querySelectorAll('#rtab th').forEach(th=>th.onclick=()=>{const i=+th.dataset.i;dir=col===i?-dir:(COLS[i].n||COLS[i].h==='등급'?-1:1);col=i;page=0;render()});
   $('gridcols').innerHTML=COLS.map((c,i)=>`<label><input type="checkbox" data-col="${i}" ${gridHidden.has(i)?'':'checked'} ${i===0?'disabled':''}>${esc(c.h)}</label>`).join('');
   $('gridcols').onchange=e=>{if(!e.target.matches('[data-col]'))return;const i=+e.target.dataset.col;if(e.target.checked)gridHidden.delete(i);else gridHidden.add(i);head();render()};
   $('gridSize').onchange=e=>{gridPageSize=Number(e.target.value);page=0;render()};$('gridPrev').onclick=()=>{page--;render()};$('gridNext').onclick=()=>{page++;render()};
