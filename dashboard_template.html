@@ -323,13 +323,13 @@ const cellH=(c,d)=>d._alt?(c.h==='닉네임'?`<span class="altb">부</span><b>${
 const cellS=(c,d)=>d._alt?(ALTCOL.includes(c.h)?c.s(d):(c.n||c.h==='등급'?-1:'')):c.s(d);
 const GR_DEF=['닉네임','직위','직업','조','액티브 판정','등급','주간 무훈','주간 공헌','번영'];      // 처음 보이는 열(나머지는 '열 설정'에서 켠다)
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const GR={cols:new Set(lsGet('hr_cols',GR_DEF)),ps:lsGet('hr_ps',20),pg:0,grp:false,sel:new Set(),shut:new Set()};
+const GR={cols:new Set(lsGet('hr_cols',GR_DEF)),grp:false,sel:new Set(),shut:new Set()};
 GR.cols.add('닉네임');
 const rkey=d=>d.n+(d._alt?'\u0001':'');
 function tabRoster(){
   const opt=(l,a)=>`<option value="">${l}</option>`+a.map(x=>`<option>${x}</option>`).join('');
   const u=k=>[...new Set(D.map(d=>d[k]))];
-  document.getElementById('t1').innerHTML=`<h2>멤버 명부</h2><p class="lead">처음에는 ${GR.ps}명씩 보여 줍니다. 열 제목을 누르면 정렬되고, '상세'로 한 명의 모든 수치를, 체크한 2~4명은 '선택 비교'로 나란히 봅니다. 캐릭터 ID는 이 화면에 없습니다.</p><div class="filters">
+  document.getElementById('t1').innerHTML=`<h2>멤버 명부</h2><p class="lead">전체 명단을 한 화면에서 스크롤로 봅니다. 열 제목을 누르면 정렬되고, '상세'로 한 명의 모든 수치를, 체크한 2~4명은 '선택 비교'로 나란히 봅니다. 캐릭터 ID는 이 화면에 없습니다.</p><div class="filters">
    <input id="q" placeholder="닉네임 검색" size="14" aria-label="닉네임 검색">
    <select id="fj">${opt('직업 전체',u('j'))}</select><select id="fg">${opt('조 전체',u('g'))}</select>
    <select id="fac">${opt('액티브 판정 전체',AC_ORDER)}</select>
@@ -338,17 +338,15 @@ function tabRoster(){
    <button class="btn" id="rs0">초기화</button></div>
    <div class="filters"><button class="btn" id="rgrp" aria-pressed="false">조별 그룹화</button>
    <span class="cm"><button class="btn" id="rcm">열 설정 ▾</button><div class="cmp" id="rcmp" hidden>${COLS.map((c,i)=>`<label><input type="checkbox" data-c="${c.h}"${c.h==='닉네임'?' checked disabled':''}> ${c.h}</label>`).join('')}<button class="btn" id="rcr">기본 열로</button></div></span>
-   <select id="rps" aria-label="한 번에 보기">${[20,50,100,200].map(n=>`<option value="${n}">${n}명씩</option>`).join('')}</select>
    <span class="lead" style="margin:0" id="cn"></span><span style="flex:1"></span><button class="btn" id="rcmpb" disabled>선택 비교</button><button class="btn" id="csv">CSV 출력</button></div>
-   <div class="tw rg"><table id="rtab"><thead></thead><tbody id="rb"></tbody></table></div><div class="pager" id="rpg"></div>`;
+   <div class="tw rg"><table id="rtab"><thead></thead><tbody id="rb"></tbody></table></div>`;
   const rows=[...D,...altRows().map(a=>({...a,_alt:1,ac:'',score:0,grade:''}))];let view=[],col=COLS.findIndex(c=>c.h==='주간 무훈'),dir=-1;
   const vis=()=>COLS.map((c,i)=>[c,i]).filter(([c])=>GR.cols.has(c.h));
   const render=()=>{
     view=rows.filter(d=>(!M.q||d.n.toLowerCase().includes(M.q))&&(!M.j||d.j===M.j)&&(!M.g||d.g===M.g)&&(!M.ac||d.ac===M.ac)&&(M.t===''||String(d.t)===M.t)&&(M.a===''||(M.a==='no'?!d._alt:!!d._alt)));
     view.sort((a,b)=>{const x=cellS(COLS[col],a),y=cellS(COLS[col],b);return (x>y?1:x<y?-1:0)*dir});
-    const np=Math.max(1,Math.ceil(view.length/GR.ps));GR.pg=Math.min(GR.pg,np-1);const off=GR.pg*GR.ps,page=view.slice(off,off+GR.ps),V=vis();
-    const pageSel=page.filter(d=>!d._alt),allOn=pageSel.length>0&&pageSel.every(d=>GR.sel.has(rkey(d)));
-    document.querySelector('#rtab thead').innerHTML=`<tr><th class="ck"><input type="checkbox" id="rall" aria-label="이 페이지 전체 선택"${allOn?' checked':''}></th>${V.map(([c,i])=>`<th class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}" data-i="${i}">${c.h}${i===col?(dir<0?' ↓':' ↑'):''}</th>`).join('')}<th></th></tr>`;
+    const off=0,page=view,V=vis();      // 쪽 나눔 없이 전체를 스크롤로 보여 준다(200명 규모)
+        document.querySelector('#rtab thead').innerHTML=`<tr><th class="ck"></th>${V.map(([c,i])=>`<th class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}" data-i="${i}">${c.h}${i===col?(dir<0?' ↓':' ↑'):''}</th>`).join('')}<th></th></tr>`;
     let html='',last=null;
     page.forEach((d,j)=>{const k=off+j;
       if(GR.grp&&d.g!==last){last=d.g;const n=view.filter(x=>x.g===d.g).length,sh=GR.shut.has(d.g);html+=`<tr class="grp" data-g="${esc(d.g)}"><td colspan="${V.length+2}">${sh?'▸':'▾'} ${esc(d.g||'조 없음')} · ${n}명</td></tr>`}
@@ -356,23 +354,20 @@ function tabRoster(){
       html+=`<tr data-k="${k}"${d._alt?' class="altr"':''}><td class="ck">${d._alt?'':`<input type="checkbox" data-s="${k}" aria-label="${esc(d.n)} 선택"${GR.sel.has(rkey(d))?' checked':''}>`}</td>${V.map(([c])=>`<td class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}">${cellH(c,d)}</td>`).join('')}<td><button class="btn sm" data-d="${k}">상세</button></td></tr>`});
     document.getElementById('rb').innerHTML=html||`<tr><td colspan="${V.length+2}" class="lead">조건에 맞는 인원이 없습니다. 검색어나 필터를 지워 보세요.</td></tr>`;
     const na=view.filter(d=>d._alt).length;document.getElementById('cn').textContent=`조회 결과 ${view.length-na}명`+(na?` · 부계정 ${na}명`:'');
-    document.getElementById('rpg').innerHTML=view.length?`<button class="btn sm" data-p="-1"${GR.pg?'':' disabled'}>이전</button><span>${GR.pg+1} / ${np} 쪽 · ${off+1}–${Math.min(off+GR.ps,view.length)}번째</span><button class="btn sm" data-p="1"${GR.pg<np-1?'':' disabled'}>다음</button>`:'';
     const cb=document.getElementById('rcmpb');cb.disabled=GR.sel.size<2||GR.sel.size>4;cb.textContent=GR.sel.size?`선택 비교 (${GR.sel.size})`:'선택 비교';cb.title=GR.sel.size>4?'비교는 최대 4명까지입니다':GR.sel.size<2?'2~4명을 체크하세요':'';
   };
   rosterView=()=>view;
-  const $r=id=>document.getElementById(id),redo=()=>{GR.pg=0;render()};
+  const $r=id=>document.getElementById(id),redo=()=>{render();const w=document.querySelector('#t1 .tw.rg');if(w)w.scrollTop=0};
   $r('rtab').addEventListener('click',e=>{
-    const th=e.target.closest('th[data-i]');if(th){const i=+th.dataset.i;dir=col===i?-dir:(COLS[i].n||COLS[i].h==='등급'?-1:1);col=i;GR.pg=0;render();return}
+    const th=e.target.closest('th[data-i]');if(th){const i=+th.dataset.i;dir=col===i?-dir:(COLS[i].n||COLS[i].h==='등급'?-1:1);col=i;render();return}
     const g=e.target.closest('tr.grp');if(g){const k=g.dataset.g;GR.shut.has(k)?GR.shut.delete(k):GR.shut.add(k);render();return}
     const dd=e.target.closest('[data-d]');if(dd){drawer(view[+dd.dataset.d]);return}
     const ck=e.target.closest('[data-s]');if(ck){const d=view[+ck.dataset.s],k=rkey(d);if(ck.checked){if(GR.sel.size>=4){ck.checked=false;alert('비교는 최대 4명까지입니다.');return}GR.sel.add(k)}else GR.sel.delete(k);render();return}
-    if(e.target.id==='rall'){const pg=view.slice(GR.pg*GR.ps,GR.pg*GR.ps+GR.ps).filter(d=>!d._alt);if(e.target.checked){for(const d of pg){if(GR.sel.size>=4)break;GR.sel.add(rkey(d))}}else pg.forEach(d=>GR.sel.delete(rkey(d)));render()}});
-  $r('rpg').onclick=e=>{const b=e.target.closest('[data-p]');if(b){GR.pg+=+b.dataset.p;render();document.getElementById('t1').scrollIntoView({block:'start'})}};
-  let tq;const bind=(id,k,fn,wait)=>$r(id).oninput=e=>{const v=fn?fn(e.target.value):e.target.value;clearTimeout(tq);tq=setTimeout(()=>{M[k]=v;redo()},wait||0)};
+    });
+    let tq;const bind=(id,k,fn,wait)=>$r(id).oninput=e=>{const v=fn?fn(e.target.value):e.target.value;clearTimeout(tq);tq=setTimeout(()=>{M[k]=v;redo()},wait||0)};
   bind('q','q',v=>v.trim().toLowerCase(),180);bind('fa','a');bind('fj','j');bind('fg','g');bind('fac','ac');bind('ft','t');
   $r('rs0').onclick=()=>{M={ac:'',q:'',j:'',g:'',t:'',a:''};['q','fj','fg','fac','ft','fa'].forEach(i=>$r(i).value='');redo()};
-  $r('rps').value=String(GR.ps);$r('rps').onchange=e=>{GR.ps=+e.target.value;lsSet('hr_ps',GR.ps);redo()};
-  $r('rgrp').onclick=e=>{GR.grp=!GR.grp;e.target.setAttribute('aria-pressed',GR.grp);e.target.classList.toggle('on',GR.grp);if(GR.grp&&col!==COLS.findIndex(c=>c.h==='조')){col=COLS.findIndex(c=>c.h==='조');dir=1}redo()};
+    $r('rgrp').onclick=e=>{GR.grp=!GR.grp;e.target.setAttribute('aria-pressed',GR.grp);e.target.classList.toggle('on',GR.grp);if(GR.grp&&col!==COLS.findIndex(c=>c.h==='조')){col=COLS.findIndex(c=>c.h==='조');dir=1}redo()};
   const cmp=$r('rcmp'),syncCm=()=>cmp.querySelectorAll('[data-c]').forEach(i=>i.checked=GR.cols.has(i.dataset.c));syncCm();
   $r('rcm').onclick=e=>{e.stopPropagation();cmp.hidden=!cmp.hidden};document.addEventListener('click',e=>{if(!cmp.hidden&&!e.target.closest('.cm'))cmp.hidden=true});
   cmp.onchange=e=>{const c=e.target.dataset.c;if(!c)return;e.target.checked?GR.cols.add(c):GR.cols.delete(c);GR.cols.add('닉네임');lsSet('hr_cols',[...GR.cols]);render()};
