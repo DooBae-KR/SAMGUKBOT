@@ -2121,15 +2121,28 @@ def _is_voice_cat(c):
     return bool(c.channels) and all(isinstance(x, (discord.VoiceChannel, discord.StageChannel)) for x in c.channels)
 
 
+_LAYOUT_DENY = {}                      # 서버 → 권한이 부족했던 시각. 한동안 다시 시도하지 않는다(같은 오류가 반복해서 뜨는 것을 막음)
+LAYOUT_RETRY = 6 * 3600
+
+
 async def layout_order(g):
     """채널 목록 순서: [인증 · 이용자가이드 · 관리자가이드 · 후원]을 맨 위(카테고리 밖)에, 카테고리는 공략 → 관리 → (기타) → 음성채널 → 봇 순. 이미 맞으면 건드리지 않는다."""
+    me = g.me
+    if me is None or not me.guild_permissions.manage_channels:                      # 채널 관리 권한이 없으면 시도 자체를 하지 않는다
+        if g.id not in _LAYOUT_DENY: log.info("채널 순서 정리 건너뜀 서버=%s: 봇에 '채널 관리' 권한이 없습니다(관리자 권한이면 자동으로 해결).", g.id)
+        _LAYOUT_DENY[g.id] = time.time(); return
+    if time.time() - _LAYOUT_DENY.get(g.id, 0) < LAYOUT_RETRY: return              # 최근에 권한 부족으로 막혔으면 잠시 쉰다
+    where = ""
+    async def ed(c, **kw):
+        nonlocal where
+        where = c.name; await c.edit(**kw); await asyncio.sleep(0.4)
     try:
         tops = [c for c in (discord.utils.get(g.text_channels, name=n) for n in (VERIFY_CH, USER_GUIDE_CH, GUIDE_CH, DONATE_CH)) if c is not None]
         for c in tops:
-            if c.category is not None: await c.edit(category=None, sync_permissions=False, reason="채널 목록 정리"); await asyncio.sleep(0.4)
+            if c.category is not None: await ed(c, category=None, sync_permissions=False, reason="채널 목록 정리")
         flat = sorted((c for c in g.text_channels if c.category is None), key=lambda c: c.position)
         if [c.id for c in flat[:len(tops)]] != [c.id for c in tops]:
-            for i, c in enumerate(tops): await c.edit(position=i, reason="채널 목록 정리"); await asyncio.sleep(0.4)
+            for i, c in enumerate(tops): await ed(c, position=i, reason="채널 목록 정리")
         cats = list(g.categories)
         pick = lambda n: discord.utils.get(cats, name=n)
         head = [c for c in (pick(MGMT_CAT),) if c is not None]; tail = pick(BOT_CAT)
@@ -2137,7 +2150,11 @@ async def layout_order(g):
         mid = [c for c in cats if c not in head and c not in voice and c is not tail]
         want = head + mid + voice + ([tail] if tail else [])
         if [c.id for c in cats] != [c.id for c in want]:
-            for i, c in enumerate(want): await c.edit(position=i, reason="카테고리 순서 정리"); await asyncio.sleep(0.4)
+            for i, c in enumerate(want): await ed(c, position=i, reason="카테고리 순서 정리")
+        _LAYOUT_DENY.pop(g.id, None)
+    except discord.Forbidden:
+        first = g.id not in _LAYOUT_DENY; _LAYOUT_DENY[g.id] = time.time()          # 한 번만 안내하고 6시간 동안은 다시 시도하지 않는다
+        if first: log.info("채널 순서 정리 건너뜀 서버=%s: '%s' 채널/카테고리를 옮길 권한이 없습니다. 봇 역할을 위로 올리거나 해당 채널에서 봇에 '채널 관리'를 허용하면 해결됩니다.", g.id, where or "?")
     except Exception as e: log.warning("채널 순서 정리 실패 서버=%s: %r", g.id, e)
 
 
