@@ -489,6 +489,10 @@ def roster_load_db(gid):
     for c, v in rs.items():
         if c not in by: by[c] = {"job": v.get("job", ""), "title": next(iter(RESERVE_TITLES), "예비"), "name": v.get("name", "")}
     r = roster_for(gid); r.by_uid, r.jobs, r.members, r.src = by, jobs, members, "DB 명단"
+    try:
+        k = mk_names_sync(gid, by)                                   # 추천 페이지(마켓·게시판)에 보이는 작성자 닉네임도 같이 갱신
+        if k: log.info("추천 페이지 작성자 닉네임 %d건 갱신 (서버 %s)", k, gid)
+    except Exception: log.exception("추천 페이지 닉네임 동기화 실패")
     return len(by)
 
 
@@ -6671,11 +6675,33 @@ def ally_label(gid):
     _AL_C[gid] = (time.time(), lb); return lb
 
 
+def cur_nick(c, by, gid):
+    """글에 저장된 작성 당시 닉네임 대신, 지금 그 서버 명단의 닉네임(CID 기준)을 쓴다. 명단에 없으면 저장된 값."""
+    try: nm = (roster_for(int(gid)).by_uid.get(c) or {}).get("name") if gid else None
+    except Exception: nm = None
+    return nm or by
+
+
 def disp_name(c, by, gid, vg):
     """같은 동맹(서버) 사람이면 '[서버명 동맹이름] 닉네임', 아니면 익명 이름."""
     if gid and vg and int(gid) == int(vg) and by:
+        by = cur_nick(c, by, gid)
         lb = ally_label(gid); return f"[{lb}] {by}" if lb else by
     return anon_name(c)
+
+
+def mk_names_sync(gid, by_uid):
+    """명단 갱신 때: 마켓·의뢰·답변·게시판·댓글에 저장된 작성자 닉네임을 CID로 찾아 현재 명단 닉네임으로 맞춘다."""
+    n = 0
+    with _mk_lock:
+        d = _mk_get()
+        for sec in ("posts", "reqs", "ans", "board", "bcom"):
+            for e in (d.get(sec) or {}).values():
+                if not isinstance(e, dict) or str(e.get("gid")) != str(gid): continue
+                nm = (by_uid.get(e.get("cid")) or {}).get("name")
+                if nm and e.get("by") != nm: e["by"] = nm; n += 1
+        if n: _mk_set(d)
+    return n
 
 
 def mk_data(cid):
