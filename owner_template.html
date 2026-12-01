@@ -157,7 +157,8 @@ const ago=t=>{const s=Date.now()/1000-t;return s<90?'방금':s<3600?Math.floor(s
 
 let toastT;
 function toast(m,err){const t=$('#toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',3600)}
-async function api(o){try{const r=await fetch('/api/owner?t='+encodeURIComponent(T),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const j=await r.json();if(!r.ok||j.error){toast(j.error||'요청에 실패했습니다',1);return null}return j}catch(e){toast('네트워크에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',1);return null}}
+let LERR='';
+async function api(o){LERR='';try{const r=await fetch('/api/owner?t='+encodeURIComponent(T),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const j=await r.json();if(!r.ok||j.error){LERR=(j.error||'요청에 실패했습니다')+' (HTTP '+r.status+')';toast(j.error||'요청에 실패했습니다',1);return null}return j}catch(e){LERR='서버에 연결하지 못했습니다. 봇이 재시작 중이거나 네트워크가 끊겼을 수 있습니다.';toast(LERR,1);return null}}
 
 /* ---------- ② UI 부품 ---------- */
 const dattr=d=>Object.entries(d||{}).map(([k,v])=>` data-${k}="${esc(v)}"`).join('');
@@ -265,7 +266,7 @@ P.servers=async id=>{
  if(!G.length){const j=await api({op:'guilds'});if(j){G=j.guilds;pickDefault()}}
  const gid=SEL,sub=R.a||'ch';
  if(!gid){setPg(id,UI.head('서버','')+UI.empty('봇이 들어가 있는 서버가 없습니다'));return}
- if(!SV||SV.gid!==gid){const j=await api({op:'channels',gid});if(!j){setPg(id,`${UI.note('bad','서버를 불러오지 못했습니다','봇이 이 서버에 없거나 권한이 없습니다. 오른쪽 위 디스코드 아이콘에서 다른 서버를 고를 수 있습니다.')}`);return}SV={gid,...j};CQ=''}
+ if(!SV||SV.gid!==gid){const j=await api({op:'channels',gid});if(!j){setPg(id,`${UI.note('bad','서버를 불러오지 못했습니다',(LERR?'원인: '+LERR+'<br>':'')+'봇이 이 서버에 없거나, 재시작 직후라 아직 준비되지 않았을 수 있습니다. 오른쪽 위 디스코드 아이콘에서 다른 서버를 고를 수 있습니다.')}<p><button onclick="SV=null;G=[];render()">다시 시도</button></p>`);return}SV={gid,...j};CQ=''}
   const g=G.find(x=>x.id===gid)||{},cats=SV.chs.filter(c=>c.type==='category'),by=cid=>SV.chs.filter(c=>c.type!=='category'&&c.cat===cid),nch=SV.chs.length-cats.length;
  const TI={text:'#',voice:'🔊',stage:'🎙',forum:'💬',news:'📢',category:'📁'};
  const q=CQ.toLowerCase(),ok=c=>!q||c.name.toLowerCase().includes(q);
