@@ -3037,24 +3037,30 @@ def rules_get(gid=None):
     return out
 
 
+def rules_merged(vals):
+    """현재 기준표에 vals를 합쳐 검증한 새 전체 값(저장하지 않음). 잘못된 값이면 ValueError."""
+    if not isinstance(vals, dict): raise ValueError("요청 형식이 올바르지 않습니다.")
+    cur = rules_get(); new = dict(cur)
+    for k, v in vals.items():
+        if k not in RULES_DEF: continue
+        df, lo, hi = RULES_DEF[k]
+        try: x = float(v)
+        except (TypeError, ValueError): raise ValueError("숫자만 입력해 주세요.")
+        if x != x or not (lo <= x <= hi): raise ValueError(f"'{k}' 값은 {lo:,}~{hi:,} 사이여야 합니다.")
+        if k in ("hr_days", "hr_mean", "hr_either", "hr_growth", "hr_war") and not x.is_integer(): raise ValueError("정수를 입력해 주세요.")
+        new[k] = int(x) if x.is_integer() else round(x, 1)
+    for a, b, c in RULES_ORDER:
+        if not (new[a] <= new[b] <= new[c]): raise ValueError("퍼센트 기준은 앞 값이 뒤 값보다 크지 않아야 합니다(예: 10% ≤ 30% ≤ 50%).")
+    if new["wm"] + new["wc"] + new["wt"] != 100: raise ValueError("점수 비중(무훈+공헌+톡방)의 합은 100이어야 합니다.")
+    if sum(new[k] for k in ("rw_core", "rw_trend", "rw_war", "rw_stall", "rw_talk")) <= 0: raise ValueError("이탈 위험 비중의 합은 0보다 커야 합니다.")
+    return new
+
+
 def rules_set(vals, reset=False):
     """vals: {키: 값}. 검증을 통과하면 이 서버에 저장하고 새 전체 값을 돌려준다. reset=True면 기본값으로 되돌린다."""
     with _talk_lock:
         if reset: store_set("rules", RULES_PATH, {}); return rules_get()
-        if not isinstance(vals, dict): raise ValueError("요청 형식이 올바르지 않습니다.")
-        cur = rules_get(); new = dict(cur)
-        for k, v in vals.items():
-            if k not in RULES_DEF: continue
-            df, lo, hi = RULES_DEF[k]
-            try: x = float(v)
-            except (TypeError, ValueError): raise ValueError("숫자만 입력해 주세요.")
-            if x != x or not (lo <= x <= hi): raise ValueError(f"'{k}' 값은 {lo:,}~{hi:,} 사이여야 합니다.")
-            if k in ("hr_days", "hr_mean", "hr_either", "hr_growth", "hr_war") and not x.is_integer(): raise ValueError("정수를 입력해 주세요.")
-            new[k] = int(x) if x.is_integer() else round(x, 1)
-        for a, b, c in RULES_ORDER:
-            if not (new[a] <= new[b] <= new[c]): raise ValueError("퍼센트 기준은 앞 값이 뒤 값보다 크지 않아야 합니다(예: 10% ≤ 30% ≤ 50%).")
-        if new["wm"] + new["wc"] + new["wt"] != 100: raise ValueError("점수 비중(무훈+공헌+톡방)의 합은 100이어야 합니다.")
-        if sum(new[k] for k in ("rw_core", "rw_trend", "rw_war", "rw_stall", "rw_talk")) <= 0: raise ValueError("이탈 위험 비중의 합은 0보다 커야 합니다.")
+        new = rules_merged(vals)
         store_set("rules", RULES_PATH, {k: v for k, v in new.items() if v != RULES_DEF[k][0]})
         return new
 
@@ -3069,6 +3075,54 @@ ACT_DAYS = 14
 def _med(a):
     a = sorted(a); n = len(a)
     return 0 if not n else (a[n // 2] if n % 2 else (a[n // 2 - 1] + a[n // 2]) / 2)
+
+
+HR_DB_JUDGE = os.environ.get("HR_DB_JUDGE", "").strip().lower()   # "" = 파이썬 판정만 · "shadow" = 파이썬 판정을 쓰되 DB 판정과 비교해 기록 · "1" = DB 판정 사용(실패하면 파이썬)
+HR_DB_KEYS = ("hr_days", "hr_p", "hr_m", "hr_c", "hr_mean", "hr_either", "hr_growth", "hr_war", "warn", "quiet")
+_HR_SHADOW = {}
+
+
+def _sb_rpc(name, body):
+    """Supabase 함수(RPC) 호출. 읽기 전용 함수이므로 읽기 캐시를 비우지 않는다."""
+    h = {"apikey": SB_KEY, "Content-Type": "application/json"}
+    if SB_KEY.startswith("eyJ"): h["Authorization"] = "Bearer " + SB_KEY
+    status, raw, _ = _sb_http("POST", f"rpc/{name}", json.dumps(body, ensure_ascii=False).encode("utf-8"), h)
+    if status == 404 or b"PGRST202" in raw[:400]: raise LookupError("DB에 migrations/004_hr_status.sql 을 먼저 실행해야 합니다.")
+    if status >= 400: raise RuntimeError(f"Supabase {status}: {raw.decode('utf-8', 'ignore')[:200]}")
+    return json.loads(raw.decode("utf-8")) if raw.strip() else None
+
+
+def hr_db_args(gid, members, skip, upto, rules):
+    return {"p_guild": str(gid), "p_members": [m["_c"] for m in members if m.get("_c")], "p_skip": sorted(skip),
+            "p_upto": upto, "p_rules": {k: rules[k] for k in HR_DB_KEYS if k in rules}}
+
+
+def hr_db_rows(gid, members, skip, upto, rules):
+    """DB 함수(sam_hr_status)로 구성원별 판정 계산 → {cid: {st, hr_delta, hr_ref, streak}}"""
+    return {r["cid"]: r for r in (_sb_rpc("sam_hr_status", hr_db_args(gid, members, skip, upto, rules)) or [])}
+
+
+def hr_db_counts(gid, members, skip, upto, rules):
+    """기준 수치를 바꿨을 때의 판정별 인원(저장하지 않고 DB에서 계산) → {판정: 인원}"""
+    return {r["st"]: r["n"] for r in (_sb_rpc("sam_hr_preview", hr_db_args(gid, members, skip, upto, rules)) or [])}
+
+
+def _hr_db_apply(gid, members, skip, upto, RV, out):
+    rows = hr_db_rows(gid, members, skip, upto, RV)
+    bad, ex = 0, []
+    for m, o in zip(members, out):
+        r = rows.get(m.get("_c"))
+        if o is None: continue
+        if (r["st"] if r else "집계 중") != o["st"] or ((r or {}).get("hr_delta") or None) != (o.get("hr_delta") and list(o["hr_delta"]) or None):
+            bad += 1
+            if len(ex) < 5: ex.append({"n": m.get("n"), "py": o["st"], "db": r and r["st"], "py_d": o.get("hr_delta"), "db_d": r and r.get("hr_delta")})
+        if HR_DB_JUDGE == "1" and r:
+            o["st"] = r["st"]; o["warn"] = r.get("streak", o.get("warn"))
+            if r.get("hr_delta") is not None: o["hr_delta"] = r["hr_delta"]
+            if r.get("hr_ref") is not None: o["hr_ref"] = r["hr_ref"]
+    _HR_SHADOW.update({"at": datetime.datetime.utcnow().isoformat(timespec="seconds"), "mode": HR_DB_JUDGE, "n": len(members), "mismatch": bad, "examples": ex})
+    if bad: log.warning("인사 판정 DB 대조: %d/%d 명 불일치 %s", bad, len(members), ex)
+    else: log.info("인사 판정 DB 대조: %d명 모두 일치", len(members))
 
 
 def activity_comparison(rows, as_of):
@@ -3200,6 +3254,9 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
                   "주의" if growth and (mlow or clow if RV["hr_either"] else mlow and clow) else
                   "액티브" if not mlow and not clow else "관찰 필요")
         out.append({"days": days, "st": st, "sc": sc, "b": base, "warn": streak, "pg": pg, "hr_delta": v, "hr_ref": refs, "zm": round(k(zm), 1), "zc": round(k(zc), 1)})
+    if HR_DB_JUDGE in ("1", "shadow"):
+        try: _hr_db_apply(gid, members, skip, upto, RV, out)
+        except Exception: log.warning("인사 판정 DB 계산 실패 — 파이썬 판정을 그대로 씁니다", exc_info=True)
     return {"dates": [d[5:] for d in dates], "quiet": [d[5:] for d in quiet], "rows": out, "n": len(valid),
             "comparison": comparison, "warObserved": bool(war_days)}
 
@@ -3843,6 +3900,30 @@ async def web_rules(request):
     g = bot.get_guild(gid); who = (lambda m: m.display_name if m else str(uid))(g.get_member(uid) if g else None)
     if g: await hr_notify(g, f"🛠️ **기준표 수치 {'초기화' if body.get('op') == 'reset' else '변경'}** — 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
     return web.json_response({"values": v})
+
+
+async def web_hrpreview(request):
+    """기준표 수치를 바꿨을 때의 예상 인원을 DB에서 계산한다(저장하지 않음). 인사 링크 토큰 + 기준표 권한 필요."""
+    t = request.query.get("t"); gid = hr_parse(t)
+    if gid is None: return web.json_response({"error": "링크가 만료되었습니다. 디스코드에서 /인사 를 다시 입력해 주세요."}, status=403)
+    if request.content_length and request.content_length > 20_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)
+    try: body = await request.json()
+    except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
+    if not isinstance(body, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
+    uid = int(str(t).split(".")[0])
+    if not await asyncio.to_thread(lambda: (set_gid(gid), rules_ok_uid(gid, uid))[1]): return web.json_response({"error": "기준표 수정은 서버 관리자만 할 수 있습니다."}, status=403)
+    def work():
+        set_gid(gid)
+        if not SB_ON: raise LookupError("DB가 연결되어 있지 않습니다.")
+        new = rules_merged(body.get("values")); cur = rules_get()
+        members = [m for m in roster.members if m.get("_c")]
+        skip = {r["alt_cid"] for r in (_sb_req("GET", f"sam_emp_alt?guild_id=eq.{gid}&select=alt_cid&limit=100000", cache=SB_CACHE_SEC) or [])}
+        return {"current": hr_db_counts(gid, members, skip, None, cur), "preview": hr_db_counts(gid, members, skip, None, new), "shadow": _HR_SHADOW}
+    try: return web.json_response(await asyncio.to_thread(work))
+    except ValueError as e: return web.json_response({"error": str(e)}, status=400)
+    except LookupError as e: return web.json_response({"error": str(e)}, status=501)
+    except Exception:
+        log.warning("예상 인원 계산 실패", exc_info=True); return web.json_response({"error": "예상 인원을 계산하지 못했습니다. 잠시 뒤 다시 시도해 주세요."}, status=500)
 
 
 async def web_talk(request):
@@ -4767,7 +4848,7 @@ async def start_web():
     if not WEB_PORT: return
     app = web.Application(middlewares=[gzip_mw]); app.router.add_get("/", web_index)
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
-    app.router.add_get("/tier", web_tier); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
+    app.router.add_get("/tier", web_tier); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)

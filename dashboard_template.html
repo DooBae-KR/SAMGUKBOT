@@ -651,7 +651,15 @@ function ruleUi(box){
     r.oninput=()=>{i.value=r.value};i.addEventListener('input',()=>{if(i.value!=='')r.value=i.value});i.insertAdjacentElement('afterend',r)});
   const hr=document.createElement('div');hr.className='hr-rule-preview';
   const cnt={};D.forEach(d=>cnt[d.ac]=(cnt[d.ac]||0)+1);
-  hr.innerHTML=`<h3>현재 판정 분포</h3><div class="hr-rule-dist">${AC_ORDER.filter(k=>cnt[k]).map(k=>`<span>${acTag(k)} <b>${cnt[k]}명</b></span>`).join('')}</div><p class="lead">값을 바꿔도 이 분포는 저장하기 전에는 계산하지 않습니다. 판정은 서버가 일 단위 기록으로 계산하므로, 저장하면 새 기준으로 다시 계산합니다. 비율은 비교 기준값에 곱해집니다(예: 중앙값 100,000의 30% = 30,000).</p>`;
+  hr.innerHTML=`<h3>현재 판정 분포</h3><div class="hr-rule-dist">${AC_ORDER.filter(k=>cnt[k]).map(k=>`<span>${acTag(k)} <b>${cnt[k]}명</b></span>`).join('')}</div>
+  <p class="lead">값을 바꾼 뒤 '예상 인원 보기'를 누르면 DB가 저장하지 않고 새 기준으로 판정을 계산해 현재와 비교합니다. 비율은 비교 기준값에 곱해집니다(예: 중앙값 100,000의 30% = 30,000).</p>
+  <p><button class="btn sm" id="rlPrev" type="button">예상 인원 보기</button></p><div id="rlPrevOut" class="hr-rule-dist" aria-live="polite"></div>`;
+  hr.querySelector('#rlPrev').onclick=async e=>{const b=e.target,out=hr.querySelector('#rlPrevOut');b.disabled=true;out.textContent='DB에서 계산하는 중…';
+    try{const v={};box.querySelectorAll('input[data-k]').forEach(i=>{if(i.value!=='')v[i.dataset.k]=Number(i.value)});
+      const r=await fetch('/api/hrpreview?t='+encodeURIComponent(CFG.tok),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({values:v})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('오류 '+r.status));
+      const ks=AC_ORDER.filter(k=>(j.current[k]||0)||(j.preview[k]||0));
+      out.innerHTML=`<table class="hr-detail-table"><thead><tr><th>판정</th><th class="n">현재</th><th class="n">변경 후</th><th class="n">차이</th></tr></thead><tbody>${ks.map(k=>{const a=j.current[k]||0,c=j.preview[k]||0,d=c-a;return `<tr><th scope="row">${acTag(k)}</th><td class="n">${a}</td><td class="n">${c}</td><td class="n">${d?(d>0?'+':'')+d:'—'}</td></tr>`}).join('')}</tbody></table><small class="hr-muted">저장 전 미리보기입니다. 같은 DB 기록으로 계산합니다.</small>`}
+    catch(err){out.textContent='⚠️ '+err.message}finally{b.disabled=false}};
   box.querySelector('#rlMsg').insertAdjacentElement('beforebegin',hr)}
 function ruleForm(){
   const box=document.getElementById('rlForm'),DF=CFG.rules.d||{};
