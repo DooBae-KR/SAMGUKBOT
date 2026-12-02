@@ -427,7 +427,7 @@ const rkey=d=>d.n+(d._alt?'\u0001':'');
 function tabRoster(){
   const opt=(l,a)=>`<option value="">${l}</option>`+a.map(x=>`<option>${x}</option>`).join('');
   const u=k=>[...new Set(D.map(d=>d[k]))];
-  document.getElementById('t1').innerHTML=`<div class="hr-page-heading"><div><h2>멤버 명부</h2><p class="lead">전체 명단을 한 화면에서 스크롤로 봅니다. 열 제목을 누르면 정렬되고, '상세'로 한 명의 판정 근거와 수치를, 체크한 2~4명은 '선택 비교'로 나란히 봅니다. 캐릭터 ID는 이 화면에 없습니다.</p></div><div class="hr-heading-meta" id="hrcnt"></div></div>
+  document.getElementById('t1').innerHTML=`<div class="hr-page-heading"><div><h2>멤버 명부</h2><p class="lead">전체 명단을 페이지 단위로 봅니다. 열 제목을 누르면 정렬되고, '상세'로 한 명의 판정 근거와 수치를, 체크한 2~4명은 '선택 비교'로 나란히 봅니다. 캐릭터 ID는 이 화면에 없습니다.</p></div><div class="hr-heading-meta" id="hrcnt"></div></div>
    <div class="hr-summary" id="hrsum" role="group" aria-label="활동 판정별 인원"></div>
    <div class="hr-toolbar"><div class="filters">
    <input id="q" class="hr-input hr-search" placeholder="닉네임 검색" size="14" aria-label="닉네임 검색">
@@ -440,14 +440,14 @@ function tabRoster(){
    <select id="rden" class="hr-select" aria-label="행 밀도"><option value="30">조밀</option><option value="36">기본</option><option value="44">넓게</option></select>
    <span class="cm"><button class="btn" id="rcm">열 설정 ▾</button><div class="cmp hr-popover" id="rcmp" hidden><input id="rcq" class="hr-input" placeholder="열 검색" aria-label="열 검색"><div class="hr-presets"><button class="btn sm" data-pr="def">기본 보기</button><button class="btn sm" data-pr="act">활동 분석</button><button class="btn sm" data-pr="hr">인사 관리</button><button class="btn sm" data-pr="war">전투 분석</button><button class="btn sm" data-pr="all">전체 표시</button></div><div id="rcl">${COLS.map(c=>`<label data-h="${c.h}"><input type="checkbox" data-c="${c.h}"${c.h==='닉네임'?' checked disabled':''}> ${c.h}</label>`).join('')}</div><button class="btn" id="rcr">기본 열로</button></div></span>
    <span class="hr-spacer"></span><button class="btn" id="rcmpb" disabled>선택 비교</button><button class="btn" id="csv">CSV 출력</button></div></div>
-   <div class="tw rg hr-grid-wrapper"><table id="rtab" class="hr-grid"><thead></thead><tbody id="rb"></tbody></table></div>`;
-  const rows=[...D,...altRows().map(a=>({...a,_alt:1,ac:'',score:0,grade:''}))];let view=[],col=COLS.findIndex(c=>c.h==='주간 무훈'),dir=-1;
+   <div class="tw rg hr-grid-wrapper"><table id="rtab" class="hr-grid"><thead></thead><tbody id="rb"></tbody></table></div><div class="filters" aria-label="명부 페이지 이동"><label>페이지당 <select id="rsize" class="hr-select"><option>20</option><option selected>50</option><option>100</option><option>200</option></select></label><button class="btn" id="rprev">이전</button><span id="rpage" aria-live="polite"></span><button class="btn" id="rnext">다음</button></div>`;
+  const rows=[...D,...altRows().map(a=>({...a,_alt:1,ac:'',score:0,grade:''}))];let view=[],col=COLS.findIndex(c=>c.h==='주간 무훈'),dir=-1,pageIndex=0,pageSize=50;
   if(!GR.shutInit){GR.shutInit=true;if(matchMedia('(max-width:700px)').matches){GR.grp=true;rows.forEach(d=>GR.shut.add(d.g));col=COLS.findIndex(c=>c.h==='조');dir=1}}      // 좁은 화면: 처음엔 조별로 접어 둔다
   const vis=()=>COLS.map((c,i)=>[c,i]).filter(([c])=>GR.cols.has(c.h));
   const render=()=>{
     view=rows.filter(d=>(!M.q||d.n.toLowerCase().includes(M.q))&&(!M.j||d.j===M.j)&&(!M.g||d.g===M.g)&&(!M.ac||d.ac===M.ac)&&(M.t===''||String(d.t)===M.t)&&(M.a===''||(M.a==='no'?!d._alt:!!d._alt)));
     view.sort((a,b)=>{const x=cellS(COLS[col],a),y=cellS(COLS[col],b);return (x>y?1:x<y?-1:0)*dir});
-    const off=0,page=view,V=vis(),flt=!!(M.q||M.j||M.g||M.ac||M.t!==''||M.a!==''),isShut=g=>GR.grp&&!flt&&GR.shut.has(g);      // 쪽 나눔 없이 전체를 스크롤로 보여 준다(200명 규모)
+    const pages=Math.max(1,Math.ceil(view.length/pageSize));pageIndex=Math.min(pageIndex,pages-1);const off=pageIndex*pageSize,page=view.slice(off,off+pageSize),V=vis(),flt=!!(M.q||M.j||M.g||M.ac||M.t!==''||M.a!==''),isShut=g=>GR.grp&&!flt&&GR.shut.has(g);      // 쪽 나눔 없이 전체를 스크롤로 보여 준다(200명 규모)
         document.querySelector('#rtab thead').innerHTML=`<tr><th class="ck"></th>${V.map(([c,i])=>`<th class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}${i===col?' sorted':''}" data-i="${i}" tabindex="0" aria-sort="${i===col?(dir<0?'descending':'ascending'):'none'}">${c.h}<span class="hr-sort">${i===col?(dir<0?'↓':'↑'):'↕'}</span></th>`).join('')}<th></th></tr>`;
     let html='',last=null,ri=0;
     page.forEach((d,j)=>{const k=off+j;
@@ -456,16 +456,17 @@ function tabRoster(){
       const cls=['hr-grid-row',(ri++)%2?'hr-grid-row--alt':'',d._alt?'altr':'',GR.sel.has(rkey(d))?'hr-grid-row--selected':'',d.ac==='주의'?'hr-row--warning':d.ac==='저조'?'hr-row--low':d.ac==='쟁 미참여'?'hr-row--war':''].filter(Boolean).join(' ');
       html+=`<tr data-k="${k}" class="${cls}"><td class="ck">${d._alt?'':`<input type="checkbox" data-s="${k}" aria-label="${esc(d.n)} 선택"${GR.sel.has(rkey(d))?' checked':''}>`}</td>${V.map(([c])=>`<td class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}">${cellH(c,d)}</td>`).join('')}<td><button class="btn sm" data-d="${k}">상세</button></td></tr>`});
     document.getElementById('rb').innerHTML=html||`<tr><td colspan="${V.length+2}"><div class="hr-empty"><b>${D.length?'검색 결과가 없습니다':'표시할 명단이 없습니다'}</b><span>${D.length?'검색어나 필터를 지워 보세요.':'명단 엑셀을 반영하면 표시됩니다.'}</span></div></td></tr>`;
-    const na=view.filter(d=>d._alt).length;document.getElementById('hrcnt').innerHTML=`<b>${view.length-na}</b> / ${D.length}명`+(na?` · 부계정 ${na}명`:'')+`<small>${esc(CFG.rosterDate||'')} 기준</small>`;sumStrip();actFilters();if(typeof syncGrp==='function')syncGrp();
+    document.getElementById('rpage').textContent=`${pageIndex+1} / ${pages} 페이지 · ${view.length?off+1:0}–${off+page.length} / ${view.length}행`;document.getElementById('rprev').disabled=pageIndex===0;document.getElementById('rnext').disabled=pageIndex>=pages-1;const na=view.filter(d=>d._alt).length;document.getElementById('hrcnt').innerHTML=`<b>${view.length-na}</b> / ${D.length}명`+(na?` · 부계정 ${na}명`:'')+`<small>${esc(CFG.rosterDate||'')} 기준</small>`;sumStrip();actFilters();if(typeof syncGrp==='function')syncGrp();
     const cb=document.getElementById('rcmpb');cb.disabled=GR.sel.size<2||GR.sel.size>4;cb.textContent=GR.sel.size?`선택 비교 (${GR.sel.size})`:'선택 비교';cb.title=GR.sel.size>4?'비교는 최대 4명까지입니다':GR.sel.size<2?'2~4명을 체크하세요':'';
   };
   const sumStrip=()=>{const cnt={};D.forEach(d=>cnt[d.ac]=(cnt[d.ac]||0)+1);const keys=AC_ORDER.filter(k=>cnt[k]||['액티브','주의','저조','쟁 미참여','집계 중'].includes(k));
     document.getElementById('hrsum').innerHTML=`<button class="hr-summary-item${M.ac?'':' hr-summary-item--selected'}" data-ac=""><span class="hr-summary-label">전체 인원</span><b class="hr-summary-value">${D.length}</b><em>본계 기준</em></button>`+keys.map(k=>`<button class="hr-summary-item${M.ac===k?' hr-summary-item--selected':''}" data-ac="${k}" aria-pressed="${M.ac===k}"><span class="hr-summary-label">${acTag(k)}</span><b class="hr-summary-value">${cnt[k]||0}</b><em>${D.length?Math.round((cnt[k]||0)/D.length*100):0}%</em></button>`).join('')};
   const actFilters=()=>{[['q','q'],['fj','j'],['fg','g'],['fac','ac'],['ft','t'],['fa','a']].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.classList.toggle('hr-filter--active',M[k]!=='')})};
   rosterView=()=>view;
-  const $r=id=>document.getElementById(id),redo=()=>{render();const w=document.querySelector('#t1 .tw.rg');if(w)w.scrollTop=0};
+  const $r=id=>document.getElementById(id),redo=()=>{pageIndex=0;render();const w=document.querySelector('#t1 .tw.rg');if(w)w.scrollTop=0};
+  const movePage=delta=>{pageIndex=Math.max(0,pageIndex+delta);render();const w=document.querySelector('#t1 .tw.rg');if(w)w.scrollTop=0};$r('rprev').onclick=()=>movePage(-1);$r('rnext').onclick=()=>movePage(1);$r('rsize').onchange=e=>{pageSize=Number(e.target.value);redo()};
   $r('rtab').addEventListener('click',e=>{
-    const th=e.target.closest('th[data-i]');if(th){const i=+th.dataset.i;dir=col===i?-dir:(COLS[i].n||COLS[i].h==='등급'?-1:1);col=i;render();return}
+    const th=e.target.closest('th[data-i]');if(th){const i=+th.dataset.i;dir=col===i?-dir:(COLS[i].n||COLS[i].h==='등급'?-1:1);col=i;redo();return}
     const g=e.target.closest('tr.grp');if(g){const k=g.dataset.g;GR.shut.has(k)?GR.shut.delete(k):GR.shut.add(k);render();return}
     const dd=e.target.closest('[data-d]');if(dd){drawer(view[+dd.dataset.d]);return}
     const ck=e.target.closest('[data-s]');if(ck){const d=view[+ck.dataset.s],k=rkey(d);if(ck.checked){if(GR.sel.size>=4){ck.checked=false;alert('비교는 최대 4명까지입니다.');return}GR.sel.add(k)}else GR.sel.delete(k);render();return}
