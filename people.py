@@ -313,6 +313,54 @@ def warn_clear(req, gid, wid):
     req("PATCH", f"sam_warn?guild_id=eq.{gid}&id=eq.{wid}", {"cleared": True}, prefer="return=minimal")
 
 
+# ---------- 지난 시즌 무훈·공헌 ----------
+def _season_totals(rows):
+    """한 사람의 한 시즌 stat 기록들 → {m: 총 무훈, c: 총 공헌, s: 공성 합, approx: 주간 값으로 추정했는지}.
+    총 무훈·총 공헌(누적)이 있으면 마지막 누적값을 그대로 쓰고, 없으면 주(월~일) 사이클 상대값을 합산한 근사치를 쓴다."""
+    D = datetime.date.fromisoformat
+    L = sorted(rows, key=lambda r: str(r.get("snap_date") or ""))
+    wk, prev = {}, {}
+    for r in L:
+        try: d = D(str(r["snap_date"])[:10])
+        except (KeyError, ValueError): continue
+        w = (d - datetime.timedelta(days=d.weekday())).isoformat()
+        cur = [r.get("war_merit") or 0, r.get("contribution") or 0, r.get("siege_count") or 0]
+        a = wk.setdefault(w, [0, 0, 0]); pv = prev.setdefault(w, [0, 0, 0])
+        for k in range(3):
+            if cur[k] == 0 and pv[k] > 0: continue
+            a[k] += cur[k] - pv[k] if cur[k] >= pv[k] else cur[k]
+            pv[k] = cur[k]
+    weekly = [sum(v[k] for v in wk.values()) for k in range(3)]
+    tm = next((r["total_merit"] for r in reversed(L) if r.get("total_merit") is not None), None)
+    tc = next((r["total_contribution"] for r in reversed(L) if r.get("total_contribution") is not None), None)
+    return {"m": tm if tm is not None else weekly[0], "c": tc if tc is not None else weekly[1], "s": weekly[2], "approx": tm is None or tc is None}
+
+
+def season_history(req, gid, cids):
+    """cid → [{season, m, c, s, approx, left}] (지난 시즌 보관분 sam_user_history에서). 표가 없거나 읽기 실패면 빈 결과."""
+    out = {}
+    try:
+        rows = _fetch_in(req, "sam_user_history", "cid", cids, "season,kind,cid,snap_date,war_merit,contribution,siege_count,total_merit,total_contribution,extra",
+                         f"&guild_id=eq.{gid}&kind=in.(stat,left)&order=season,snap_date", per=5)
+    except Exception:
+        return out
+    g = {}
+    for r in rows:
+        v = g.setdefault((r["cid"], r["season"]), {"stat": [], "left": None})
+        if r.get("kind") == "stat": v["stat"].append(r)
+        else: v["left"] = r
+    for (cid, season), v in g.items():
+        if v["stat"]: x = _season_totals(v["stat"]); x["left"] = bool(v["left"])
+        else:                                                       # 기록 없이 이탈 보관분만 있는 시즌: 이탈 시 저장한 시즌 합계 사용
+            ls = (v["left"] or {}).get("extra") or {}
+            m = ls.get("tm") if ls.get("tm") is not None else ls.get("sw", ls.get("war_merit") or 0)
+            c = ls.get("tc") if ls.get("tc") is not None else ls.get("sc", ls.get("contribution") or 0)
+            x = {"m": m, "c": c, "s": ls.get("ss", ls.get("siege_count") or 0), "approx": True, "left": True}
+        x["season"] = season; out.setdefault(cid, []).append(x)
+    for c in out: out[c].sort(key=lambda x: x["season"])
+    return out
+
+
 # ---------- 유저검색 ----------
 def search(req, gid, q, limit=15):
     """CID(숫자) 또는 닉네임 일부로 이 서버와 관련된 사람을 찾아 시즌별 소속·닉네임 변경·경고·블랙리스트를 모아 돌려준다.
@@ -336,6 +384,7 @@ def search(req, gid, q, limit=15):
     for r in _fetch_in(req, "sam_person_season", "cid", cids, "cid,season,nick,side,job,source", f"&guild_id=eq.{gid}&order=season"): seas.setdefault(r["cid"], []).append(r)
     for r in _fetch_in(req, "sam_warn", "cid", cids, "cid,id,kind,reason,by_name,at", f"&guild_id=eq.{gid}&cleared=eq.false&order=at.desc"): warns.setdefault(r["cid"], []).append(r)
     for r in _fetch_in(req, "sam_blacklist", "cid", cids, "*", f"&or=(shared.eq.true,guild_id.eq.{gid})"): bls.setdefault(r["cid"], []).append(r)
+    hist = season_history(req, gid, [c for c in cids if not str(c).startswith("N:")])
     out = []
     for cid in cids:
         p = pers.get(cid) or {"cid": cid}
@@ -343,10 +392,10 @@ def search(req, gid, q, limit=15):
         bl = sorted(bls.get(cid, []), key=lambda r: 0 if r.get("guild_id") == gid else 1); bl = bl[0] if bl else None
         stat = None
         if len(cids) <= 5 and not str(cid).startswith("N:"):
-            stat = (req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=snap_date,title,prosperity,war_merit,contribution,siege_count&order=snap_date.desc&limit=1") or [None])[0]
+            stat = (req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=snap_date,title,prosperity,war_merit,contribution,siege_count,total_merit,total_contribution&order=snap_date.desc&limit=1") or [None])[0]
         out.append({"cid": cid, "nick": p.get("nick") or (last or {}).get("nick") or "", "side": (last or {}).get("side") or "", "pending": str(cid).startswith("N:"), "first": p.get("first_seen"), "last": p.get("last_seen"),
                     "nicks": [{"nick": n["nick"], "first": n.get("first_seen"), "last": n.get("last_seen")} for n in nicks.get(cid, [])],
-                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid} if bl else None), "stat": stat})
+                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid} if bl else None), "stat": stat, "hist": hist.get(cid, [])})
     return out
 
 
