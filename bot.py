@@ -5504,8 +5504,8 @@ def past_season_import(gid, season, day, rows, overwrite=False):
 
 
 @bot.tree.command(name="지난시즌기록", description="[관리자] 지난 시즌 명단 엑셀(MemberHistory 등)의 무훈·공헌을 보관해 유저검색에서 조회되게 합니다")
-@app_commands.describe(파일="게임 MemberHistory/MemberWeek 엑셀(.xlsx, 캐릭터 ID 열 필요)", 시즌="이 파일이 속한 시즌 번호", 기준일="파일 기준일 YYYY-MM-DD (비우면 오늘)", 덮어쓰기="이미 보관된 같은 시즌 기록을 교체")
-async def cmd_past_season(it: discord.Interaction, 파일: discord.Attachment, 시즌: int, 기준일: str = "", 덮어쓰기: bool = False):
+@app_commands.describe(시즌="이 파일이 속한 지난 시즌 (목록에서 고르거나 번호 입력)", 파일="게임 MemberHistory/MemberWeek 엑셀(.xlsx, 캐릭터 ID 열 필요)", 기준일="파일 기준일 YYYY-MM-DD (비우면 오늘)", 덮어쓰기="이미 보관된 같은 시즌 기록을 교체")
+async def cmd_past_season(it: discord.Interaction, 시즌: int, 파일: discord.Attachment, 기준일: str = "", 덮어쓰기: bool = False):
     if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
     if not is_admin(it): return await it.response.send_message(noperm_text(it, "관리자만 사용할 수 있습니다."), ephemeral=True)
     if not SB_ON: return await it.response.send_message("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
@@ -5528,6 +5528,20 @@ async def cmd_past_season(it: discord.Interaction, 파일: discord.Attachment, �
     tot = "총 무훈·총 공헌(누적)" if "total_merit" in rows[0] else "주간 무훈·공헌"
     await it.followup.send(f"✅ 시즌 **{시즌}** ({day}) {n}명의 {tot}을 보관했습니다." + (f"\n• 기존 기록 {removed}건은 교체했습니다." if removed else "") + "\n/인사 페이지 **유저검색**에서 CID나 닉네임으로 찾으면 '지난 시즌 무훈·공헌' 표에 나옵니다."
                            + ("\n⚠️ 주간 값만 있는 파일이라 시즌 합계는 근사치로 표시됩니다." if "total_merit" not in rows[0] else ""), ephemeral=True)
+
+
+@cmd_past_season.autocomplete("시즌")
+async def ac_past_season(it: discord.Interaction, current: str):
+    """지난 시즌 목록(진행 중 시즌 직전부터 0까지)을 보여 준다. 결산이 보관된 시즌은 표시한다."""
+    try:
+        st = await asyncio.to_thread(season_get)
+        cur = int(st.get("no") or 1); arch = {a.get("no") for a in st.get("archive", [])}
+    except Exception: cur, arch = 1, set()
+    out = []
+    for n in range(cur - 1, -1, -1):
+        label = f"시즌 {n}" + (" (결산 보관됨)" if n in arch else "")
+        if not current or current.strip() in str(n) or current.strip() in label: out.append(app_commands.Choice(name=label, value=n))
+    return out[:25]
 
 
 @bot.tree.command(name="시즌결산삭제", description="[관리자] 보관된 지난 시즌 결산 하나를 삭제합니다 (인사 기록은 지우지 않습니다)")
