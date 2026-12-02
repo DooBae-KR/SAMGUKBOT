@@ -4061,9 +4061,11 @@ async def web_tier(request):
         ad = await asyncio.to_thread(store_get, f"dex_{ac}", dex_path(ac), {})
         accts.append({"cid": ac, "name": an, "own": ad.get("own", []), "ownsk": ad.get("ownsk", []), "tr": ad.get("tr", {}), "trs": ad.get("trs", {})})
     cfg["accts"] = accts
-    try:   # 상성표 '내 덱으로 보기'용: 저장된 5부대 편성 초안의 장수 이름만 (본계 "시즌", 부계 "시즌:CID")
+    try:   # 상성표 '내 덱으로 보기'용: 저장된 5부대 편성 초안의 장수·전법·진형 (본계 "시즌", 부계 "시즌:CID")
         did = (db_load()["uid"] or {}).get(cid); okc = {a["cid"] for a in accts}
-        cfg["drafts"] = {k: [[str(h or "") for h in (u.get("h") or [])][:3] for u in (v or []) if isinstance(u, dict)]
+        cfg["drafts"] = {k: [{"h": [str(h or "") for h in (u.get("h") or [])][:3],
+                              "t": [[str(x) for x in (a or []) if x][:2] for a in (u.get("t") or [])][:3], "f": str(u.get("f") or "")}
+                             for u in (v or []) if isinstance(u, dict)]
                          for k, v in ((pref_get(did).get("draft") or {}).items() if did else [])
                          if isinstance(v, list) and (":" not in str(k) or str(k).split(":", 1)[1] in okc)}
     except Exception:

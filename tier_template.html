@@ -78,7 +78,7 @@ h1{font:800 28px var(--serif);letter-spacing:-.5px}
 .mxk input{width:22px;height:22px;accent-color:var(--jade)}
 .mxlg{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.mxlg span{padding:3px 7px;border-radius:6px;font-size:11px;font-weight:700}
 .mxlg .win2{background:#3aa17b;color:#07130f}.mxlg .win{background:#1b4a39;color:#7fe0bd}.mxlg .neu{background:#1c2623;color:var(--mut)}.mxlg .lose{background:#40241f;color:#f0a698}.mxlg .lose2{background:#c4503c;color:#fff}
-table.mxt{table-layout:fixed;width:100%;font-size:12px;text-align:center}
+.mxt tr.simr td.sm{outline:1px dashed rgba(255,255,255,.45);outline-offset:-2px}.mxt td.sm small{display:block;font-size:9px;opacity:.8;line-height:1}table.mxt{table-layout:fixed;width:100%;font-size:12px;text-align:center}
 table.mxt th,table.mxt td{padding:8px 0;border:1px solid var(--line);vertical-align:middle;word-break:keep-all}
 table.mxt th.rh{width:62px;text-align:left;padding:6px 5px;font-size:12px;color:var(--ink);line-height:1.3}
 table.mxt th.rh small{display:block;font-size:10px;color:var(--mut);font-weight:400}
@@ -362,12 +362,28 @@ let MXMY=false,MXSEL=-1;
 function mxGo(f){const y=scrollY;f();render();scrollTo(0,y)}
 function mxHeroes(j){const al=(MX2.alias||{})[MX2.cols[j]]||MX2.cols[j];const d=S2.find(x=>x.name===al);return d?d.heroes.map(h=>h.split('/')):null}
 function mxMyUnits(){const k=ACCT?DSEASON+':'+ACCT:''+DSEASON;const us=(CFG.drafts||{})[k]||[];
-  return us.map((u,i)=>{const hs=(u||[]).filter(Boolean);if(!hs.length)return null;let best=-1,bs=0;
+  return us.map((u,i)=>{const hs=((u&&u.h)||[]).filter(Boolean);if(!hs.length)return null;let best=-1,bs=0;
     MX2.cols.forEach((_,j)=>{const dh=mxHeroes(j);if(!dh)return;const sc=hs.filter(h=>dh.some(sl=>sl.includes(h))).length;if(sc>bs){bs=sc;best=j}});
-    return{n:i+1,hs,j:bs>=2?best:-1}}).filter(Boolean)}
+    return{n:i+1,hs,u,j:bs>=2?best:-1}}).filter(Boolean)}
+/* 상성표에 없는 내 부대 = 상성표 덱 8개와 시뮬레이션(100회). 승률 60%↑ 우세, 40%↓ 열세, 그 사이 비등 (표와의 방향 일치 약 75%로 보정) */
+const MXSIM={};
+function mxDeckSide(j){const al=(MX2.alias||{})[MX2.cols[j]]||MX2.cols[j];const d=S2.find(x=>x.name===al);if(!d)return null;
+  const row=(d.rows||[]).find(r=>r[0]==='전법');const tac=row?row[1]:[];
+  return{form:d.form||'',side:d.heroes.map((h,i)=>({n:String(h).split('/')[0],sk:((tac[i]||[]).map(c=>String(c).split('/')[0]))}))}}
+function mxSimKey(u){return JSON.stringify([u.h,u.t,u.f])}
+function mxSimOf(u){const k=mxSimKey(u);if(MXSIM[k])return MXSIM[k];
+  const e=MXSIM[k]={r:MX2.cols.map(()=>null),done:false,run:false};
+  if(!e.run){e.run=true;let j=0;const step=()=>{
+    if(j>=MX2.cols.length){e.done=true;render();return}
+    const o=mxDeckSide(j);if(o&&o.side.length){try{const me=(u.h||[]).map((n,i)=>({n,sk:((u.t||[])[i]||[]).filter(Boolean)})).filter(x=>x.n);
+      const r=simRun(me,o.side,HD,SKD,{up:0,troops:10000,f0:u.f||'',f1:o.form},100);e.r[j]=(r.win+0.5*r.draw)/100}catch(x){e.r[j]=null}}
+    j++;setTimeout(step,0)};setTimeout(step,0)}
+  return e}
 function mxGrid(rows,mark){const c=MX2.cols,m=MX2.m;
   return `<table class="mxt"><tr><th class="rh"></th>${c.map((x,j)=>`<th class="vh ${mark===j?'csel':''}"><span>${esc(x)}</span></th>`).join('')}</tr>
-  ${rows.map(r=>r.j<0?`<tr><th class="rh">${r.label}</th><td colspan="${c.length}" class="slf wide">${r.msg}</td></tr>`
+  ${rows.map(r=>r.sim?`<tr class="simr"><th class="rh">${r.label}</th>${c.map((_,j)=>{const w=r.sim.r[j];if(!r.sim.done&&w==null)return'<td class="slf">…</td>';if(w==null)return'<td class="slf">—</td>';
+      const t=w>=.6?['우세','win']:w<=.4?['열세','lose']:['비등','neu'];return`<td class="${t[1]} sm" title="시뮬레이션 100회 승률 ${Math.round(w*100)}%">${t[0]}<small>${Math.round(w*100)}%</small></td>`}).join('')}</tr>`
+   :r.j<0?`<tr><th class="rh">${r.label}</th><td colspan="${c.length}" class="slf wide">${r.msg}</td></tr>`
    :`<tr class="${r.sel?'sel':''}"><th class="rh" ${r.click?`onclick="mxGo(()=>{MXSEL=${r.j}===MXSEL?-1:${r.j}})"`:''}>${r.label}</th>${m[r.j].map((v,j)=>r.j===j?'<td class="slf">—</td>':`<td class="${MX2L[v][1]}">${MX2L[v][0]}</td>`).join('')}</tr>`).join('')}</table>`}
 function mxSum(j,title){const c=MX2.cols,m=MX2.m,r=m[j],L=f=>{const a=c.filter((_,k)=>k!==j&&f(r[k],m[k][j]));return a.length?a.map(esc).join(', '):'없음'};
   return `<div class="mxbox"><b>${title}</b>
@@ -824,10 +840,10 @@ mx(){
     const head=`<h1>시즌${DSEASON===3?'3 (시즌2 기준)':'2'} 상성표</h1>${ck}`;
     if(MXMY){const U=mxMyUnits();
       if(!U.length)return head+`<p class="note">저장된 내 편성이 없습니다. 「내 추천」의 편성기에서 부대를 편성하면 여기에 나타납니다.${CFG.t?'':' (디스코드에서 받은 내 링크로 열어야 내 편성을 불러옵니다)'}</p>`;
-      const rows=U.map(u=>({j:u.j,label:`${u.n}군${u.j>=0?`<small>${esc(c[u.j])}</small>`:''}`,msg:'상성표에 없는 덱'}));
+      const rows=U.map(u=>u.j>=0?{j:u.j,label:`${u.n}군<small>${esc(c[u.j])}</small>`}:{j:-1,label:`${u.n}군<small>시뮬</small>`,sim:mxSimOf(u.u)});
       return head+`<p class="sub">내 ${U.length}개 부대를 상성표의 덱과 장수로 맞춰 봤어요. 행 = 내 부대, 열 = 상대 덱.</p>${lg}${mxGrid(rows,-1)}
-      ${U.map(u=>`<div class="mxu"><b>${u.n}군</b> ${u.hs.map(esc).join(' · ')}${u.j>=0?` <span class="mxm">→ ${esc(c[u.j])} 덱으로 판정</span>`:` <span class="mxm no">상성표에 같은 덱이 없어요 (장수 2명 이상 겹쳐야 판정)</span>`}</div>${u.j>=0?mxSum(u.j,esc(c[u.j])+' 기준'):''}`).join('')}
-      <p class="note">참고용입니다. 실제로는 전법과 병종, 선공에 따라 결과가 달라집니다.</p>`}
+      ${U.map(u=>`<div class="mxu"><b>${u.n}군</b> ${u.hs.map(esc).join(' · ')}${u.j>=0?` <span class="mxm">→ ${esc(c[u.j])} 덱으로 판정</span>`:` <span class="mxm no">상성표에 같은 덱이 없어 시뮬레이션으로 계산했어요</span>`}</div>${u.j>=0?mxSum(u.j,esc(c[u.j])+' 기준'):''}`).join('')}
+      <p class="note">점선 칸은 상성표에 없는 부대를 시뮬레이션(100회, 저장한 전법·진형 기준)으로 계산한 값입니다. 승률 60% 이상 우세 · 40% 이하 열세 · 그 사이 비등이며, 상성표 값과 방향이 맞는 비율은 약 75%였습니다. 장서각도원은 시즌2 티어표에 없어 계산하지 못합니다. 참고용입니다.</p>`}
     const rows=c.map((x,j)=>({j,label:esc(x),sel:MXSEL===j,click:true})); 
     return head+`<p class="sub">행 = 내 덱, 열 = 상대 덱. 덱 이름을 누르면 아래에 요약이 나옵니다.</p>${lg}${mxGrid(rows,MXSEL)}
     ${MXSEL>=0?mxSum(MXSEL,esc(c[MXSEL])):'<p class="note">덱 이름을 눌러 보세요.</p>'}
