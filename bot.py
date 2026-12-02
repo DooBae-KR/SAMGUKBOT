@@ -3785,7 +3785,7 @@ async def web_hrpeople(request):
             rows = [{"cid": b["cid"], "nick": b.get("nick") or "", "reason": b.get("reason") or "", "shared": bool(b.get("shared")), "mine": b.get("guild_id") == gid} for b in bl]
             rows += [{"cid": c, "nick": v.get("name") or "", "reason": v.get("memo") or "", "shared": False, "mine": True} for c, v in leg.items() if c not in {r["cid"] for r in rows if r["mine"]}]
             return web.json_response({"bl": rows, "season": no})
-        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set"):
+        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set", "note_set"):
             if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
         msg = ""
         if op in ("ext_add", "ext_paste"):
@@ -3804,10 +3804,13 @@ async def web_hrpeople(request):
             msg = f"✅ 이번 시즌 구분을 {people.SIDES[side]}(으)로 바꿨습니다."
         elif op == "warn_add":
             cid = str(body.get("cid", "")).strip(); nick = str(body.get("nick", ""))
-            await asyncio.to_thread(people.warn_add, _sb_req, gid, cid, nick, body.get("kind", "경고"), body.get("reason", ""), who); msg = "✅ 경고를 기록했습니다."
-            if g: await hr_notify(g, f"⚠️ **경고 기록** — **{nick or cid}** · CID `{cid}` · {str(body.get('reason', ''))[:100]} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+            kind = "우수" if str(body.get("kind", "")).strip() == "우수" else "경고"
+            await asyncio.to_thread(people.warn_add, _sb_req, gid, cid, nick, kind, body.get("reason", ""), who); msg = f"✅ {kind}를 기록했습니다." if kind == "경고" else "✅ 우수 기록을 남겼습니다."
+            if g: await hr_notify(g, f"{'🌟 **우수 기록**' if kind == '우수' else '⚠️ **경고 기록**'} — **{nick or cid}** · CID `{cid}` · {str(body.get('reason', ''))[:100]} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+        elif op == "note_set":
+            saved = await asyncio.to_thread(people.note_set, _sb_req, gid, body.get("cid", ""), body.get("note", ""), who); msg = "✅ 비고를 저장했습니다." if saved else "✅ 비고를 지웠습니다."
         elif op == "warn_clear":
-            await asyncio.to_thread(people.warn_clear, _sb_req, gid, body.get("id")); msg = "✅ 경고를 해제했습니다."
+            await asyncio.to_thread(people.warn_clear, _sb_req, gid, body.get("id")); msg = "✅ 기록을 삭제했습니다."
         elif op == "bl_add":
             cid = str(body.get("cid", "")).strip(); shared = bool(body.get("shared", True))
             act = await asyncio.to_thread(people.bl_add, _sb_req, _sb_rows, gid, cid, body.get("nick", ""), body.get("reason", ""), uid, shared)

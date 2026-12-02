@@ -304,13 +304,33 @@ def bl_remove(req, gid, cid):
 def warn_add(req, gid, cid, nick, kind, reason, by):
     cid = str(cid or "").strip()
     if not cid or len(cid) > 60 or not known_here(req, gid, cid): raise ValueError("이 서버에서 등록된 사람이 아닙니다.")
-    req("POST", "sam_warn", [{"guild_id": gid, "cid": cid, "nick": clean_nick(nick), "kind": (str(kind).strip() or "경고")[:10], "reason": str(reason or "")[:200], "by_name": str(by)[:30], "cleared": False}], prefer="return=minimal")
+    req("POST", "sam_warn", [{"guild_id": gid, "cid": cid, "nick": clean_nick(nick), "kind": ("우수" if str(kind).strip() == "우수" else "경고"), "reason": str(reason or "")[:200], "by_name": str(by)[:30], "cleared": False}], prefer="return=minimal")
 
 
 def warn_clear(req, gid, wid):
     try: wid = int(wid)
     except (TypeError, ValueError): raise ValueError("경고 번호가 올바르지 않습니다.")
     req("PATCH", f"sam_warn?guild_id=eq.{gid}&id=eq.{wid}", {"cleared": True}, prefer="return=minimal")
+
+
+# ---------- 비고(서버별 메모) ----------
+def note_set(req, gid, cid, note, by):
+    """사람(CID)마다 이 서버에서만 보이는 비고 한 줄을 저장한다. 빈 값이면 지운다."""
+    cid = str(cid or "").strip(); note = re.sub(r"\s+", " ", str(note or "")).strip()[:200]
+    if not cid or len(cid) > 60 or not known_here(req, gid, cid): raise ValueError("이 서버에서 등록된 사람이 아닙니다.")
+    try:
+        if not note: req("DELETE", f"sam_person_note?guild_id=eq.{gid}&cid=eq.{_Q(cid)}", prefer="return=minimal"); return ""
+        req("POST", "sam_person_note?on_conflict=guild_id,cid", [{"guild_id": gid, "cid": cid, "note": note, "by_name": str(by or "")[:30], "updated_at": datetime.datetime.utcnow().isoformat() + "Z"}], prefer="resolution=merge-duplicates,return=minimal")
+    except RuntimeError as e:
+        if "sam_person_note" in str(e) or "PGRST205" in str(e) or "42P01" in str(e): raise ValueError("비고 저장용 표(sam_person_note)가 아직 없습니다. 저장소의 migrations/005_sam_person_note.sql을 Supabase SQL Editor에서 실행해 주세요.")
+        raise
+    return note
+
+
+def notes_for(req, gid, cids):
+    """cid → {note, by}. 표가 없거나 읽기에 실패하면 빈 결과."""
+    try: return {r["cid"]: {"note": r["note"], "by": r.get("by_name") or ""} for r in _fetch_in(req, "sam_person_note", "cid", cids, "cid,note,by_name", f"&guild_id=eq.{gid}")}
+    except Exception: return {}
 
 
 # ---------- 지난 시즌 무훈·공헌 ----------
@@ -385,6 +405,7 @@ def search(req, gid, q, limit=15):
     for r in _fetch_in(req, "sam_warn", "cid", cids, "cid,id,kind,reason,by_name,at", f"&guild_id=eq.{gid}&cleared=eq.false&order=at.desc"): warns.setdefault(r["cid"], []).append(r)
     for r in _fetch_in(req, "sam_blacklist", "cid", cids, "*", f"&or=(shared.eq.true,guild_id.eq.{gid})"): bls.setdefault(r["cid"], []).append(r)
     hist = season_history(req, gid, [c for c in cids if not str(c).startswith("N:")])
+    nts = notes_for(req, gid, cids)
     out = []
     for cid in cids:
         p = pers.get(cid) or {"cid": cid}
@@ -395,7 +416,7 @@ def search(req, gid, q, limit=15):
             stat = (req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=snap_date,title,prosperity,war_merit,contribution,siege_count,total_merit,total_contribution&order=snap_date.desc&limit=1") or [None])[0]
         out.append({"cid": cid, "nick": p.get("nick") or (last or {}).get("nick") or "", "side": (last or {}).get("side") or "", "pending": str(cid).startswith("N:"), "first": p.get("first_seen"), "last": p.get("last_seen"),
                     "nicks": [{"nick": n["nick"], "first": n.get("first_seen"), "last": n.get("last_seen")} for n in nicks.get(cid, [])],
-                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid} if bl else None), "stat": stat, "hist": hist.get(cid, [])})
+                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid} if bl else None), "stat": stat, "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", "")})
     return out
 
 
