@@ -5460,6 +5460,76 @@ class SeasonDelView(CtxView):
         await it.response.edit_message(content="취소했습니다. 아무것도 지우지 않았습니다.", view=None)
 
 
+def past_season_rows(src):
+    """게임 MemberHistory·MemberWeek 엑셀 → [{cid, nick, job, title, prosperity, war_merit/total_merit, contribution/total_contribution, siege_count}].
+    '무훈'·'공헌'(또는 '총·누적 …') 열은 누적값(total_*), '주간 …' 열은 주간값으로 담는다. '127만' 같은 표기는 숫자로 바꾼다(게임이 만 단위로 줄여 준 값이라 오차가 있을 수 있다)."""
+    wb = openpyxl.load_workbook(src, read_only=True, data_only=True)
+    rows = [["" if c is None else (str(int(c)) if isinstance(c, float) and c.is_integer() else str(c)) for c in r] for r in wb.worksheets[0].iter_rows(values_only=True)]
+    hi = next((i for i, r in enumerate(rows) if "멤버" in [x.strip() for x in r]), None)
+    if hi is None: raise ValueError("멤버 열을 찾지 못했습니다. 첫 시트에 `캐릭터 ID`, `멤버` 열이 있는 게임 명단 파일이어야 합니다.")
+    H = [x.strip() for x in rows[hi]]
+    col = lambda *names: next((H.index(n) for n in names if n in H), None)
+    ci = col("캐릭터 ID", "CID", "캐릭터ID")
+    if ci is None: raise ValueError("`캐릭터 ID` 열이 없습니다. CID로 사람을 연결하므로 CID가 있는 파일이 필요합니다.")
+    ix = {"nick": col("멤버"), "job": col("직업"), "title": col("직위"), "pro": col("번영"),
+          "tm": col("총 무훈", "누적 무훈", "무훈"), "tc": col("총 공헌", "누적 공헌", "공헌"), "wm": col("주간 무훈"), "wc": col("주간 공헌"), "sg": col("공성 횟수", "주 공성 횟수")}
+    if ix["tm"] is None and ix["wm"] is None: raise ValueError("`무훈` 열을 찾지 못했습니다.")
+    out = []
+    for r in rows[hi + 1:]:
+        g = lambda k: (r[ix[k]].strip() if ix[k] is not None and ix[k] < len(r) else "")
+        cid = re.sub(r"\D", "", r[ci] if ci < len(r) else "")
+        if not cid: continue
+        d = {"cid": cid, "nick": g("nick"), "job": g("job"), "title": g("title"), "prosperity": _num(g("pro")), "siege_count": int(_num(g("sg")))}
+        for k, name in (("tm", "total_merit"), ("tc", "total_contribution"), ("wm", "war_merit"), ("wc", "contribution")):
+            if ix[k] is not None: d[name] = _num(g(k))
+        out.append(d)
+    if not out: raise ValueError("읽을 수 있는 행이 없습니다.")
+    return out
+
+
+def past_season_import(gid, season, day, rows, overwrite=False):
+    """지난 시즌 수치를 sam_user_history에 시즌 번호와 함께 넣는다(유저검색 '지난 시즌 무훈·공헌'에 나온다). → (넣은 행 수, 지운 행 수)"""
+    have = _sb_req("GET", f"sam_user_history?guild_id=eq.{gid}&season=eq.{season}&kind=eq.stat&select=cid&limit=1") or []
+    removed = 0
+    if have:
+        if not overwrite: raise ValueError(f"시즌 {season}의 인사 기록이 이미 보관돼 있습니다. 덮어쓰려면 `덮어쓰기`를 True로 다시 실행해 주세요(그 시즌의 날짜별 수치가 이 파일 값으로 교체됩니다).")
+        removed = len(_sb_all(f"sam_user_history?guild_id=eq.{gid}&season=eq.{season}&kind=eq.stat&select=cid&order=cid"))
+        _sb_req("DELETE", f"sam_user_history?guild_id=eq.{gid}&season=eq.{season}&kind=eq.stat", prefer="return=minimal")
+    keys = ("title", "prosperity", "war_merit", "contribution", "siege_count", "total_merit", "total_contribution")
+    ins = [{"guild_id": gid, "season": season, "kind": "stat", "cid": r["cid"], "nick": r["nick"], "job": r["job"], "snap_date": day, **{k: r.get(k) for k in keys}} for r in rows]
+    _sb_rows("sam_user_history", ins, conflict="guild_id,season,kind,cid,snap_date")
+    try: people.backfill_history(_sb_req, _sb_rows, gid)                  # 시즌별 소속·닉네임 이력도 이 기록으로 채운다
+    except Exception: log.warning("지난 시즌 소속 복원 실패", exc_info=True)
+    return len(ins), removed
+
+
+@bot.tree.command(name="지난시즌기록", description="[관리자] 지난 시즌 명단 엑셀(MemberHistory 등)의 무훈·공헌을 보관해 유저검색에서 조회되게 합니다")
+@app_commands.describe(파일="게임 MemberHistory/MemberWeek 엑셀(.xlsx, 캐릭터 ID 열 필요)", 시즌="이 파일이 속한 시즌 번호", 기준일="파일 기준일 YYYY-MM-DD (비우면 오늘)", 덮어쓰기="이미 보관된 같은 시즌 기록을 교체")
+async def cmd_past_season(it: discord.Interaction, 파일: discord.Attachment, 시즌: int, 기준일: str = "", 덮어쓰기: bool = False):
+    if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
+    if not is_admin(it): return await it.response.send_message(noperm_text(it, "관리자만 사용할 수 있습니다."), ephemeral=True)
+    if not SB_ON: return await it.response.send_message("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
+    if not 파일.filename.lower().endswith(".xlsx"): return await it.response.send_message("❌ .xlsx 파일만 올릴 수 있습니다.", ephemeral=True)
+    if 시즌 < 0: return await it.response.send_message("❌ 시즌 번호가 올바르지 않습니다.", ephemeral=True)
+    try: day = datetime.date.fromisoformat(기준일.strip()).isoformat() if 기준일.strip() else (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+    except ValueError: return await it.response.send_message("❌ 기준일은 2026-11-24 같은 형식으로 적어 주세요.", ephemeral=True)
+    await it.response.defer(ephemeral=True); gid = cur_gid()
+    if int((await asyncio.to_thread(season_get)).get("no") or 1) == 시즌:
+        return await it.followup.send(f"❌ 시즌 {시즌}은 지금 진행 중인 시즌입니다. 지난 시즌 번호를 입력해 주세요. (진행 중 시즌은 명단 업데이트로 쌓입니다)", ephemeral=True)
+    tmp = Path(tempfile.gettempdir()) / f"pastseason_{gid}.xlsx"
+    try:
+        await 파일.save(tmp)
+        rows = await asyncio.to_thread(past_season_rows, tmp)
+        n, removed = await asyncio.to_thread(past_season_import, gid, 시즌, day, rows, 덮어쓰기)
+    except ValueError as e: return await it.followup.send(f"❌ {e}", ephemeral=True)
+    except Exception as e:
+        log.exception("지난 시즌 기록 저장 실패"); return await it.followup.send(f"❌ 저장하지 못했습니다: {str(e)[:300]}", ephemeral=True)
+    finally: tmp.unlink(missing_ok=True)
+    tot = "총 무훈·총 공헌(누적)" if "total_merit" in rows[0] else "주간 무훈·공헌"
+    await it.followup.send(f"✅ 시즌 **{시즌}** ({day}) {n}명의 {tot}을 보관했습니다." + (f"\n• 기존 기록 {removed}건은 교체했습니다." if removed else "") + "\n/인사 페이지 **유저검색**에서 CID나 닉네임으로 찾으면 '지난 시즌 무훈·공헌' 표에 나옵니다."
+                           + ("\n⚠️ 주간 값만 있는 파일이라 시즌 합계는 근사치로 표시됩니다." if "total_merit" not in rows[0] else ""), ephemeral=True)
+
+
 @bot.tree.command(name="시즌결산삭제", description="[관리자] 보관된 지난 시즌 결산 하나를 삭제합니다 (인사 기록은 지우지 않습니다)")
 @app_commands.describe(시즌="삭제할 시즌 번호")
 async def cmd_season_del(it: discord.Interaction, 시즌: int):
