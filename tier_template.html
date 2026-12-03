@@ -148,11 +148,102 @@ table.mini2{margin-top:8px;font-size:12px}table.mini2 th,table.mini2 td{padding:
 .mu{margin:0 0 10px;font-size:11px}.mur{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:4px}.mu b{min-width:30px;font-weight:700}
 .mu span{padding:1px 8px;border-radius:999px;border:1px solid var(--line)}.mu .w{color:var(--jade)}.mu .w span,.mu span.w{border-color:var(--jade)}
 .mu .l{color:#ff7a6b}.mu span.l{border-color:#ff7a6b}.mu .e{color:var(--mut)}.mu .n{color:var(--gold)}.mu span.n{border-color:var(--gold)}.mu .g{color:var(--mut)}.mu span.g{border-style:dashed}.mu .mu0{color:var(--mut);border:none;padding:0}
-.chw{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;max-width:900px}.chs{width:100%;height:auto;display:block}
-.che{fill:none;stroke:var(--jade);stroke-width:1.5;opacity:.5}.che.weak{stroke:var(--gold);stroke-dasharray:5 4;opacity:.8}.che.dim{opacity:.06}.che.hl{opacity:1;stroke-width:2.6}
-.chn{cursor:pointer}.chn circle{fill:var(--bg);stroke:var(--gold);stroke-width:2}.chn.grp circle{stroke:var(--mut);stroke-dasharray:3 3}.chn.sel circle{fill:var(--jade);stroke:var(--jade)}
-.chn .t{font-size:11px;fill:var(--ink);font-weight:700;pointer-events:none}.chn .l{font-size:13px;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px}.chn.grp .l{fill:var(--ink);font-size:12px;font-weight:600}.chn.dim{opacity:.2}.chn.sel .t{fill:#04120c}
-.chi{margin:10px 0;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.55}.chi.mut{color:var(--mut)}
+/* ───── 상성 차트: 추천 페이지(/reco) 테마 ─────
+   추천 페이지 토큰(--bg --card --card2 --line --txt --mute --gold --jade, 라이트/다크 자동)과
+   컴포넌트(.bar·.sbtn / .unit·.uh·.badge / .oc·.th / .mbg·.msh 바텀시트)를 그대로 따른다.
+   임베드(body.emb)일 때만 reco 팔레트로 덮고, 단독(/tier)에서는 티어 페이지 팔레트를 쓴다. */
+.mc{--win:var(--jade);--lose:#ea5a42;--even:var(--gold);--gry:#55675f}
+body.emb .mc{--bg:#f3f8f3;--bg2:#eef5ee;--card:#fff;--card2:#eef5ee;--line:#d5e2d6;--ink:#17261a;--mut:#5d7262;--gold:#9a6b00;--jade:#2e7d32;--lose:#c0392b;--blue:#2b6fa8;--gry:#9bb09e;color:var(--ink)}
+@media (prefers-color-scheme:dark){body.emb .mc{--bg:#0d140e;--bg2:#121b13;--card:#1a251b;--card2:#121b13;--line:#2a3a2c;--ink:#e6f0e7;--mut:#9bb09e;--gold:#f0c75e;--jade:#66bb6a;--lose:#ea5a42;--blue:#7fa6d1;--gry:#55675f}}
+body.emb:has(.mc){background:#f3f8f3}@media (prefers-color-scheme:dark){body.emb:has(.mc){background:#0d140e}}
+.mc h1{font:700 20px/1.3 var(--sans);margin:6px 0 2px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mc .sub{font-size:12px;margin:0 0 10px}
+.mc h2{font:700 15px var(--sans);color:var(--gold);margin:18px 0 8px}
+.mc .note{font-size:12px;color:var(--mut)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:var(--gry)}.dot.win{background:var(--win)}.dot.lose{background:var(--lose)}.dot.even{background:var(--even)}
+.mc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* 막대·버튼 (= .bar / .sbtn) */
+.mc-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.mc .sbtn{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:7px 14px;cursor:pointer;font:13px var(--sans)}
+.mc .sbtn.on{background:var(--jade);color:#fff;border-color:var(--jade);font-weight:700}
+@media (prefers-color-scheme:dark){body.emb .mc .sbtn.on{color:#0d1f0f}}
+.mc .sbtn.sm{padding:3px 10px;font-size:12px}
+.mc-chips{display:flex;gap:6px;flex-wrap:wrap}
+.mc-sp{flex:1}
+/* 티어 뱃지 (= .badge) */
+.mc-tb{display:inline-block;background:var(--gold);color:#2b2000;border-radius:14px;padding:2px 10px;font-weight:700;font-size:12px;font-variant-numeric:tabular-nums}
+body.emb .mc .mc-tb{color:#fff}@media (prefers-color-scheme:dark){body.emb .mc .mc-tb{color:#2b2000}}
+.mc-tb.n,body.emb .mc .mc-tb.n{background:var(--card2);color:var(--blue);border:1px solid var(--line);padding:1px 9px}
+/* 카드 (= .unit / .uh) */
+.mc-unit,.mc-sum{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
+.mc-uh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.mc-uh .nm{font-size:16px;font-weight:700}.mc-uh .tr{color:var(--mut);font-size:12px}
+/* 장수 썸네일 (= .hchip .th) */
+.mc-faces{display:flex;gap:6px;flex-wrap:wrap}.mc-faces.big{gap:8px;margin:0 0 10px}
+.mc-f{position:relative;display:grid;justify-items:center;gap:2px}
+.mc-f img{width:34px;height:42px;border-radius:6px;object-fit:cover;display:block;background:var(--card2)}.mc-f i{font:normal 10px/1.1 var(--sans);color:var(--mut);max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-faces.big .mc-f img{width:52px;height:80px;border-radius:8px}.mc-faces.big .mc-f i{font-size:11px;max-width:56px}
+.mc-f.off{opacity:.4;filter:grayscale(.8)}
+/* 내 덱 후보 레일 */
+.mc-rail{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}
+.mc-uc{flex:0 0 172px;scroll-snap-align:start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:8px;cursor:pointer;color:var(--ink);font:inherit}
+.mc-uc.on{border-color:var(--jade);background:var(--card2);box-shadow:0 0 0 1px var(--jade) inset}
+.mc-uc-h{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;flex-wrap:wrap}.mc-uc-h small{color:var(--mut);font-size:11px;font-weight:400}
+.mc-av{width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:50% 18%;border:2px solid var(--gold);background:var(--card2);flex:none;display:inline-block}.mc-av.lg{width:38px;height:38px}.mc-av.ph{display:inline-grid;place-items:center;font-size:12px;color:var(--mut);border-radius:50%;border:2px dashed var(--line);background:var(--card2)}.mc-oc .mc-av.ph{width:34px;height:34px}
+.mc-pct{margin-left:auto;font:800 13px/1 var(--sans);padding:3px 8px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--ink)}.mc-pct.hi{color:var(--win)}.mc-pct.lo{color:var(--lose)}.mc-pct.na{color:var(--mut)}.mc-uh .sp{flex:1}
+.mc-oc .mc-av{width:34px;height:34px}
+.mc-uc-f{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.mc-own{padding:0 7px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--mut)}.mc-own.full{color:var(--jade);border-color:var(--jade);font-weight:700}
+.mc-cnt{display:flex;gap:4px}.mc-cnt i{font-style:normal;font-weight:700;padding:0 6px;border-radius:5px;color:#fff}.mc-cnt .w{background:#2e7d4f}.mc-cnt .l{background:#a64040}
+.mc-more{margin:0 0 12px;font-size:13px}.mc-more summary{cursor:pointer;color:var(--mut)}.mc-more .mc-chips{margin-top:8px}
+/* 요약 */
+.mc-ratio{display:flex;height:10px;border-radius:999px;overflow:hidden;gap:2px;background:var(--card2)}.mc-ratio i{display:block;height:100%}
+.mc-ratio .win{background:var(--win)}.mc-ratio .lose{background:var(--lose)}.mc-ratio .even{background:var(--even)}.mc-ratio .gap{background:var(--gry)}
+.mc-leg{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 2px;font-size:12px;color:var(--mut)}.mc-leg b{color:var(--ink)}
+.mc-line{margin:6px 0 0;font-size:13px}.mc-line b{margin-right:10px}.mc-line .gd{color:var(--win)}.mc-line .rd{color:var(--lose)}
+.mc-notes{margin-top:8px;font-size:12px;color:var(--mut)}.mc-notes summary{cursor:pointer;color:var(--gold);font-weight:700;font-size:13px}.mc-notes p{margin:6px 0 0}
+/* 툴바 */
+.mc-tool input{width:210px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;color:var(--ink);font:13px var(--sans)}
+/* 상대 덱 (= .oc / .th / .ocs) */
+.mc-board{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.mc-col{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.mc-col-h{display:flex;align-items:center;gap:6px;margin-bottom:8px}.mc-col-h h4{margin:0;font-size:15px;font-weight:700}.mc-col-h .n{font-size:12px;color:var(--mut)}.mc-col-h .sbtn{margin-left:auto}
+.mc-col.win h4{color:var(--win)}.mc-col.lose h4{color:var(--lose)}.mc-col.even h4{color:var(--even)}
+.mc-grid{display:flex;flex-direction:column;gap:6px}
+.mc-oc{display:flex;align-items:center;gap:8px;text-align:left;background:var(--card2);border:1px solid var(--line);border-left-width:3px;border-radius:8px;padding:6px 8px;cursor:pointer;color:var(--ink);font:inherit;min-width:0}
+.mc-oc.win{border-left-color:var(--win)}.mc-oc.lose{border-left-color:var(--lose)}.mc-oc.even{border-left-color:var(--even)}.mc-oc.gap,.mc-oc.nn{border-left-color:var(--gry)}
+.mc-oc .th{width:33px;height:42px;border-radius:5px;object-fit:cover;flex:none;background:var(--card)}.mc-oc .ph{width:33px;height:42px;border-radius:5px;flex:none;display:grid;place-items:center;background:var(--card);border:1px dashed var(--line);font-size:10px;color:var(--blue)}
+.mc-oc .tx{flex:1;min-width:0}.mc-oc .nm{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mc-oc .nm small{font-weight:400;font-size:11px;color:var(--mut)}
+.mc-oc .m{display:block;font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-str{font-size:9px;letter-spacing:2px;color:var(--mut);flex:none}.mc-oc.win .mc-str{color:var(--win)}.mc-oc.lose .mc-str{color:var(--lose)}
+.mc-empty{font-size:12px;color:var(--mut);border:1px dashed var(--line);border-radius:6px;padding:6px}
+.mc-emptybox{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:16px}
+/* 대진표 */
+.mc-mxw{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);max-height:72vh;max-width:100%}
+.mc-mx{border-collapse:separate;border-spacing:0;font-size:12px;width:auto}.mc-mx th,.mc-mx td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0}
+.mc-mx .corner{position:sticky;left:0;top:0;z-index:4;background:var(--card);min-width:118px}
+.mc-mx .ch{position:sticky;top:0;z-index:3;background:var(--card);height:96px;min-width:32px;max-width:32px}
+.mc-mx .ch span{display:block;writing-mode:vertical-rl;margin:auto;padding:6px 0;font-weight:600;white-space:nowrap;color:var(--ink)}.mc-mx .ch.grp span{color:var(--blue);font-style:italic}
+.mc-mx .rh{position:sticky;left:0;z-index:2;background:var(--card);text-align:left;min-width:118px}
+.mc-mx .rh button{display:flex;align-items:center;gap:6px;width:100%;padding:6px 8px;font:600 12px var(--sans);white-space:nowrap;background:none;border:0;color:var(--ink);cursor:pointer}.mc-mx .rh button:hover{background:var(--card2)}
+.mc-mx tr.me .rh,.mc-mx tr.me td{background:color-mix(in srgb,var(--jade) 10%,var(--card))}
+.mc-mx .mx{width:32px;height:30px;text-align:center;cursor:pointer;font-size:13px}
+.mc-mx .mx.win{color:var(--win);background:color-mix(in srgb,var(--win) 14%,transparent)}.mc-mx .mx.lose{color:var(--lose);background:color-mix(in srgb,var(--lose) 14%,transparent)}.mc-mx .mx.even{color:var(--even);background:color-mix(in srgb,var(--even) 14%,transparent)}.mc-mx .mx.gap{color:var(--mut)}.mc-mx .mx.self{background:var(--card2);color:var(--line);cursor:default}
+/* 관계도 */
+.mc-egow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;overflow-x:auto;max-width:900px}.mc-ego{width:100%;min-width:640px;height:auto;display:block}
+.mc-gc circle{fill:var(--card2);stroke:var(--jade);stroke-width:2}.mc-gc .a{fill:var(--ink);font:700 16px var(--sans)}.mc-gc .b{fill:var(--gold);font:700 12px var(--sans)}
+.mc-gp{cursor:pointer}.mc-gp rect{fill:var(--card2);stroke:var(--line);stroke-width:1.2}.mc-gp text{fill:var(--ink);font:600 12.5px var(--sans)}
+.mc-gp.win rect{stroke:var(--win)}.mc-gp.lose rect{stroke:var(--lose)}.mc-gp.even rect{stroke:var(--even)}.mc-gp:hover rect,.mc-gp:focus rect{stroke-width:2.4}
+.mc-ge{fill:none;stroke-linecap:round}.mc-ge.win{stroke:var(--win)}.mc-ge.lose{stroke:var(--lose)}.mc-ge.s{stroke-width:3}.mc-ge.w{stroke-width:1.5;stroke-dasharray:5 4}
+.mc-gn{fill:var(--mut);font:12px var(--sans)}.mc-gl{fill:var(--mut);font:600 11px var(--sans)}
+/* 상세 바텀시트 (= .mbg / .msh) */
+.mc-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
+.mc-sh{width:min(640px,100%);max-height:78vh;overflow:auto;background:var(--card);color:var(--ink);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0))}
+.mc-sh h4{margin:0 0 2px;font-size:13px;color:var(--mut)}
+.mc-sh-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.mc-sh-h .nm{font-size:16px;font-weight:700}.mc-sh-h .m{color:var(--mut);font-size:12px}
+.mc-x{margin-left:auto;width:30px;height:30px;border-radius:8px;background:var(--card2);border:1px solid var(--line);color:var(--mut);cursor:pointer}
+.mc-vd{padding:8px 10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:13px;margin:0 0 10px}
+.mc-vd.win{border-color:var(--win)}.mc-vd.lose{border-color:var(--lose)}.mc-vd.even{border-color:var(--even)}
+.mc-sh h5{margin:10px 0 4px;font-size:13px;color:var(--gold)}.mc-ev{font-size:13px;padding:6px 8px;background:var(--card2);border-radius:6px;margin:0 0 5px}
+@media(max-width:700px){.mc-board{grid-template-columns:1fr}.mc-tool input{width:100%}.mc-tool label{flex:1 1 100%}.mc-uc{flex-basis:160px}.mc-bar .sbtn{flex:1}}
 .s1t{margin:24px 0 10px;font-size:20px;font-weight:800;color:var(--gold)}.s1t small{margin-left:10px;font-size:12px;font-weight:400;color:var(--mut)}
 .s1g{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
 .s1d{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.s1d h3{margin:0 0 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:16px}
@@ -670,28 +761,145 @@ function renderNav(){
    `<button class="${cur===k?'on':''}" data-go="${k}">${l}${c[k]?`<span class="cnt">${c[k]}</span>`:''}</button>`).join('');
 }
 const CH={"s1":{"nodes":[{"n":"대황제","tr":"T0.3","k":0},{"n":"유장황","tr":"T0.5","k":0},{"n":"대소주","tr":"T1+","k":0},{"n":"조곽순","tr":"T0.5","k":0},{"n":"조전견","tr":"T0.8","k":0},{"n":"조제유","tr":"T1+","k":0},{"n":"주손소","tr":"T0.8","k":0},{"n":"초방동","tr":"T1","k":0},{"n":"장장장","tr":"T1-","k":0},{"n":"손견초","tr":"T0","k":0},{"n":"유조초","tr":"T1+","k":0},{"n":"초채장","tr":"T1+","k":0},{"n":"견향궁","tr":"","k":1},{"n":"허약 덱","tr":"","k":1},{"n":"황룡기","tr":"","k":1}],"edges":[{"a":"견향궁","b":"대황제","w":1,"t":"견향궁"},{"a":"황룡기","b":"유장황","w":1,"t":"황룡기"},{"a":"허약 덱","b":"유조초","w":0,"t":"허약을 거는 덱 (조금)"},{"a":"허약 덱","b":"조제유","w":0,"t":"허약을 거는 덱 (조금)"},{"a":"조전견","b":"손견초","w":1,"t":"손상향 덱 (매우 강함)"},{"a":"대황제","b":"유장황","w":1,"t":"상성표: 대황제 우세 vs 유장황(충의궁)"},{"a":"대황제","b":"장장장","w":1,"t":"상성표: 대황제 우세 vs 장장장(장각삼형제)"},{"a":"유장황","b":"주손소","w":1,"t":"상성표: 유장황(충의궁) 우세 vs 주손소(손소어)"},{"a":"유장황","b":"장장장","w":1,"t":"상성표: 유장황(충의궁) 우세 vs 장장장(장각삼형제)"},{"a":"대소주","b":"유장황","w":1,"t":"상성표: 대소주(동작궁) 우세 vs 유장황(충의궁)"},{"a":"조곽순","b":"대황제","w":1,"t":"상성표: 조곽순(핵폭탄곽가) 우세 vs 대황제"},{"a":"조곽순","b":"조전견","w":1,"t":"상성표: 조곽순(핵폭탄곽가) 우세 vs 조전견(호위군)"},{"a":"조곽순","b":"장장장","w":1,"t":"상성표: 조곽순(핵폭탄곽가) 우세 vs 장장장(장각삼형제)"},{"a":"조전견","b":"유장황","w":1,"t":"상성표: 조전견(호위군) 우세 vs 유장황(충의궁)"},{"a":"조전견","b":"조제유","w":1,"t":"상성표: 조전견(호위군) 우세 vs 조제유(공명)"},{"a":"조전견","b":"초방동","w":1,"t":"상성표: 조전견(호위군) 우세 vs 초방동(동초선)"},{"a":"조제유","b":"대황제","w":1,"t":"상성표: 조제유(공명) 우세 vs 대황제"},{"a":"조제유","b":"유장황","w":1,"t":"상성표: 조제유(공명) 우세 vs 유장황(충의궁)"},{"a":"조제유","b":"대소주","w":1,"t":"상성표: 조제유(공명) 우세 vs 대소주(동작궁)"},{"a":"조제유","b":"장장장","w":1,"t":"상성표: 조제유(공명) 우세 vs 장장장(장각삼형제)"},{"a":"주손소","b":"조곽순","w":1,"t":"상성표: 주손소(손소어) 우세 vs 조곽순(핵폭탄곽가)"},{"a":"주손소","b":"장장장","w":1,"t":"상성표: 주손소(손소어) 우세 vs 장장장(장각삼형제)"},{"a":"초채장","b":"주손소","w":1,"t":"카운터 (초선·채문희·장량 → 주유·손권·소교)"}],"none":["동량궁","조원마","유장서","서견손","연격 여포","변종 촉검","하관등","서초웅","비주류 방어력 감소 창","유관장","하하등","하등곽","삼손"]},"s2":{"nodes":[{"n":"조원마","tr":"T0.3","k":0},{"n":"주순악","tr":"T0.5","k":0},{"n":"여진악","tr":"T0.5-","k":0},{"n":"태황유","tr":"T0.5","k":0},{"n":"조감초","tr":"T0.5","k":0},{"n":"조순사","tr":"T0.5-","k":0},{"n":"태원마","tr":"T0.8","k":0},{"n":"쌍황육","tr":"T0.5-","k":0},{"n":"노손관","tr":"T0.8","k":0},{"n":"답설기","tr":"T0.8","k":0},{"n":"대금연","tr":"T0.8","k":0},{"n":"구태위","tr":"T0.8","k":0},{"n":"대금마","tr":"T0.8-","k":0},{"n":"조감관","tr":"T1","k":0},{"n":"태황육","tr":"T0.8","k":0},{"n":"조감태","tr":"T1.2","k":0},{"n":"마초 계열","tr":"","k":1},{"n":"병기 속공 덱","tr":"","k":1},{"n":"사마의 계열","tr":"","k":1},{"n":"액티브 덱","tr":"","k":1},{"n":"육손 계열","tr":"","k":1},{"n":"조운 계열","tr":"","k":1},{"n":"주유 계열","tr":"","k":1},{"n":"주태 계열","tr":"","k":1}],"edges":[{"a":"조원마","b":"태원마","w":1,"t":"태원마 (맞대결 우세) · 조원마"},{"a":"조원마","b":"주유 계열","w":1,"t":"주유 계열"},{"a":"조감초","b":"조원마","w":1,"t":"조감초 (등장 이후)"},{"a":"주순악","b":"주태 계열","w":1,"t":"주태 덱"},{"a":"주순악","b":"태원마","w":1,"t":"태원마 (저격용)"},{"a":"조운 계열","b":"주순악","w":1,"t":"조운·사마의 덱"},{"a":"사마의 계열","b":"주순악","w":1,"t":"조운·사마의 덱"},{"a":"여진악","b":"주순악","w":0,"t":"여포 (조금)"},{"a":"여진악","b":"주태 계열","w":0,"t":"주태 덱 (덜 불리함)"},{"a":"태황유","b":"태원마","w":0,"t":"태원마 (소폭)"},{"a":"태황유","b":"태황육","w":0,"t":"태X육 (소폭)"},{"a":"조운 계열","b":"태황유","w":1,"t":"조운·사마의 덱"},{"a":"사마의 계열","b":"태황유","w":1,"t":"조운·사마의 덱"},{"a":"조감초","b":"병기 속공 덱","w":1,"t":"병기 덱 대부분"},{"a":"사마의 계열","b":"조감초","w":1,"t":"육손·사마의 덱 (최고 세팅이면 승산 있음)"},{"a":"육손 계열","b":"조감초","w":1,"t":"육손·사마의 덱 (최고 세팅이면 승산 있음)"},{"a":"조순사","b":"주유 계열","w":1,"t":"주유 계열 (비교적)"},{"a":"조순사","b":"조운 계열","w":1,"t":"조운 계열 (비교적)"},{"a":"태원마","b":"조순사","w":1,"t":"태원마 (강한 카운터)"},{"a":"육손 계열","b":"조순사","w":1,"t":"마초·육손 계열"},{"a":"마초 계열","b":"조순사","w":1,"t":"마초·육손 계열"},{"a":"태원마","b":"사마의 계열","w":1,"t":"사마의 덱 (매우 강함)"},{"a":"조운 계열","b":"태원마","w":1,"t":"주유·조운 계열"},{"a":"주유 계열","b":"태원마","w":1,"t":"주유·조운 계열"},{"a":"조운 계열","b":"쌍황육","w":1,"t":"조운·사마의 같은 느린 강덱"},{"a":"사마의 계열","b":"쌍황육","w":1,"t":"조운·사마의 같은 느린 강덱"},{"a":"주태 계열","b":"쌍황육","w":1,"t":"주태"},{"a":"노손관","b":"사마의 계열","w":1,"t":"육손·사마의 덱"},{"a":"노손관","b":"육손 계열","w":1,"t":"육손·사마의 덱"},{"a":"병기 속공 덱","b":"노손관","w":1,"t":"속공 덱 (절대 만나면 안 됨)"},{"a":"주태 계열","b":"답설기","w":1,"t":"주태 덱 (강한 카운터)"},{"a":"주태 계열","b":"대금연","w":1,"t":"주태 덱 (강한 카운터)"},{"a":"구태위","b":"여진악","w":1,"t":"여포"},{"a":"구태위","b":"주유 계열","w":1,"t":"주유 계열"},{"a":"조순사","b":"구태위","w":1,"t":"신태위 미러전"},{"a":"육손 계열","b":"구태위","w":1,"t":"육손 계열"},{"a":"조운 계열","b":"구태위","w":0,"t":"조운 덱 (부담)"},{"a":"대금마","b":"사마의 계열","w":1,"t":"사마의 덱"},{"a":"주태 계열","b":"대금마","w":1,"t":"주태 덱 (강한 카운터)"},{"a":"조감관","b":"액티브 덱","w":1,"t":"액티브 전법 덱 (어느 정도 견제)"},{"a":"조감태","b":"병기 속공 덱","w":1,"t":"병기 속공 덱 (돌파 무관 9:1 수준)"},{"a":"조감태","b":"마초 계열","w":0,"t":"마초·주유 계열 (동돌파 소폭)"},{"a":"조감태","b":"주유 계열","w":0,"t":"마초·주유 계열 (동돌파 소폭)"},{"a":"조운 계열","b":"조감태","w":1,"t":"다른 조운 계열 미러전"}],"none":["노손육","황황제","가태위","주태 육손 + X","서주후"]}};
-let CHSEL={s1:'',s2:''};
+/* ───── 상성 차트 v2 (내 덱 기준 · 상성표 · 관계도) ─────
+   MyDeckRail → MatchupSummary → Toolbar → MatchupBoard(OpponentCard) / Matrix / EgoGraph / Drawer
+   내 덱 = 시트 티어덱 중 보유 장수(OWN)로 가장 많이 채울 수 있는 덱. 장수 슬롯의 '/'는 택1. */
 const MU={"s1:대황제":{"win":["유장황(충의궁)","장장장(장각삼형제)","견향궁을 뺀 대부분의 덱"],"lose":["조곽순(핵폭탄곽가)","조제유(공명)","견향궁"],"even":["대소주(동작궁)","조전견(호위군)","주손소(손소어)","초방동(동초선)"],"gap":[],"etc":["황개가 피해를 충분히 받아주는지가 변수"]},"s1:조곽순":{"win":["대황제","조전견(호위군)","장장장(장각삼형제)"],"lose":["주손소(손소어)"],"even":["유장황(충의궁)","대소주(동작궁)","조제유(공명)","초방동(동초선)"],"gap":[],"etc":["곽가의 활약에 승패가 갈림"]},"s1:유장황":{"win":["주손소(손소어)","장장장(장각삼형제)"],"lose":["대황제","대소주(동작궁)","조전견(호위군)","조제유(공명)","황룡기"],"even":["조곽순(핵폭탄곽가)"],"gap":["초방동(동초선)"],"etc":["성능 발휘는 비교적 안정적"]},"s1:유조초":{"lose":["허약을 거는 덱 (조금)"]},"s1:조제유":{"win":["대황제","유장황(충의궁)","대소주(동작궁)","장장장(장각삼형제)"],"lose":["조전견(호위군)","허약을 거는 덱 (조금)"],"even":["조곽순(핵폭탄곽가)","주손소(손소어)","초방동(동초선)"],"gap":[]},"s1:유장서":{"etc":["제어가 얼마나 잘 들어가느냐"]},"s1:주손소":{"win":["조곽순(핵폭탄곽가)","장장장(장각삼형제)"],"lose":["유장황(충의궁)","초채장 — 카운터"],"even":["대황제","대소주(동작궁)","조전견(호위군)","조제유(공명)","초방동(동초선)"],"gap":[],"etc":["제어가 얼마나 잘 들어가느냐"]},"s1:삼손":{"etc":["제어가 얼마나 잘 들어가느냐"]},"s1:조전견":{"win":["유장황(충의궁)","조제유(공명)","초방동(동초선)","손상향 덱 (매우 강함)"],"lose":["조곽순(핵폭탄곽가)"],"even":["대황제","대소주(동작궁)","주손소(손소어)"],"gap":["장장장(장각삼형제)"],"etc":["수동 조작으로 병기 덱을 노리는 구성"]},"s1:연격 여포":{"etc":["성능 발휘가 불안정"]},"s1:장장장":{"win":[],"lose":["대황제","유장황(충의궁)","조곽순(핵폭탄곽가)","조제유(공명)","주손소(손소어)"],"even":["초방동(동초선)"],"gap":["대소주(동작궁)","조전견(호위군)"],"etc":["전법 발동 여부에 승패가 갈림","성능 발휘가 불안정"]},"s1:서초웅":{"etc":["초원마(조원마)의 하위 대체 덱"]},"s1:하관등":{"etc":["준비완료가 사실상 필수"]},"s1:하하등":{"etc":["준비완료가 사실상 필수"]},"s1:하등곽":{"etc":["준비완료가 사실상 필수"]},"s2:조원마":{"win":["태원마 (맞대결 우세)","주유 계열","조감초 등장 전 대부분"],"lose":["조감초 (등장 이후)"],"etc":["마초를 기병으로 유지하면 미러전에 유리"]},"s2:주순악":{"win":["주태 덱","태원마 (저격용)"],"lose":["조운·사마의 덱","여포 (조금)"],"etc":["도화마가 많을수록 강함"]},"s2:여진악":{"win":["주태 덱 (덜 불리함)"],"etc":["운에 크게 좌우되는 극단적인 성능"]},"s2:태황유":{"win":["태원마 (소폭)","태X육 (소폭)"],"lose":["조운·사마의 덱"],"etc":["황개가 얼마나 버티느냐","고돌파가 저돌파를 압도"]},"s2:조감초":{"win":["병기 덱 대부분"],"lose":["육손·사마의 덱 (최고 세팅이면 승산 있음)"],"etc":["장서각이 있어야 운용 가능"]},"s2:조순사":{"win":["주유 계열 (비교적)","조운 계열 (비교적)","나머지 덱 대체로 5:5~소폭 우세"],"lose":["태원마 (강한 카운터)","마초·육손 계열"]},"s2:태원마":{"win":["사마의 덱 (매우 강함)"],"lose":["조원마","주유·조운 계열"],"etc":["1:1은 강하나 주태 피해 대행으로 연전에 약함"]},"s2:쌍황육":{"lose":["조운·사마의 같은 느린 강덱","주태","허실간파"],"etc":["육손을 기병/방패병으로 전환하면 가장 좋음"]},"s2:노손육":{"etc":["병종(3궁/3창/3기병)에 따라 저격 상대가 달라짐","공존용 덱"]},"s2:노손관":{"win":["육손·사마의 덱"],"lose":["속공 덱 (절대 만나면 안 됨)"]},"s2:답설기":{"lose":["주태 덱 (강한 카운터)"],"etc":["고돌파·풀돌파용 추격 속공"]},"s2:대금연":{"lose":["주태 덱 (강한 카운터)"]},"s2:대금마":{"win":["사마의 덱"],"lose":["주태 덱 (강한 카운터)"]},"s2:구태위":{"win":["여포","주유 계열"],"lose":["신태위 미러전","육손 계열","조운 덱 (부담)"]},"s2:조감태":{"win":["병기 속공 덱 (돌파 무관 9:1 수준)","마초·주유 계열 (동돌파 소폭)"],"lose":["다른 조운 계열 미러전"]},"s2:조감관":{"win":["액티브 전법 덱 (어느 정도 견제)"],"etc":["칠군수몰 발동과 제어에 크게 좌우"]},"s2:황황제":{"etc":["황개의 활약, 상대 전개에 크게 좌우"]},"s2:태황육":{"etc":["더 이상 추천하지 않음 (후반에는 사용 가능)"]},"s2:가태위":{"etc":["환경 변화로 성능·평가 하락"]},"s1:대소주":{"win":["유장황(충의궁)"],"lose":["조제유(공명)"],"even":["대황제","조곽순(핵폭탄곽가)","조전견(호위군)","주손소(손소어)","초방동(동초선)"],"gap":["장장장(장각삼형제)"]},"s1:초방동":{"win":[],"lose":["조전견(호위군)"],"even":["대황제","대소주(동작궁)","조곽순(핵폭탄곽가)","조제유(공명)","주손소(손소어)","장장장(장각삼형제)"],"gap":["유장황(충의궁)"]},"s1:초채장":{"win":["주손소(손소어) — 카운터"]}};
-function dsBar(){return ''}
+let CHSEL={s1:'',s2:''};
+const CHV={v:'mine',q:'',tier:'all',open:{even:false,gap:false},dr:null};
+const MCK={win:['유리','내가 유리'],lose:['불리','내가 불리'],even:['상대가능','비슷함'],gap:['근거부족','근거 부족'],nn:['정보없음','정보 없음']};
+const mcNorm=s=>String(s).replace(/\s*[\(（].*$/,'').replace(/\s*[—-]\s*.*$/,'').trim();
+const mcAl=n=>AL[n]&&AL[n]!==n?AL[n]:'';
+const mcT=tr=>{const m=/([\d.]+)/.exec(tr||'');return m?parseFloat(m[1]):9};
+const mcTb=tr=>tr?`<span class="mc-tb">${esc(tr.replace('T',''))}</span>`:'<span class="mc-tb n">계열</span>';
+const mcList=pf=>pf==='s1'?S1:S2;
+function mcInfo(pf,n){            // 노드 → 시트 덱 정보(장수 슬롯, 보유 수)
+  const d=mcList(pf).find(x=>x.name===n);if(!d||!d.heroes)return null;
+  const slots=d.heroes.map(h=>{const alts=h.split('/');return{label:h,alts,own:alts.some(x=>OWN.has(x)),show:alts.find(x=>OWN.has(x))||alts[0]}});
+  return{n,heroes:d.heroes,slots,own:slots.filter(s=>s.own).length,form:d.form||''};
+}
+function mcCands(pf){
+  return CH[pf].nodes.filter(n=>!n.k).map(n=>({...n,...(mcInfo(pf,n.n)||{slots:[],own:0})}))
+    .sort((a,b)=>(OWN.size?b.own-a.own:0)||mcT(a.tr)-mcT(b.tr));
+}
+function mcMe(pf){const c=mcCands(pf);return CHSEL[pf]&&c.some(x=>x.n===CHSEL[pf])?CHSEL[pf]:(c[0]?c[0].n:null)}
+
+/** me 기준 상대별 관계: Map(상대→{kind,strong,ev[]}) + 시트 메모 */
+function mcRel(pf,me){
+  const C=CH[pf],res=new Map(),notes=[];
+  const put=(o,kind,strong,ev)=>{if(!o||o===me)return;const c=res.get(o);if(!c)res.set(o,{kind,strong,ev:ev?[ev]:[]});else if(ev&&!c.ev.includes(ev))c.ev.push(ev)};
+  C.edges.forEach(e=>{if(e.a===me)put(e.b,'win',!!e.w,e.t);if(e.b===me)put(e.a,'lose',!!e.w,e.t)});
+  const m=MU[pf+':'+me];
+  if(m){['win','lose','even','gap'].forEach(k=>(m[k]||[]).forEach(x=>{const n=mcNorm(x);
+      if(C.nodes.some(nd=>nd.n===n))put(n,k,k==='win'||k==='lose',x.includes('—')?x.split('—').slice(1).join('—').trim():'');
+      else notes.push({kind:k,text:x})}));
+    (m.etc||[]).forEach(x=>notes.push({kind:'etc',text:x}))}
+  return{map:res,notes};
+}
+function mcBoard(pf,me){
+  const{map,notes}=mcRel(pf,me);
+  const rows=CH[pf].nodes.filter(n=>n.n!==me).map(n=>{const r=map.get(n.n)||{kind:'nn',strong:false,ev:[]};return{...n,kind:r.kind,strong:r.strong,ev:r.ev}});
+  const by=k=>rows.filter(r=>r.kind===k).sort((a,b)=>(b.strong-a.strong)||(mcT(a.tr)-mcT(b.tr)));
+  return{rows,win:by('win'),lose:by('lose'),even:by('even'),gap:by('gap').concat(by('nn')),notes};
+}
+const mcPass=r=>{const q=CHV.q.trim(),t=mcT(r.tr);
+  if(q&&!(r.n.includes(q)||mcAl(r.n).includes(q)))return false;
+  if(CHV.tier==='top')return !!r.tr&&t<=0.5;if(CHV.tier==='mid')return !!r.tr&&t>0.5&&t<=1;if(CHV.tier==='low')return !!r.tr&&t>1;return true};
+
+/* ---- 컴포넌트 ---- */
+/* 모의승률(%) = (유리 + 상대가능×0.5) / (유리+상대가능+불리). 근거부족·정보없음은 제외 */
+const mcPct=b=>{const n=b.win.length+b.even.length+b.lose.length;return n?Math.round((b.win.length+b.even.length*.5)/n*100):null};
+const mcPctHTML=b=>{const p=mcPct(b);return `<b class="mc-pct ${p==null?'na':p>=60?'hi':p<=40?'lo':''}" title="모의승률">${p==null?'–':p+'%'}</b>`};
+/* 덱 대표 장수(첫 슬롯) 원형 아이콘 */
+const mcAv=(inf,sz)=>{const s=inf&&inf.slots&&inf.slots[0];return s?`<img class="mc-av ${sz||''}" src="${IMG(s.show)}" alt="${esc(s.show)}" title="${esc(s.show)}">`:`<span class="mc-av ph ${sz||''}">?</span>`};
+const mcFace=(s,sm)=>`<span class="mc-f ${s.own?'':'off'} ${sm?'sm':''}" title="${esc(s.label)}${s.own?'':' (미보유)'}"><img src="${IMG(s.show)}" alt="${esc(s.show)}"><i>${esc(s.show)}</i></span>`;
+function mcRail(pf,me){
+  const c=mcCands(pf).slice(0,6);
+  const card=x=>{const b=mcBoard(pf,x.n);
+    return `<button class="mc-uc ${x.n===me?'on':''}" data-chsel="${esc(x.n)}" data-chp="${pf}">
+      <span class="mc-uc-h">${mcAv(x,'')}${mcTb(x.tr)}<b>${esc(x.n)}</b>${mcAl(x.n)?`<small>${esc(mcAl(x.n))}</small>`:''}</span>
+      <span class="mc-faces">${x.slots.map(s=>mcFace(s,1)).join('')}</span>
+      <span class="mc-uc-f">${OWN.size?`<span class="mc-own ${x.own===3?'full':''}">보유 ${x.own}/3</span>`:'<span class="mut">장수 미체크</span>'}${mcPctHTML(b)}</span></button>`};
+  const all=CH[pf].nodes.filter(n=>!n.k);
+  return `<h2>${OWN.size?'내 덱 후보':'덱 고르기'}</h2>
+   ${OWN.size?'':'<p class="note">장수 도감에서 보유 장수를 체크하면 내가 채울 수 있는 덱이 앞에 옵니다. 지금은 티어 순입니다.</p>'}
+   <div class="mc-rail">${c.map(card).join('')}</div>
+   <details class="mc-more"><summary>전체 덱에서 고르기 (${all.length})</summary><div class="mc-chips">${all.map(n=>`<button class="sbtn sm ${n.n===me?'on':''}" data-chsel="${esc(n.n)}" data-chp="${pf}">${esc(n.n)}</button>`).join('')}</div></details>`;
+}
+function mcSummary(pf,me,b){
+  const node=CH[pf].nodes.find(n=>n.n===me)||{},inf=mcInfo(pf,me),tot=b.rows.length||1;
+  const seg=(k,n)=>n?`<i class="${k}" style="flex:${n}" title="${MCK[k][0]} ${n}"></i>`:'';
+  const names=a=>a.slice(0,3).map(x=>esc(x.n)).join(' · ')||'<span class="mut">정보 없음</span>';
+  return `<div class="mc-sum"><div class="mc-uh">${mcAv(inf,'lg')}${mcTb(node.tr)}<span class="nm">${esc(me)}</span>${mcAl(me)?`<span class="tr">${esc(mcAl(me))}</span>`:''}${inf&&inf.form?`<span class="tr">${esc(inf.form)}</span>`:''}<span class="sp"></span>${mcPctHTML(b)}</div>
+   ${inf?`<div class="mc-faces big">${inf.slots.map(s=>mcFace(s)).join('')}</div>`:''}
+   <div class="mc-ratio" role="img" aria-label="유리 ${b.win.length}, 상대가능 ${b.even.length}, 근거부족 ${b.gap.length}, 불리 ${b.lose.length}">${seg('win',b.win.length)}${seg('even',b.even.length)}${seg('gap',b.gap.length)}${seg('lose',b.lose.length)}</div>
+   <div class="mc-leg"><span><i class="dot win"></i>유리 <b>${b.win.length}</b></span><span><i class="dot even"></i>상대가능 <b>${b.even.length}</b></span><span><i class="dot gap"></i>근거부족 <b>${b.gap.length}</b></span><span><i class="dot lose"></i>불리 <b>${b.lose.length}</b></span><span class="mut">/ ${tot}개</span></div>
+   <p class="mc-line"><b class="gd">잘 잡는 덱</b>${names(b.win)}</p><p class="mc-line"><b class="rd">조심할 덱</b>${names(b.lose)}</p>
+   ${b.notes.length?`<details class="mc-notes"><summary>시트 메모 ${b.notes.length}건</summary>${b.notes.map(n=>`<p><i class="dot ${MCK[n.kind]?n.kind:'gap'}"></i>${esc(n.text)}</p>`).join('')}</details>`:''}</div>`;
+}
+const mcToolbar=pf=>`<div class="mc-bar mc-tool"><label><span class="mc-sr">덱 검색</span><input id="chq" data-chp="${pf}" type="search" placeholder="덱·별칭 검색" value="${esc(CHV.q)}"></label>
+  <div class="mc-chips">${[['all','전체'],['top','T0~0.5'],['mid','T0.8~1'],['low','T1+']].map(([k,l])=>`<button class="sbtn sm ${CHV.tier===k?'on':''}" data-chtier="${k}" data-chp="${pf}">${l}</button>`).join('')}</div></div>`;
+function mcCard(pf,r,kind){
+  const ev=r.ev.find(e=>!/^상성표:/.test(e)&&e.replace(/\s/g,'')!==r.n.replace(/\s/g,''))||'',inf=mcInfo(pf,r.n),al=mcAl(r.n);
+  const thumb=mcAv(inf,'');
+  return `<button class="mc-oc ${kind}" data-chdr="${pf}|${esc(mcMe(pf))}|${esc(r.n)}">${thumb}<span class="tx"><span class="nm">${r.tr?mcTb(r.tr):''}${esc(r.n)}${al?`<small>${esc(al)}</small>`:''}</span>${ev?`<span class="m">${esc(ev)}</span>`:''}</span>${kind==='win'||kind==='lose'?`<span class="mc-str" title="${r.strong?'확실':'조금'}">${r.strong?'●●':'●○'}</span>`:''}</button>`;
+}
+function mcSection(pf,kind,list,fold){
+  const items=list.filter(mcPass),open=!fold||CHV.open[kind];
+  return `<section class="mc-col ${kind}"><div class="mc-col-h"><i class="dot ${kind}"></i><h4>${MCK[kind][0]}</h4><span class="n">${items.length}</span>${fold?`<button class="sbtn sm" data-chtog="${kind}" data-chp="${pf}">${open?'접기':'펼치기'}</button>`:''}</div>
+   ${open?(items.length?`<div class="mc-grid">${items.map(r=>mcCard(pf,r,kind)).join('')}</div>`:'<p class="mc-empty">해당하는 덱이 없습니다</p>'):''}</section>`;
+}
+const mcBoardHTML=(pf,me)=>{const b=mcBoard(pf,me);return `<div class="mc-board">${mcSection(pf,'win',b.win)}${mcSection(pf,'lose',b.lose)}${mcSection(pf,'even',b.even,1)}${mcSection(pf,'gap',b.gap,1)}</div>`};
+
+function mcMatrix(pf,me){
+  const C=CH[pf],decks=C.nodes.filter(n=>!n.k);
+  const cell=(r,c)=>{if(r.n===c.n)return '<td class="mx self">·</td>';
+    const rel=mcRel(pf,r.n).map.get(c.n),k=rel?rel.kind:'nn',st=rel&&rel.strong;
+    const sym={win:st?'◎':'○',lose:st?'▼':'▽',even:'△',gap:'?',nn:''}[k];
+    return `<td class="mx ${k}" title="${esc(r.n)} → ${esc(c.n)} : ${MCK[k][1]}" data-chdr="${pf}|${esc(r.n)}|${esc(c.n)}">${sym}</td>`};
+  return `<p class="note">행 = 내 덱, 열 = 상대. 칸을 누르면 근거가 열리고, 덱 이름을 누르면 그 덱 기준으로 바뀝니다.</p>
+  <div class="mc-mxw"><table class="mc-mx"><thead><tr><th class="corner"></th>${C.nodes.map(c=>`<th class="ch ${c.k?'grp':''}"><span>${esc(c.n)}</span></th>`).join('')}</tr></thead>
+  <tbody>${decks.map(r=>`<tr class="${r.n===me?'me':''}"><th class="rh"><button data-chsel="${esc(r.n)}" data-chp="${pf}">${mcTb(r.tr)}${esc(r.n)}</button></th>${C.nodes.map(c=>cell(r,c)).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="mc-leg"><span><i class="dot win"></i>◎ 확실히 유리 · ○ 조금 유리</span><span><i class="dot lose"></i>▼ 확실히 불리 · ▽ 조금 불리</span><span><i class="dot even"></i>△ 상대가능</span><span><i class="dot gap"></i>? 근거부족</span></div>`;
+}
+function mcGraph(pf,me){
+  const b=mcBoard(pf,me),node=CH[pf].nodes.find(n=>n.n===me)||{},W=760,rowH=44,L=b.lose,R=b.win,D=b.even,dh=D.length?74:0;
+  const H=Math.max(220,Math.max(L.length,R.length)*rowH+70)+dh,cy=(H-dh)/2,cx=W/2,Y=(i,n)=>cy+(i-(n-1)/2)*rowH;
+  const pill=(r,x,y,end,k)=>`<g class="mc-gp ${k}" data-chdr="${pf}|${esc(me)}|${esc(r.n)}" tabindex="0" role="button"><rect x="${end?x-150:x}" y="${y-15}" width="150" height="30" rx="15"/><text x="${end?x-75:x+75}" y="${y+4}" text-anchor="middle">${esc(r.n)}${r.tr?' · '+esc(r.tr.replace('T','')):''}</text></g>`;
+  const ar=(side,r,y)=>side==='L'?`<line class="mc-ge lose ${r.strong?'s':'w'}" x1="170" y1="${y}" x2="${cx-64}" y2="${cy}" marker-end="url(#mcal)"/>`:`<line class="mc-ge win ${r.strong?'s':'w'}" x1="${cx+64}" y1="${cy}" x2="${W-170}" y2="${y}" marker-end="url(#mcaw)"/>`;
+  return `<p class="note">왼쪽: 나를 이기는 덱 · 오른쪽: 내가 이기는 덱. 굵은 선은 확실한 우세/열세, 점선은 "조금".</p>
+  <div class="mc-egow"><svg viewBox="0 0 ${W} ${H}" class="mc-ego" role="group" aria-label="${esc(me)} 상성 관계도">
+   <defs><marker id="mcaw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--win)"/></marker><marker id="mcal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--lose)"/></marker></defs>
+   ${L.map((r,i)=>ar('L',r,Y(i,L.length))).join('')}${R.map((r,i)=>ar('R',r,Y(i,R.length))).join('')}
+   ${L.map((r,i)=>pill(r,160,Y(i,L.length),1,'lose')).join('')}${R.map((r,i)=>pill(r,W-160,Y(i,R.length),0,'win')).join('')}
+   <g class="mc-gc"><circle cx="${cx}" cy="${cy}" r="58"/><text x="${cx}" y="${cy-4}" text-anchor="middle" class="a">${esc(me)}</text><text x="${cx}" y="${cy+16}" text-anchor="middle" class="b">${node.tr?esc(node.tr):'계열'}</text></g>
+   ${L.length?'':`<text x="150" y="${cy+4}" text-anchor="end" class="mc-gn">나를 이기는 덱 정보 없음</text>`}${R.length?'':`<text x="${W-150}" y="${cy+4}" class="mc-gn">내가 이기는 덱 정보 없음</text>`}
+   ${D.length?`<text x="40" y="${H-64}" class="mc-gl">상대가능 (선 없음)</text>`:''}${D.map((r,i)=>{const x=40+i*118;return x+110>W?'':`<g class="mc-gp even" data-chdr="${pf}|${esc(me)}|${esc(r.n)}" tabindex="0" role="button"><rect x="${x}" y="${H-52}" width="110" height="28" rx="14"/><text x="${x+55}" y="${H-34}" text-anchor="middle">${esc(r.n)}</text></g>`}).join('')}
+  </svg></div>`;
+}
+function mcDrawer(){
+  if(!CHV.dr)return '';
+  const[pf,a,b]=CHV.dr.split('|'),rel=mcRel(pf,a).map.get(b),back=mcRel(pf,b).map.get(a),node=CH[pf].nodes.find(n=>n.n===b)||{},inf=mcInfo(pf,b);
+  const k=rel?rel.kind:'nn',ev=rel?rel.ev:[],bev=(back?back.ev:[]).filter(e=>!ev.includes(e));
+  return `<div class="mc-bg" data-chx="1"><div class="mc-sh" role="dialog" aria-modal="true" aria-label="${esc(b)} 상성 상세">
+   <div class="mc-sh-h">${mcTb(node.tr)}<span class="nm">${esc(b)}</span>${mcAl(b)?`<span class="m">${esc(mcAl(b))}</span>`:''}<button class="mc-x" data-chx="1" aria-label="닫기">✕</button></div>
+   ${inf?`<div class="mc-faces big">${inf.slots.map(s=>mcFace(s)).join('')}</div>`:''}
+   <p class="mc-vd ${k}"><i class="dot ${k}"></i><b>${esc(a)}</b> 기준 ${MCK[k][1]}${rel&&(k==='win'||k==='lose')?(rel.strong?' · 확실':' · 조금'):''}</p>
+   <h5>근거</h5>${ev.length?ev.map(e=>`<p class="mc-ev">${esc(e)}</p>`).join(''):'<p class="note">시트에 적힌 근거 문구가 없습니다.</p>'}
+   ${bev.length?`<h5>상대 쪽에서 본 기록</h5>${bev.map(e=>`<p class="mc-ev">${esc(e)}</p>`).join('')}`:''}
+   ${CH[pf].nodes.some(n=>n.n===b&&!n.k)?`<div class="mc-bar"><button class="sbtn on" data-chsel="${esc(b)}" data-chp="${pf}">${esc(b)} 기준으로 보기</button></div>`:''}
+   <p class="note">시트 설명을 읽어 만든 참고용 정보이며 실제 승률이 아닙니다.</p></div></div>`;
+}
 function chartView(pf,title){
-  const C=CH[pf],W=860,H=860,cx=W/2,cy=H/2,Ro=300,Ri=115,sel=CHSEL[pf];
-  const decks=C.nodes.filter(n=>!n.k),grps=C.nodes.filter(n=>n.k),pos={};
-  const place=(arr,R,off)=>arr.forEach((n,i)=>{const a=-Math.PI/2+off+i*2*Math.PI/arr.length;pos[n.n]={x:cx+R*Math.cos(a),y:cy+R*Math.sin(a),a,k:n.k,tr:n.tr}});
-  place(decks,Ro,0);place(grps,Ri,Math.PI/grps.length);
-  const on=e=>!sel||e.a===sel||e.b===sel;
-  const edge=e=>{const p=pos[e.a],q=pos[e.b],dx=q.x-p.x,dy=q.y-p.y,L=Math.hypot(dx,dy)||1,r=q.k?20:18,ex=q.x-dx/L*r,ey=q.y-dy/L*r,sx=p.x+dx/L*(p.k?20:18),sy=p.y+dy/L*(p.k?20:18);
-    const mx=(sx+ex)/2*0.55+cx*0.45,my=(sy+ey)/2*0.55+cy*0.45;
-    return `<path d="M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}" class="che ${e.w?'':'weak'} ${on(e)?'':'dim'} ${sel&&on(e)?'hl':''}" marker-end="url(#ar${e.w?'':'w'})"><title>${esc(dn(e.a))} → ${esc(dn(e.b))} · ${esc(e.t)}</title></path>`};
-  const node=n=>{const p=pos[n.n],right=Math.cos(p.a)>=0.01,left=Math.cos(p.a)<-0.01,deckc=!p.k;
-    const lx=deckc?p.x+Math.cos(p.a)*28:p.x,ly=deckc?p.y+Math.sin(p.a)*28+4:p.y+30,anc=deckc?(right?'start':left?'end':'middle'):'middle';
-    const rel=!sel||n.n===sel||CH[pf].edges.some(e=>(e.a===sel&&e.b===n.n)||(e.b===sel&&e.a===n.n));
-    return `<g class="chn ${p.k?'grp':'dk'} ${n.n===sel?'sel':''} ${rel?'':'dim'}" data-chn="${esc(n.n)}" data-chp="${pf}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${deckc?18:15}"/><text class="t" x="${p.x.toFixed(1)}" y="${(p.y+4).toFixed(1)}" text-anchor="middle">${deckc?esc(n.tr.replace('T','')):'?'}</text><text class="l" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anc}">${esc(pf==='s1'?dn(n.n):n.n)}</text></g>`};
-  const info=sel?(()=>{const m=MU[pf+':'+sel],W2=C.edges.filter(e=>e.a===sel).map(e=>e.b),L2=C.edges.filter(e=>e.b===sel).map(e=>e.a);
-    return `<div class="chi"><b>${esc(dn(sel))}</b> — 유리: ${W2.length?W2.map(x=>esc(dn(x))).join(', '):'정보 없음'} · 불리: ${L2.length?L2.map(x=>esc(dn(x))).join(', '):'정보 없음'}${m&&m.even&&m.even.length?` · 상대가능: ${m.even.map(esc).join(', ')}`:''}${m&&m.gap&&m.gap.length?` · 근거 부족: ${m.gap.map(esc).join(', ')}`:''}${m&&m.etc?` · 변수: ${m.etc.map(esc).join(' / ')}`:''}</div>`})():'<div class="chi mut">원(덱)을 누르면 그 덱의 상성만 강조됩니다. 다시 누르면 해제.</div>';
-  return `<h1>${title}</h1><p class="sub">화살표는 <b>이기는 쪽 → 지는 쪽</b>입니다. 바깥 원은 티어덱(번호=티어), 안쪽 점선 원은 계열·특정 덱 묶음입니다. 점선 화살표는 "조금·소폭" 정도의 약한 우세, 선에 마우스를 올리면 시트의 근거 문구가 보입니다.</p>
-  <div class="chw"><svg viewBox="-90 95 1040 680" class="chs"><defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--jade)"/></marker><marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--gold)"/></marker></defs>
-   ${C.edges.map(edge).join('')}${C.nodes.map(node).join('')}</svg></div>${info}
-  ${C.none.length?`<p class="note">시트 설명에 상성 정보가 없는 덱: ${C.none.map(esc).join(', ')}</p>`:''}<p class="note">${pf==='s1'?'시즌1은 상성표(우세/열세/상대가능/근거 부족)와 시트 설명 문구를 함께 반영했습니다. 상대가능·근거 부족은 선으로 그리지 않고 덱을 눌러 아래 글에서 확인합니다. ':'시트 설명 문구를 읽어 만든 참고용 차트입니다. '}실제 승률이 아닌 참고용입니다.</p>`;
+  const me=mcMe(pf);
+  if(!me)return `<div class="mc"><h1>${title}</h1><p class="note">표시할 덱이 없습니다.</p></div>`;
+  const tabs=[['mine','덱 기준'],['matrix','전체 대진표'],['graph','관계도']].map(([k,l])=>`<button class="sbtn ${CHV.v===k?'on':''}" data-chv="${k}" data-chp="${pf}" aria-pressed="${CHV.v===k}">${l}</button>`).join('');
+  let body;
+  if(CHV.v==='matrix')body=mcMatrix(pf,me);
+  else if(CHV.v==='graph')body=`<h2>${esc(me)} 관계도</h2>`+mcGraph(pf,me);
+  else{const b=mcBoard(pf,me);body=mcRail(pf,me)+mcSummary(pf,me,b)+mcToolbar(pf)+`<div id="chboard">${mcBoardHTML(pf,me)}</div>`}
+  return `<div class="mc"><h1>${title}</h1><p class="sub">화살표 방향 = 이기는 쪽 → 지는 쪽. 내가 가진 장수로 만들 수 있는 덱을 기준으로 상성을 보여줍니다. 실제 승률이 아닌 참고용입니다.</p>
+  <div class="mc-bar">${tabs}</div>${body}${mcDrawer()}</div>`;
 }
 function muHTML(m){
   if(!m)return '<div class="mu"><span class="mu0">상성 정보 없음</span></div>';
@@ -1003,7 +1211,15 @@ document.addEventListener('click',e=>{
   const tb=e.target.closest('[data-trb]');if(tb){trModal(tb.dataset.trb);return}
   const g=e.target.closest('[data-go]');if(g){cur=g.dataset.go;location.hash=cur;render();scrollTo(0,0);return}
   if(e.target.closest('[data-close]')||e.target.id==='det'){document.getElementById('det').style.display='none';return}
-  const cn=e.target.closest('[data-chn]');if(cn){const p=cn.dataset.chp;CHSEL[p]=CHSEL[p]===cn.dataset.chn?'':cn.dataset.chn;const y=scrollY;render();scrollTo(0,y);return}
+  const cx=e.target.closest('[data-chv],[data-chsel],[data-chtier],[data-chtog],[data-chdr],[data-chx]');
+  if(cx){const D=cx.dataset,p=D.chp;
+    if(D.chv)CHV.v=D.chv;
+    else if(D.chsel!==undefined){CHSEL[p]=D.chsel;CHV.dr=null;if(CHV.v==='matrix')CHV.v='mine'}
+    else if(D.chtier)CHV.tier=D.chtier;
+    else if(D.chtog)CHV.open[D.chtog]=!CHV.open[D.chtog];
+    else if(D.chdr)CHV.dr=D.chdr;
+    else if(D.chx){if(e.target!==cx)return;CHV.dr=null}
+    const y=scrollY;render();scrollTo(0,y);return}
   const ds=e.target.closest('[data-ds]');if(ds){DSEASON=+ds.dataset.ds;try{localStorage.setItem('ds',DSEASON)}catch(e){};const y=scrollY;render();scrollTo(0,y);return}
   if(e.target.closest('.trs'))return;
   const os=e.target.closest('[data-ownsk]');if(os){const n=os.dataset.ownsk;OWNSK.has(n)?OWNSK.delete(n):OWNSK.add(n);saveOwn();const y=scrollY;render();scrollTo(0,y);return}
@@ -1012,6 +1228,8 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-clear]')){OWN.clear();OWNSK.clear();TR={};TRS={};saveOwn();render();return}
   const o=e.target.closest('[data-open]');if(o)openDet(o.dataset.open);
 });
+document.addEventListener('input',e=>{if(e.target.id==='chq'){CHV.q=e.target.value;const p=e.target.dataset.chp,b=document.getElementById('chboard');if(b)b.innerHTML=mcBoardHTML(p,mcMe(p))}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CHV.dr){CHV.dr=null;const y=scrollY;render();scrollTo(0,y)}else if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('mc-gp')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
 document.addEventListener('change',e=>{if(e.target.id==='dsel'){DSEASON=+e.target.value;try{localStorage.setItem('ds',DSEASON)}catch(x){};const y=scrollY;render();scrollTo(0,y)}});
 window.addEventListener('hashchange',()=>{let h=location.hash.slice(1);if(OLD[h]){DSEASON=OLD[h][1];h=OLD[h][0]}if(V[h]&&h!==cur){cur=h;render()}});
 if(!V[cur])cur='pvp';render();
