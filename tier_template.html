@@ -188,6 +188,8 @@ body.emb .mc .mc-tb{color:#fff}@media (prefers-color-scheme:dark){body.emb .mc .
 .mc-uc.on{border-color:var(--jade);background:var(--card2);box-shadow:0 0 0 1px var(--jade) inset}
 .mc-uc-h{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;flex-wrap:wrap}.mc-uc-h small{color:var(--mut);font-size:11px;font-weight:400}
 .mc-av{width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:50% 18%;border:2px solid var(--gold);background:var(--card2);flex:none;display:inline-block}.mc-av.lg{width:38px;height:38px}.mc-av.ph{display:inline-grid;place-items:center;font-size:12px;color:var(--mut);border-radius:50%;border:2px dashed var(--line);background:var(--card2)}.mc-oc .mc-av.ph{width:34px;height:34px}
+.mc-sim{color:var(--mut);font-weight:600;font-size:11px;margin-left:4px}.mc-fn{margin:10px 2px 0}.mc-simk{color:var(--mut)}
+.mc-mx td.mx.sim{outline:1px dashed var(--mut);outline-offset:-3px}
 .mc-pct{margin-left:auto;font:800 13px/1 var(--sans);padding:3px 8px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--ink)}.mc-pct.hi{color:var(--win)}.mc-pct.lo{color:var(--lose)}.mc-pct.na{color:var(--mut)}.mc-uh .sp{flex:1}
 .mc-oc .mc-av{width:34px;height:34px}
 .mc-uc-f{display:flex;justify-content:space-between;align-items:center;font-size:11px}
@@ -823,7 +825,7 @@ function mcRel(pf,me){
 }
 function mcBoard(pf,me){
   const{map,notes}=mcRel(pf,me);
-  const rows=CH[pf].nodes.filter(n=>n.n!==me).map(n=>{const r=map.get(n.n)||{kind:'nn',strong:false,ev:[]};return{...n,kind:r.kind,strong:r.strong,ev:r.ev}});
+  const rows=CH[pf].nodes.filter(n=>n.n!==me).map(n=>{const r=map.get(n.n)||{kind:'nn',strong:false,ev:[]};return{...n,kind:r.kind,strong:r.strong,ev:r.ev,sim:!!r.sim}});
   const by=k=>rows.filter(r=>r.kind===k).sort((a,b)=>(b.strong-a.strong)||(mcT(a.tr)-mcT(b.tr)));
   return{rows,win:by('win'),lose:by('lose'),even:by('even'),gap:by('gap').concat(by('nn')),notes};
 }
@@ -836,6 +838,8 @@ const mcPass=r=>{const q=CHV.q.trim(),t=mcT(r.tr);
 const mcPct=b=>{const n=b.win.length+b.even.length+b.lose.length;return n?Math.round((b.win.length+b.even.length*.5)/n*100):null};
 const mcPctHTML=b=>{const p=mcPct(b);return `<b class="mc-pct ${p==null?'na':p>=60?'hi':p<=40?'lo':''}" title="모의승률">${p==null?'–':p+'%'}</b>`};
 /* 덱 대표 장수(첫 슬롯) 원형 아이콘 */
+const MCSIMNOTE='<p class="note mc-fn">※ 시뮬레이터값은 부정확할 수 있음.</p>';
+const mcSimTag='<small class="mc-sim" title="시뮬레이터값은 부정확할 수 있음">(시뮬)</small>';
 const mcAv=(inf,sz)=>{const s=inf&&inf.slots&&inf.slots[0];return s?`<img class="mc-av ${sz||''}" src="${IMG(s.show)}" alt="${esc(s.show)}" title="${esc(s.show)}">`:`<span class="mc-av ph ${sz||''}">?</span>`};
 const mcFace=(s,sm)=>`<span class="mc-f ${s.own?'':'off'} ${sm?'sm':''}" title="${esc(s.label)}${s.own?'':' (미보유)'}"><img src="${IMG(s.show)}" alt="${esc(s.show)}"><i>${esc(s.show)}</i></span>`;
 function mcRail(pf,me){
@@ -867,25 +871,25 @@ const mcToolbar=pf=>`<div class="mc-bar mc-tool"><label><span class="mc-sr">덱 
 function mcCard(pf,r,kind){
   const ev=r.ev.find(e=>!/^상성표:/.test(e)&&e.replace(/\s/g,'')!==r.n.replace(/\s/g,''))||'',inf=mcInfo(pf,r.n),al=mcAl(r.n);
   const thumb=mcAv(inf,'');
-  return `<button class="mc-oc ${kind}" data-chdr="${pf}|${esc(mcMe(pf))}|${esc(r.n)}">${thumb}<span class="tx"><span class="nm">${r.tr?mcTb(r.tr):''}${esc(r.n)}${al?`<small>${esc(al)}</small>`:''}</span>${ev?`<span class="m">${esc(ev)}</span>`:''}</span>${kind==='win'||kind==='lose'?`<span class="mc-str" title="${r.strong?'확실':'조금'}">${r.strong?'●●':'●○'}</span>`:''}</button>`;
+  return `<button class="mc-oc ${kind}" data-chdr="${pf}|${esc(mcMe(pf))}|${esc(r.n)}">${thumb}<span class="tx"><span class="nm">${r.tr?mcTb(r.tr):''}${esc(r.n)}${r.sim?mcSimTag:''}${al?`<small>${esc(al)}</small>`:''}</span>${ev?`<span class="m">${esc(ev)}</span>`:''}</span>${kind==='win'||kind==='lose'?`<span class="mc-str" title="${r.strong?'확실':'조금'}">${r.strong?'●●':'●○'}</span>`:''}</button>`;
 }
 function mcSection(pf,kind,list,fold){
   const items=list.filter(mcPass),open=!fold||CHV.open[kind];
   return `<section class="mc-col ${kind}"><div class="mc-col-h"><i class="dot ${kind}"></i><h4>${MCK[kind][0]}</h4><span class="n">${items.length}</span>${fold?`<button class="sbtn sm" data-chtog="${kind}" data-chp="${pf}">${open?'접기':'펼치기'}</button>`:''}</div>
    ${open?(items.length?`<div class="mc-grid">${items.map(r=>mcCard(pf,r,kind)).join('')}</div>`:'<p class="mc-empty">해당하는 덱이 없습니다</p>'):''}</section>`;
 }
-const mcBoardHTML=(pf,me)=>{const b=mcBoard(pf,me);return `<div class="mc-board">${mcSection(pf,'win',b.win)}${mcSection(pf,'lose',b.lose)}${mcSection(pf,'even',b.even,1)}${mcSection(pf,'gap',b.gap,1)}</div>`};
+const mcBoardHTML=(pf,me)=>{const b=mcBoard(pf,me);return `<div class="mc-board">${mcSection(pf,'win',b.win)}${mcSection(pf,'lose',b.lose)}${mcSection(pf,'even',b.even,1)}${mcSection(pf,'gap',b.gap,1)}</div>${b.rows.some(r=>r.sim)?MCSIMNOTE:''}`};
 
 function mcMatrix(pf,me){
   const C=CH[pf],decks=C.nodes.filter(n=>!n.k);
   const cell=(r,c)=>{if(r.n===c.n)return '<td class="mx self">·</td>';
-    const rel=mcRel(pf,r.n).map.get(c.n),k=rel?rel.kind:'nn',st=rel&&rel.strong;
+    const rel=mcRel(pf,r.n).map.get(c.n),k=rel?rel.kind:'nn',st=rel&&rel.strong,sm=rel&&rel.sim;
     const sym={win:st?'◎':'○',lose:st?'▼':'▽',even:'△',gap:'?',nn:''}[k];
-    return `<td class="mx ${k}" title="${esc(r.n)} → ${esc(c.n)} : ${MCK[k][1]}" data-chdr="${pf}|${esc(r.n)}|${esc(c.n)}">${sym}</td>`};
+    return `<td class="mx ${k} ${sm?'sim':''}" title="${esc(r.n)} → ${esc(c.n)} : ${MCK[k][1]}${sm?' (시뮬)':''}" data-chdr="${pf}|${esc(r.n)}|${esc(c.n)}">${sym}</td>`};
   return `<p class="note">행 = 내 덱, 열 = 상대. 칸을 누르면 근거가 열리고, 덱 이름을 누르면 그 덱 기준으로 바뀝니다.</p>
   <div class="mc-mxw"><table class="mc-mx"><thead><tr><th class="corner"></th>${C.nodes.map(c=>`<th class="ch ${c.k?'grp':''}"><span>${esc(c.n)}</span></th>`).join('')}</tr></thead>
   <tbody>${decks.map(r=>`<tr class="${r.n===me?'me':''}"><th class="rh"><button data-chsel="${esc(r.n)}" data-chp="${pf}">${mcTb(r.tr)}${esc(r.n)}</button></th>${C.nodes.map(c=>cell(r,c)).join('')}</tr>`).join('')}</tbody></table></div>
-  <div class="mc-leg"><span><i class="dot win"></i>◎ 확실히 유리 · ○ 조금 유리</span><span><i class="dot lose"></i>▼ 확실히 불리 · ▽ 조금 불리</span><span><i class="dot even"></i>△ 상대가능</span><span><i class="dot gap"></i>? 근거부족</span></div>`;
+  <div class="mc-leg"><span><i class="dot win"></i>◎ 확실히 유리 · ○ 조금 유리</span><span><i class="dot lose"></i>▼ 확실히 불리 · ▽ 조금 불리</span><span><i class="dot even"></i>△ 상대가능</span><span><i class="dot gap"></i>? 근거부족</span><span class="mc-simk">점선 칸 = (시뮬)</span></div>${pf==='s2'?MCSIMNOTE:''}`;
 }
 function mcGraph(pf,me){
   const b=mcBoard(pf,me),node=CH[pf].nodes.find(n=>n.n===me)||{},W=760,rowH=44,L=b.lose,R=b.win,D=b.even,dh=D.length?74:0;
@@ -910,10 +914,10 @@ function mcDrawer(){
    <div class="mc-sh-h">${mcTb(node.tr)}<span class="nm">${esc(b)}</span>${mcAl(b)?`<span class="m">${esc(mcAl(b))}</span>`:''}<button class="mc-x" data-chx="1" aria-label="닫기">✕</button></div>
    ${inf?`<div class="mc-faces big">${inf.slots.map(s=>mcFace(s)).join('')}</div>`:''}
    <p class="mc-vd ${k}"><i class="dot ${k}"></i><b>${esc(a)}</b> 기준 ${MCK[k][1]}${rel&&(k==='win'||k==='lose')?(rel.strong?' · 확실':' · 조금'):''}</p>
-   <h5>근거</h5>${ev.length?ev.map(e=>`<p class="mc-ev">${esc(e)}</p>`).join(''):'<p class="note">시트에 적힌 근거 문구가 없습니다.</p>'}
+   <h5>근거${rel&&rel.sim?' '+mcSimTag:''}</h5>${ev.length?ev.map(e=>`<p class="mc-ev">${esc(e)}</p>`).join(''):'<p class="note">시트에 적힌 근거 문구가 없습니다.</p>'}
    ${bev.length?`<h5>상대 쪽에서 본 기록</h5>${bev.map(e=>`<p class="mc-ev">${esc(e)}</p>`).join('')}`:''}
    ${CH[pf].nodes.some(n=>n.n===b&&!n.k)?`<div class="mc-bar"><button class="sbtn on" data-chsel="${esc(b)}" data-chp="${pf}">${esc(b)} 기준으로 보기</button></div>`:''}
-   <p class="note">시트 설명을 읽어 만든 참고용 정보이며 실제 승률이 아닙니다.</p></div></div>`;
+   <p class="note">시트 설명을 읽어 만든 참고용 정보이며 실제 승률이 아닙니다.</p>${rel&&rel.sim?MCSIMNOTE:''}</div></div>`;
 }
 function chartView(pf,title){
   const me=mcMe(pf);
@@ -921,7 +925,7 @@ function chartView(pf,title){
   const tabs=[['mine','덱 기준'],['matrix','전체 대진표'],['graph','관계도']].map(([k,l])=>`<button class="sbtn ${CHV.v===k?'on':''}" data-chv="${k}" data-chp="${pf}" aria-pressed="${CHV.v===k}">${l}</button>`).join('');
   let body;
   if(CHV.v==='matrix')body=mcMatrix(pf,me);
-  else if(CHV.v==='graph')body=`<h2>${esc(me)} 관계도</h2>`+mcGraph(pf,me);
+  else if(CHV.v==='graph')body=`<h2>${esc(me)} 관계도</h2>`+mcGraph(pf,me)+(mcBoard(pf,me).rows.some(r=>r.sim)?MCSIMNOTE:'');
   else{const b=mcBoard(pf,me);body=mcRail(pf,me)+mcSummary(pf,me,b)+mcToolbar(pf)+`<div id="chboard">${mcBoardHTML(pf,me)}</div>`}
   return `<div class="mc"><h1>${title}</h1><p class="sub">화살표 방향 = 이기는 쪽 → 지는 쪽. 내가 가진 장수로 만들 수 있는 덱을 기준으로 상성을 보여줍니다. 근거는 <b>상성표 → 시트 설명 → 시뮬레이션(참고)</b> 순으로 씁니다. 실제 승률이 아닌 참고용입니다.</p>
   <div class="mc-bar">${tabs}</div>${body}${mcDrawer()}</div>`;
