@@ -1486,6 +1486,27 @@ def log_flush():
     return len(ev)
 
 
+def log_page(view, kind, level, q, skip, lim):
+    """제작자 페이지 로그 한 쪽. 메모리(최근)를 먼저 주고, 그보다 오래된 건 sam_log(14일 보관)에서 이어서 가져온다."""
+    mem = MON.loglines(level, q, 10 ** 6) if view == "log" else MON.errors(kind, q, 10 ** 6)
+    rows = mem[skip:skip + lim]
+    if len(rows) >= lim or not SB_ON: return rows
+    off = max(0, skip - len(mem)); need = lim - len(rows)
+    cut = datetime.datetime.fromtimestamp(MON.oldest(view), datetime.timezone.utc).isoformat()
+    kinds = ["로그"] if view == "log" else ([kind] if kind else ["오류", "늦은수신", "느린응답"])
+    qs = f"sam_log?kind=in.({urllib.parse.quote(','.join(kinds), safe=',')})&t=lt.{urllib.parse.quote(cut, safe='')}&order=t.desc&limit={need}&offset={off}"
+    if view == "log" and level: qs += f"&lv=eq.{urllib.parse.quote(level, safe='')}"
+    if q: qs += f"&or=(msg.ilike.{urllib.parse.quote('*' + q.replace(',', ' ').replace('(', ' ').replace(')', ' ') + '*', safe='*')},cmd.ilike.{urllib.parse.quote('*' + q.replace(',', ' ').replace('(', ' ').replace(')', ' ') + '*', safe='*')})"
+    try:
+        for r in _sb_req("GET", qs) or []:
+            t = int(datetime.datetime.fromisoformat(str(r["t"]).replace("Z", "+00:00")).timestamp())
+            if view == "log": rows.append({"t": t, "lv": r.get("lv") or "", "name": r.get("cmd") or "", "msg": r.get("msg") or "", "tb": r.get("tb") or "", "old": 1})
+            else: rows.append({"t": t, "k": r.get("kind") or "", "cmd": r.get("cmd") or "", "g": r.get("g") or "", "u": "", "msg": r.get("msg") or "", "tb": r.get("tb") or "", "ms": r.get("ms"), "dl": None, "hint": "", "old": 1})
+    except Exception as e:
+        log.warning("저장된 로그 조회 실패: %s", str(e)[:160])
+    return rows
+
+
 @tasks.loop(minutes=10)
 async def log_flush_loop():
     if not SB_ON: return
@@ -4534,19 +4555,19 @@ async def web_owner_api(request):
             return web.json_response({"ok": True, "msg": msg})
         if op == "metrics":                                  # 서버 사용량·과부하 대시보드
             mins = max(10, min(1440, int(b.get("min") or 60)))
-            snap = MON.snapshot(mins)
+            snap = MON.snapshot(mins, end=int(b.get("end") or 0) or None)
             snap["topg"] = [[(bot.get_guild(int(k)).name if bot.get_guild(int(k)) else k), v] for k, v in snap["topg"]]
             return web.json_response(snap)
-        if op == "logs":                                     # 오류·지연·서버 로그 조회
+        if op == "logs":                                     # 오류·지연·서버 로그 조회 (스크롤하면 이어서: 메모리 → 저장된 14일치)
             def nm(g):
                 gg = bot.get_guild(int(g)) if str(g).isdigit() else None; return gg.name if gg else (str(g) if g else "")
             def un(u):
                 x = bot.get_user(int(u)) if str(u).isdigit() else None; return (x.display_name if x else "") if u else ""
-            if b.get("view") == "log":
-                rows = MON.loglines(str(b.get("level") or ""), str(b.get("q") or "")[:60])
-            else:
-                rows = [{**e, "gn": nm(e["g"]), "un": un(e["u"])} for e in MON.errors(str(b.get("kind") or ""), str(b.get("q") or "")[:60])]
-            return web.json_response({"ok": True, "rows": rows, "sum": MON.log_summary()})
+            view = "log" if b.get("view") == "log" else "err"
+            skip = max(0, int(b.get("skip") or 0)); lim = max(10, min(100, int(b.get("limit") or 60)))
+            rows = await asyncio.to_thread(log_page, view, str(b.get("kind") or ""), str(b.get("level") or ""), str(b.get("q") or "")[:60], skip, lim)
+            if view != "log": rows = [{**e, "gn": nm(e.get("g")), "un": un(e.get("u"))} for e in rows]
+            return web.json_response({"ok": True, "rows": rows, "more": len(rows) >= lim, "sum": MON.log_summary()})
         if op == "svbl_list":
             return web.json_response({"ok": True, "users": [{"did": k, **v} for k, v in svbl_get().items()]})
         if op in ("svbl_preview", "svbl_add"):
