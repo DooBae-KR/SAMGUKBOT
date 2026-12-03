@@ -1507,11 +1507,73 @@ def log_page(view, kind, level, q, skip, lim):
     return rows
 
 
+_DAILY_PENDING = {}
+
+
+def daily_flush(finalize_day=None):
+    """모아 둔 일 단위 집계(명령·웹 요청·오류·지연·자원)를 sam_daily 의 그날 한 줄에 합친다. 스레드에서 호출. finalize_day 를 주면 그 날짜 줄을 확정(final)으로 표시."""
+    new = MON.take_daily()
+    for d, a in new.items():                                   # 저장에 실패해도 잃지 않도록 대기분과 합쳐 둔다
+        o = _DAILY_PENDING.get(d)
+        if o is None: _DAILY_PENDING[d] = a; continue
+        for k in ("cmd", "cmd_err", "web", "web_5xx", "cpu_n"): o[k] += a[k]
+        for k in ("cmd_ms", "web_ms", "cpu_sum"): o[k] += a[k]
+        for k in ("cmd_max", "web_max", "cpu_max", "mem_max", "lag_max", "lagp_max"): o[k] = max(o[k], a[k])
+        for k, v in a["ev"].items(): o["ev"][k] = o["ev"].get(k, 0) + v
+        for k, v in a["gs"].items(): o["gs"][k] = o["gs"].get(k, 0) + v
+        for k, v in a["cmds"].items():
+            c = o["cmds"].setdefault(k, {"n": 0, "err": 0, "ms": 0.0, "max": 0}); c["n"] += v["n"]; c["err"] += v["err"]; c["ms"] += v["ms"]; c["max"] = max(c["max"], v["max"]); c["k"] = c.get("k", 0) + v.get("k", 0)
+    days = sorted(set(_DAILY_PENDING) | ({finalize_day} if finalize_day else set()))
+    for day in days:
+        a = _DAILY_PENDING.get(day)
+        if a is None and day != finalize_day: continue
+        try:
+            o = (_sb_req("GET", f"sam_daily?day=eq.{day}&select=*") or [None])[0] or {}
+            sm = dict(o.get("sums") or {}); cm = dict(o.get("cmds") or {}); gs = dict(o.get("guilds") or {}); ev = dict(o.get("events") or {})
+            if a:
+                for k in ("cmd_ms", "web_ms", "cpu_sum", "cpu_n"): sm[k] = sm.get(k, 0) + a[k]
+                for k, v in a["ev"].items(): ev[k] = ev.get(k, 0) + v
+                for k, v in a["gs"].items(): gs[k] = gs.get(k, 0) + v
+                for k, v in a["cmds"].items():
+                    c = cm.setdefault(k, {"n": 0, "err": 0, "ms": 0, "max": 0, "k": 0}); c["n"] += v["n"]; c["err"] += v["err"]; c["ms"] = c.get("ms", 0) + v["ms"]; c["max"] = max(c.get("max", 0), v["max"]); c["k"] = c.get("k", 0) + v.get("k", 0)
+            g = lambda k: (a or {}).get(k, 0)
+            cmd_total = (o.get("cmd_total") or 0) + g("cmd"); web_total = (o.get("web_total") or 0) + g("web")
+            cm_out = {k: {"n": v["n"], "err": v["err"], "avg_ms": round(v["ms"] / v["k"]) if v.get("k") else 0, "max_ms": round(v.get("max", 0)), "ms": v.get("ms", 0), "k": v.get("k", 0)} for k, v in sorted(cm.items(), key=lambda kv: -kv[1]["n"])[:60]}
+            top_g = dict(sorted(gs.items(), key=lambda kv: -kv[1])[:50])
+            row = {"day": day, "cmd_total": cmd_total, "cmd_err": (o.get("cmd_err") or 0) + g("cmd_err"), "web_total": web_total, "web_5xx": (o.get("web_5xx") or 0) + g("web_5xx"),
+                   "err_total": ev.get("오류", 0), "late": ev.get("늦은수신", 0), "slow": ev.get("느린응답", 0), "stalls": ev.get("정지", 0), "restarts": ev.get("시작", 0),
+                   "log_error": ev.get("ERROR", 0) + ev.get("CRITICAL", 0), "log_warn": ev.get("WARNING", 0),
+                   "cmd_avg_ms": round(sm.get("cmd_ms", 0) / cmd_total) if cmd_total else 0, "cmd_max_ms": max(o.get("cmd_max_ms") or 0, round(g("cmd_max"))),
+                   "web_avg_ms": round(sm.get("web_ms", 0) / web_total) if web_total else 0, "web_max_ms": max(o.get("web_max_ms") or 0, round(g("web_max"))),
+                   "cpu_avg": round(sm.get("cpu_sum", 0) / sm["cpu_n"], 1) if sm.get("cpu_n") else 0, "cpu_max": max(float(o.get("cpu_max") or 0), round(g("cpu_max"), 1)),
+                   "mem_max": max(float(o.get("mem_max") or 0), round(g("mem_max"))), "lag_max_ms": max(float(o.get("lag_max_ms") or 0), round(g("lag_max"))),
+                   "lag_p95_max_ms": max(float(o.get("lag_p95_max_ms") or 0), round(g("lagp_max"))), "guilds_active": len(gs), "cmds": cm_out, "guilds": top_g, "events": ev, "sums": sm,
+                   "final": bool(o.get("final")) or day == finalize_day, "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+            _sb_req("POST", "sam_daily?on_conflict=day", [row], prefer="resolution=merge-duplicates,return=minimal")
+            _DAILY_PENDING.pop(day, None)
+        except Exception as e:
+            if not _LOG_WARNED[0]:
+                _LOG_WARNED[0] = True; log.warning("일 집계 저장 실패(표가 없다면 migrations/006_sam_daily.sql 실행): %s", str(e)[:200])
+            return False
+    return True
+
+
 @tasks.loop(minutes=10)
 async def log_flush_loop():
     if not SB_ON: return
     try: await asyncio.to_thread(log_flush)
     except Exception: pass
+    try: await asyncio.to_thread(daily_flush)                                  # 오늘 줄을 10분마다 갱신(재시작해도 이어서 쌓임)
+    except Exception: pass
+
+
+@tasks.loop(time=datetime.time(0, 10, tzinfo=datetime.timezone(datetime.timedelta(hours=9))))
+async def daily_batch_loop():
+    """매일 00:10(한국) 일 배치: 어제 집계를 마무리해 확정(final)으로 저장."""
+    if not SB_ON: return
+    y = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9) - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+    try: await asyncio.to_thread(daily_flush, y)
+    except Exception: log.warning("일 배치 실패", exc_info=True)
 
 
 ERRSTAT_KEY = os.environ.get("ERRSTAT_KEY", "").strip()                 # 설정하면 /api/errstats 로 일 단위 오류 통계를 읽을 수 있다(자동 개선 작업용, 읽기 전용)
@@ -1604,6 +1666,7 @@ class Bot(discord.Client):
         if SB_ON: asyncio.create_task(warm_all())
         if not err_stats_loop.is_running(): err_stats_loop.start()
         if not log_flush_loop.is_running(): MON.out("시작", "", "봇 시작(재시작)"); log_flush_loop.start()
+        if not daily_batch_loop.is_running(): daily_batch_loop.start()
         try: await asyncio.to_thread(reco_servers_load); asyncio.create_task(reco_servers_setup())
         except Exception: log.exception("추천 전용 서버 목록 로드 실패")
         hg = self.get_guild(GUILD_ID)
