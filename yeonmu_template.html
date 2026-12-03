@@ -35,11 +35,10 @@ details.cfg input{width:56px;background:var(--bg);border:1px solid var(--line);b
   <label id="sslab" style="color:var(--mut);font-size:13px">시즌 <select id="ss" style="background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 6px;color:inherit"><option value="1">시즌 1</option><option value="2">시즌 2</option><option value="3">시즌 3</option></select></label>
   <label style="color:var(--mut);font-size:13px">주차 <input id="wk" type="number" min="1" max="60" style="width:62px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 6px"></label>
   <button class="btn" onclick="resetWeek()">🔄 이번 주 입력 지우기</button>
-  <button class="btn" onclick="fillDemo()">⚡ 예시로 채워보기</button>
 </div>
 <details class="cfg"><summary>⚙️ 설정</summary>
-  <label>보라 전법 고정 개수 <input id="cp" type="number" min="1" max="20"></label>
-  <div class="sub" style="margin:4px 0 0">입력칸의 ✓는 인식됨, ✕는 목록에 없는 이름, !는 중복입니다. 월요일에 받는 보라 전법 개수입니다. 스크린샷에 보이던 8개를 기본값으로 두었습니다.</div>
+  <label style="display:none">보라 전법 고정 개수 <input id="cp" type="number" min="1" max="20"></label>
+  <div class="sub" style="margin:4px 0 0">입력칸의 ✓는 인식됨, ✕는 목록에 없는 이름, !는 중복입니다.</div>
 </details>
 <datalist id="dlh"></datalist><datalist id="dlt"></datalist>
 <div id="nav" class="nav"></div>
