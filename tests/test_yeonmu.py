@@ -1,0 +1,47 @@
+"""연무 탭: 템플릿 자리표시자와 추천 페이지 연결을 확인한다."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_template_placeholders():
+    t = (ROOT / "yeonmu_template.html").read_text("utf-8")
+    assert t.count("__HD__") == 1 and t.count("__SKD__") == 1
+    assert "function simReco" in t and "덱추천받기" in t
+
+
+def test_reco_page_has_yeonmu_tab():
+    r = (ROOT / "reco_web.py").read_text("utf-8")
+    assert "ym:'연무'" in r and "['ym'," in r and "/yeonmu?t=" in r
+
+
+def test_route_registered():
+    b = (ROOT / "bot.py").read_text("utf-8")
+    assert 'add_get("/yeonmu", web_yeonmu)' in b
+
+
+def test_sim_result_cache_present():
+    """티어덱 상대 모의 승률은 장수·전법·진형이 같으면 저장 결과를 조회한다."""
+    r = (ROOT / "reco_web.py").read_text("utf-8")
+    assert "sim_cache_v1" in r and "simCacheGet(ckey)" in r and "simCachePut(pk" in r
+
+
+def test_server_sim_store(tmp_path):
+    """서버 저장소: 저장 → 조회, 검증 실패 항목 거부, 개수 상한."""
+    import json, re, threading, time, os
+    from pathlib import Path
+    b = (ROOT / "bot.py").read_text("utf-8")
+    code = b[b.index("SIMC_DIR = Path("):b.index("async def web_reco_api(request):")]
+    ns = {"Path": Path, "os": os, "re": re, "json": json, "threading": threading, "time": time}
+    ns["os"] = type("O", (), {"environ": {"SIMC_DIR": str(tmp_path)}})
+    exec(code, ns)
+    good = {"rate": 0.5, "runs": 500, "matches": [{"name": "a", "win": 1, "loss": 1, "draw": 0, "runs": 2}]}
+    ns["simc_put"]("u1", {"k1": good, "k2": {"w": 3, "l": 2, "d": 0, "n": 5}, "bad": {"x": 1}, "": good})
+    got = ns["simc_get"]("u1", ["k1", "k2", "bad", "nope"])
+    assert set(got) == {"k1", "k2"} and got["k1"]["rate"] == 0.5
+    ns["_simc_mem"].clear()                                         # 메모리를 비워도 파일에서 다시 읽는다
+    assert "k1" in ns["simc_get"]("u1", ["k1"])
+    assert ns["simc_get"]("u2", ["k1"]) == {}                       # 사용자별로 분리
+    ns["SIMC_MAX"] = 3
+    ns["simc_put"]("u3", {f"k{i}": good for i in range(8)})
+    assert len(ns["_simc_load"]("u3")) == 3

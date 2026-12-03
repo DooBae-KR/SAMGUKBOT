@@ -1486,6 +1486,27 @@ def log_flush():
     return len(ev)
 
 
+def log_page(view, kind, level, q, skip, lim):
+    """제작자 페이지 로그 한 쪽. 메모리(최근)를 먼저 주고, 그보다 오래된 건 sam_log(14일 보관)에서 이어서 가져온다."""
+    mem = MON.loglines(level, q, 10 ** 6) if view == "log" else MON.errors(kind, q, 10 ** 6)
+    rows = mem[skip:skip + lim]
+    if len(rows) >= lim or not SB_ON: return rows
+    off = max(0, skip - len(mem)); need = lim - len(rows)
+    cut = datetime.datetime.fromtimestamp(MON.oldest(view), datetime.timezone.utc).isoformat()
+    kinds = ["로그"] if view == "log" else ([kind] if kind else ["오류", "늦은수신", "느린응답"])
+    qs = f"sam_log?kind=in.({urllib.parse.quote(','.join(kinds), safe=',')})&t=lt.{urllib.parse.quote(cut, safe='')}&order=t.desc&limit={need}&offset={off}"
+    if view == "log" and level: qs += f"&lv=eq.{urllib.parse.quote(level, safe='')}"
+    if q: qs += f"&or=(msg.ilike.{urllib.parse.quote('*' + q.replace(',', ' ').replace('(', ' ').replace(')', ' ') + '*', safe='*')},cmd.ilike.{urllib.parse.quote('*' + q.replace(',', ' ').replace('(', ' ').replace(')', ' ') + '*', safe='*')})"
+    try:
+        for r in _sb_req("GET", qs) or []:
+            t = int(datetime.datetime.fromisoformat(str(r["t"]).replace("Z", "+00:00")).timestamp())
+            if view == "log": rows.append({"t": t, "lv": r.get("lv") or "", "name": r.get("cmd") or "", "msg": r.get("msg") or "", "tb": r.get("tb") or "", "old": 1})
+            else: rows.append({"t": t, "k": r.get("kind") or "", "cmd": r.get("cmd") or "", "g": r.get("g") or "", "u": "", "msg": r.get("msg") or "", "tb": r.get("tb") or "", "ms": r.get("ms"), "dl": None, "hint": "", "old": 1})
+    except Exception as e:
+        log.warning("저장된 로그 조회 실패: %s", str(e)[:160])
+    return rows
+
+
 @tasks.loop(minutes=10)
 async def log_flush_loop():
     if not SB_ON: return
@@ -3785,7 +3806,7 @@ async def web_hrpeople(request):
             rows = [{"cid": b["cid"], "nick": b.get("nick") or "", "reason": b.get("reason") or "", "shared": bool(b.get("shared")), "mine": b.get("guild_id") == gid} for b in bl]
             rows += [{"cid": c, "nick": v.get("name") or "", "reason": v.get("memo") or "", "shared": False, "mine": True} for c, v in leg.items() if c not in {r["cid"] for r in rows if r["mine"]}]
             return web.json_response({"bl": rows, "season": no})
-        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set"):
+        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set", "note_set"):
             if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
         msg = ""
         if op in ("ext_add", "ext_paste"):
@@ -3804,10 +3825,13 @@ async def web_hrpeople(request):
             msg = f"✅ 이번 시즌 구분을 {people.SIDES[side]}(으)로 바꿨습니다."
         elif op == "warn_add":
             cid = str(body.get("cid", "")).strip(); nick = str(body.get("nick", ""))
-            await asyncio.to_thread(people.warn_add, _sb_req, gid, cid, nick, body.get("kind", "경고"), body.get("reason", ""), who); msg = "✅ 경고를 기록했습니다."
-            if g: await hr_notify(g, f"⚠️ **경고 기록** — **{nick or cid}** · CID `{cid}` · {str(body.get('reason', ''))[:100]} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+            kind = "우수" if str(body.get("kind", "")).strip() == "우수" else "경고"
+            await asyncio.to_thread(people.warn_add, _sb_req, gid, cid, nick, kind, body.get("reason", ""), who); msg = f"✅ {kind}를 기록했습니다." if kind == "경고" else "✅ 우수 기록을 남겼습니다."
+            if g: await hr_notify(g, f"{'🌟 **우수 기록**' if kind == '우수' else '⚠️ **경고 기록**'} — **{nick or cid}** · CID `{cid}` · {str(body.get('reason', ''))[:100]} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+        elif op == "note_set":
+            saved = await asyncio.to_thread(people.note_set, _sb_req, gid, body.get("cid", ""), body.get("note", ""), who); msg = "✅ 비고를 저장했습니다." if saved else "✅ 비고를 지웠습니다."
         elif op == "warn_clear":
-            await asyncio.to_thread(people.warn_clear, _sb_req, gid, body.get("id")); msg = "✅ 경고를 해제했습니다."
+            await asyncio.to_thread(people.warn_clear, _sb_req, gid, body.get("id")); msg = "✅ 기록을 삭제했습니다."
         elif op == "bl_add":
             cid = str(body.get("cid", "")).strip(); shared = bool(body.get("shared", True))
             act = await asyncio.to_thread(people.bl_add, _sb_req, _sb_rows, gid, cid, body.get("nick", ""), body.get("reason", ""), uid, shared)
@@ -4074,6 +4098,33 @@ async def web_tier(request):
     import reco_img
     tpl = await asyncio.to_thread(reco_img.tier_html); cj = json.dumps(cfg, ensure_ascii=False)
     return gz_html_response(request, tpl.replace("__CFG__", cj), ("tier", cj))
+
+
+_SD_BASE = []
+_YM_TPL = []
+
+
+def yeonmu_data(cfg):
+    """연무 페이지가 쓰는 장수·전법 데이터: 도감 템플릿의 기본값 위에 시트(무장·전법 탭)를 덮어쓴다(도감과 같은 방식)."""
+    if not _SD_BASE:
+        t = (Path(__file__).parent / "tier_template.html").read_text("utf-8")
+        i = t.index("const SD=") + len("const SD="); d, _ = json.JSONDecoder().raw_decode(t[i:])
+        _SD_BASE.append((d.get("HD") or {}, d.get("SKD") or {}))
+    hd = {**_SD_BASE[0][0], **(cfg.get("hd") or {})}; skd = {**_SD_BASE[0][1], **(cfg.get("skd") or {})}
+    return hd, skd
+
+
+async def web_yeonmu(request):
+    """/추천의 '연무' 탭(iframe) — 연무 시나리오(월·화·수 지급 입력 → 3덱 편성·시뮬레이션 추천)."""
+    pr = tier_parse(request.query.get("t"))
+    if not pr: return notice_page("링크가 올바르지 않습니다", "디스코드에서 /추천 으로 새 링크를 받으세요.")
+    set_gid(pr[0])
+    cfg = await asyncio.to_thread(tier_sheet_cfg)
+    hd, skd = await asyncio.to_thread(yeonmu_data, cfg)
+    if not _YM_TPL: _YM_TPL.append((Path(__file__).parent / "yeonmu_template.html").read_text("utf-8"))
+    dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    hj, sj = dump(hd), dump(skd)
+    return gz_html_response(request, _YM_TPL[0].replace("__HD__", hj).replace("__SKD__", sj), ("yeonmu", len(hj), len(sj), hash(hj), hash(sj)))
 
 
 async def web_dex_save(request):
@@ -4533,19 +4584,19 @@ async def web_owner_api(request):
             return web.json_response({"ok": True, "msg": msg})
         if op == "metrics":                                  # 서버 사용량·과부하 대시보드
             mins = max(10, min(1440, int(b.get("min") or 60)))
-            snap = MON.snapshot(mins)
+            snap = MON.snapshot(mins, end=int(b.get("end") or 0) or None)
             snap["topg"] = [[(bot.get_guild(int(k)).name if bot.get_guild(int(k)) else k), v] for k, v in snap["topg"]]
             return web.json_response(snap)
-        if op == "logs":                                     # 오류·지연·서버 로그 조회
+        if op == "logs":                                     # 오류·지연·서버 로그 조회 (스크롤하면 이어서: 메모리 → 저장된 14일치)
             def nm(g):
                 gg = bot.get_guild(int(g)) if str(g).isdigit() else None; return gg.name if gg else (str(g) if g else "")
             def un(u):
                 x = bot.get_user(int(u)) if str(u).isdigit() else None; return (x.display_name if x else "") if u else ""
-            if b.get("view") == "log":
-                rows = MON.loglines(str(b.get("level") or ""), str(b.get("q") or "")[:60])
-            else:
-                rows = [{**e, "gn": nm(e["g"]), "un": un(e["u"])} for e in MON.errors(str(b.get("kind") or ""), str(b.get("q") or "")[:60])]
-            return web.json_response({"ok": True, "rows": rows, "sum": MON.log_summary()})
+            view = "log" if b.get("view") == "log" else "err"
+            skip = max(0, int(b.get("skip") or 0)); lim = max(10, min(100, int(b.get("limit") or 60)))
+            rows = await asyncio.to_thread(log_page, view, str(b.get("kind") or ""), str(b.get("level") or ""), str(b.get("q") or "")[:60], skip, lim)
+            if view != "log": rows = [{**e, "gn": nm(e.get("g")), "un": un(e.get("u"))} for e in rows]
+            return web.json_response({"ok": True, "rows": rows, "more": len(rows) >= lim, "sum": MON.log_summary()})
         if op == "svbl_list":
             return web.json_response({"ok": True, "users": [{"did": k, **v} for k, v in svbl_get().items()]})
         if op in ("svbl_preview", "svbl_add"):
@@ -4886,7 +4937,7 @@ async def start_web():
     if not WEB_PORT: return
     app = web.Application(middlewares=[gzip_mw]); app.router.add_get("/", web_index)
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
-    app.router.add_get("/tier", web_tier); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
+    app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)
@@ -5460,6 +5511,90 @@ class SeasonDelView(CtxView):
     async def cancel(self, it: discord.Interaction, b: discord.ui.Button):
         if it.user.id != self.uid: return await it.response.send_message("명령을 입력한 관리자만 누를 수 있습니다.", ephemeral=True)
         await it.response.edit_message(content="취소했습니다. 아무것도 지우지 않았습니다.", view=None)
+
+
+def past_season_rows(src):
+    """게임 MemberHistory·MemberWeek 엑셀 → [{cid, nick, job, title, prosperity, war_merit/total_merit, contribution/total_contribution, siege_count}].
+    '무훈'·'공헌'(또는 '총·누적 …') 열은 누적값(total_*), '주간 …' 열은 주간값으로 담는다. '127만' 같은 표기는 숫자로 바꾼다(게임이 만 단위로 줄여 준 값이라 오차가 있을 수 있다)."""
+    wb = openpyxl.load_workbook(src, read_only=True, data_only=True)
+    rows = [["" if c is None else (str(int(c)) if isinstance(c, float) and c.is_integer() else str(c)) for c in r] for r in wb.worksheets[0].iter_rows(values_only=True)]
+    hi = next((i for i, r in enumerate(rows) if "멤버" in [x.strip() for x in r]), None)
+    if hi is None: raise ValueError("멤버 열을 찾지 못했습니다. 첫 시트에 `캐릭터 ID`, `멤버` 열이 있는 게임 명단 파일이어야 합니다.")
+    H = [x.strip() for x in rows[hi]]
+    col = lambda *names: next((H.index(n) for n in names if n in H), None)
+    ci = col("캐릭터 ID", "CID", "캐릭터ID")
+    if ci is None: raise ValueError("`캐릭터 ID` 열이 없습니다. CID로 사람을 연결하므로 CID가 있는 파일이 필요합니다.")
+    ix = {"nick": col("멤버"), "job": col("직업"), "title": col("직위"), "pro": col("번영"),
+          "tm": col("총 무훈", "누적 무훈", "무훈"), "tc": col("총 공헌", "누적 공헌", "공헌"), "wm": col("주간 무훈"), "wc": col("주간 공헌"), "sg": col("공성 횟수", "주 공성 횟수")}
+    if ix["tm"] is None and ix["wm"] is None: raise ValueError("`무훈` 열을 찾지 못했습니다.")
+    out = []
+    for r in rows[hi + 1:]:
+        g = lambda k: (r[ix[k]].strip() if ix[k] is not None and ix[k] < len(r) else "")
+        cid = re.sub(r"\D", "", r[ci] if ci < len(r) else "")
+        if not cid: continue
+        d = {"cid": cid, "nick": g("nick"), "job": g("job"), "title": g("title"), "prosperity": _num(g("pro")), "siege_count": int(_num(g("sg")))}
+        for k, name in (("tm", "total_merit"), ("tc", "total_contribution"), ("wm", "war_merit"), ("wc", "contribution")):
+            if ix[k] is not None: d[name] = _num(g(k))
+        out.append(d)
+    if not out: raise ValueError("읽을 수 있는 행이 없습니다.")
+    return out
+
+
+def past_season_import(gid, season, day, rows, overwrite=False):
+    """지난 시즌 수치를 sam_user_history에 시즌 번호와 함께 넣는다(유저검색 '지난 시즌 무훈·공헌'에 나온다). → (넣은 행 수, 지운 행 수)"""
+    have = _sb_req("GET", f"sam_user_history?guild_id=eq.{gid}&season=eq.{season}&kind=eq.stat&select=cid&limit=1") or []
+    removed = 0
+    if have:
+        if not overwrite: raise ValueError(f"시즌 {season}의 인사 기록이 이미 보관돼 있습니다. 덮어쓰려면 `덮어쓰기`를 True로 다시 실행해 주세요(그 시즌의 날짜별 수치가 이 파일 값으로 교체됩니다).")
+        removed = len(_sb_all(f"sam_user_history?guild_id=eq.{gid}&season=eq.{season}&kind=eq.stat&select=cid&order=cid"))
+        _sb_req("DELETE", f"sam_user_history?guild_id=eq.{gid}&season=eq.{season}&kind=eq.stat", prefer="return=minimal")
+    keys = ("title", "prosperity", "war_merit", "contribution", "siege_count", "total_merit", "total_contribution")
+    ins = [{"guild_id": gid, "season": season, "kind": "stat", "cid": r["cid"], "nick": r["nick"], "job": r["job"], "snap_date": day, **{k: r.get(k) for k in keys}} for r in rows]
+    _sb_rows("sam_user_history", ins, conflict="guild_id,season,kind,cid,snap_date")
+    try: people.backfill_history(_sb_req, _sb_rows, gid)                  # 시즌별 소속·닉네임 이력도 이 기록으로 채운다
+    except Exception: log.warning("지난 시즌 소속 복원 실패", exc_info=True)
+    return len(ins), removed
+
+
+@bot.tree.command(name="지난시즌기록", description="[관리자] 지난 시즌 명단 엑셀(MemberHistory 등)의 무훈·공헌을 보관해 유저검색에서 조회되게 합니다")
+@app_commands.describe(시즌="이 파일이 속한 지난 시즌 (목록에서 고르거나 번호 입력)", 파일="게임 MemberHistory/MemberWeek 엑셀(.xlsx, 캐릭터 ID 열 필요)", 기준일="파일 기준일 YYYY-MM-DD (비우면 오늘)", 덮어쓰기="이미 보관된 같은 시즌 기록을 교체")
+async def cmd_past_season(it: discord.Interaction, 시즌: int, 파일: discord.Attachment, 기준일: str = "", 덮어쓰기: bool = False):
+    if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
+    if not is_admin(it): return await it.response.send_message(noperm_text(it, "관리자만 사용할 수 있습니다."), ephemeral=True)
+    if not SB_ON: return await it.response.send_message("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
+    if not 파일.filename.lower().endswith(".xlsx"): return await it.response.send_message("❌ .xlsx 파일만 올릴 수 있습니다.", ephemeral=True)
+    if 시즌 < 0: return await it.response.send_message("❌ 시즌 번호가 올바르지 않습니다.", ephemeral=True)
+    try: day = datetime.date.fromisoformat(기준일.strip()).isoformat() if 기준일.strip() else (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+    except ValueError: return await it.response.send_message("❌ 기준일은 2026-11-24 같은 형식으로 적어 주세요.", ephemeral=True)
+    await it.response.defer(ephemeral=True); gid = cur_gid()
+    if int((await asyncio.to_thread(season_get)).get("no") or 1) == 시즌:
+        return await it.followup.send(f"❌ 시즌 {시즌}은 지금 진행 중인 시즌입니다. 지난 시즌 번호를 입력해 주세요. (진행 중 시즌은 명단 업데이트로 쌓입니다)", ephemeral=True)
+    tmp = Path(tempfile.gettempdir()) / f"pastseason_{gid}.xlsx"
+    try:
+        await 파일.save(tmp)
+        rows = await asyncio.to_thread(past_season_rows, tmp)
+        n, removed = await asyncio.to_thread(past_season_import, gid, 시즌, day, rows, 덮어쓰기)
+    except ValueError as e: return await it.followup.send(f"❌ {e}", ephemeral=True)
+    except Exception as e:
+        log.exception("지난 시즌 기록 저장 실패"); return await it.followup.send(f"❌ 저장하지 못했습니다: {str(e)[:300]}", ephemeral=True)
+    finally: tmp.unlink(missing_ok=True)
+    tot = "총 무훈·총 공헌(누적)" if "total_merit" in rows[0] else "주간 무훈·공헌"
+    await it.followup.send(f"✅ 시즌 **{시즌}** ({day}) {n}명의 {tot}을 보관했습니다." + (f"\n• 기존 기록 {removed}건은 교체했습니다." if removed else "") + "\n/인사 페이지 **유저검색**에서 CID나 닉네임으로 찾으면 '지난 시즌 무훈·공헌' 표에 나옵니다."
+                           + ("\n⚠️ 주간 값만 있는 파일이라 시즌 합계는 근사치로 표시됩니다." if "total_merit" not in rows[0] else ""), ephemeral=True)
+
+
+@cmd_past_season.autocomplete("시즌")
+async def ac_past_season(it: discord.Interaction, current: str):
+    """지난 시즌 목록(진행 중 시즌 직전부터 0까지)을 보여 준다. 결산이 보관된 시즌은 표시한다."""
+    try:
+        st = await asyncio.to_thread(season_get)
+        cur = int(st.get("no") or 1); arch = {a.get("no") for a in st.get("archive", [])}
+    except Exception: cur, arch = 1, set()
+    out = []
+    for n in range(cur - 1, -1, -1):
+        label = f"시즌 {n}" + (" (결산 보관됨)" if n in arch else "")
+        if not current or current.strip() in str(n) or current.strip() in label: out.append(app_commands.Choice(name=label, value=n))
+    return out[:25]
 
 
 @bot.tree.command(name="시즌결산삭제", description="[관리자] 보관된 지난 시즌 결산 하나를 삭제합니다 (인사 기록은 지우지 않습니다)")
@@ -6056,6 +6191,8 @@ def pick_tactics(st, count, own_s, used, hd, skd, skn, deal="도트딜", pen=Non
             if k in st["deckn"]: sc += 3; why.append("티어덱")
             if ti["type"] in ("지휘", "패시브") and g: sc += 1
             if pen: sc += pen.get(k, 0)
+            tpv = RECO_TP.get().get(k, 0)
+            if tpv: sc += tpv; why.append("좋아요 전법") if tpv > 0 else None
             sy = synergy_map()
             for h in st["hs"]:
                 v = sy.get(("ht", h, n))
@@ -6089,6 +6226,9 @@ def finish_tactics(st, hd, skd):
 
 import contextvars
 RECO_CID = contextvars.ContextVar("reco_cid", default=None)   # 부계로 추천/도감 편집할 때 대상 CID(검증된 값만 설정)
+RECO_TP = contextvars.ContextVar("reco_tp", default={})              # 내 전법 좋아요/별로예요 → {전법(공백 제거): 점수 보정}
+TP_LIKE = float(os.environ.get("TP_LIKE", "6"))                    # 좋아요한 전법 가산점
+TP_DISLIKE = float(os.environ.get("TP_DISLIKE", "-9"))             # 별로예요한 전법 감점 (낮추기만 하고 다른 전법이 없으면 그대로 사용)
 RECO_MODE = contextvars.ContextVar("reco_mode", default="pvp")      # 추천 대상 덱 목록: pvp(티어덱) / dev(개척덱)
 _DEV = []
 
@@ -6321,6 +6461,12 @@ def reco_vote(did, season, name, kind):
 def tvote_key(season, name, tset): return f"T{season}|{name}|" + ",".join(sorted(_nk(x) for x in tset))
 
 
+def reco_tpref(did):
+    """내가 표시한 전법 평가 {전법 이름: 1(좋아요) / -1(별로예요)}."""
+    d = pref_get(did).get("tp") or {}
+    return {str(k): (1 if v > 0 else -1) for k, v in d.items() if isinstance(v, (int, float)) and v}
+
+
 def reco_tpen(did, season):
     """전법 조합 평가 → {덱 이름: {전법(공백 제거): 점수 보정}}. 내가 싫어요한 조합의 전법은 -4, 모든 서버의 좋아요-싫어요 합은 ±0.5/표."""
     pre = f"T{season}|"; out = {}; mine = str(did); nm = {}
@@ -6454,7 +6600,9 @@ def reco_run(did, season, candidates=False):
     hd, skd = {**sd["HD"], **cfg.get("hd", {})}, {**sd["SKD"], **cfg.get("skd", {})}
     deal = "도트딜"                                                  # 딜 방식은 고정(누적 딜 우선) — 사용자가 고르지 않음
     recommender = recommendation_candidates if candidates else recommend_decks
-    res = recommender(dex.get("own", []), dex.get("ownsk", []), season, hd, skd, deal=deal, banned=reco_banned(did, season), votes=reco_scores(season), tpen=reco_tpen(did, season), pins=reco_pins(did, season))
+    tok_tp = RECO_TP.set({_nk(n): (TP_LIKE if v > 0 else TP_DISLIKE) for n, v in reco_tpref(did).items()})
+    try: res = recommender(dex.get("own", []), dex.get("ownsk", []), season, hd, skd, deal=deal, banned=reco_banned(did, season), votes=reco_scores(season), tpen=reco_tpen(did, season), pins=reco_pins(did, season))
+    finally: RECO_TP.reset(tok_tp)
     who = (roster.by_uid.get(cid) or {}).get("name") or "내"
     dex_tr = dex.get("tr") or {}
     return None, res, who, deal, hd, skd, dex_tr
@@ -7188,6 +7336,58 @@ async def strat_sync():
 
 
 
+# ---------- 티어덱 상대 모의 승률 저장소(사용자별) ----------
+# 같은 덱(장수·전법·진형)·같은 상대·같은 엔진 값이면 계산하지 않고 저장분을 돌려준다. 새 링크·다른 기기에서도 이어지도록 서버에도 둔다.
+# 저장 위치는 별도 파일(SIMC_DIR) — store_set을 쓰면 추천 캐시 버전(_DATA_VER)이 올라가 모두의 추천이 다시 계산되기 때문.
+SIMC_DIR = Path(os.environ.get("SIMC_DIR", "simc"))
+SIMC_MAX = 200
+SIMC_TTL = 30 * 86400
+_simc_mem = {}
+_simc_lock = threading.RLock()
+
+
+def _simc_file(did): return SIMC_DIR / f"{re.sub(r'[^0-9A-Za-z]', '', str(did))}.json"
+
+
+def _simc_load(did):
+    with _simc_lock:
+        d = _simc_mem.get(str(did))
+        if d is None:
+            try: d = json.loads(_simc_file(did).read_text("utf-8"))
+            except Exception: d = {}
+            if not isinstance(d, dict): d = {}
+            _simc_mem[str(did)] = d
+            while len(_simc_mem) > 300: _simc_mem.pop(next(iter(_simc_mem)))
+        return d
+
+
+def simc_get(did, keys):
+    d = _simc_load(did); now = time.time()
+    with _simc_lock:
+        return {k: d[k]["r"] for k in keys if isinstance(k, str) and k in d and now - d[k].get("t", 0) < SIMC_TTL}
+
+
+def _simc_ok(r):
+    try:
+        if not isinstance(r, dict) or len(json.dumps(r, ensure_ascii=False)) > 2500: return False
+        if "matches" in r: return isinstance(r["matches"], list) and len(r["matches"]) <= 8 and isinstance(r.get("rate"), (int, float))
+        return all(isinstance(r.get(k), (int, float)) for k in ("w", "l", "d", "n"))
+    except Exception: return False
+
+
+def simc_put(did, items):
+    now = time.time()
+    with _simc_lock:
+        d = _simc_load(did)
+        for k, r in list(items.items())[:80]:
+            if isinstance(k, str) and 0 < len(k) <= 40 and _simc_ok(r): d[k] = {"r": r, "t": now}
+        for k in [k for k, v in d.items() if now - v.get("t", 0) >= SIMC_TTL]: d.pop(k, None)
+        if len(d) > SIMC_MAX:
+            for k in sorted(d, key=lambda x: d[x].get("t", 0))[:len(d) - SIMC_MAX]: d.pop(k, None)
+        try: SIMC_DIR.mkdir(parents=True, exist_ok=True); _simc_file(did).write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), "utf-8")
+        except Exception: pass                                # 쓰기 불가여도 메모리 저장분은 유지
+
+
 async def web_reco_api(request):
     try: b = await request.json()
     except Exception: return web.json_response({"ok": False, "error": "형식 오류"}, status=400)
@@ -7199,6 +7399,13 @@ async def web_reco_api(request):
     if acct == "BAD": return web.json_response({"ok": False, "code": "noalt", "error": "등록되지 않은 부계입니다. 관리자에게 부계정 등록을 요청해 주세요."}, status=403)
     if acct: RECO_CID.set(acct)
     op = b.get("op"); season = b.get("season") if b.get("season") in (2, 3) else 1
+    if op == "sget":
+        keys = [k for k in (b.get("keys") or [])[:150] if isinstance(k, str)]
+        return web.json_response({"ok": True, "hits": await asyncio.to_thread(simc_get, did, keys)})
+    if op == "sput":
+        items = b.get("items")
+        if isinstance(items, dict): await asyncio.to_thread(simc_put, did, items)
+        return web.json_response({"ok": True})
     if op == "recommend":
         mode = b.get("mode")
         if mode not in ("pvp", "dev"): return web.json_response({"ok": False, "error": "추천 모드를 선택해 주세요."}, status=400)
@@ -7213,10 +7420,23 @@ async def web_reco_api(request):
             return web.json_response({"ok": False, "error": "추천 계산 중 오류가 났습니다. 다시 시도해 주세요."}, status=500)
         finally:
             RECO_MODE.reset(ctx)
-        payload = {"ok": True, "units": data["units"] if data else [], "notice": err}
+        payload = {"ok": True, "units": data["units"] if data else [], "notice": err, "tp": reco_tpref(did)}
         _RECO_C[key] = (time.time(), payload)
         while len(_RECO_C) > RECO_CAP: _RECO_C.pop(next(iter(_RECO_C)))
         return web.json_response(payload)
+    if op == "tpref":                                                                   # 전법 하나에 좋아요(1) / 별로예요(-1) / 해제(0)
+        name = str(b.get("name", ""))[:30]
+        try: v = int(b.get("v", 0))
+        except Exception: v = 99
+        if v not in (-1, 0, 1) or name not in reco_defs()[1]: return web.json_response({"ok": False, "error": "잘못된 요청"}, status=400)
+        def sv2():
+            tp = dict(pref_get(did).get("tp") or {})
+            if v: tp[name] = v
+            else: tp.pop(name, None)
+            pref_set(did, tp=tp)
+        await asyncio.to_thread(sv2)
+        for k in [k for k in _RECO_C if len(k) > 2 and k[0] == "recommend" and k[2] == did]: _RECO_C.pop(k, None)
+        return web.json_response({"ok": True, "tp": reco_tpref(did)})
     if op == "vote":
         key, kind = str(b.get("key", ""))[:300], b.get("kind")
         if kind not in ("u", "d") or not (key.startswith(f"S{season}|") or key.startswith(f"T{season}|")): return web.json_response({"ok": False, "error": "잘못된 요청"}, status=400)

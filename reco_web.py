@@ -13,6 +13,7 @@ TPL = r'''<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name=
 .uh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.badge{background:var(--gold);color:#2b2000;border-radius:14px;padding:2px 10px;font-weight:700;font-size:12px}
 .uh .nm{font-size:16px;font-weight:700}.uh .tr{color:var(--mute);font-size:12px}.votes{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 .vg{display:flex;align-items:center;gap:3px;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:2px 4px;font-size:11px;color:var(--mute)}
+.tpg{display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle}.tpb{border:1px solid #d6d6d6;background:#fff;border-radius:10px;font-size:11px;line-height:1;padding:2px 5px;cursor:pointer;opacity:.55}.tpb.on{opacity:1}.tpb.u.on{background:#e3f6ea;border-color:#2e9f5f}.tpb.d.on{background:#fde8e6;border-color:#d9534f}
 .vb{background:transparent;border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:3px 7px;cursor:pointer;font-size:12px}.vb.u.on{background:#2e7d4f;border-color:#2e7d4f;color:#fff}.vb.d.on{background:#a64040;border-color:#a64040;color:#fff}
 .hs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media(max-width:760px){.hcols{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}.hblk,.hcol,.hst{display:contents!important}.sumw{display:block!important}.stw{display:none!important}.stw.op{display:block!important}.r1{grid-row:1}.r2{grid-row:2}.r3{grid-row:3}.r4{grid-row:4}.r5{grid-row:5;grid-column:1/-1}.c0{grid-column:1}.c1{grid-column:2}.c2{grid-column:3}.sumw{display:block}.sbs{display:block!important}.sbs0{display:block!important}.stw{display:none}.stw.op{display:block}.sbx{display:block!important}.sbn{display:inline!important;font-size:14px}.hs{gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}.unit{padding:8px}.h,.hi,.tac>div{min-width:0}.h{flex-direction:column;gap:5px;padding:5px}.pic{width:100%;height:auto;aspect-ratio:3/4}.pic .lb{font-size:11px;padding:12px 0 2px}
  .hn{font-size:13px;flex-wrap:wrap;gap:3px}.nat{font-size:10px;padding:0 4px}.hi>.m,.hi>.sk{display:none}.stats{gap:2px}.stats span{font-size:9.5px;padding:0 3px}.stats span:nth-child(-n+3){display:none}
@@ -43,7 +44,9 @@ h2{font-size:15px;color:var(--gold);margin:18px 0 8px}.chip{display:inline-block
 .shm{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.7);overflow:auto;padding:14px}.shb{max-width:760px;margin:0 auto;background:var(--card);border-radius:12px;padding:12px}.shb img{width:100%;border-radius:8px;margin-top:8px;display:block}
 .kw{display:block;font-size:10px;color:var(--gold)}.picker{display:flex;flex-direction:column;overflow:hidden!important;max-height:62vh}.picker>.bar{flex:none;margin:0 0 6px}#pdet{flex:none}#pl{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}.pdet.empty{text-align:center;padding:10px}.pdet{background:var(--card);border:1px solid var(--jade);border-radius:10px;padding:8px;margin:6px 0}.pdet .dsc{font-size:12.5px;line-height:1.5;margin:4px 0}.oc.pd{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}.picker{position:sticky;top:0;z-index:5;background:var(--bg);border:2px solid var(--jade);border-radius:12px;padding:8px;margin-bottom:12px;}
 .hchips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.hchip{position:relative;display:inline-block}.hchip .th{width:34px;height:42px;border-radius:6px;object-fit:cover;display:block}.hchip .ct{position:absolute;right:0;bottom:0;background:#0d7a66;color:#fff;font-style:normal;font-size:10px;font-weight:700;padding:0 4px;border-radius:6px 0 6px 0}.ans{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}.ans.ad{background:rgba(13,122,102,.07);border-radius:8px;padding:8px}.ansb{border:2px solid #0d7a66}.fmr{display:flex;align-items:center;gap:8px;margin:6px 0}.sbs{width:100%;box-sizing:border-box}.uh .dh{flex-basis:100%}.bs.ro{cursor:default}.bs.no{opacity:.55;border-style:dashed}.sbs.ro{cursor:default;pointer-events:none}.sbs.ro .sm{color:var(--mute)}.sbs.ro .sn em{font-style:normal;color:#0d7a66;font-size:10px;margin-left:1px}.mkv{margin-top:8px;background:var(--card2)}.bwrap{max-width:820px;margin:0 auto}.hcols{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}.hblk,.hcol,.hst{display:contents!important}.r1{grid-row:1}.r2{grid-row:2}.r3{grid-row:3}.r4{grid-row:4}.r5{grid-row:5;grid-column:1/-1}.c0{grid-column:1}.c1{grid-column:2}.c2{grid-column:3}.sumw{display:block!important}.sbs,.sbs0{display:block!important}.stw{display:none!important}.stw.op{display:block!important}.sbx{display:block!important}.sbn{display:inline!important;font-size:14px}
-.rn{margin:4px 0}.bimg{max-width:100%;max-height:360px;border-radius:8px;border:1px solid var(--line);display:block;margin:6px 0}.bprev{display:flex;align-items:flex-end;gap:8px;margin:6px 0}.bprev .bimg{max-height:120px;margin:0}.bdb{white-space:pre-wrap;word-break:break-word;margin:6px 0;line-height:1.55}.bdb.cl{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.bcs{border-top:1px dashed var(--line);margin-top:8px;padding-top:6px}.bc{padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}.bc:last-of-type{border:0}.vb.d.on{background:#c0443a;color:#fff}.ttl{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.ttl h1{margin:0 0 6px}.dbtn{flex:none;white-space:nowrap}.hcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:8px}.hblk{display:flex;gap:8px;align-items:flex-start;min-width:0}.hcol{flex:0 0 130px;display:flex;flex-direction:column;gap:6px;min-width:0}.hst{flex:1;min-width:0}.sumw{display:none}.sbs,.sbs0{display:none}.sbs{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:4px 6px;text-align:left;cursor:pointer;font:inherit}.sbs.op{border-color:#0d7a66;background:var(--card2)}.sbs .sn{display:grid;grid-template-columns:1fr 1fr;gap:0 6px;font-weight:700;font-size:12px;color:#9a6b00}.sbs .sn i{font-style:normal;color:var(--mute);font-weight:600;margin-right:2px;font-size:11px}.sbs .sm{display:block;font-size:11px;color:#0d7a66;margin-top:2px;font-weight:700}.sbn{display:none}.sbx{border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;background:var(--card)}.sbh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;margin-bottom:4px}.sbt{display:flex;align-items:center;gap:6px;margin-bottom:5px}.sbt .sbtn{padding:4px 10px}.avl{flex:1;text-align:center;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:13px;color:var(--mute)}.avl b{color:#0d7a66;font-size:15px;margin-left:4px}.avl b.full{color:#b3541e}.avl i{font-style:normal;font-size:11px;margin-left:2px}.sbr{position:relative;display:flex;align-items:center;gap:6px;margin-top:4px;padding:3px 4px 3px 6px;background:var(--card2);border:1px solid var(--line);border-radius:8px}.sic{width:24px;height:24px;border-radius:6px;background:#0d7a66;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}.sl{font-weight:700;font-size:14px;min-width:34px}.sv{flex:1;font-weight:800;font-size:15px;color:#9a6b00;white-space:nowrap}.sv em{font-style:normal;font-size:12px;color:#0d7a66;margin-left:3px;font-weight:700}.rcm{background:#e8873a;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:9px;margin-left:-2px}.stb{border:1px solid var(--line);background:#fff;color:#0d7a66;border-radius:6px;width:32px;height:30px;font-size:17px;line-height:1;cursor:pointer;padding:0;font-weight:700}.stb:hover:not(:disabled){background:#0d7a66;color:#fff}.stb:disabled{opacity:.35;cursor:default}
+.rn{margin:4px 0}.bimg{max-width:100%;max-height:360px;border-radius:8px;border:1px solid var(--line);display:block;margin:6px 0}.bprev{display:flex;align-items:flex-end;gap:8px;margin:6px 0}.bprev .bimg{max-height:120px;margin:0}.bdb{white-space:pre-wrap;word-break:break-word;margin:6px 0;line-height:1.55}.bdb.cl{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.bcs{border-top:1px dashed var(--line);margin-top:8px;padding-top:6px}.bc{padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}.bc:last-of-type{border:0}.vb.d.on{background:#c0443a;color:#fff}.ttl{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.ttl h1{margin:0 0 6px;flex:1 1 0;min-width:0;display:flex;gap:.3em;white-space:nowrap}.ttl h1 .ttn{min-width:0;overflow:hidden;text-overflow:ellipsis}.ttl h1 .tts{flex:none}.ttl>:not(h1){flex:none}
+.dav{width:26px;height:26px;border-radius:50%;object-fit:cover;object-position:50% 15%;border:2px solid var(--gold);background:var(--card2);flex:none;margin-right:6px;vertical-align:middle}
+.wrm{display:flex;align-items:center;gap:0;margin:4px 0}.wrm .wn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wrm b{margin-left:8px;font-size:14px}.dbtn{flex:none;white-space:nowrap}.hcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:8px}.hblk{display:flex;gap:8px;align-items:flex-start;min-width:0}.hcol{flex:0 0 130px;display:flex;flex-direction:column;gap:6px;min-width:0}.hst{flex:1;min-width:0}.sumw{display:none}.sbs,.sbs0{display:none}.sbs{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:4px 6px;text-align:left;cursor:pointer;font:inherit}.sbs.op{border-color:#0d7a66;background:var(--card2)}.sbs .sn{display:grid;grid-template-columns:1fr 1fr;gap:0 6px;font-weight:700;font-size:12px;color:#9a6b00}.sbs .sn i{font-style:normal;color:var(--mute);font-weight:600;margin-right:2px;font-size:11px}.sbs .sm{display:block;font-size:11px;color:#0d7a66;margin-top:2px;font-weight:700}.sbn{display:none}.sbx{border:1px solid var(--line);border-radius:10px;padding:6px 8px 8px;background:var(--card)}.sbh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;margin-bottom:4px}.sbt{display:flex;align-items:center;gap:6px;margin-bottom:5px}.sbt .sbtn{padding:4px 10px}.avl{flex:1;text-align:center;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:13px;color:var(--mute)}.avl b{color:#0d7a66;font-size:15px;margin-left:4px}.avl b.full{color:#b3541e}.avl i{font-style:normal;font-size:11px;margin-left:2px}.sbr{position:relative;display:flex;align-items:center;gap:6px;margin-top:4px;padding:3px 4px 3px 6px;background:var(--card2);border:1px solid var(--line);border-radius:8px}.sic{width:24px;height:24px;border-radius:6px;background:#0d7a66;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}.sl{font-weight:700;font-size:14px;min-width:34px}.sv{flex:1;font-weight:800;font-size:15px;color:#9a6b00;white-space:nowrap}.sv em{font-style:normal;font-size:12px;color:#0d7a66;margin-left:3px;font-weight:700}.rcm{background:#e8873a;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:9px;margin-left:-2px}.stb{border:1px solid var(--line);background:#fff;color:#0d7a66;border-radius:6px;width:32px;height:30px;font-size:17px;line-height:1;cursor:pointer;padding:0;font-weight:700}.stb:hover:not(:disabled){background:#0d7a66;color:#fff}.stb:disabled{opacity:.35;cursor:default}
 .mk .nm{font-size:15px}.strat{background:#f0c75e;color:#2b2000;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700}.mu{display:grid;grid-template-columns:22px repeat(3,minmax(0,1fr));gap:6px;align-items:start;margin-top:5px}.badge.s{padding:0 6px;text-align:center;height:20px}.mh{display:flex;gap:5px;font-size:12px;min-width:0}.mh .th{flex:none}.mh.no .th{opacity:.45}.mt{font-size:11px;color:var(--jade);line-height:1.3}.mt.no{color:var(--mute);text-decoration:line-through}.x1{color:#c0504d;font-size:10px}.vb:disabled{opacity:.5;cursor:default}
 @media(max-width:760px){.mu{grid-template-columns:18px repeat(3,minmax(0,1fr));gap:3px}.mh{flex-direction:column;gap:2px}.bs{padding:3px;font-size:11px;flex-direction:column;align-items:flex-start;gap:2px}.bs .x{position:absolute;top:0;right:0}.picker{max-height:66vh}}
 .fr{width:100%;height:78vh;border:1px solid var(--line);border-radius:12px;background:#fff}.vs{width:2px;height:24px;background:var(--line);margin:0 2px}.tab.late{background:#f7f2e4}.tab.mt,.tab.lt{font-weight:700;background:var(--card2)}.tab.lt{background:#efe6c8}.mo{font-weight:700}
@@ -138,7 +141,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const NAT={'촉':'#50aa6e','위':'#648cdc','오':'#dc645a','군':'#aaaaaa'};const KC={'한방딜':'burst','도트딜':'dot','일반딜':'norm','회복':'heal','지원':'sup'};
 let MODE='pvp';try{if(sessionStorage.getItem('rmode')==='dev')MODE='dev'}catch(e){}
 const RECOMMEND={pvp:{},dev:{}};
-const FR={chart:'상성 차트',mx:'상성표',devg:'개척 가이드'};
+const FR={chart:'상성 차트',mx:'상성표',devg:'개척 가이드',ym:'연무'};
 let DEXV='dogam';
 const POPWIN=/[?&]pop=1/.test(location.search);const WINMODE=/[?&]win=1/.test(location.search);let EQ='';let TAB='mine';try{TAB=sessionStorage.getItem('rtab')||'mine';if(TAB==='own'||TAB==='guide'||TAB==='fill')TAB='mine';if(TAB==='dogam'||TAB==='skdex'){DEXV=TAB;TAB='dex'}}catch(e){}
 async function post(o){try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...o})});const j=await r.json();if(!j.ok)alert(j.error||'실패');else location.reload()}catch(e){alert('네트워크 오류')}}
@@ -166,13 +169,18 @@ function donate(){const d=D.don||{};return `<div><div style="margin:8px 0;line-h
 window.addEventListener('message',e=>{if(e.data&&e.data.dexSaved)DIRTY=true});
 function setTab(t){if(t==='dogam'||t==='skdex'){DEXV=t;t='dex'}if(DIRTY&&(t==='build'||t==='market'||t==='mine')){DIRTY=false;try{sessionStorage.setItem('rtab',t)}catch(e){}location.reload();return}TAB=t;try{sessionStorage.setItem('rtab',t)}catch(e){}draw()}
 function vg(label,v,i,scope){return `<span class="vg">${label}<button class="vb u ${v.m==='u'?'on':''}" onclick="vote(${i},'${scope}','u')">👍 ${v.u}</button><button class="vb d ${v.m==='d'?'on':''}" onclick="vote(${i},'${scope}','d')">👎 ${v.d}</button></span>`}
+let TP={};
+async function tpref(n,v){const cur=TP[n]||0;const nv=cur===v?0:v;
+  try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,op:'tpref',name:n,v:nv})});const j=await r.json();
+    if(!j.ok){alert(j.error||'실패');return}TP=j.tp||{};RECOMMEND.pvp={};RECOMMEND.dev={};loadRecommendation(MODE,true);draw()}catch(e){alert('네트워크 오류')}}
+const tpb=n=>{const q=String(n).replace(/\\/g,'\\\\').replace(/'/g,"\\'"),v=TP[n]||0;return `<span class="tpg"><button class="tpb ${v>0?'on u':''}" title="이 전법 좋아요 — 더 자주 추천" onclick="event.stopPropagation();tpref('${q}',1)">👍</button><button class="tpb ${v<0?'on d':''}" title="이 전법 별로예요 — 점수를 낮춰 다른 전법을 추천" onclick="event.stopPropagation();tpref('${q}',-1)">👎</button></span>`};
 function tcell(t){return `<div class="tac" data-tip="${esc(tipHtml(t.n))}">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t">${esc(t.n)}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc(t.type)}·${esc(t.trait)}</span></div></div></div>`}
 function hero(h){
   if(!h.n)return `<div class="h"><div class="empty">${esc(h.src||'보유 장수 부족')}</div></div>`;
   const gem=h.tr>0?`<div class="gems" style="--st:url(${D.stone})">${[1,2,3,4,5].map(k=>`<i class="${h.tr>=k?'on':''}"></i>`).join('')}</div>`:'';
   const L=['무력','지력','통솔','선공'];
   const st=h.fin?L.map((l,k)=>`<span>${l} <b>${h.fin[k]}</b>${h.add[k]?`<em> (+${h.add[k]})</em>`:''}</span>`).join(''):'';
-  const tac=h.tac.length?h.tac.map(t=>`<div class="tac">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t">${esc(t.n)}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc(t.type)}·${esc(t.trait)} · ${esc(t.why)}</span></div></div></div>`).join(''):`<div class="empty">전법 부족 (보유 전법 없음)</div>`;
+  const tac=h.tac.length?h.tac.map(t=>`<div class="tac">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t">${esc(t.n)} ${tpb(t.n)}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc(t.type)}·${esc(t.trait)} · ${esc(t.why)}</span></div></div></div>`).join(''):`<div class="empty">전법 부족 (보유 전법 없음)</div>`;
   return `<div class="h"><div class="pic">${h.img?`<img class="p" src="${IMS(h.img)}">`:`<img class="p" src="${PH}">`}<div class="lb">${gem}50 ${esc(h.n)}</div></div><div class="hi">
   <div class="hn">${esc(h.n)}${h.nation?`<span class="nat" style="background:${NAT[h.nation]||'#999'}">${esc(h.nation)}</span>`:''}${h.rank?`<span class="rk" data-tip="행동 순서">${h.rank}</span>`:''}</div>
   <div class="m">${esc([h.pos,h.troop].filter(Boolean).join(' · '))}</div><div class="sk">${esc(h.sk)}${h.sktype?` (${esc(h.sktype)})`:''}</div>
@@ -196,16 +204,20 @@ function wrBox(i){
   const ds=D.rank.decks.slice().sort((a,b)=>tierNum(a.tier)-tierNum(b.tier)||a.idx-b.idx);
   const full=WRSEL.length>=3;
   const sel=`<select class="sq" ${full?'disabled':''} onchange="wrAdd(this.value);this.value=''"><option value="">${full?'최대 3개까지 선택됨':'상대할 티어덱 선택 (최대 3개)'}</option>${ds.filter(d=>!WRSEL.includes(d.name)).map(d=>`<option value="${esc(d.name)}">${esc(d.tier)} ${esc(d.name)}</option>`).join('')}</select>`;
-  const rows=WRSEL.map(n=>{const d=ds.find(x=>x.name===n);return `<div class="wr" data-wr="${i}|${esc(n)}" style="display:flex;align-items:center;gap:8px;margin:6px 0"><span style="min-width:120px"><b>${esc(n)}</b> <span class="m">${esc(d?d.tier:'')}</span></span><span class="wv m" style="flex:1">계산 중…</span><button type="button" class="sbtn" onclick="wrDel('${esc(n).replace(/'/g,"\\'")}')">×</button></div>`}).join('');
+  const rows=WRSEL.map(n=>{const d=ds.find(x=>x.name===n);return `<div class="wr" data-wr="${i}|${esc(n)}" style="display:flex;align-items:center;gap:8px;margin:6px 0"><span style="min-width:120px;display:inline-flex;align-items:center">${deckAv(n)}<b>${esc(n)}</b> <span class="m">${esc(d?d.tier:'')}</span></span><span class="wv m" style="flex:1">계산 중…</span><button type="button" class="sbtn" onclick="wrDel('${esc(n).replace(/'/g,"\\'")}')">×</button></div>`}).join('');
   setTimeout(wrFill,0);
   return `<details class="tinfo" open><summary>⚔ 티어덱 상대 승률 (시뮬 참고)</summary><div class="bar">${sel}</div>${rows||'<div class="m">상대할 티어덱을 고르면 이 부대의 예상 승률을 계산합니다.</div>'}<div class="m" style="font-size:11px;margin-top:6px">시뮬레이션 100회 결과이며 참고용입니다. 화공 지속 피해·병종 상성 등 일부 효과가 반영되지 않아 실제 전투와 다를 수 있습니다.</div></details>`}
+function deckAv(name){const d=((D.rank||{}).decks||[]).find(x=>x.name===name),c=d&&(d.cards||[])[0],h=c||(d&&HM[(d.heroes||[])[0]]);
+  return `<img class="dav" src="${h&&h.img?IMS(h.img):PH}" alt="${esc(h?h.n:'')}" title="${esc(h?h.n:'')}">`}
 function wrFill(){
   const els=[...document.querySelectorAll('[data-wr]')];let k=0;
-  const next=()=>{const el=els[k++];if(!el)return;const [i,n]=el.dataset.wr.split('|'),key=MODE+'|'+i+'|'+n,v=el.querySelector('.wv');
+  const next=async()=>{const el=els[k++];if(!el)return;const [i,n]=el.dataset.wr.split('|'),key=MODE+'|'+i+'|'+n,v=el.querySelector('.wv');
     try{let r=WRC[key];if(!r){const A=simFrom('m:'+i),B=simFrom('t:'+n);if(!A||!B){v.textContent='계산할 수 없습니다';return setTimeout(next,0)}
         const mk=u=>u.h.map((nm,q)=>nm?{n:nm,sk:(u.t[q]||[]).filter(Boolean),x:u.x[q]}:null).filter(Boolean);
-        const o=simRun(mk(A),mk(B),SHD,SSKD,{up:0,troops:10000,f0:A.f,f1:B.f},100);r=WRC[key]={w:o.win,l:o.loss,d:o.draw,n:o.runs}}
-      const p=Math.round(100*r.w/r.n);v.innerHTML=`<span style="display:inline-block;height:10px;border-radius:5px;background:#2e9f5f;width:${Math.max(2,p)}%;vertical-align:middle"></span> <b style="font-size:16px">${p}%</b> <span class="m">${r.w}승 ${r.l}패${r.d?` ${r.d}무`:''}</span>`}
+        const pk='w'+simHash(SIMVER+JSON.stringify(SIM)+simSig(mk(A))+'|'+A.f+'~'+simSig(mk(B))+'|'+B.f),hit=simCacheGet(pk);
+        if(!hit)await simSrvGet([pk]);const hit2=hit||simCacheGet(pk);
+        if(hit2)r=WRC[key]=hit2;else{const o=simRun(mk(A),mk(B),SHD,SSKD,{up:0,troops:10000,f0:A.f,f1:B.f},100);r=WRC[key]={w:o.win,l:o.loss,d:o.draw,n:o.runs};simCachePut(pk,r)}}
+      const p=Math.round(100*r.w/r.n);v.innerHTML=`<span style="display:inline-block;height:10px;border-radius:5px;background:#2e9f5f;width:${Math.max(2,p)}%;vertical-align:middle"></span> <b style="font-size:16px">${p}%</b>`}
     catch(e){v.textContent='계산 실패'}
     setTimeout(next,0)};
   next()}
@@ -214,6 +226,25 @@ function tinfo(u){if(!u.name||!u.heroes.some(h=>h.ti&&Object.values(h.ti).some(v
   return `<details class="tinfo"><summary>📋 티어덱 정보 — ${KS.map(k=>LB[k]).join('·')}${u.note?` <span class="m">${esc(u.note)}</span>`:''}</summary>`+KS.map(k=>`<div style="margin:8px 0 3px;font-weight:800;color:#8a5a00">▸ ${LB[k]}</div><div class="hs trow">${u.heroes.map(h=>`<div class="tc"><span class="m"><b>${LB[k]}</b> ${esc((k==='병종'?trMerge(h.ti[k],(h.ti||{})['병종 특화']):((h.ti||{})[k]||[])).join(' · ')||'-')}</span></div>`).join('')}</div>`).join('')+`</details>`}
 // The same opponents, troop counts and trial count are used for every candidate.
 // Seeded trials make retries stable; swapping sides avoids a left-side advantage.
+// ---- 티어덱 상대 모의 승률 저장소: 같은 덱(장수·전법·진형)·같은 상대·같은 엔진 값이면 저장한 결과를 그대로 조회한다 ----
+const SIMCK='sim_cache_v1',SIMVER=1;
+const SIMC=(()=>{try{return JSON.parse(localStorage.getItem(SIMCK)||'{}')||{}}catch(e){return{}}})();
+let simSaveT=0;
+function simHash(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
+function simSig(team){return JSON.stringify(team)+team.map(x=>JSON.stringify(SHD[x.n]||null)+(x.sk||[]).map(n=>JSON.stringify(SSKD[n]||null)).join(',')).join('|')}
+function simCacheGet(key){const v=SIMC[key];if(v){v.t=Date.now()}return v?v.r:null}
+function simCachePut(key,r,fromServer){SIMC[key]={r,t:Date.now()};const ks=Object.keys(SIMC);
+  if(ks.length>400)ks.sort((a,b)=>SIMC[a].t-SIMC[b].t).slice(0,ks.length-300).forEach(k=>delete SIMC[k]);
+  clearTimeout(simSaveT);simSaveT=setTimeout(()=>{try{localStorage.setItem(SIMCK,JSON.stringify(SIMC))}catch(e){}},400);
+  if(!fromServer)simSrvPut(key,r)}
+// 서버에도 내 계정 기준으로 저장 → 새 링크로 들어오거나 다른 기기·브라우저에서 열어도 저장한 결과를 불러온다
+const simApi=body=>fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...body})}).then(r=>r.json());
+async function simSrvGet(keys){keys=keys.filter(k=>!SIMC[k]);if(!keys.length)return;
+  try{const d=await simApi({op:'sget',keys});if(d&&d.ok&&d.hits)Object.keys(d.hits).forEach(k=>simCachePut(k,d.hits[k],true))}catch(e){}}
+let simPutQ={},simPutT=0;
+function simSrvPut(key,r){simPutQ[key]=r;clearTimeout(simPutT);simPutT=setTimeout(()=>{const items=simPutQ;simPutQ={};simApi({op:'sput',items}).catch(()=>{})},1500)}
 function recommendationSeed(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
 function recommendationTeam(cards,mine=false){
   return cards.map(h=>({n:h.n,sk:(h.tac||[]).map(t=>t.n),x:mine?{add:h.add||[0,0,0,0]}:{}}));
@@ -241,9 +272,14 @@ async function rankRecommendations(candidates,progress=()=>{}){
     .filter(d=>recommendationValid(d.team)).slice(0,5);
   if(!opponents.length)throw new Error('시뮬레이션에 필요한 티어덱 능력치·전법 데이터가 없습니다.');
   const ranked=[];
+  const osig=simHash(SIMVER+JSON.stringify(SIM)+opponents.map(o=>o.name+'|'+o.form+'|'+simSig(o.team)).join('~'));
+  const cks=candidates.map(u=>{const a=recommendationTeam(u.heroes,true);return recommendationValid(a)?'r'+simHash(osig+'|'+normForm(u.form)+'|'+simSig(a)):''}).filter(Boolean);
+  await simSrvGet(cks);
   for(const [index,u] of candidates.entries()){
     const a=recommendationTeam(u.heroes,true);
     if(!recommendationValid(a))continue;
+    const ckey='r'+simHash(osig+'|'+normForm(u.form)+'|'+simSig(a)),hit=simCacheGet(ckey);
+    if(hit){ranked.push({...u,simulation:hit});progress(index+1,candidates.length);continue}
     const matches=[];
     for(const [j,d] of opponents.entries()){
       let win=0,loss=0,draws=0;
@@ -258,7 +294,8 @@ async function rankRecommendations(candidates,progress=()=>{}){
       matches.push({name:d.name,win,loss,draw:draws,runs:100});
     }
     const wins=matches.reduce((s,m)=>s+m.win,0),runs=matches.length*100;
-    ranked.push({...u,simulation:{rate:wins/runs,runs,matches}});
+    const sim={rate:wins/runs,runs,matches};simCachePut(ckey,sim);
+    ranked.push({...u,simulation:sim});
     progress(index+1,candidates.length);
   }
   if(!ranked.length)throw new Error('완성된 3인 편성의 능력치·전법 데이터를 확인해 주세요.');
@@ -269,8 +306,8 @@ function recommendationScore(u){
   const r=u&&u.simulation;if(!r)return '';
   return `<div class="unit"><b>티어덱 상대 모의 승률 ${(r.rate*100).toFixed(1)}%</b>
     <p class="m">현재 시즌 상위 유효 티어덱 ${r.matches.length}개 · 상대당 100회 · 양쪽 배치 50회씩 · 무승부는 승리에 포함하지 않습니다.</p>
-    ${r.matches.map(m=>`<div>${esc(m.name)}: ${m.win}승 ${m.loss}패 ${m.draw}무</div>`).join('')}
-    <p class="m">병력 1만, 보유 장수의 분배 스탯 적용. 장비·병법 추가 효과는 양쪽 모두 제외합니다. 최대 60개 후보 중 모의 승률 순으로 중복 없이 선택하며, 전체 조합의 최적해나 실제 게임 승률을 보장하지 않습니다.</p></div>`;
+    ${r.matches.map(m=>`<div class="wrm">${deckAv(m.name)}<span class="wn">${esc(m.name)}</span><b>${Math.round(100*m.win/(m.runs||100))}%</b></div>`).join('')}
+    <p class="m">병력 1만, 보유 장수의 분배 스탯 적용. 장비·병법 추가 효과는 양쪽 모두 제외합니다. 장수·전법·진형이 그대로면 저장해 둔 결과를 불러옵니다. 최대 60개 후보 중 모의 승률 순으로 중복 없이 선택하며, 전체 조합의 최적해나 실제 게임 승률을 보장하지 않습니다.</p></div>`;
 }
 
 async function loadRecommendation(mode,retry=false) {
@@ -287,7 +324,7 @@ async function loadRecommendation(mode,retry=false) {
       state.progress=`티어덱 상대 승률 계산 중… ${done}/${total}`;
       if(TAB==='mine'&&MODE===mode)draw();
     }):candidates.slice(0,5);
-    state.notice=data.notice;
+    state.notice=data.notice;TP=data.tp||{};
     state.status='ready';
   }catch(error){
     state.status='error';
@@ -350,7 +387,7 @@ function rank(){const R=D.rank;
   const KN={ht:'장수↔전법',tt:'전법↔전법',hh:'장수↔장수'};
   const sy=R.syn.length?`<table><tr><th>종류</th><th>궁합</th><th>점수</th><th>메모</th></tr>${R.syn.map(s=>`<tr><td>${KN[s.kind]||s.kind}</td><td><b>${esc(s.a)}</b> ↔ <b>${esc(s.b)}</b></td><td>${s.score>0?'+':''}${s.score}</td><td class="m">${esc(s.note)}${s.src==='vote'?' (평가로 학습)':''}</td></tr>`).join('')}</table>`:'<div class="m">저장된 시너지가 없습니다.</div>';
   return `<h2>티어덱 — 티어 순서 · 내 보유 기준 부족한 것</h2><div class="m" style="margin-bottom:6px">티어별로 묶었고, <b>내 상황</b>은 내가 가진 장수·전법으로 이 덱을 얼마나 채울 수 있는지입니다. 덱을 누르면 부족한 장수·전법과 <b>대체 후보</b>가 나옵니다. 5부대를 한 번에 짜려면 <b>편성기</b>의 <b>✨ 내 상황 맞춤 자동 편성</b>을 쓰세요.</div>${dk}
-  <h2>전법 조합 랭킹</h2>${tc}<h2>시너지 점수 TOP — 장수·전법 궁합(추천 점수에 더해집니다)</h2>${sy}`}
+  <h2>전법 조합 랭킹</h2>${tc}`}
 function ownList(){TRS=TRS||Object.assign({},D.own.tr||{});OWNS=OWNS||{h:new Set(D.own.h),s:new Set(D.own.s)};const q=OQ.replace(/\s/g,'');
   const keep=(n,o,ss,kwx)=>(ss||1)<=D.season&&(!q||n.replace(/\s/g,'').includes(q)||(kwx||'').replace(/\s/g,'').includes(q))&&(OF==='all'||(OF==='own')===o);
   const ko=(a,b)=>a.n.localeCompare(b.n,'ko');
@@ -375,7 +412,7 @@ function eqBody(){const E=D.equip,TC=[['필수','S','#c0392b'],['권장','A','#0
 function equip(){return `<div class="m" style="margin-bottom:8px">장비 특기 15종·이펙트 19종. 추천 부대 카드의 <b>🛡 특기·이펙트</b>는 장수 역할(병기·책략 딜러/탱커/서포터)과 쓰는 전법 종류로 고른 추천입니다. 평가는 중국 서버 기준이라 한국 서버와 다를 수 있습니다. (출처: cheonha-deck.xyz)</div>
   <div class="bar"><input class="sq" placeholder="특기·이펙트 검색" value="${esc(EQ)}" oninput="EQ=this.value;document.getElementById('el').innerHTML=eqBody()"></div>
   <div id="el">${eqBody()}</div>`}
-function frame(v){return `<iframe class="fr" src="/tier?t=${encodeURIComponent(D.t)}&s=${D.season}&embed=1#${v}"></iframe>`}
+function frame(v){return v==='ym'?`<iframe class="fr" src="/yeonmu?t=${encodeURIComponent(D.t)}&s=${D.season}&embed=1"></iframe>`:`<iframe class="fr" src="/tier?t=${encodeURIComponent(D.t)}&s=${D.season}&embed=1#${v}"></iframe>`}
 let MENU=false,LATE=true;
 function toggleMenu(){MENU=!MENU;draw()}
 function toggleLate(){LATE=!LATE;try{sessionStorage.setItem('rlate',LATE?'1':'0')}catch(e){}draw()}
@@ -1243,12 +1280,12 @@ function draw(){
   const tb=(k,l,c)=>`<button class="tab ${c||''} ${TAB===k?'on':''}" onclick="setTab('${k}')">${l}</button>`;
   const NAME={dex:'도감',sim:'시뮬레이션',mine:'내 추천',board:'자유게시판',rank:'티어덱',build:'편성기',market:'편성대요청',strat:'지략가',equip:'장비',...FR};
   const NAV=[['mine','🃏','내 추천'],['rank','📊','티어덱'],['sim','⚔','시뮬레이션']],GRP=['mine','build','market'];
-  const MORE=[['dex','📖 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['devg','개척 가이드']];
-  const MICON={dex:'📖',board:'💬',strat:'🧠',equip:'🛡️',chart:'⚔️',mx:'🔢',devg:'🌱',sim:'🧪'};
+  const MORE=[['dex','📖 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['ym','⚔ 연무'],['devg','개척 가이드']];
+  const MICON={dex:'📖',board:'💬',strat:'🧠',equip:'🛡️',chart:'⚔️',mx:'🔢',ym:'🪖',devg:'🌱',sim:'🧪'};
   const inMore=MORE.some(m=>m[0]===TAB);
   const nav=`<nav class="mb">${NAV.map(n=>`<button class="${(n[0]==='mine'?GRP.includes(TAB):TAB===n[0])?'on':''}" onclick="MENU=false;setTab('${n[0]}')"><i>${n[1]}</i>${n[2]}</button>`).join('')}${MORE.map(m=>`<button class="x ${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')"><i>${MICON[m[0]]||'•'}</i>${m[1].replace(/^[^\s가-힣A-Za-z]+\s*/,'')}</button>`).join('')}<button class="mo ${inMore||MENU?'on':''}" onclick="toggleMenu()"><i>⋯</i>더보기</button></nav>`;
   const sheet=MENU?`<div class="mbg" onclick="if(event.target===this)toggleMenu()"><div class="msh"><h4>더보기</h4>${MORE.map(m=>`<button class="${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`:'';
-  $('#app').innerHTML=`<div class="ttl"><h1>🃏 ${esc([D.ally,D.who].filter(Boolean).join(' '))} · 덱 검색기</h1>${acctSel()}<button class="sbtn on dbtn" onclick="showDon()">☕ 후원</button></div>
+  $('#app').innerHTML=`<div class="ttl"><h1 title="${esc((D.who||'')+' 덱검색')}"><span class="ttn">${esc(D.who||'')}</span><span class="tts">덱검색</span></h1>${acctSel()}<button class="sbtn on dbtn" onclick="showDon()">☕ 후원</button></div>
   <div class="sbar"><span class="m">현재: <b>${esc(NAME[TAB]||'')}</b></span><span class="sp"></span>
   <a class="sbtn ${D.season===1?'on':''}" href="${q(1)}">시즌1</a><a class="sbtn ${D.season===2?'on':''}" href="${q(2)}">시즌2</a><a class="sbtn ${D.season===3?'on':''}" href="${q(3)}">시즌3</a></div>
   ${GRP.includes(TAB)?mineBar():''}${TAB==='dex'?dexView():TAB==='sim'?sim():TAB==='mine'?mine():TAB==='board'?board():TAB==='build'?`<div class="bwrap">${build()}</div>`:TAB==='market'?market():TAB==='strat'?strat():TAB==='rank'?rank():TAB==='equip'?equip():FR[TAB]?frame(TAB):rank()}${nav}${sheet}`}
