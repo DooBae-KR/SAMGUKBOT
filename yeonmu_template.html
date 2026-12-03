@@ -165,7 +165,7 @@ const SIMHD={},SIMSKD={};
 Object.entries(HDM).forEach(([n,h])=>{SIMHD[n]={nation:h.nation||'',troop:h.troop||'',sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.desc||'',st:(h.st&&h.st.length)?h.st:[0,0,0,0]}});
 Object.entries(SKDM).forEach(([n,v])=>{SIMSKD[n]={type:v.type||'',rate:v.rate||'',desc:v.desc||''}});
 const DATA={h:Object.entries(HDM).map(([n,h])=>({n,nat:h.nation||'',pos:h.pos||'',style:h.style||'',troop:h.troop||'',sk:h.sk||'',sktype:h.sktype||'',st:((h.st&&h.st.length)?h.st:[0,0,0,0]).map(v=>parseFloat(v)||0),season:h.season||1})),
- t:Object.entries(SKDM).filter(([n,v])=>v.grade==='영웅'||v.grade==='전설').map(([n,v])=>({n,type:v.type||'',trait:v.trait||'',grade:v.grade,desc:v.desc||'',season:v.season||1}))};
+ t:Object.entries(SKDM).filter(([n,v])=>v.grade==='영웅'||v.grade==='전설'||!v.grade).map(([n,v])=>({n,type:v.type||'',trait:v.trait||'',grade:v.grade,desc:v.desc||'',season:v.season||1}))};
 const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1};
 function simParse(name,type,rate,desc){
   const s={name,type,rate:(parseFloat(rate)||100)/100,dmg:[],crit:0,dr:0,drAll:false,heal:0,heal1:false,grow:null,pierce:false,rep:1,guard:null,leech:0,react:null,ketsa:null};
