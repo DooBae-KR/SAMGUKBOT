@@ -18,3 +18,9 @@ def test_reco_page_has_yeonmu_tab():
 def test_route_registered():
     b = (ROOT / "bot.py").read_text("utf-8")
     assert 'add_get("/yeonmu", web_yeonmu)' in b
+
+
+def test_sim_result_cache_present():
+    """티어덱 상대 모의 승률은 장수·전법·진형이 같으면 저장 결과를 조회한다."""
+    r = (ROOT / "reco_web.py").read_text("utf-8")
+    assert "sim_cache_v1" in r and "simCacheGet(ckey)" in r and "simCachePut(pk" in r
