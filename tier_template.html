@@ -779,13 +779,26 @@ function mcInfo(pf,n){            // 노드 → 시트 덱 정보(장수 슬롯,
   return{n,heroes:d.heroes,slots,own:slots.filter(s=>s.own).length,form:d.form||''};
 }
 function mcCands(pf){
+  mcInit();
   return CH[pf].nodes.filter(n=>!n.k).map(n=>({...n,...(mcInfo(pf,n.n)||{slots:[],own:0})}))
     .sort((a,b)=>(OWN.size?b.own-a.own:0)||mcT(a.tr)-mcT(b.tr));
 }
 function mcMe(pf){const c=mcCands(pf);return CHSEL[pf]&&c.some(x=>x.n===CHSEL[pf])?CHSEL[pf]:(c[0]?c[0].n:null)}
 
 /** me 기준 상대별 관계: Map(상대→{kind,strong,ev[]}) + 시트 메모 */
+const MXLB={2:'승리',1:'대승',0:'비등','-1':'불리','-2':'대패'};
+/* 상성표(MX2) 덱 이름 → 차트 노드 이름. 차트에 없는 덱(손노육·장서각도원 등)은 시트 티어와 함께 노드로 추가 */
+function mcInit(){
+  if(mcInit.done||typeof MX2==='undefined')return;mcInit.done=1;
+  const C=CH.s2,names=new Set(C.nodes.map(n=>n.n));
+  MX2.cols.forEach(c=>{const n=(MX2.alias||{})[c]||c;if(names.has(n))return;
+    const d=(typeof S2!=='undefined'?S2:[]).find(x=>x.name===n);if(!d)return;
+    C.nodes.push({n,tr:d.tier&&/^T/.test(d.tier)?d.tier:('T'+(d.tier||'')),k:0});names.add(n)});
+}
+const mcMxName=c=>(MX2.alias||{})[c]||c;
+function mcMxIdx(n){return MX2.cols.findIndex(c=>mcMxName(c)===n)}
 function mcRel(pf,me){
+  mcInit();
   const C=CH[pf],res=new Map(),notes=[];
   const put=(o,kind,strong,ev)=>{if(!o||o===me)return;const c=res.get(o);if(!c)res.set(o,{kind,strong,ev:ev?[ev]:[]});else if(ev&&!c.ev.includes(ev))c.ev.push(ev)};
   C.edges.forEach(e=>{if(e.a===me)put(e.b,'win',!!e.w,e.t);if(e.b===me)put(e.a,'lose',!!e.w,e.t)});
@@ -794,6 +807,11 @@ function mcRel(pf,me){
       if(C.nodes.some(nd=>nd.n===n))put(n,k,k==='win'||k==='lose',x.includes('—')?x.split('—').slice(1).join('—').trim():'');
       else notes.push({kind:k,text:x})}));
     (m.etc||[]).forEach(x=>notes.push({kind:'etc',text:x}))}
+  /* 상성표(5단계) 행렬이 있는 덱끼리는 행렬을 우선 사용: 2 승리·1 대승·0 비등·-1 불리·-2 대패 */
+  if(pf==='s2'){const i=mcMxIdx(me);
+    if(i>=0)MX2.cols.forEach((c,j)=>{const o=mcMxName(c);if(j===i||o===me||!C.nodes.some(nd=>nd.n===o))return;
+      const v=MX2.m[i][j],kind=v>0?'win':v<0?'lose':'even',old=res.get(o),ev='상성표 · '+MXLB[v];
+      res.set(o,{kind,strong:Math.abs(v)===2,ev:[ev].concat(old?old.ev.filter(x=>x!==ev):[]),mx:v})})}
   return{map:res,notes};
 }
 function mcBoard(pf,me){
