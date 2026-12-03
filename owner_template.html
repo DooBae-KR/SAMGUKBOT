@@ -95,7 +95,7 @@ textarea{min-height:90px;resize:vertical}
 .cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px}
 .ct{position:relative;min-width:0}.ct h3{font-size:13.5px;margin-bottom:2px}.ct svg{width:100%;height:150px;display:block}
 .ct .lg{font-size:12px;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap}.ct .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
-.tp{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;white-space:nowrap;display:none;z-index:5}
+.ct svg{cursor:pointer}.ct .sel{pointer-events:none}.cbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:12.5px}.evl{font-size:12.5px;max-height:220px;overflow:auto}.evl div{padding:4px 2px;border-bottom:1px solid var(--line)}.evl .hit{background:var(--sunk)}#lgl.sc{max-height:68vh;overflow:auto}.tp{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;white-space:nowrap;display:none;z-index:5}
 /* ---------- 로그 ---------- */
 .lr{border-bottom:1px solid var(--line);padding:9px 2px;cursor:pointer}.lr:hover{background:var(--sunk)}
 .lr .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:13px}
@@ -207,6 +207,7 @@ function poll(id,fn,ms=15000){TIMER=setInterval(()=>{if(live(id))fn(id)},ms)}
 addEventListener('hashchange',render);
 
 /* ---------- 차트(모니터링 공용) ---------- */
+window._chart=(...a)=>chart(...a);
 function chart(title,pts,ser,o){o=o||{};const W=600,H=150,L=44,Rr=8,Tp=8,B=20,n=pts.length;if(!n)return`<div class="ct"><h3>${title}</h3><div class="mute">데이터를 모으는 중…</div></div>`;
  let mx=o.max||0;ser.forEach(s=>pts.forEach(p=>{if(p[s.k]>mx)mx=p[s.k]}));if(!mx)mx=1;mx=o.max||(mx<10?Math.ceil(mx*1.2*10)/10||1:Math.ceil(mx*1.15));
  const x=i=>L+(n<2?0:i*(W-L-Rr)/(n-1)),y=v=>Tp+(H-Tp-B)*(1-Math.min(v,mx)/mx);let g='';
@@ -214,12 +215,13 @@ function chart(title,pts,ser,o){o=o||{};const W=600,H=150,L=44,Rr=8,Tp=8,B=20,n=
  for(let k=0;k<4;k++){const i=Math.round((n-1)*k/3);g+=`<text x="${x(i)}" y="${H-5}" text-anchor="${k===0?'start':k===3?'end':'middle'}" font-size="10" fill="var(--mute)">${hm(pts[i].t)}</text>`}
  ser.forEach(s=>{if(o.bar){const bw=Math.max(1.5,(W-L-Rr)/n*.7);pts.forEach((p,i)=>{g+=`<rect x="${x(i)-bw/2}" y="${y(p[s.k])}" width="${bw}" height="${Math.max(0,H-B-y(p[s.k]))}" fill="${s.c}" opacity="${s.a||.85}"/>`})}
   else{const d=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p[s.k]).toFixed(1)).join(' ');if(s.area)g+=`<path d="${d} L${x(n-1)} ${H-B} L${x(0)} ${H-B}Z" fill="${s.c}" opacity=".13"/>`;g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="1.8" stroke-linejoin="round"/>`}});
+ if(o.sel){let bi=0,bd=1e12;pts.forEach((p,i)=>{const d=Math.abs(p.t-o.sel);if(d<bd){bd=d;bi=i}});g+=`<line class="sel" x1="${x(bi)}" x2="${x(bi)}" y1="${Tp}" y2="${H-B}" stroke="var(--seal)" stroke-width="1.5"/>`}
  if(o.line)g+=`<line x1="${L}" x2="${W-Rr}" y1="${y(o.line)}" y2="${y(o.line)}" stroke="var(--seal)" stroke-dasharray="4 3" stroke-width="1"/>`;
  const id='c'+Math.random().toString(36).slice(2,8);
  setTimeout(()=>{const el=document.getElementById(id);if(!el)return;const tp=el.querySelector('.tp'),sv=el.querySelector('svg');
   sv.onmousemove=ev=>{const r=sv.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W;let i=Math.round((px-L)/((W-L-Rr)/Math.max(1,n-1)));i=Math.max(0,Math.min(n-1,i));const p=pts[i];
    tp.style.display='block';tp.innerHTML='<b>'+hm(p.t)+'</b><br>'+ser.map(s=>`<i style="display:inline-block;width:8px;height:8px;background:${s.c};border-radius:2px"></i> ${s.n} ${mf(p[s.k],mx<10?1:0)}${o.u||''}`).join('<br>');
-   const tx=(x(i)/W)*r.width;tp.style.left=Math.min(r.width-130,Math.max(0,tx-40))+'px';tp.style.top='22px'};sv.onmouseleave=()=>tp.style.display='none'},0);
+   const tx=(x(i)/W)*r.width;tp.style.left=Math.min(r.width-130,Math.max(0,tx-40))+'px';tp.style.top='22px'};sv.onmouseleave=()=>tp.style.display='none';sv.onclick=ev=>{const r=sv.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W;let i=Math.round((px-L)/((W-L-Rr)/Math.max(1,n-1)));i=Math.max(0,Math.min(n-1,i));window._monpick&&window._monpick(pts[i].t)}},0);
  return`<div class="ct" id="${id}"><h3>${title}</h3><div class="lg">${ser.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}</div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}</svg><div class="tp"></div></div>`}
 const stc=s=>s==='측정 중'?'var(--mute)':s==='정상'?'var(--jade)':s==='주의'?'var(--gold)':'var(--seal)';
 const barc=p=>p<30?'var(--jade)':p<60?'var(--gold)':'var(--seal)';
@@ -282,20 +284,26 @@ P.servers=async id=>{
  const cq=$('#cq');if(cq)cq.oninput=()=>{CQ=cq.value.trim();$('#cl').innerHTML=list()}};
 
 /* 모니터링 */
-let MONR=60;
+let MONR=60,MONE=0,MONS=0;const fdt=t=>new Date(t*1000).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 P.monitor=async id=>{
- const load=async()=>{const j=await api({op:'metrics',min:MONR});if(!j||!live(id))return;
+ const load=async()=>{const j=await api({op:'metrics',min:MONR,end:MONE});if(!j||!live(id))return;
   const sc=j.score,nw=j.now||{},lim=j.limits,p=j.pts,tot=j.tot,er=tot.cn?tot.ce/tot.cn*100:0,rpm=p.length?tot.cn/Math.max(1,p.length*j.step/60):0,col=stc(sc.state);
   const worst=sc.items.slice().sort((a,b)=>b.pct-a.pct)[0],hz=lim.cores&&lim.cores<0.5;
-  const rg=UI.chips([[60,'1시간'],[360,'6시간'],[1440,'24시간']],MONR,'monrange');
+  const rg=UI.chips([[10,'10분'],[30,'30분'],[60,'1시간'],[360,'6시간'],[1440,'24시간']],MONR,'monrange');
   const notes=(j.uptime<600?UI.note('info',`방금 켜졌습니다 (가동 ${dur(j.uptime)})`,'재시작·배포 직후의 지연은 시작 작업 때문이라, 점수는 2분 반 뒤부터 판정합니다.'):'')+(hz?UI.note('warn',`서버 성능 한도가 낮습니다 — CPU ${lim.cores}코어 · 메모리 ${mf(lim.mem)}MB`,'이 한도에서는 짧은 계산도 몇 배로 늘어나고, 명령이 몰리면 줄을 서서 응답이 늦어집니다. 지연이 계속되면 유료 플랜(Starter 이상)으로 올리는 것이 가장 확실합니다.'):'');
   const gauge=`<div class="gauge"><div style="text-align:center"><svg viewBox="0 0 200 120" style="width:200px" role="img" aria-label="과부하 점수 ${sc.total}"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--line)" stroke-width="16" stroke-linecap="round"/><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${(sc.total/100*251.3).toFixed(1)} 300"/><text x="100" y="92" text-anchor="middle" font-size="34" font-weight="700" fill="${col}">${sc.total}</text><text x="100" y="112" text-anchor="middle" font-size="11" fill="var(--mute)">과부하 점수 (0~100)</text></svg><div>${UI.badge(sc.state,sc.state==='정상'?'ok':sc.state==='주의'?'warn':sc.state==='측정 중'?'':'bad')}</div>${worst&&worst.pct>=30&&!sc.warm?`<div class="mute" style="margin-top:6px;font-size:12.5px">가장 높은 항목: <b>${esc(worst.name)}</b> ${esc(worst.val)}</div>`:''}</div>
    <div class="items">${sc.items.map(i=>`<div><div class="t"><span>${esc(i.name)} <span class="mute">${esc(i.desc)}</span></span><b>${esc(i.val)}</b></div><div class="bar"><i style="width:${Math.max(2,i.pct)}%;background:${barc(i.pct)}"></i></div></div>`).join('')}</div></div>`;
   const kpi=`<div class="stats">${UI.stat(`CPU (한도 ${lim.cores}코어)`,mf(nw.cpu,0)+'%')}${UI.stat(`메모리 (한도 ${mf(lim.mem)}MB)`,mf(nw.mem)+'MB')}${UI.stat('디스코드 지연',nw.lat==null?'-':mf(nw.lat)+'ms')}${UI.stat('동시 처리 명령 / 웹',(nw.infl||0)+' / '+(nw.winfl||0))}${UI.stat('서버 · 멤버',mf(nw.g)+' · '+mf(nw.m))}${UI.stat('분당 명령(평균)',mf(rpm,1))}${UI.stat('명령 오류율',mf(er,1)+'%')}${UI.stat('가동 시간',dur(j.uptime))}</div>`;
+  const SEL=MONS,chart=(a,b,c,o)=>window._chart(a,b,c,Object.assign({sel:SEL},o||{}));
+  const win=j.win||{},ev=j.events||[],near=ev.filter(e=>MONS&&Math.abs(e.t-MONS)<=Math.max(120,j.step*2));
+  const pt=MONS&&p.length?p.reduce((a,b)=>Math.abs(b.t-MONS)<Math.abs(a.t-MONS)?b:a):null;
+  const bar=`<div class="cbar">${win.live?'<span class="mute">실시간 · 차트를 누르면 그 시각 전후로 확대됩니다</span>':`<b>${fdt(win.from)} ~ ${fdt(win.to)}</b>`}${UI.btn('◀ 이전','monshift',{sm:1,data:{k:'-1'}})}${win.live?'':UI.btn('다음 ▶','monshift',{sm:1,data:{k:'1'}})}${win.live?'':UI.btn('실시간으로','monlive',{sm:1})}${MONS?UI.btn('선택 해제','monclear',{sm:1}):''}<span class="mute">기록은 최대 24시간(가장 오래된 기록 ${fdt(win.oldest||0)})</span></div>`;
+  const detail=pt?UI.card({title:`선택한 시각 ${fdt(MONS)}`,hint:'눌러서 고른 시점의 값과 그 전후 사건'},`<div class="stats">${UI.stat('CPU',mf(pt.cpu,0)+'%',{hint:'최대 '+mf(pt.cpux,0)+'%'})}${UI.stat('메모리',mf(pt.mem)+'MB')}${UI.stat('루프 지연',mf(pt.lag)+'ms',{hint:'p95 '+mf(pt.lagp)+' · 최대 '+mf(pt.lagx)})}${UI.stat('명령',mf(pt.cn)+'건',{hint:'오류 '+pt.ce+' · 평균 '+mf(pt.cavg)+'ms'})}${UI.stat('웹 요청',mf(pt.wn)+'건',{hint:'5xx '+pt.we+' · 평균 '+mf(pt.wavg)+'ms'})}</div><div class="evl">${near.length?near.map(e=>`<div class="hit">${UI.badge(e.k,KIND[e.k]||'warn')} <span class="mute">${fdt(e.t)}</span> ${e.cmd?'<b>/'+esc(e.cmd)+'</b> ':''}${esc(e.msg)}</div>`).join(''):'<span class="mute">이 시점 전후에 기록된 오류·정지가 없습니다</span>'}</div>`):'';
+  const evall=ev.length?UI.card({title:'이 구간의 오류·정지',hint:'시간 순 · 누르면 그 시각으로 이동'},`<div class="evl">${ev.slice().reverse().map(e=>`<div data-act="monpickev" data-k="${e.t}" style="cursor:pointer">${UI.badge(e.k,KIND[e.k]||'warn')} <span class="mute">${fdt(e.t)}</span> ${e.cmd?'<b>/'+esc(e.cmd)+'</b> ':''}${esc(e.msg)}</div>`).join('')}</div>`):'';
   const tbl=(rows,cols)=>rows.length?`<table class="tbl">${cols?`<tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>`:''}${rows.join('')}</table>`:UI.empty('기록 없음');
   setPg(id,`${UI.head('모니터링','15초마다 자동 갱신 · 봇이 켜져 있던 시간부터 기록',rg)}${notes}
    ${UI.card({},gauge+kpi)}
-   ${UI.card({},`<div class="cg">${chart('CPU 사용률 (%)',p,[{k:'cpu',n:'평균',c:'#2f7fd0',area:1},{k:'cpux',n:'최대',c:'#d99100'}],{u:'%',max:100,line:80})}
+   ${bar}${UI.card({},`<div class="cg">${chart('CPU 사용률 (%)',p,[{k:'cpu',n:'평균',c:'#2f7fd0',area:1},{k:'cpux',n:'최대',c:'#d99100'}],{u:'%',max:100,line:80})}
     ${chart('메모리 (MB)',p,[{k:'mem',n:'사용량',c:'#8e44ad',area:1}],{u:'MB',max:lim.mem||0})}
     ${chart('이벤트 루프 지연 (ms) — 봇이 밀리는 정도',p,[{k:'lag',n:'평균',c:'#2e9a54',area:1},{k:'lagp',n:'p95',c:'#d99100'},{k:'lagx',n:'최대',c:'#d0453b'}],{u:'ms'})}
     ${chart('명령 처리량 (분당 건수)',p,[{k:'cn',n:'명령',c:'#2f7fd0'},{k:'ce',n:'오류',c:'#d0453b'}],{bar:1,u:'건'})}
@@ -303,6 +311,7 @@ P.monitor=async id=>{
     ${chart('디스코드 연결 지연 (ms)',p,[{k:'lat',n:'웹소켓 지연',c:'#1b9aaa',area:1}],{u:'ms'})}
     ${chart('웹 요청 (건)',p,[{k:'wn',n:'요청',c:'#2f7fd0'},{k:'we',n:'5xx 오류',c:'#d0453b'}],{bar:1,u:'건'})}
     ${chart('웹 응답 시간 (ms)',p,[{k:'wavg',n:'평균',c:'#2e9a54',area:1},{k:'wp95',n:'p95(최대 구간)',c:'#d99100'}],{u:'ms'})}</div>`)}
+   ${detail}${evall}
    ${UI.card({title:'이벤트 루프 정지 기록',hint:'0.3초 넘게 봇이 멈춘 순간과 그때 실행 중이던 코드'},stallTable(j.stalls||[]))}
    <div class="grid g3">
     ${UI.card({title:'느린 명령',hint:'평균 응답시간'},tbl(j.slow.map(s=>`<tr><td>/${esc(s[0])}</td><td class="r">${mf(s[1])}ms</td><td class="r">${mf(s[3])}회</td></tr>`)))}
@@ -310,20 +319,25 @@ P.monitor=async id=>{
     ${UI.card({title:'서버별 명령 사용량',hint:'과부하 원인 서버 찾기'},tbl(j.topg.map(s=>`<tr><td>${esc(s[0])}</td><td class="r">${mf(s[1])}회</td></tr>`)))}
    </div>
    <p class="mute" style="font-size:12.5px">과부하 점수는 최근 5분의 이벤트 루프 지연·CPU·메모리·명령 응답·오류율·동시 처리 중 가장 나쁜 항목을 따릅니다. 30 미만 정상 · 60 미만 주의 · 그 이상 과부하. 기록은 5분마다 저장돼 봇을 다시 켜도 이어 보이지만, 서버 디스크가 초기화되면 사라집니다.</p>`)};
- await load();poll(id,load)};
+ window._monpick=t=>{const half=Math.max(5,Math.round(MONR/3)),nr=MONR>20?Math.max(10,Math.round(MONR/3)):MONR;MONS=t;if(nr!==MONR||!MONE){MONR=nr;MONE=Math.min(Math.floor(Date.now()/1000),t+nr*30)}load()};
+ await load();poll(id,()=>{if(!MONE)load()})};
 
 /* 로그·오류 */
 let LV='err',LK='',LL='',LQ='',LJ=null;
 P.logs=async id=>{
  setPg(id,`${UI.head('로그·오류','명령 오류와 지연의 원인을 봅니다 · 15초마다 갱신',UI.btn('보이는 내용 복사','logcopy',{sm:1}))}
-  <div class="stats" id="lgs"></div><div id="lgt"></div><input id="lq" placeholder="명령·서버·오류 내용 검색" value="${esc(LQ)}" aria-label="로그 검색"><div class="card"><div class="cb" id="lgl"></div></div>`);
- $('#lq').oninput=e=>{LQ=e.target.value.trim();clearTimeout(window._lqt);window._lqt=setTimeout(()=>load(id),300)};
- const load=async()=>{const j=await api(LV==='log'?{op:'logs',view:'log',level:LL,q:LQ}:{op:'logs',kind:LK,q:LQ});if(!j||!live(id))return;LJ=j;const sm=j.sum||{},e=sm.err||{},l=sm.log||{};BADGE=(e['오류']||0)>0?1:0;drawNav();
+  <div class="stats" id="lgs"></div><div id="lgt"></div><input id="lq" placeholder="명령·서버·오류 내용 검색" value="${esc(LQ)}" aria-label="로그 검색"><div class="card"><div class="cb sc" id="lgl"></div></div>`);
+ $('#lgl').onscroll=e=>{const el=e.target;if(el.scrollTop+el.clientHeight>=el.scrollHeight-80)more(id)};
+ $('#lq').oninput=e=>{LQ=e.target.value.trim();clearTimeout(window._lqt);window._lqt=setTimeout(()=>{window._lgforce=1;load(id)},300)};
+ const lrow=x=>LV==='log'?`<div class="lr" data-act="rowtoggle"><div class="h"><span class="mute">${ft(x.t)}</span>${UI.badge(x.lv,x.lv==='WARNING'?'warn':'bad')}<span class="mute">${esc(x.name)}</span>${x.old?'<span class="mute"> · 보관분</span>':''}</div><div class="m">${esc(x.msg)}</div>${x.tb?`<pre>${esc(x.tb)}</pre>`:''}</div>`:errRow(x);
+ let busy=false,done=false;
+ const more=async()=>{if(busy||done||!LJ||!live(id))return;busy=true;const j=await api(LV==='log'?{op:'logs',view:'log',level:LL,q:LQ,skip:LJ.rows.length}:{op:'logs',kind:LK,q:LQ,skip:LJ.rows.length});busy=false;if(!j||!live(id))return;if(!j.rows.length||!j.more)done=true;LJ.rows=LJ.rows.concat(j.rows);const box=$('#lgl');if(box&&j.rows.length)box.insertAdjacentHTML('beforeend',j.rows.map(lrow).join(''));if(box&&done)box.insertAdjacentHTML('beforeend','<div class="mute" style="padding:10px;text-align:center">가장 오래된 기록까지 모두 불러왔습니다 (보관 14일)</div>')};
+ const load=async()=>{const box0=$('#lgl');if(box0&&box0.scrollTop>40&&LJ&&LJ.rows.length>60&&!window._lgforce)return;window._lgforce=0;const j=await api(LV==='log'?{op:'logs',view:'log',level:LL,q:LQ}:{op:'logs',kind:LK,q:LQ});if(!j||!live(id))return;LJ=j;done=!j.more;const sm=j.sum||{},e=sm.err||{},l=sm.log||{};BADGE=(e['오류']||0)>0?1:0;drawNav();
   $('#lgs').innerHTML=UI.stat('최근 24시간 명령 오류',e['오류']||0,{tone:e['오류']?'bad':''})+UI.stat('3초 넘게 늦게 받음',e['늦은수신']||0,{tone:e['늦은수신']?'warn':''})+UI.stat('느린 응답(2.5초↑)',e['느린응답']||0)+UI.stat('경고·오류 로그',((l.ERROR||0)+(l.CRITICAL||0))+' / '+(l.WARNING||0),{hint:'오류 / 경고'})+(sm.cmds&&sm.cmds.length?UI.stat('오류가 잦은 명령',sm.cmds.map(c=>'/'+esc(c[0])+' '+c[1]+'회').join(' · ')):'');
   $('#lgt').innerHTML=UI.tabs([['err|','전체'],['err|오류','명령 오류'],['err|늦은수신','늦은 수신'],['err|느린응답','느린 응답'],['log|','서버 로그']],LV==='log'?'log|':'err|'+LK,'logtab')+(LV==='log'?`<div style="margin-top:10px">${UI.chips([['','전체'],['ERROR','오류'],['WARNING','경고']],LL,'loglevel')}</div>`:'');
   const rows=j.rows||[];
-  $('#lgl').innerHTML=rows.length?rows.map(x=>LV==='log'?`<div class="lr" data-act="rowtoggle"><div class="h"><span class="mute">${ft(x.t)}</span>${UI.badge(x.lv,x.lv==='WARNING'?'warn':'bad')}<span class="mute">${esc(x.name)}</span></div><div class="m">${esc(x.msg)}</div>${x.tb?`<pre>${esc(x.tb)}</pre>`:''}</div>`:errRow(x)).join(''):UI.empty('기록이 없습니다','오류가 나면 시각·명령·원인이 이곳에 쌓입니다. 봇을 다시 켜도 최근 7일치는 이어서 보입니다.')};
- window._logload=()=>load(id);await load();poll(id,load)};
+  $('#lgl').innerHTML=rows.length?rows.map(lrow).join(''):UI.empty('기록이 없습니다','오류가 나면 시각·명령·원인이 이곳에 쌓입니다. 봇을 다시 켜도 최근 7일치는 이어서 보입니다.')};
+ window._logload=()=>{window._lgforce=1;LJ=null;load(id)};await load();poll(id,load)};
 
 /* 도구 */
 let TK='reco',ADM=[];
@@ -359,6 +373,10 @@ const ACT={
   document.body.appendChild(d);d.querySelector('#pq').focus()},
  toolstab:el=>go('#/tools/'+el.dataset.k),
  monrange:el=>{MONR=+el.dataset.k;render()},
+ monshift:el=>{const d=+el.dataset.k,now=Math.floor(Date.now()/1000),e=(MONE||now)+d*MONR*30;MONE=e>=now?0:e;MONS=0;render()},
+ monlive:()=>{MONE=0;MONS=0;render()},
+ monclear:()=>{MONS=0;render()},
+ monpickev:el=>{window._monpick&&window._monpick(+el.dataset.k)},
  logtab:el=>{const[v,k]=el.dataset.k.split('|');LV=v;LK=k;window._logload()},
  loglevel:el=>{LL=el.dataset.k;window._logload()},
  logcopy:async()=>{const r=(LJ&&LJ.rows)||[];const t=r.slice(0,50).map(x=>LV==='log'?`[${ft(x.t)}] ${x.lv} ${x.name}: ${x.msg}${x.tb?'\n'+x.tb:''}`:`[${ft(x.t)}] ${x.k} /${x.cmd} ${x.gn||''} ${x.msg}${x.hint?'\n→ '+x.hint:''}${x.tb?'\n'+x.tb:''}`).join('\n\n');

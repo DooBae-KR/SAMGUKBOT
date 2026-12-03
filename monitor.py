@@ -169,14 +169,15 @@ class Monitor:
         return {"total": total, "state": "측정 중" if warm else ("정상" if total < 30 else ("주의" if total < 60 else "과부하")), "items": items, "warm": warm}
 
     # ---------- 조회 ----------
-    def snapshot(self, minutes=60, maxpts=180):
+    def snapshot(self, minutes=60, maxpts=180, end=None):
         with self.lock:
             self._roll(); rows = list(self.ring); live = dict(self.live)
             b = self.cur
             if b["cpu"] or b["cmd"] or b["web"] or b["lag"]: rows.append(self._summarize(b))          # 진행 중인 이번 분도 보여준다
-        since = time.time() - minutes * 60
-        rows = [x for x in rows if x["t"] >= since and x["mem"]]          # 시스템 지표가 아직 없는 분은 건너뛴다
-        sc = self.score(rows, time.time() - self.started)
+        oldest = rows[0]["t"] if rows else int(time.time())
+        hi = float(end) if end else time.time(); since = hi - minutes * 60
+        rows = [x for x in rows if since <= x["t"] <= hi and x["mem"]]          # 시스템 지표가 아직 없는 분은 건너뛴다
+        sc = self.score(rows, time.time() - self.started if not end else None)
         step = max(1, -(-len(rows) // maxpts)); pts = []
         for i in range(0, len(rows), step):
             g = rows[i:i + step]; n = len(g)
@@ -194,8 +195,14 @@ class Monitor:
                 o = slow.setdefault(k, [0, 0, 0]); o[0] += a * n; o[1] = max(o[1], mxx); o[2] += n
         slow_l = sorted(([k, round(v[0] / v[2]), v[1], v[2]] for k, v in slow.items() if v[2]), key=lambda x: -x[1])[:8]
         return {"ok": True, "now": live, "score": sc, "pts": pts, "step": step * 60, "top": top.most_common(8), "topg": topg.most_common(8), "slow": slow_l,
-                "stalls": list(reversed(list(self.stalls)))[:15], "limits": {"cores": round(self.cores, 2), "mem": round(self.mem_limit)}, "uptime": int(time.time() - self.started),
+                "stalls": [x for x in reversed(list(self.stalls)) if since <= x.get("t", 0) <= hi][:15], "events": self.events_between(since, hi), "win": {"from": int(since), "to": int(hi), "oldest": int(oldest), "live": not end}, "limits": {"cores": round(self.cores, 2), "mem": round(self.mem_limit)}, "uptime": int(time.time() - self.started),
                 "tot": {"cn": sum(x["cn"] for x in rows), "ce": sum(x["ce"] for x in rows), "wn": sum(x["wn"] for x in rows), "we": sum(x["we"] for x in rows)}}
+
+    def events_between(self, a, b, limit=120):
+        """차트 구간 안의 오류·정지 기록(시각 오름차순). 차트에서 시각을 눌렀을 때 그 전후에 무슨 일이 있었는지 보여 준다."""
+        out = [{"t": e["t"], "k": e["k"], "cmd": e["cmd"], "msg": e["msg"][:140], "ms": e.get("ms")} for e in list(self.errs) if a <= e["t"] <= b]
+        out += [{"t": x.get("t", 0), "k": "정지", "cmd": "", "msg": " → ".join((x.get("last") or x.get("where") or [])[-2:])[:140], "ms": x.get("ms")} for x in list(self.stalls) if a <= x.get("t", 0) <= b]
+        out.sort(key=lambda e: e["t"]); return out[-limit:]
 
     # ---------- 오류·로그 기록 ----------
     def _digest(self, kind, cmd, msg, hint="", tb="", ms=None):
@@ -252,6 +259,12 @@ class Monitor:
             out.append(e)
             if len(out) >= limit: break
         return out
+
+    def oldest(self, which):
+        """메모리에 남은 가장 오래된 기록 시각(이보다 앞은 DB 보관분에서 가져온다). 기록이 없으면 지금."""
+        d = self.logs if which == "log" else self.errs
+        try: return min(e["t"] for e in list(d)) if d else int(time.time())
+        except Exception: return int(time.time())
 
     def log_summary(self, hours=24):
         since = time.time() - hours * 3600; c = collections.Counter(); w = collections.Counter(); cmds = collections.Counter()
