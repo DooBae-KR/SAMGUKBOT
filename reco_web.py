@@ -13,6 +13,7 @@ TPL = r'''<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name=
 .uh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.badge{background:var(--gold);color:#2b2000;border-radius:14px;padding:2px 10px;font-weight:700;font-size:12px}
 .uh .nm{font-size:16px;font-weight:700}.uh .tr{color:var(--mute);font-size:12px}.votes{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 .vg{display:flex;align-items:center;gap:3px;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:2px 4px;font-size:11px;color:var(--mute)}
+.tpg{display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle}.tpb{border:1px solid #d6d6d6;background:#fff;border-radius:10px;font-size:11px;line-height:1;padding:2px 5px;cursor:pointer;opacity:.55}.tpb.on{opacity:1}.tpb.u.on{background:#e3f6ea;border-color:#2e9f5f}.tpb.d.on{background:#fde8e6;border-color:#d9534f}
 .vb{background:transparent;border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:3px 7px;cursor:pointer;font-size:12px}.vb.u.on{background:#2e7d4f;border-color:#2e7d4f;color:#fff}.vb.d.on{background:#a64040;border-color:#a64040;color:#fff}
 .hs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media(max-width:760px){.hcols{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}.hblk,.hcol,.hst{display:contents!important}.sumw{display:block!important}.stw{display:none!important}.stw.op{display:block!important}.r1{grid-row:1}.r2{grid-row:2}.r3{grid-row:3}.r4{grid-row:4}.r5{grid-row:5;grid-column:1/-1}.c0{grid-column:1}.c1{grid-column:2}.c2{grid-column:3}.sumw{display:block}.sbs{display:block!important}.sbs0{display:block!important}.stw{display:none}.stw.op{display:block}.sbx{display:block!important}.sbn{display:inline!important;font-size:14px}.hs{gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}.unit{padding:8px}.h,.hi,.tac>div{min-width:0}.h{flex-direction:column;gap:5px;padding:5px}.pic{width:100%;height:auto;aspect-ratio:3/4}.pic .lb{font-size:11px;padding:12px 0 2px}
  .hn{font-size:13px;flex-wrap:wrap;gap:3px}.nat{font-size:10px;padding:0 4px}.hi>.m,.hi>.sk{display:none}.stats{gap:2px}.stats span{font-size:9.5px;padding:0 3px}.stats span:nth-child(-n+3){display:none}
@@ -168,13 +169,18 @@ function donate(){const d=D.don||{};return `<div><div style="margin:8px 0;line-h
 window.addEventListener('message',e=>{if(e.data&&e.data.dexSaved)DIRTY=true});
 function setTab(t){if(t==='dogam'||t==='skdex'){DEXV=t;t='dex'}if(DIRTY&&(t==='build'||t==='market'||t==='mine')){DIRTY=false;try{sessionStorage.setItem('rtab',t)}catch(e){}location.reload();return}TAB=t;try{sessionStorage.setItem('rtab',t)}catch(e){}draw()}
 function vg(label,v,i,scope){return `<span class="vg">${label}<button class="vb u ${v.m==='u'?'on':''}" onclick="vote(${i},'${scope}','u')">👍 ${v.u}</button><button class="vb d ${v.m==='d'?'on':''}" onclick="vote(${i},'${scope}','d')">👎 ${v.d}</button></span>`}
+let TP={};
+async function tpref(n,v){const cur=TP[n]||0;const nv=cur===v?0:v;
+  try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,op:'tpref',name:n,v:nv})});const j=await r.json();
+    if(!j.ok){alert(j.error||'실패');return}TP=j.tp||{};RECOMMEND.pvp={};RECOMMEND.dev={};loadRecommendation(MODE,true);draw()}catch(e){alert('네트워크 오류')}}
+const tpb=n=>{const q=String(n).replace(/\\/g,'\\\\').replace(/'/g,"\\'"),v=TP[n]||0;return `<span class="tpg"><button class="tpb ${v>0?'on u':''}" title="이 전법 좋아요 — 더 자주 추천" onclick="event.stopPropagation();tpref('${q}',1)">👍</button><button class="tpb ${v<0?'on d':''}" title="이 전법 별로예요 — 점수를 낮춰 다른 전법을 추천" onclick="event.stopPropagation();tpref('${q}',-1)">👎</button></span>`};
 function tcell(t){return `<div class="tac" data-tip="${esc(tipHtml(t.n))}">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t">${esc(t.n)}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc(t.type)}·${esc(t.trait)}</span></div></div></div>`}
 function hero(h){
   if(!h.n)return `<div class="h"><div class="empty">${esc(h.src||'보유 장수 부족')}</div></div>`;
   const gem=h.tr>0?`<div class="gems" style="--st:url(${D.stone})">${[1,2,3,4,5].map(k=>`<i class="${h.tr>=k?'on':''}"></i>`).join('')}</div>`:'';
   const L=['무력','지력','통솔','선공'];
   const st=h.fin?L.map((l,k)=>`<span>${l} <b>${h.fin[k]}</b>${h.add[k]?`<em> (+${h.add[k]})</em>`:''}</span>`).join(''):'';
-  const tac=h.tac.length?h.tac.map(t=>`<div class="tac">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t">${esc(t.n)}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc(t.type)}·${esc(t.trait)} · ${esc(t.why)}</span></div></div></div>`).join(''):`<div class="empty">전법 부족 (보유 전법 없음)</div>`;
+  const tac=h.tac.length?h.tac.map(t=>`<div class="tac">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t">${esc(t.n)} ${tpb(t.n)}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc(t.type)}·${esc(t.trait)} · ${esc(t.why)}</span></div></div></div>`).join(''):`<div class="empty">전법 부족 (보유 전법 없음)</div>`;
   return `<div class="h"><div class="pic">${h.img?`<img class="p" src="${IMS(h.img)}">`:`<img class="p" src="${PH}">`}<div class="lb">${gem}50 ${esc(h.n)}</div></div><div class="hi">
   <div class="hn">${esc(h.n)}${h.nation?`<span class="nat" style="background:${NAT[h.nation]||'#999'}">${esc(h.nation)}</span>`:''}${h.rank?`<span class="rk" data-tip="행동 순서">${h.rank}</span>`:''}</div>
   <div class="m">${esc([h.pos,h.troop].filter(Boolean).join(' · '))}</div><div class="sk">${esc(h.sk)}${h.sktype?` (${esc(h.sktype)})`:''}</div>
@@ -291,7 +297,7 @@ async function loadRecommendation(mode,retry=false) {
       state.progress=`티어덱 상대 승률 계산 중… ${done}/${total}`;
       if(TAB==='mine'&&MODE===mode)draw();
     }):candidates.slice(0,5);
-    state.notice=data.notice;
+    state.notice=data.notice;TP=data.tp||{};
     state.status='ready';
   }catch(error){
     state.status='error';
@@ -354,7 +360,7 @@ function rank(){const R=D.rank;
   const KN={ht:'장수↔전법',tt:'전법↔전법',hh:'장수↔장수'};
   const sy=R.syn.length?`<table><tr><th>종류</th><th>궁합</th><th>점수</th><th>메모</th></tr>${R.syn.map(s=>`<tr><td>${KN[s.kind]||s.kind}</td><td><b>${esc(s.a)}</b> ↔ <b>${esc(s.b)}</b></td><td>${s.score>0?'+':''}${s.score}</td><td class="m">${esc(s.note)}${s.src==='vote'?' (평가로 학습)':''}</td></tr>`).join('')}</table>`:'<div class="m">저장된 시너지가 없습니다.</div>';
   return `<h2>티어덱 — 티어 순서 · 내 보유 기준 부족한 것</h2><div class="m" style="margin-bottom:6px">티어별로 묶었고, <b>내 상황</b>은 내가 가진 장수·전법으로 이 덱을 얼마나 채울 수 있는지입니다. 덱을 누르면 부족한 장수·전법과 <b>대체 후보</b>가 나옵니다. 5부대를 한 번에 짜려면 <b>편성기</b>의 <b>✨ 내 상황 맞춤 자동 편성</b>을 쓰세요.</div>${dk}
-  <h2>전법 조합 랭킹</h2>${tc}<h2>시너지 점수 TOP — 장수·전법 궁합(추천 점수에 더해집니다)</h2>${sy}`}
+  <h2>전법 조합 랭킹</h2>${tc}`}
 function ownList(){TRS=TRS||Object.assign({},D.own.tr||{});OWNS=OWNS||{h:new Set(D.own.h),s:new Set(D.own.s)};const q=OQ.replace(/\s/g,'');
   const keep=(n,o,ss,kwx)=>(ss||1)<=D.season&&(!q||n.replace(/\s/g,'').includes(q)||(kwx||'').replace(/\s/g,'').includes(q))&&(OF==='all'||(OF==='own')===o);
   const ko=(a,b)=>a.n.localeCompare(b.n,'ko');
