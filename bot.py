@@ -6189,6 +6189,8 @@ def pick_tactics(st, count, own_s, used, hd, skd, skn, deal="도트딜", pen=Non
             if k in st["deckn"]: sc += 3; why.append("티어덱")
             if ti["type"] in ("지휘", "패시브") and g: sc += 1
             if pen: sc += pen.get(k, 0)
+            tpv = RECO_TP.get().get(k, 0)
+            if tpv: sc += tpv; why.append("좋아요 전법") if tpv > 0 else None
             sy = synergy_map()
             for h in st["hs"]:
                 v = sy.get(("ht", h, n))
@@ -6222,6 +6224,9 @@ def finish_tactics(st, hd, skd):
 
 import contextvars
 RECO_CID = contextvars.ContextVar("reco_cid", default=None)   # 부계로 추천/도감 편집할 때 대상 CID(검증된 값만 설정)
+RECO_TP = contextvars.ContextVar("reco_tp", default={})              # 내 전법 좋아요/별로예요 → {전법(공백 제거): 점수 보정}
+TP_LIKE = float(os.environ.get("TP_LIKE", "6"))                    # 좋아요한 전법 가산점
+TP_DISLIKE = float(os.environ.get("TP_DISLIKE", "-9"))             # 별로예요한 전법 감점 (낮추기만 하고 다른 전법이 없으면 그대로 사용)
 RECO_MODE = contextvars.ContextVar("reco_mode", default="pvp")      # 추천 대상 덱 목록: pvp(티어덱) / dev(개척덱)
 _DEV = []
 
@@ -6454,6 +6459,12 @@ def reco_vote(did, season, name, kind):
 def tvote_key(season, name, tset): return f"T{season}|{name}|" + ",".join(sorted(_nk(x) for x in tset))
 
 
+def reco_tpref(did):
+    """내가 표시한 전법 평가 {전법 이름: 1(좋아요) / -1(별로예요)}."""
+    d = pref_get(did).get("tp") or {}
+    return {str(k): (1 if v > 0 else -1) for k, v in d.items() if isinstance(v, (int, float)) and v}
+
+
 def reco_tpen(did, season):
     """전법 조합 평가 → {덱 이름: {전법(공백 제거): 점수 보정}}. 내가 싫어요한 조합의 전법은 -4, 모든 서버의 좋아요-싫어요 합은 ±0.5/표."""
     pre = f"T{season}|"; out = {}; mine = str(did); nm = {}
@@ -6587,7 +6598,9 @@ def reco_run(did, season, candidates=False):
     hd, skd = {**sd["HD"], **cfg.get("hd", {})}, {**sd["SKD"], **cfg.get("skd", {})}
     deal = "도트딜"                                                  # 딜 방식은 고정(누적 딜 우선) — 사용자가 고르지 않음
     recommender = recommendation_candidates if candidates else recommend_decks
-    res = recommender(dex.get("own", []), dex.get("ownsk", []), season, hd, skd, deal=deal, banned=reco_banned(did, season), votes=reco_scores(season), tpen=reco_tpen(did, season), pins=reco_pins(did, season))
+    tok_tp = RECO_TP.set({_nk(n): (TP_LIKE if v > 0 else TP_DISLIKE) for n, v in reco_tpref(did).items()})
+    try: res = recommender(dex.get("own", []), dex.get("ownsk", []), season, hd, skd, deal=deal, banned=reco_banned(did, season), votes=reco_scores(season), tpen=reco_tpen(did, season), pins=reco_pins(did, season))
+    finally: RECO_TP.reset(tok_tp)
     who = (roster.by_uid.get(cid) or {}).get("name") or "내"
     dex_tr = dex.get("tr") or {}
     return None, res, who, deal, hd, skd, dex_tr
@@ -7405,10 +7418,23 @@ async def web_reco_api(request):
             return web.json_response({"ok": False, "error": "추천 계산 중 오류가 났습니다. 다시 시도해 주세요."}, status=500)
         finally:
             RECO_MODE.reset(ctx)
-        payload = {"ok": True, "units": data["units"] if data else [], "notice": err}
+        payload = {"ok": True, "units": data["units"] if data else [], "notice": err, "tp": reco_tpref(did)}
         _RECO_C[key] = (time.time(), payload)
         while len(_RECO_C) > RECO_CAP: _RECO_C.pop(next(iter(_RECO_C)))
         return web.json_response(payload)
+    if op == "tpref":                                                                   # 전법 하나에 좋아요(1) / 별로예요(-1) / 해제(0)
+        name = str(b.get("name", ""))[:30]
+        try: v = int(b.get("v", 0))
+        except Exception: v = 99
+        if v not in (-1, 0, 1) or name not in reco_defs()[1]: return web.json_response({"ok": False, "error": "잘못된 요청"}, status=400)
+        def sv2():
+            tp = dict(pref_get(did).get("tp") or {})
+            if v: tp[name] = v
+            else: tp.pop(name, None)
+            pref_set(did, tp=tp)
+        await asyncio.to_thread(sv2)
+        for k in [k for k in _RECO_C if len(k) > 2 and k[0] == "recommend" and k[2] == did]: _RECO_C.pop(k, None)
+        return web.json_response({"ok": True, "tp": reco_tpref(did)})
     if op == "vote":
         key, kind = str(b.get("key", ""))[:300], b.get("kind")
         if kind not in ("u", "d") or not (key.startswith(f"S{season}|") or key.startswith(f"T{season}|")): return web.json_response({"ok": False, "error": "잘못된 요청"}, status=400)
