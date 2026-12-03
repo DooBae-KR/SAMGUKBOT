@@ -7321,6 +7321,58 @@ async def strat_sync():
 
 
 
+# ---------- 티어덱 상대 모의 승률 저장소(사용자별) ----------
+# 같은 덱(장수·전법·진형)·같은 상대·같은 엔진 값이면 계산하지 않고 저장분을 돌려준다. 새 링크·다른 기기에서도 이어지도록 서버에도 둔다.
+# 저장 위치는 별도 파일(SIMC_DIR) — store_set을 쓰면 추천 캐시 버전(_DATA_VER)이 올라가 모두의 추천이 다시 계산되기 때문.
+SIMC_DIR = Path(os.environ.get("SIMC_DIR", "simc"))
+SIMC_MAX = 200
+SIMC_TTL = 30 * 86400
+_simc_mem = {}
+_simc_lock = threading.RLock()
+
+
+def _simc_file(did): return SIMC_DIR / f"{re.sub(r'[^0-9A-Za-z]', '', str(did))}.json"
+
+
+def _simc_load(did):
+    with _simc_lock:
+        d = _simc_mem.get(str(did))
+        if d is None:
+            try: d = json.loads(_simc_file(did).read_text("utf-8"))
+            except Exception: d = {}
+            if not isinstance(d, dict): d = {}
+            _simc_mem[str(did)] = d
+            while len(_simc_mem) > 300: _simc_mem.pop(next(iter(_simc_mem)))
+        return d
+
+
+def simc_get(did, keys):
+    d = _simc_load(did); now = time.time()
+    with _simc_lock:
+        return {k: d[k]["r"] for k in keys if isinstance(k, str) and k in d and now - d[k].get("t", 0) < SIMC_TTL}
+
+
+def _simc_ok(r):
+    try:
+        if not isinstance(r, dict) or len(json.dumps(r, ensure_ascii=False)) > 2500: return False
+        if "matches" in r: return isinstance(r["matches"], list) and len(r["matches"]) <= 8 and isinstance(r.get("rate"), (int, float))
+        return all(isinstance(r.get(k), (int, float)) for k in ("w", "l", "d", "n"))
+    except Exception: return False
+
+
+def simc_put(did, items):
+    now = time.time()
+    with _simc_lock:
+        d = _simc_load(did)
+        for k, r in list(items.items())[:80]:
+            if isinstance(k, str) and 0 < len(k) <= 40 and _simc_ok(r): d[k] = {"r": r, "t": now}
+        for k in [k for k, v in d.items() if now - v.get("t", 0) >= SIMC_TTL]: d.pop(k, None)
+        if len(d) > SIMC_MAX:
+            for k in sorted(d, key=lambda x: d[x].get("t", 0))[:len(d) - SIMC_MAX]: d.pop(k, None)
+        try: SIMC_DIR.mkdir(parents=True, exist_ok=True); _simc_file(did).write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), "utf-8")
+        except Exception: pass                                # 쓰기 불가여도 메모리 저장분은 유지
+
+
 async def web_reco_api(request):
     try: b = await request.json()
     except Exception: return web.json_response({"ok": False, "error": "형식 오류"}, status=400)
@@ -7332,6 +7384,13 @@ async def web_reco_api(request):
     if acct == "BAD": return web.json_response({"ok": False, "code": "noalt", "error": "등록되지 않은 부계입니다. 관리자에게 부계정 등록을 요청해 주세요."}, status=403)
     if acct: RECO_CID.set(acct)
     op = b.get("op"); season = b.get("season") if b.get("season") in (2, 3) else 1
+    if op == "sget":
+        keys = [k for k in (b.get("keys") or [])[:150] if isinstance(k, str)]
+        return web.json_response({"ok": True, "hits": await asyncio.to_thread(simc_get, did, keys)})
+    if op == "sput":
+        items = b.get("items")
+        if isinstance(items, dict): await asyncio.to_thread(simc_put, did, items)
+        return web.json_response({"ok": True})
     if op == "recommend":
         mode = b.get("mode")
         if mode not in ("pvp", "dev"): return web.json_response({"ok": False, "error": "추천 모드를 선택해 주세요."}, status=400)

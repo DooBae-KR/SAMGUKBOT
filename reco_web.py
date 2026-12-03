@@ -205,10 +205,12 @@ function deckAv(name){const d=((D.rank||{}).decks||[]).find(x=>x.name===name),c=
   return `<img class="dav" src="${h&&h.img?IMS(h.img):PH}" alt="${esc(h?h.n:'')}" title="${esc(h?h.n:'')}">`}
 function wrFill(){
   const els=[...document.querySelectorAll('[data-wr]')];let k=0;
-  const next=()=>{const el=els[k++];if(!el)return;const [i,n]=el.dataset.wr.split('|'),key=MODE+'|'+i+'|'+n,v=el.querySelector('.wv');
+  const next=async()=>{const el=els[k++];if(!el)return;const [i,n]=el.dataset.wr.split('|'),key=MODE+'|'+i+'|'+n,v=el.querySelector('.wv');
     try{let r=WRC[key];if(!r){const A=simFrom('m:'+i),B=simFrom('t:'+n);if(!A||!B){v.textContent='계산할 수 없습니다';return setTimeout(next,0)}
         const mk=u=>u.h.map((nm,q)=>nm?{n:nm,sk:(u.t[q]||[]).filter(Boolean),x:u.x[q]}:null).filter(Boolean);
-        const o=simRun(mk(A),mk(B),SHD,SSKD,{up:0,troops:10000,f0:A.f,f1:B.f},100);r=WRC[key]={w:o.win,l:o.loss,d:o.draw,n:o.runs}}
+        const pk='w'+simHash(SIMVER+JSON.stringify(SIM)+simSig(mk(A))+'|'+A.f+'~'+simSig(mk(B))+'|'+B.f),hit=simCacheGet(pk);
+        if(!hit)await simSrvGet([pk]);const hit2=hit||simCacheGet(pk);
+        if(hit2)r=WRC[key]=hit2;else{const o=simRun(mk(A),mk(B),SHD,SSKD,{up:0,troops:10000,f0:A.f,f1:B.f},100);r=WRC[key]={w:o.win,l:o.loss,d:o.draw,n:o.runs};simCachePut(pk,r)}}
       const p=Math.round(100*r.w/r.n);v.innerHTML=`<span style="display:inline-block;height:10px;border-radius:5px;background:#2e9f5f;width:${Math.max(2,p)}%;vertical-align:middle"></span> <b style="font-size:16px">${p}%</b>`}
     catch(e){v.textContent='계산 실패'}
     setTimeout(next,0)};
@@ -218,6 +220,25 @@ function tinfo(u){if(!u.name||!u.heroes.some(h=>h.ti&&Object.values(h.ti).some(v
   return `<details class="tinfo"><summary>📋 티어덱 정보 — ${KS.map(k=>LB[k]).join('·')}${u.note?` <span class="m">${esc(u.note)}</span>`:''}</summary>`+KS.map(k=>`<div style="margin:8px 0 3px;font-weight:800;color:#8a5a00">▸ ${LB[k]}</div><div class="hs trow">${u.heroes.map(h=>`<div class="tc"><span class="m"><b>${LB[k]}</b> ${esc((k==='병종'?trMerge(h.ti[k],(h.ti||{})['병종 특화']):((h.ti||{})[k]||[])).join(' · ')||'-')}</span></div>`).join('')}</div>`).join('')+`</details>`}
 // The same opponents, troop counts and trial count are used for every candidate.
 // Seeded trials make retries stable; swapping sides avoids a left-side advantage.
+// ---- 티어덱 상대 모의 승률 저장소: 같은 덱(장수·전법·진형)·같은 상대·같은 엔진 값이면 저장한 결과를 그대로 조회한다 ----
+const SIMCK='sim_cache_v1',SIMVER=1;
+const SIMC=(()=>{try{return JSON.parse(localStorage.getItem(SIMCK)||'{}')||{}}catch(e){return{}}})();
+let simSaveT=0;
+function simHash(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
+function simSig(team){return JSON.stringify(team)+team.map(x=>JSON.stringify(SHD[x.n]||null)+(x.sk||[]).map(n=>JSON.stringify(SSKD[n]||null)).join(',')).join('|')}
+function simCacheGet(key){const v=SIMC[key];if(v){v.t=Date.now()}return v?v.r:null}
+function simCachePut(key,r,fromServer){SIMC[key]={r,t:Date.now()};const ks=Object.keys(SIMC);
+  if(ks.length>400)ks.sort((a,b)=>SIMC[a].t-SIMC[b].t).slice(0,ks.length-300).forEach(k=>delete SIMC[k]);
+  clearTimeout(simSaveT);simSaveT=setTimeout(()=>{try{localStorage.setItem(SIMCK,JSON.stringify(SIMC))}catch(e){}},400);
+  if(!fromServer)simSrvPut(key,r)}
+// 서버에도 내 계정 기준으로 저장 → 새 링크로 들어오거나 다른 기기·브라우저에서 열어도 저장한 결과를 불러온다
+const simApi=body=>fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...body})}).then(r=>r.json());
+async function simSrvGet(keys){keys=keys.filter(k=>!SIMC[k]);if(!keys.length)return;
+  try{const d=await simApi({op:'sget',keys});if(d&&d.ok&&d.hits)Object.keys(d.hits).forEach(k=>simCachePut(k,d.hits[k],true))}catch(e){}}
+let simPutQ={},simPutT=0;
+function simSrvPut(key,r){simPutQ[key]=r;clearTimeout(simPutT);simPutT=setTimeout(()=>{const items=simPutQ;simPutQ={};simApi({op:'sput',items}).catch(()=>{})},1500)}
 function recommendationSeed(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
 function recommendationTeam(cards,mine=false){
   return cards.map(h=>({n:h.n,sk:(h.tac||[]).map(t=>t.n),x:mine?{add:h.add||[0,0,0,0]}:{}}));
@@ -245,9 +266,14 @@ async function rankRecommendations(candidates,progress=()=>{}){
     .filter(d=>recommendationValid(d.team)).slice(0,5);
   if(!opponents.length)throw new Error('시뮬레이션에 필요한 티어덱 능력치·전법 데이터가 없습니다.');
   const ranked=[];
+  const osig=simHash(SIMVER+JSON.stringify(SIM)+opponents.map(o=>o.name+'|'+o.form+'|'+simSig(o.team)).join('~'));
+  const cks=candidates.map(u=>{const a=recommendationTeam(u.heroes,true);return recommendationValid(a)?'r'+simHash(osig+'|'+normForm(u.form)+'|'+simSig(a)):''}).filter(Boolean);
+  await simSrvGet(cks);
   for(const [index,u] of candidates.entries()){
     const a=recommendationTeam(u.heroes,true);
     if(!recommendationValid(a))continue;
+    const ckey='r'+simHash(osig+'|'+normForm(u.form)+'|'+simSig(a)),hit=simCacheGet(ckey);
+    if(hit){ranked.push({...u,simulation:hit});progress(index+1,candidates.length);continue}
     const matches=[];
     for(const [j,d] of opponents.entries()){
       let win=0,loss=0,draws=0;
@@ -262,7 +288,8 @@ async function rankRecommendations(candidates,progress=()=>{}){
       matches.push({name:d.name,win,loss,draw:draws,runs:100});
     }
     const wins=matches.reduce((s,m)=>s+m.win,0),runs=matches.length*100;
-    ranked.push({...u,simulation:{rate:wins/runs,runs,matches}});
+    const sim={rate:wins/runs,runs,matches};simCachePut(ckey,sim);
+    ranked.push({...u,simulation:sim});
     progress(index+1,candidates.length);
   }
   if(!ranked.length)throw new Error('완성된 3인 편성의 능력치·전법 데이터를 확인해 주세요.');
@@ -274,7 +301,7 @@ function recommendationScore(u){
   return `<div class="unit"><b>티어덱 상대 모의 승률 ${(r.rate*100).toFixed(1)}%</b>
     <p class="m">현재 시즌 상위 유효 티어덱 ${r.matches.length}개 · 상대당 100회 · 양쪽 배치 50회씩 · 무승부는 승리에 포함하지 않습니다.</p>
     ${r.matches.map(m=>`<div class="wrm">${deckAv(m.name)}<span class="wn">${esc(m.name)}</span><b>${Math.round(100*m.win/(m.runs||100))}%</b></div>`).join('')}
-    <p class="m">병력 1만, 보유 장수의 분배 스탯 적용. 장비·병법 추가 효과는 양쪽 모두 제외합니다. 최대 60개 후보 중 모의 승률 순으로 중복 없이 선택하며, 전체 조합의 최적해나 실제 게임 승률을 보장하지 않습니다.</p></div>`;
+    <p class="m">병력 1만, 보유 장수의 분배 스탯 적용. 장비·병법 추가 효과는 양쪽 모두 제외합니다. 장수·전법·진형이 그대로면 저장해 둔 결과를 불러옵니다. 최대 60개 후보 중 모의 승률 순으로 중복 없이 선택하며, 전체 조합의 최적해나 실제 게임 승률을 보장하지 않습니다.</p></div>`;
 }
 
 async function loadRecommendation(mode,retry=false) {
