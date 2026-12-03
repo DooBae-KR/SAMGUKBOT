@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>연무</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1a18;--card:#16262a;--card2:#0e1718;--line:#2b4448;--txt:#e8efe9;--mut:#8fa8a3;--gold:#f0c75e;--jade:#5fcfb1;--pur:#a77cf0;--grn:#4cd37a;--red:#ea7a62;--blu:#7fa6d1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:14px;line-height:1.5}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1040px;margin:0 auto;padding:14px 14px 80px}
+h1{font-size:20px;margin:6px 0 2px}
+.sub{color:var(--mut);font-size:12px;margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 12px}
+.btn{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--jade)}
+.btn.pri{background:var(--jade);border-color:var(--jade);color:#06231c;font-weight:700}
+.btn.sm{padding:3px 9px;font-size:13px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+details.cfg{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+details.cfg label{display:inline-flex;gap:6px;align-items:center;margin:4px 12px 4px 0;font-size:13px;color:var(--mut)}
+details.cfg input{width:56px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+</style>
+<div class="wrap">
+<h1>⚔️ 연무 — 주어진 장수·전법으로만 싸우는 모드</h1>
+<p class="sub">월 고정 → 화 랜덤 → 수 세트(장수·전법·전법·장수·전법·전법) → 뽑기권 → 보유 1+1 → 3덱 편성. 뽑기는 인게임에서 하고, 나온 장수·전법을 직접 입력합니다 (이름 목록은 봇의 시즌 데이터).</p>
+<div class="bar">
+  <label id="sslab" style="color:var(--mut);font-size:13px">시즌 <select id="ss" style="background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 6px;color:inherit"><option value="1">시즌 1</option><option value="2">시즌 2</option><option value="3">시즌 3</option></select></label>
+  <label style="color:var(--mut);font-size:13px">주차 <input id="wk" type="number" min="1" max="60" style="width:62px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 6px"></label>
+  <button class="btn" onclick="resetWeek()">🔄 이번 주 입력 지우기</button>
+  <button class="btn" onclick="fillDemo()">⚡ 예시로 채워보기</button>
+</div>
+<details class="cfg"><summary>⚙️ 설정</summary>
+  <label>보라 전법 고정 개수 <input id="cp" type="number" min="1" max="20"></label>
+  <div class="sub" style="margin:4px 0 0">입력칸의 ✓는 인식됨, ✕는 목록에 없는 이름, !는 중복입니다. 월요일에 받는 보라 전법 개수입니다. 스크린샷에 보이던 8개를 기본값으로 두었습니다.</div>
+</details>
+<datalist id="dlh"></datalist><datalist id="dlt"></datalist>
+<div id="nav" class="nav"></div>
+<div id="app"></div>
+</div>
+
+<style>
+.nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.tab{flex:0 0 auto;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:13px;white-space:nowrap}
+.tab.on{background:var(--jade);color:#06231c;border-color:var(--jade);font-weight:700}
+.tab.done::after{content:" ✓";color:var(--grn)}
+.tab.on.done::after{color:#06231c}
+.tab[disabled]{opacity:.35;cursor:not-allowed}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.panel h2{font-size:17px;margin:0 0 4px}
+.panel h3{font-size:14px;margin:14px 0 6px;color:var(--gold)}
+.panel h2{color:var(--gold)}
+.note{color:var(--mut);font-size:13px;margin:2px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.hc{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.hc .n{font-weight:700}
+.hc .m{color:var(--mut);font-size:12px}
+.hc .s{display:flex;gap:8px;font-size:12px;margin-top:4px;flex-wrap:wrap}
+.hc .s b{color:var(--txt)}
+.nat{display:inline-block;font-size:11px;border-radius:5px;padding:0 5px;margin-left:5px;color:#fff;vertical-align:1px}
+.nat.촉{background:#3f9d63}.nat.위{background:#4f78c7}.nat.오{background:#c95a50}.nat.군{background:#8a8f9c}
+.tc{display:inline-flex;gap:6px;align-items:center;background:var(--card2);border:1px solid var(--line);border-left:3px solid var(--pur);border-radius:8px;padding:4px 9px;margin:3px 4px 3px 0;font-size:13px}
+.tc.leg{border-left-color:var(--gold)}
+.tc small{color:var(--mut)}
+.set{border:1px solid var(--line);border-radius:11px;padding:9px;margin:8px 0;background:var(--card2);cursor:pointer}
+.set:hover{border-color:var(--gold)}
+.set .hd{font-size:13px;color:var(--gold);font-weight:700;margin-bottom:6px}
+.set .grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.src{font-size:11px;border-radius:5px;padding:0 6px;margin-left:5px;background:#2c4f48;color:#b8c3f0;vertical-align:1px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:620px){.row2{grid-template-columns:1fr}}
+.opp{border:1px dashed var(--red);border-radius:10px;padding:9px;background:rgba(232,103,93,.06)}
+.chips button{margin:3px 5px 3px 0}
+.chips button.on{background:var(--gold);color:#201a05;border-color:var(--gold);font-weight:700}
+.deck{border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0;background:var(--card2)}
+.deck h3{margin:0 0 8px;color:var(--txt)}
+.slot{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:6px;margin:6px 0;align-items:start}
+@media (max-width:620px){.slot{grid-template-columns:1fr}}
+select,input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 8px}
+.sum{font-size:12px;color:var(--mut);margin-top:6px}
+.sum b{color:var(--txt)}
+.ok{color:var(--grn)}.bad{color:var(--red)}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t td,table.t th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+table.t th{background:var(--card2)}
+.pool{display:flex;flex-wrap:wrap;gap:6px;font-size:13px;color:var(--mut);margin:0 0 10px}
+.pool b{color:var(--txt)}
+.out{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px}
+</style>
+<style>
+.dkp{padding:10px;background:linear-gradient(#1a2927,#152220)}
+.dkp .ttl{font-size:18px;font-weight:800;color:#d8c08a;margin:0 0 10px;letter-spacing:1px}
+.dkp .ttl small{font-size:11px;font-weight:400;color:var(--mut);letter-spacing:0;margin-left:8px}
+.whs{margin:8px 0 12px}
+.whh{display:flex;justify-content:space-between;align-items:center;background:#263a36;border-left:3px solid var(--gold);padding:5px 10px;font-weight:700}
+.whh small{color:var(--mut);font-weight:400}
+.whh button{background:none;border:none;color:#d8c08a;cursor:pointer;font-weight:700}
+.whg{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;padding:8px 2px;max-height:152px;overflow:hidden}
+.whg.ex{max-height:none}
+.wt{position:relative;height:66px;border-radius:6px;border:1px solid #6b5a2e;padding:5px 5px;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;background:#324541}
+.wt b{font-size:13px;line-height:1.15;text-shadow:0 1px 2px #000}
+.wt i{font-style:normal;font-size:10px;color:#cadcd9;opacity:.85}
+.wt em{position:absolute;inset:0;background:rgba(0,0,0,.62);font-style:normal;font-size:12px;display:flex;align-items:center;justify-content:center;color:#e8d9a8;font-weight:700}
+.wt.sel{outline:2px solid var(--gold);transform:translateY(-2px)}
+.nb촉{background:linear-gradient(160deg,#2f6f4c,#1e2f2b)}.nb위{background:linear-gradient(160deg,#3a5fa8,#1f2a44)}.nb오{background:linear-gradient(160deg,#a8473f,#3b2328)}.nb군{background:linear-gradient(160deg,#6c7280,#2c303b)}
+.wt.tt.gd{background:linear-gradient(160deg,#8a7330,#3b2f18);border-color:#b99a45}
+.wt.tt.pr{background:linear-gradient(160deg,#7a55c8,#32204f);border-color:#a77cf0}
+.mine{margin-top:6px}
+.bd{background:#1e312d;border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:6px 8px}
+.bdh{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:5px}
+.bdh select{width:auto;background:transparent;border:none;color:#d8c08a;font-weight:700;text-align:right;padding:0 4px}
+.ok{color:var(--grn)}
+.bdr{display:flex;gap:6px;align-items:stretch}
+.bds{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;min-width:0}
+.hcol{display:flex;flex-direction:column;gap:4px;min-width:0;background:#172623;border:1px solid #3a5853;border-radius:6px;padding:4px}
+.pt{height:52px;border-radius:5px;border:1px solid #8a7330;display:flex;flex-direction:column;justify-content:flex-end;padding:3px 5px;cursor:pointer}
+.pt b{font-size:13px;text-shadow:0 1px 2px #000}.pt i{font-style:normal;font-size:10px;opacity:.85}
+.pt.emp{background:#243734;border-style:dashed;border-color:#496964;align-items:center;justify-content:center}
+.pt.emp b{font-size:20px;color:var(--mut)}
+.pt.act,.ln.act{outline:2px solid var(--gold)}
+.lns{display:flex;flex-direction:column;gap:3px}
+.ln{font-size:12px;line-height:1.2;padding:4px 5px;border-radius:4px;background:#233b37;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln.own{color:var(--mut);background:#1b2e2b;cursor:default}
+.ln.pr{color:#c9a8ff}
+.ln.emp{color:#698882;border:1px dashed #3d5b56;background:transparent}
+.edit{width:30px;border:1px solid #597e77;background:#2b4944;border-radius:6px;color:#d8c08a;writing-mode:vertical-rl;letter-spacing:4px;font-weight:700;cursor:pointer}
+.hint{font-size:12px;color:var(--mut);text-align:center;margin:10px 0}
+.btabs{display:flex;max-width:360px;margin:12px auto 0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.btabs button{flex:1;padding:9px;background:#223532;border:none;cursor:pointer;color:var(--mut)}
+.btabs button.on{background:var(--jade);color:#06231c;font-weight:800}
+@media (max-width:520px){.ln{font-size:11px;padding:3px 4px}.pt b{font-size:12px}}
+
+.ib{position:relative}
+.ib input{padding-right:28px}
+.ib input.ok{border-color:#2f7a55}.ib input.bad{border-color:var(--red)}.ib input.dup{border-color:var(--gold)}
+.im{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px}
+.im.ok{color:var(--grn)}.im.bad{color:var(--red)}.im.dup{color:var(--gold)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:6px}
+
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mode{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.mode small{color:var(--mut);font-size:12px;line-height:1.3}
+.mode.on{border-color:var(--gold);background:#2d2a1a}
+@media (max-width:560px){.modes{grid-template-columns:1fr}}
+input.multi{background:#172623;border:1px dashed #447068;font-size:13px}
+.set{cursor:default}.set:hover{border-color:var(--line)}
+.pgb{height:6px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-bottom:4px}.pgb i{display:block;height:100%;background:var(--jade);transition:width .2s}
+body.emb h1,body.emb .sub,body.emb #sslab{display:none}
+.ghost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-120%);padding:6px 12px;border-radius:8px;background:var(--jade);color:#06231c;font-weight:700;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.5);opacity:.95}
+.dt{outline:2px solid #e8c14a!important;outline-offset:1px;background:rgba(232,193,74,.15)}
+body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.wt,.pt,.ln{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+</style>
+<script>
+const HDM=__HD__,SKDM=__SKD__;
+const SIMHD={},SIMSKD={};
+Object.entries(HDM).forEach(([n,h])=>{SIMHD[n]={nation:h.nation||'',troop:h.troop||'',sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.desc||'',st:(h.st&&h.st.length)?h.st:[0,0,0,0]}});
+Object.entries(SKDM).forEach(([n,v])=>{SIMSKD[n]={type:v.type||'',rate:v.rate||'',desc:v.desc||''}});
+const DATA={h:Object.entries(HDM).map(([n,h])=>({n,nat:h.nation||'',pos:h.pos||'',style:h.style||'',troop:h.troop||'',sk:h.sk||'',sktype:h.sktype||'',st:((h.st&&h.st.length)?h.st:[0,0,0,0]).map(v=>parseFloat(v)||0),season:h.season||1})),
+ t:Object.entries(SKDM).filter(([n,v])=>v.grade==='영웅'||v.grade==='전설').map(([n,v])=>({n,type:v.type||'',trait:v.trait||'',grade:v.grade,desc:v.desc||'',season:v.season||1}))};
+const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1};
+function simParse(name,type,rate,desc){
+  const s={name,type,rate:(parseFloat(rate)||100)/100,dmg:[],crit:0,dr:0,drAll:false,heal:0,heal1:false,grow:null,pierce:false,rep:1,guard:null,leech:0,react:null,ketsa:null};
+  desc=(desc||'').replace(/\s+/g,' ');
+  const re=/([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의?\s*((?:병기|책략)(?:[와과] (?:병기|책략))?)\s*(?:추격 )?피해/g;let m,last=0;
+  while((m=re.exec(desc))){
+    const pre=desc.slice(Math.max(last,m.index-45),m.index);last=m.index+m[0].length;
+    let n=1;const nm=pre.match(/적군\s*(\d)명(?![^]*적군\s*\d명)/);
+    if(/적군 전체|전체 적군|적군 전체에게/.test(pre))n=3;else if(nm)n=+nm[1];
+    const kinds=/[와과]/.test(m[3])?['병기','책략']:[m[3]];
+    const best=/가장 높은/.test(pre),self=/자신에게/.test(pre);
+    kinds.forEach(k=>s.dmg.push({k,c:+m[2]/100,n:self?1:n,self,best,pierce:/무시/.test(pre)}));
+  }
+  const rp=desc.match(/턴마다 최대 (\d)회/);if(rp)s.rep=Math.max(1,Math.round(+rp[1]*0.55));
+  const cm=desc.match(/회심 확률이 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(cm)s.crit=+cm[2]/100;
+  const dm=desc.match(/(전체 아군이?|자신이?) 받는 피해가 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%\s*감소/);if(dm){s.dr=+dm[3]/100;s.drAll=dm[1][0]==='전'}
+  const gd=desc.match(/(\d)턴 동안 전체 아군이 피해를 받기 직전 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로.*?방어/);if(gd)s.guard={t:+gd[1],p:+gd[3]/100};
+  const lc=desc.match(/([\d.]+)\s*%\s*(?:→|->)\s*([\d.]+)\s*%의 회유/);if(lc)s.leech=+lc[2]/100;
+  const rc=desc.match(/피해를 받을 때마다 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로 자신도 병력을 회복한다 \(치유율 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(rc)s.react={p:+rc[2]/100,h:+rc[4]/100};
+  const kc=desc.match(/행동 전, 자신의 병력을 회복하며\(치유율 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(kc){s.ketsa={h:+kc[2]/100,jd:/다짐/.test(desc)};s.dmg=[]}
+  const hm=desc.match(/치유율 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(hm&&type==='액티브'){s.heal=+hm[2]/100;s.heal1=/가장 낮은/.test(desc)}
+  const gm=desc.match(/(무력|지력)이 ([\d.]+)\s*(?:→|->)\s*([\d.]+)\s*포인트 증가.*?최\s*대\s*(\d+)회/);if(gm)s.grow={st:gm[1],v:+gm[3],max:+gm[4]};
+  /* 턴 시작·종료 시 발동형(광풍의 분노/음과 양), 포석(매의 응시), 준비 후 다회 시전(청천벽력) */
+  const ts1=desc.match(/홀수 턴 시작 시, ([\d.]+)\s*% 확률로 (전체 적군|랜덤 적군 단일 목표)에게 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 책략/),ts2=desc.match(/짝수 턴 시작 시, [\d.]+\s*% 확률로 (전체 적군|랜덤 적군 단일 목표)에게 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 책략/);
+  if(ts1&&ts2){s.ts={p:+ts1[1]/100,odd:{c:+ts1[3]/100,n:ts1[2][0]==='전'?3:1},even:{c:+ts2[2]/100,n:ts2[1][0]==='전'?3:1}};s.dmg=[]}
+  const yy=desc.match(/턴 시작 시, ([\d.]+)\s*% 확률로 랜덤 아군 (\d)명의 병력을 회복.*?치유율 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%.*?턴 종료 시, ([\d.]+)\s*% 확률로 랜덤 적군 (\d)명에게 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 책략/);
+  if(yy){s.yy={ph:+yy[1]/100,nh:+yy[2],h:+yy[3]/100,pd:+yy[4]/100,nd:+yy[5],c:+yy[6]/100};s.dmg=[]}
+  const po=desc.match(/([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로\(지력의 영향 받음\) 1회 재포석.*?적군 (\d)명에게 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 책략 피해.*?계수가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가.*?(\d)회까지/);
+  if(po){s.pos={re:+po[2]/100,n:+po[3],c:+po[4]/100,inc:+po[5]/100,max:+po[6]};s.dmg=[]}
+  const pr=desc.match(/(\d)턴 동안 준비 후.*?총 (\d)회 시전/);if(pr&&s.dmg.length){s.prep=+pr[1];s.rep=+pr[2];const fb=desc.match(/홍수 상태인 목표를 명중할 때마다 해당 피해가 ([\d.]+)\s*% 증가/);if(fb)s.floodB=+fb[1]/100}
+  if(/지속되는 홍수을\(를\) 부여/.test(desc))s.flood=true;
+  const dbl=desc.match(/회복 효과가 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로.*?2배/);if(dbl)s.dbl=+dbl[2]/100;
+  if(/기지는 턴마다 최대 4회/.test(desc))s.casts=[4,4,1.5,2,.5,1.5,2,1.5];   /* 기지 발동 횟수: 전투기록 관측(턴 1·2에 4회, 이후 1~2회) 근사 */
+  const yd=desc.match(/용담 발동: 랜덤 적군 (\d)명에게 즉시 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 병기 피해.*?계수가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 감소.*?매 턴 (\d)회/);if(yd){s.yd={n:+yd[1],c:+yd[2]/100,dec:+yd[3]/100,max:+yd[4]};s.dmg=[];if(cm){s.dodSelf=+cm[2]/100;s.crit=0}}   /* 전투기록: 이 효과의 %는 회심이 아니라 피신 증가로 적용됨 */   /* 피신 성공 후 반격(용담) */
+  if(/매 턴 행동 종료 시마다/.test(desc)&&s.dmg.length)s.eoa=true;                                                                  /* 행동 종료 시마다 발동(요새 함락) */
+  const fy=desc.match(/이번 턴에 \S+에게 피해를 준 목표에게 통솔을 무시하는 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 병기 피해/);if(fy){s.fy={c:+fy[1]/100};s.dmg=[];const fb=desc.match(/병기 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(fb)s.fy.b=+fb[1]/100}   /* 폐월 */
+  const mw=desc.match(/홀수 턴 시작 시, 전체 아군이 주는 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가.*?짝수 턴 시작 시, 전체 아군이 병력을 회복한다\(치유율 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(mw)s.mw={d:+mw[1]/100,h:+mw[2]/100}   /* 목우유마 */
+  const hs=desc.match(/매 턴 시작 시, [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로.*?피신율이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가.*?매 턴 종료시, 랜덤 아군 (\d)명의 병력을 회복시킨다\(치유율 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(hs)s.hs={p:+hs[1]/100,d:+hs[2]/100,n:+hs[3],h:+hs[4]/100}   /* 황심의 가호 */
+  const ax=desc.match(/매 턴 행동 시, 자신과 랜덤 우군 1명의 병력을 회복한다\(치유율 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(ax)s.ax={h:+ax[1]/100}   /* 일심협력 */
+  const rb=desc.match(/화공 상태를 보유한 적군 목표에게.*?연소 상태를 1스택 부여하며, [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 책략 피해.*?([\d.]+)\s*% 확률로/);if(rb){s.rb={c:+rb[1]/100,p:+rb[2]/100};s.dmg=[]}   /* 화소연영: 화공 보유자에게 연소 스택+책략 */
+  if(/전체 적군에게 \d턴 동안 지속되는 화공/.test(desc))s.fireAll=true;
+  const qj=desc.match(/무력\/지력\/선공이 가장 높은 아군 단일 목표가.*?각각 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 병기와 책략/);if(qj){s.qj=+qj[1]/100;s.dmg=[]}   /* 군웅 집결 */
+  const ds=desc.match(/매 턴 시작 시, 자신이 주는 책략 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(ds)s.ds=+ds[1]/100   /* 도광양회 */
+  const dsr=desc.match(/고유 액티브 전법 발동률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(dsr)s.dsR=+dsr[1]/100
+  const stl=desc.match(/지력과 통솔[^을]*을\s*([\d.]+)\s*(?:→|->)\s*([\d.]+)\s*포인트 탈취/);if(stl)s.steal=+stl[2]
+  const yt=desc.match(/전투 시작 후 (\d)턴 동안 전체 아군의 연타 확률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(yt)s.yt={t:+yt[1],p:+yt[2]/100,dis:/자신이 무장 해제/.test(desc)}   /* 정의의 희생 */
+  const ct=desc.match(/(\d)턴 동안 우군 (\d)명의 연타 확률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(ct)s.ct={t:+ct[1],n:+ct[2],p:+ct[3]/100}   /* 강철의 의지 */
+  const sg=desc.match(/일반 공격 후 (\d)턴 동안 자신의 선공이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*포인트 증가.*?선공의 영향/);if(sg)s.sg={t:+sg[1],v:+sg[2]}   /* 신속 전개: 선공 증가 + 선공 비례 피해 */
+  const zk=desc.match(/무력이 가장 높은 아군 단일 목표가 1턴 동안 종계를 획득.*?추격 전법 발동 후, 랜덤 적군 단일 목표에게 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 책략/);if(zk){s.zk={c:+zk[1]/100};s.dmg=[]}   /* 지략전: 종계 보유자의 추격 전법 후 책략 피해 */
+  const jw=desc.match(/자신이 피해를 받기 직전, ([\d.]+)\s*% 확률로 우군 (\d)명의 병력을 회복시킨다\(치유율 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(jw)s.jw={p:+jw[1]/100,n:+jw[2],h:+jw[3]/100}   /* 전력 지원 */
+  const mu=desc.match(/전체 적군과 서로 1회의 일반 공격.*?추가로 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 병기 피해/);if(mu){s.mu={c:+mu[1]/100};s.dmg=[]}   /* 무쌍의 용사 */
+  if(/(폭풍을\(를\) 부여|폭풍 상태를 부여|요술와\(과\) 폭풍)/.test(desc))s.stm=true;                       /* 폭풍 부여 */
+  if(/2번째와 4번째 턴 시작 시, 전체 적군과 아군이 2턴 동안 폭풍/.test(desc))s.stAll=true;
+  const cl=desc.match(/목표가 폭풍 상태면 2턴 동안 자신이 주는 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(cl)s.cl={b:+cl[1]/100,d:.10};   /* 구름과 바람 */
+  if(/적군 목표가 폭풍 상태면 40% 확률로 1턴 동안 지속되는 침묵/.test(desc))s.jh=true;                          /* 재해 이용 */
+  if(/목표가 요술 상태면 이번 피해가 35% 증가/.test(desc))s.yao=.35;
+  const gs=desc.match(/턴 시작 시, 전체 아군이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로 1스택의 방어.*?매 턴 확률이 ([\d.]+)\s*% 감소/);if(gs)s.gs={p:+gs[1]/100,dec:+gs[2]/100}   /* 금성의 철벽 */
+  const gw=desc.match(/일반 공격 후, 랜덤 아군 (\d)명에게 1스택의 방어.*?받는 피해를 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 감소/);if(gw)s.gw={n:+gw[1],dr:+gw[2]/100}   /* 경무장 */
+  const sp=desc.match(/자신의 관통이\(가\) [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%, 주는 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(sp)s.sp={pi:+sp[1]/100,out:+sp[2]/100}   /* 예리한 통찰 */
+  return s;
+}
+const SIM_EXH={무쌍:'여포',숙고:'사마의',천기:'제갈량',무성:'관우',인덕:'유비',간계:'가후',간웅:'조조',풍운:'주유',계승:'강유',효희:'손상향',혈투:'하후돈',깃털:'태사자',선술:'좌자',묘책:'위연',설한:'왕이',황천:'장각'};
+const SIM_TSUB={장창병:'창병',단창병:'창병',경기병:'기병',중기병:'기병',중방패병:'방패병',검방패병:'방패병'};
+function simFx(X,n,slot,troop){
+  const K2=()=>({병기:0,책략:0});
+  const f={k:K2(),ik:K2(),critK:K2(),critDK:K2(),leechK:K2(),vs:{},norm:0,inorm:0,act:0,chase:0,iact:0,ichase:0,dr:0,crit:0,critD:0,stat:0,pierce:0,ganpa:0,dodge:0,healIn:0,healOut:0,outS:0,rateAll:0,rate3:0,rateOwn:0,ownDyn:0,tsub:'',tbase:'',tr:'',bf:(X.bs||[]).filter(Boolean),sunbang:false};
+  const tr=X.tr||'';f.tr=(!SIM_EXH[tr]||SIM_EXH[tr]===n)?tr:'';
+  (X.ef||[]).forEach(e=>{switch(e){
+    case'연마':f.k.병기+=.03;break;case'영광':f.k.책략+=.03;break;case'결단':f.act+=.03;break;case'궁지':f.chase+=.03;break;
+    case'극기':f.crit+=.03;break;case'수심':f.critD+=.05;break;case'단홍':f.pierce+=.02;f.ganpa+=.02;break;case'신봉':f.norm+=.05;break;
+    case'유합':f.healIn+=.04;break;case'견갑':f.ik.병기+=.03;break;case'철벽':f.dr+=.02;break;case'정숙':f.ichase+=.05;break;
+    case'진정':f.iact+=.05;break;case'불굴':f.inorm+=.08;break;case'고무':f.leechK.병기+=.03;f.leechK.책략+=.03;break;case'우직':f.stat+=6;break}});
+  if(f.tr==='선방')f.sunbang=true;
+  if(f.tr==='무쌍')f.ownDyn=.15;
+  if(f.tr==='풍운')f.critK.책략+=.10;
+  f.bf.forEach(b=>{switch(b){
+    case'기동':f.rateAll+=.03;break;case'귀모':f.act+=.08;break;case'여심':f.rate3+=.05;break;case'피험':f.dr+=.045;break;
+    case'수세':if(slot>0)f.dr+=.05;break;case'수토':if(slot===0)f.dr+=.05;break;case'기예':f.dodge+=.045;break;
+    case'승민':if(slot===0)f.dodge+=.05;break;case'합전':f.ik.병기+=.055;break;case'모전':f.ik.책략+=.055;break;case'연사':f.stat+=15;break;
+    case'철기령':f.crit+=.06;f.critD+=.10;break;case'복한':f.critK.책략+=.06;f.critDK.책략+=.10;break;
+    case'치국론':f.dr+=.045;break;case'대략':f.dr+=.046;break;case'동등':f.ik.책략+=.06;break;case'도발':f.ik.병기+=.07;break;case'원도':f.dr+=.03;break;
+    case'작전':f.k.병기+=.065;break;case'승전':f.k.병기+=.05;break;case'상련':f.pierce+=.09;break;
+    case'신용':f.dodge+=.032;f.leechK.병기+=.05;f.leechK.책략+=.05;break;case'한녀전':f.dodge+=.14;break;
+    case'풍속통의':f.stat+=17;break;case'맹덕신서':f.stat+=12;break}});
+  const sub=Object.keys(SIM_TSUB).find(t=>troop&&troop.includes(t))||'',base=sub?SIM_TSUB[sub]:(['창병','기병','방패병'].find(t=>troop&&troop.includes(t))||'');
+  f.tsub=sub;f.tbase=base;
+  if(base==='창병'){f.ichase+=.08;f.pierce+=.04;f.norm+=.08;f.vs.기병=.08}
+  if(base==='기병'){f.rateOwn+=.05;f.critDK.병기+=.08;f.ik.책략+=.06;f.vs.방패병=.08}
+  if(base==='방패병'){f.ik.병기+=.06;f.healOut+=.10;f.act+=.06;f.vs.궁병=.08}
+  if(sub==='단창병'){f.dr+=.06;f.outS+=.03}
+  if(sub==='중기병')f.stat+=10;
+  return f}
+const SIM_TB=t=>t?(['창병','기병','궁병','방패병'].find(x=>t.includes(x))||''):'';
+const SIM_WIN={창병:'기병',기병:'방패병',방패병:'궁병',궁병:'창병'};   /* 상성: 앞이 뒤를 이김(창>기>방패>궁>창) */
+const SIM_BONUS={창병:{o:.021,d:.013},기병:{o:.014,d:.0195},방패병:{o:0,d:.033},궁병:{o:.014,d:.015}};   /* 궁병은 미관측(추정) */
+const simTroopMul=(a,d)=>{const x=SIM_TB(a),y=SIM_TB(d);if(!x||!y||x===y)return 1;return SIM_WIN[x]===y?1+SIM.TM:SIM_WIN[y]===x?1/(1+SIM.TM):1};   /* 병종 상성 배율(로그 승률로 보정) */
+function simBuild(side,HD,SKD,opt,form){
+  const hs=side.filter(x=>x&&x.n&&HD[x.n]);
+  const cnt={};hs.forEach(x=>{const n=HD[x.n].nation;cnt[n]=(cnt[n]||0)+1});
+  const mx=Math.max(0,...Object.values(cnt)),kinds=Object.keys(cnt).length;
+  const realm=hs.length<3?0:(mx===3||kinds===3)?0.10:mx===2?0.05:0;   /* 진영 강화: 같은 진영 3명·3국 혼성 10%, 2명 5% (로그 관측) */
+  return hs.map((x,i)=>{
+    const h=HD[x.n],st=(h.st||[]).map(v=>parseFloat(v)||0);while(st.length<4)st.push(0);
+    const mul=(1+opt.up/100)*(1+realm);
+    const sk=[];if(h.sk){const o=simParse(h.sk,h.sktype,h.rate,h.desc);o.own=true;sk.push(o)}
+    (x.sk||[]).forEach(n=>{const d=SKD[n];if(d)sk.push(simParse(n,d.type,d.rate,d.desc))});
+    const X=x.x||{},ad=(X.add||[0,0,0,0]).map(v=>+v||0),tro=X.troop||h.troop||'',fx=simFx(X,x.n,i,tro);
+    const pl=opt.ym?0:20,b={무력:st[0]*mul+pl+ad[0],지력:st[1]*mul+pl+ad[1],통솔:st[2]*mul+pl+ad[2]+fx.stat,선공:st[3]*mul+pl+ad[3]};   /* 건물 기술: 4스탯 +20 */
+    if(X.fs){b.무력=+X.fs[0];b.지력=+X.fs[1];b.통솔=+X.fs[2];b.선공=+X.fs[3]}   /* 전투기록 최종 스탯 직접 지정 */
+    let out=opt.ym?0:0.05+0.021+0.02,dr=opt.ym?0:0.05+0.0133+0.019;                                      /* 건물 기술 ±5%, 병종 보너스, 장비·말 */
+    if(opt.ym){const r=ymForm(form,i,b,fx);out+=r.o;dr+=r.d}
+    else if(form==='기형진'){if(i===0)dr+=0.06;else out+=0.12}
+    else if(form==='안형진'){if(i===0)out+=0.15;else b.통솔+=20}
+    else if(form==='일자진')dr+=0.08;
+    return{name:x.n,troop:tro,slot:i,b,sk,mx:opt.troops,out,dr:dr+fx.dr,fx};
+  });
+}
+function simOnce(A,B,opt,logOn){
+  const rnd=opt.random||Math.random,L=[];
+  const mk=(t,h)=>({...h,dr0:h.dr,team:t,hp:h.mx,add:{무력:0,지력:0,통솔:0,선공:0},drT:0,stack:{},dealt:0,taken:0,healed:0,
+    crit:SIM.BASE_CRIT+h.fx.crit+h.sk.reduce((a,s)=>a+s.crit,0)});
+  const T=[A.map(h=>mk(0,h)),B.map(h=>mk(1,h))];
+  let turn=0,end=false,round=0,tmHit=[0,0];
+  const all=()=>T[0].concat(T[1]),alive=t=>T[t].filter(h=>h.hp>0);
+  const has=(h,b)=>h.fx.bf.includes(b);
+  const S=(h,k)=>{let v=h.b[k]+h.add[k]+(h.pb?h.pb[k]:0);if(k==='선공'&&h.sgT>=turn)v+=h.sgV;
+    if(k==='무력'){v+=h.shin||0;if(h.fx.tr==='혈투'&&turn>=3)v*=1.14}
+    if(k==='통솔'){if(h.fx.tr==='반석'&&turn<=2)v+=35;if(h.leadDebT>=turn)v-=6;if(h.leadBufT>=turn)v+=10}
+    if(h.mod&&(k==='지력'||k==='통솔'))h.mod.forEach(m=>{if(m.t>=turn&&m.k===k)v+=m.v});v*=h.sm||1;if(h.smT>=turn&&k===h.smK)v*=.92;return v};
+  const nSt=h=>(h.disT>=turn?1:0)+(h.silT>=turn?1:0)+(h.taunt&&h.taunt.t>=turn?1:0);
+  const tyOf=(a,tag)=>{if(tag==='일반 공격')return'일반';if(/\(추격\)$/.test(tag))return'추격';const s=a.sk.find(x=>x.name===tag);return s?s.type:''};
+  const oB=(a,d,kind,ty)=>{const f=a.fx;let v=(f.k[kind]||0)+f.outS+(a.au.outAll||0)+(a.au.out[kind]||0)+.01*(T[a.team].jb||0)+(f.vs[d.fx.tbase]||0);
+    if(ty==='일반')v+=f.norm;if(ty==='액티브')v+=f.act;if(ty==='추격')v+=f.chase+.04*(a.feather||0);
+    const ts=f.tsub;
+    if(ts==='단창병'&&turn>=4)v+=.08;
+    if(ts==='경기병'){if(turn<=3)v+=.05;if(d.hp/d.mx<.5)v+=.06}
+    if(ts==='검방패병'&&a.bloodT>=turn)v+=.04*a.blood;
+    if(f.tr==='혈투'&&turn>=3)v+=.14;if(f.tr==='효희'&&turn<=3&&d.slot>=1)v+=.05;
+    if(a.dbT>=turn)v-=.06;return v};
+  const iB=(d,a,kind,ty)=>{const f=d.fx;let v=(f.ik[kind]||0)+(d.au.inAll||0)+(d.au.in[kind]||0);
+    if(ty==='일반')v+=f.inorm;if(ty==='추격')v+=f.ichase;if(ty==='액티브')v+=f.iact;
+    if(has(d,'병정')&&turn<=4)v+=.06;if(has(d,'선전')&&kind==='병기'&&turn<=4)v+=.09;if(has(d,'연지')&&kind==='책략'&&turn%2===0)v+=.09;
+    if(d.imsiT>=turn)v+=.055;
+    if(T[d.team].some(x=>has(x,'적모')))v+=.012*(T[d.team].jm||0);
+    if(f.tsub==='중방패병')v+=d.fk||0;
+    if(f.tsub==='장창병'&&d.taoT>=turn)v+=.04*d.tao;
+    if(f.tsub==='중기병'){if(nSt(d)>0)v+=.05;if(d.slot===0&&a.slot>=1)v+=.06}
+    if(f.tbase==='방패병'&&S(a,'통솔')<S(d,'통솔'))v+=.04;
+    v-=.01*(d.jy||0);
+    if(d.pohuiT>=turn)v-=.035*d.pohui;
+    if(d.insT===turn)v-=.05;
+    if(kind==='책략'){if(d.tianqi)v-=.12;if(d.hwT>=turn)v-=.08*d.hw}
+    return Math.max(-1,Math.min(.85,v))};
+  const healTo=(src,t,v,tag)=>{if(src.sk.some(q=>q.dbl&&rnd()<q.dbl+(src.pcr||0)*0))v*=2;v=Math.min(t.mx-t.hp,Math.round(v*(1+(src.fx.healOut||0))*(1+(t.fx.healIn||0))));if(v>0){t.hp+=v;src.healed+=v;if(logOn)L.push({k:'heal',r:round,t:turn,a:src.name,at:src.team,d:t.name,tag,v,hp:t.hp,mx:t.mx})}};
+  const giveSt=(d,kind)=>{
+    if(kind==='dis'&&((d.fx.tr==='무외'&&turn===1)))return;
+    if(kind==='sil'&&((d.fx.tr==='지혜'&&turn===3)||d.fx.tr==='무성'))return;
+    if(kind==='dis')d.disT=turn;else if(kind==='sil'){d.silT=turn;d.prepT={}}
+    if(logOn)L.push({k:'st',r:round,t:turn,d:d.name,dt:d.team,tag:kind==='dis'?'무장 해제':'침묵'});
+    if(d.fx.tsub==='검방패병'&&rnd()<.65){d.blood=Math.min(2,(d.bloodT>=turn?d.blood:0)+1);d.bloodT=turn+1}};
+  const hit=(a,d,coef,kind,pierce,tag,cr0)=>{
+    if(d.hp<=0)return 0;const own=cr0||a,ty=tyOf(own,tag);
+    const atk=SIM.A+SIM.B*S(a,kind==='병기'?'무력':'지력');
+    const dp=d.fx.dodge+(d.stormT>=turn&&d.sk.some(q=>q.cl)?.10:0)+d.sk.reduce((t,q)=>t+(q.dodSelf||0),0)+(d.dodT>=turn?d.dodX:0)+(has(d,'금고')&&turn<=4?.06:0)+(has(d,'승민')?0:0)+(d.fx.tsub==='경기병'&&turn<=3?.03:0)-(a.fx.ganpa+(a.pgan||0));
+    if(dp>0&&rnd()<dp){if(d.fx.tbase==='기병'&&(d.yc||0)<2&&d.hp>0){d.yc=(d.yc||0)+1;healTo(d,d,.55*S(d,'통솔')*1.5,'여유만만')}
+      if(logOn)L.push({k:'dodge',r:round,t:turn,a:a.name,at:a.team,d:d.name,tag});if(d.hp>0)d.sk.forEach(q=>{if(q.yd)yong(d,q)});return 0}
+    const drE=Math.max(0,Math.min(.9,d.dr+(d.drT>0?d.drX:0)+(d.gwT>=turn?d.gwX:0)-a.fx.pierce-a.sk.reduce((t,q)=>t+(q.sp?q.sp.pi:0),0)+(kind==='책략'&&d.zkT===turn?d.zkR||0:0))),tq=d.tianqi;
+    let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out+a.sk.reduce((t,q)=>t+(q.sp?q.sp.out:0),0)+(a.mwT===turn?a.mwV:0)+(kind==='책략'?a.sk.reduce((t,q)=>t+(q.ds?q.ds*turn:0),0)+a.tg:a.gj)+(a.yjT===turn?.2:0)+(a.sbT>=turn?.15*a.sbN:0))*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-drE)*(pierce&&tag!=='연소'?SIM.PM:1)*(1+oB(a,d,kind,ty))*(1-iB(d,a,kind,ty))*simTroopMul(a.troop,d.troop);
+    const cp=a.crit+(a.pcr||0)+(a.fx.critK[kind]||0)+(a.fx.tr==='책정'&&turn>=7?.12:0)+(a.fx.tr==='숙고'&&turn>=4&&kind==='책략'?.15:0)+(a.fx.tr==='효희'&&turn<=3&&kind==='병기'?.15:0);
+    const cr=cp>rnd();if(cr)dm*=SIM.CRIT*(1+a.fx.critD+(a.fx.critDK[kind]||0)+(a.fx.tr==='숙고'&&turn>=4&&kind==='책략'?.15:0));
+    T[d.team].forEach(g=>{if(g.hp>0)g.sk.forEach(s=>{if(s.guard&&turn<=s.guard.t&&rnd()<s.guard.p)d.guard=Math.min(2,(d.guard||0)+1)})});
+    if(d.guard>0){d.guard--;dm*=1-(0.7+rnd()*0.2)}
+    dm=Math.max(1,Math.round(dm*(0.9+rnd()*0.2)));dm=Math.min(dm,d.hp);
+    if(d.fx.tr==='완벽'&&dm>d.hp*.05&&(d.wcnt||0)<2&&rnd()<.55){d.wcnt=(d.wcnt||0)+1;dm=0}
+    d.sk.forEach(q=>{if(q.jw&&d.hp>0&&rnd()<q.jw.p){const o=alive(d.team).filter(x=>x!==d).slice();for(let z=0;z<q.jw.n&&o.length;z++){const t=o.splice(Math.floor(rnd()*o.length),1)[0];healTo(d,t,q.jw.h*(S(d,'지력')+S(d,'통솔'))/2*1.5,q.name)}}});
+    if(has(d,'동관한기')&&turn<=2)dm*=1-.034;
+    if(dm>0){if(kind==='병기'&&has(a,'구전'))a.gj=Math.min(.25,a.gj+.018);if(kind==='책략'&&has(a,'탈계'))a.tg=Math.min(.2,a.tg+.01)}
+    d.hp-=dm;d.taken+=dm;own.dealt+=dm;(own.tags=own.tags||{})[tag]=((own.tags||{})[tag]||0)+dm;if(dm>0)tmHit[a.team]++;
+    const lv=(a.leech||0)+(kind==='책략'?(a.pleech||0):0)+(a.fx.leechK[kind]||0)+(a.au.leech[kind]||0)+(a.fx.tr==='극복'&&turn>=4&&turn<=5?.09:0);
+    if(lv>0&&a.hp>0)healTo(a,a,dm*lv,kind==='병기'?'회유':'심리 공격');
+    /* 피해 후 효과 */
+    if(tq&&kind==='책략')d.tianqi=false;
+    if(a.fx.tr==='패기'&&kind==='책략'&&rnd()<.3)d.leadDebT=turn;
+    if(a.fx.tr==='신위'&&kind==='병기')a.shin=Math.min(10,(a.shin||0)+1);
+    if(a.fx.tr==='천기'&&own.sk[0]&&own.sk[0].own&&tag===own.sk[0].name)d.tianqi=true;
+    if(ty==='일반'&&a.fx.tsub==='장창병'&&rnd()<.65){d.pohui=d.pohuiT>=turn?Math.min(2,d.pohui+1):1;d.pohuiT=turn+1}
+    if(dm>0&&d.fx.tsub==='장창병'&&rnd()<.5){d.tao=d.taoT>=turn?Math.min(2,d.tao+1):1;d.taoT=turn+1}
+    if(kind==='병기'&&T[a.team].some(x=>has(x,'적용')))d.jy=Math.min(4,(d.jy||0)+1);
+    if(kind==='책략'&&T[d.team].some(x=>has(x,'적모')))T[d.team].jm=Math.min(4,(T[d.team].jm||0)+1);
+    if(ty==='일반'&&T[d.team].some(x=>has(x,'절봉')))T[d.team].jb=Math.min(4,(T[d.team].jb||0)+1);
+    if(dm>0&&d.hp>0&&d.fx.tsub==='중방패병'&&(d.gc||0)<2&&rnd()<.5){d.gc=(d.gc||0)+1;healTo(d,d,.4*S(d,'통솔')*1.5,'굳건한 태세')}
+    if(d.hp>0){const al=T[d.team].filter(x=>x.hp>0),top=al.slice().sort((x,y)=>S(y,'통솔')-S(x,'통솔'))[0];
+      al.forEach(c=>c.sk.forEach(q=>{if(q.react&&(top===d||c===d)&&rnd()<q.react.p)healTo(c,c,q.react.h*S(c,'지력')*1.5,q.name)}))}
+    if(dm>0&&d.hp>0&&d.sk.some(q=>q.fy)){if(d.fyT!==turn){d.fyT=turn;d.fyL=[]}if(!d.fyL.includes(a))d.fyL.push(a)}
+    if(logOn)L.push({k:'hit',r:round,t:turn,a:a.name,at:a.team,d:d.name,tag,dm,cr:cr?(kind==='병기'?'회심':'묘책'):'',kind,hp:d.hp,mx:d.mx,gd:d.guard>=0&&dm===0?1:0});
+    return cr?2:1;
+  };
+  const yong=(d,q)=>{if(d.ydT!==turn){d.ydT=turn;d.ydN=0}if(d.ydN>=q.yd.max)return;d.ydN++;targets(d,q.yd.n).forEach(t=>hit(d,t,q.yd.c*Math.max(0,1-q.yd.dec*(d.ydN-1)),'병기',false,'용담',d))};
+  const targets=(a,n)=>{const e=alive(1-a.team).slice();const r=[];while(r.length<n&&e.length)r.push(e.splice(Math.floor(rnd()*e.length),1)[0]);return r};
+  const grow=(a,kind)=>a.sk.forEach(s=>{if(s.grow&&((s.grow.st==='무력')===(kind==='병기'))){a.stack[s.name]=Math.min(s.grow.max,(a.stack[s.name]||0)+1);}
+    a.add.무력=a.sk.reduce((t,x)=>t+(x.grow&&x.grow.st==='무력'?(a.stack[x.name]||0)*x.grow.v:0),0);a.add.지력=a.sk.reduce((t,x)=>t+(x.grow&&x.grow.st==='지력'?(a.stack[x.name]||0)*x.grow.v:0),0)});
+  const dealSkill=(a,s,tag)=>{if(s.sg){a.sgT=turn+s.sg.t-1;a.sgV=s.sg.v}if(s.type==='추격'&&a.zkT===turn&&a.zkS&&a.zkS.hp>0){const z=a.zkS.sk.find(q=>q.zk),en=alive(1-a.team);if(z&&en.length)hit(a.zkS,en[Math.floor(rnd()*en.length)],z.zk.c,'책략',false,'지략전',a.zkS)}const bmu=s.type==='추격'?1+.02*a.nm+(has(a,'질전')&&turn<=4?.09:0):1;if(s.type==='추격'&&has(a,'논무'))a.nm=Math.min(15,a.nm+1);const sgm=s.sg?1+Math.max(0,S(a,'선공')-SIM.SGB)/SIM.SGK:1;if(s.fireAll)alive(1-a.team).forEach(d=>{d.fireT=turn+1});const reps=s.casts?Math.floor(s.casts[Math.min(turn,8)-1]+rnd()):s.rep;for(let q=0;q<reps;q++)s.dmg.forEach(g=>{let src=a;if(g.best){const al=alive(a.team);const key=g.k==='병기'?'무력':'지력';src=al.slice().sort((x,y)=>S(y,key)-S(x,key))[0]||a}
+    (g.self?[a]:targets(a,g.n)).forEach(d=>{if(s.steal&&!g.self){const am=s.steal+.032*S(a,'지력');a.mod=a.mod||[];d.mod=d.mod||[];['지력','통솔'].forEach(k=>{d.mod.push({k,t:turn+1,v:-am});a.mod.push({k,t:turn+1,v:am})})}
+    const r=hit(src,d,g.c*sgm*bmu*(s.yao&&d.yaoT>=turn?1+s.yao:1)*(s.floodB&&d.floodT>=turn?1+s.floodB:1),g.k,g.pierce,tag,a);if(s.flood)d.floodT=turn+1;if(s.stm){d.stormT=turn+1;d.yaoT=turn+1}if(s.cl&&d.stormT>=turn){a.sbT=turn+1;a.sbN=Math.min(2,(a.sbT-1===turn&&a.sbN?a.sbN:0)+1)}if(s.jh&&r){if(d.stormT>=turn&&rnd()<.4)giveSt(d,'sil');if(d.floodT>=turn&&rnd()<.4)giveSt(d,'dis')}if(r){grow(src,g.k);
+    if(r===2&&g.k==='병기')src.sk.forEach(c=>{if(c.type==='패시브'&&c.dmg.length&&c.crit&&!c.eoa){for(let z=0;z<SIM.CHASE;z++)c.dmg.forEach(q=>{hit(src,d,q.c,q.k,q.pierce,c.name+'(추격)')})}})}})})};
+  const normalAtk=(a,dd,tg)=>{const r=hit(a,dd,SIM.NORM,'병기',false,tg);if(r)grow(a,'병기');
+    if(a.fx.tr==='깃털')a.feather=Math.min(4,(a.feather||0)+1);
+    if(r===2)a.sk.forEach(c=>{if(c.type==='패시브'&&c.dmg.length&&c.crit&&!c.eoa){for(let z=0;z<SIM.CHASE;z++)c.dmg.forEach(q=>hit(a,dd,q.c,q.k,q.pierce,c.name+'(추격)'))}});
+    a.sk.filter(s=>{if(s.type!=='추격'||!s.dmg.length)return false;const pr=Math.min(1,s.rate+a.fx.chase+a.fx.rateAll+SIM.CB+(has(a,'질투')&&turn<=4?.05:0)+(has(a,'돌투')?.035:0));
+      const nr=1+(s.rr!=null?s.rr:SIM.RR);for(let i=0;i<nr;i++)if(rnd()<pr)return true;return false}).forEach(s=>dealSkill(a,s,s.name));
+    a.sk.forEach(s=>{if(s.gw){const al=alive(a.team).slice();for(let q=0;q<s.gw.n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];t.guard=Math.max(t.guard||0,1);t.gwT=turn+1;t.gwX=s.gw.dr}}});
+    if(a.dajim&&rnd()<0.5){const t2=targets(a,1)[0];if(t2)hit(a,t2,1.0,'병기',false,'다짐')}return r};
+  const initRound=()=>{
+    T.forEach(tm=>{tm.jb=0;tm.jm=0;tm.forEach(h=>{Object.assign(h,{add:{무력:0,지력:0,통솔:0,선공:0},stack:{},drT:0,drX:0,guard:0,dr:h.dr0,leech:0,ketsa:0,dajim:false,
+      shin:0,feather:0,wcnt:0,pohui:0,pohuiT:-1,tao:0,taoT:-1,jy:0,hw:0,hwT:-1,tianqi:false,insT:-1,tcT:-1,disT:-1,silT:-1,taunt:null,dbT:-1,smT:-1,smK:'',leadDebT:-1,leadBufT:-1,
+      gwT:-1,gwX:0,bn:0,bnT:-1,bnS:null,fireT:-1,ytT:-1,ytP:0,sgT:-1,sgV:0,zkT:-1,zkS:null,stormT:-1,yaoT:-1,sbT:-1,sbN:0,nm:0,gj:0,tg:0,yjT:-1,dodT:-1,dodX:0,mwT:-1,mwV:0,fyT:-1,fyL:[],ydT:-1,ydN:0,pb:{무력:0,지력:0,통솔:0,선공:0},pcr:0,pgan:0,pleech:0,pos:0,pool:null,prepT:{},floodT:-1,blood:0,bloodT:-1,ownDyn:h.fx.ownDyn,fk:0,imsiT:-1,yc:0,gc:0,gx:0,sm:1,au:{outAll:0,out:{병기:0,책략:0},inAll:0,in:{병기:0,책략:0},leech:{병기:0,책략:0}}})})});
+    T.forEach(tm=>{const c={};tm.forEach(h=>{const b=SIM_TB(h.troop);if(b)c[b]=(c[b]||0)+1});const mb=Object.keys(c).find(b=>c[b]>=2),B=SIM_BONUS[mb];   /* 병종 보너스: 같은 병종 2명 이상(전투기록 관측) */
+      if(B)tm.forEach(h=>{h.au.outAll+=B.o;h.dr=1-(1-h.dr)*(1-B.d)})});
+    T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.drAll&&s.type!=='액티브')tm.forEach(a=>a.dr=1-(1-a.dr)*(1-s.dr));else if(s.dr&&s.type!=='액티브'&&!s.drAll)h.dr=1-(1-h.dr)*(1-s.dr)})));
+    T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.leech)tm.forEach(a=>a.leech=Math.max(a.leech||0,s.leech));
+      if(s.ketsa){const al=tm.filter(x=>true);const tg=al[Math.floor(rnd()*al.length)];tg.ketsa=s.ketsa.h;if(s.ketsa.jd){const m=tm.slice().sort((x,y)=>y.b.무력-x.b.무력)[0];m.dajim=true}}})));
+    T.forEach(tm=>{const hv=b=>tm.filter(h=>has(h,b)),top=k=>tm.slice().sort((x,y)=>S(y,k)-S(x,k))[0];
+      if(tm.length===3&&hv('병교').length&&new Set(tm.map(h=>h.fx.tbase||h.troop)).size===3)tm.forEach(h=>h.au.inAll+=.05);
+      if(hv('합모').length)top('지력').au.outAll+=.05;
+      if(hv('선용').length)top('무력').au.outAll+=.05;
+      if(hv('위수').length)top('통솔').au.inAll+=.045;
+      if(hv('임봉').length)(tm.find(h=>h.slot===0)||tm[0]).au.inAll+=.05;
+      if(hv('대파').length){const r=tm.filter(h=>h.slot>=1);if(r.length)r[Math.floor(rnd()*r.length)].au.outAll+=.055}
+      tm.forEach(h=>{const o=tm.filter(x=>x!==h);
+        if(has(h,'선위'))o.forEach(x=>x.au.leech.병기+=.035);
+        if(has(h,'선지'))o.forEach(x=>x.au.leech.책략+=.035);
+        if(has(h,'비전'))o.forEach(x=>x.au.out.병기+=.035);
+        if(has(h,'정시'))o.forEach(x=>x.au.out.책략+=.035);
+        if(has(h,'피용'))o.forEach(x=>x.au.in.병기+=.035);
+        if(has(h,'겁지'))o.forEach(x=>x.au.in.책략+=.035);
+        if(h.fx.tr==='인덕')o.forEach(x=>x.sm*=1.03)})});
+  };
+  for(round=1;round<=SIM.ROUNDS&&!end;round++){
+    initRound();
+    
+    for(turn=1;turn<=SIM.TURNS&&!end;turn++){
+    
+    tmHit=[0,0];
+    all().forEach(h=>{if(h.drT>0)h.drT--;h.feather=0;h.yc=0;h.gc=0;h.gx=0;if(h.fx.tsub==='중방패병')h.fk=.08});
+    all().forEach(h=>{if(h.hp>0&&h.fx.sunbang&&turn===2)h.guard=Math.min(2,(h.guard||0)+1)});
+    if(turn===1)all().forEach(h=>{if(h.hp<=0)return;const al=alive(h.team).filter(x=>x!==h),en=alive(1-h.team);
+      if(has(h,'병령')){const p=al.slice();for(let q=0;q<2&&p.length;q++){const t=p.splice(Math.floor(rnd()*p.length),1)[0];t.guard=Math.max(t.guard||0,1)}}
+      if(has(h,'호세')){h.disT=turn;if(en.length)giveSt(en[Math.floor(rnd()*en.length)],'dis')}
+      if(has(h,'기임'))en.forEach(x=>{if(x.fx.tr!=='정신'&&!(x.spT>=turn))x.taunt={by:h,t:turn}})});
+    all().forEach(h=>{if(h.hp<=0)return;h.sk.forEach(s=>{
+      if(s.mw){if(turn%2)T[h.team].forEach(x=>{x.mwT=turn;x.mwV=s.mw.d});else alive(h.team).forEach(t=>healTo(h,t,s.mw.h*S(h,'지력')*1.07,s.name))}
+      if(s.stAll&&(turn===2||turn===4))all().forEach(x=>{x.stormT=turn+1});
+      if(has(h,'역전')){T[h.team].forEach(x=>{if(x!==h)x.yjT=turn})}
+      if(s.zk){const t=alive(h.team).slice().sort((x,y)=>S(y,'무력')-S(x,'무력'))[0];if(t){t.zkT=turn;t.zkS=h;t.zkR=.15*(1+S(h,'지력')/952)}}
+      if(s.yt&&turn===1){T[h.team].forEach(x=>{x.ytT=s.yt.t;x.ytP=Math.max(x.ytP,s.yt.p)});if(s.yt.dis)h.disT=Math.max(h.disT,s.yt.t)}
+      if(s.gs){const p=Math.max(0,s.gs.p-s.gs.dec*(turn-1));alive(h.team).forEach(t=>{if(rnd()<p)t.guard=Math.max(t.guard||0,1)})}
+      if(s.hs&&rnd()<s.hs.p){const al=alive(h.team).slice(),n=2+(rnd()<.5?1:0);for(let q=0;q<n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];t.dodT=turn+1;t.dodX=s.hs.d}}})});
+    all().forEach(h=>{if(h.hp<=0)return;const f=h.fx,en=alive(1-h.team),al=alive(h.team);
+      if(f.tr==='무형'&&turn===2&&en.length)hit(h,en.slice().sort((x,y)=>x.hp-y.hp)[0],.3,'병기',false,'무형');
+      if(f.tr==='지원'&&turn===2&&al.length)healTo(h,al[Math.floor(rnd()*al.length)],.6*S(h,'지력')*1.07,'지원');
+      if(f.tr==='호위'&&turn===3&&en.length)en[Math.floor(rnd()*en.length)].taunt={by:h,t:3};
+      if(f.tr==='궤술'&&turn===4&&en.length)giveSt(en[Math.floor(rnd()*en.length)],rnd()<.5?'dis':'sil');
+      if(f.tr==='비공'&&turn===2&&en.length)en[Math.floor(rnd()*en.length)].dbT=3;
+      if(f.tr==='간웅'&&turn===1)targets(h,2).forEach(t=>{t.smT=2;t.smK=['무력','지력','통솔','선공'].sort((x,y)=>t.b[y]-t.b[x])[0]});
+    });
+    all().forEach(h=>{if(h.hp<=0)return;h.sk.forEach(s=>{
+      if(s.ts&&alive(1-h.team).length&&rnd()<s.ts.p){const g=turn%2?s.ts.odd:s.ts.even;targets(h,g.n).forEach(d=>hit(h,d,g.c,'책략',false,s.name,h))}
+      if(s.yy&&turn>=2&&rnd()<s.yy.ph){const al=alive(h.team).slice(),r=[];while(r.length<s.yy.nh&&al.length)r.push(al.splice(Math.floor(rnd()*al.length),1)[0]);r.forEach(t=>healTo(h,t,s.yy.h*S(h,'지력')*1.07,s.name))}})});
+    const ord=all().filter(h=>h.hp>0).map(h=>[h,S(h,'선공')*(1+(rnd()-.5)*0.08)]).sort((x,y)=>y[1]-x[1]).map(x=>x[0]);
+    for(const a of ord){
+      if(a.hp<=0)continue;if(!alive(1-a.team).length){end=true;break}
+      if(a.bn>0&&a.bnT>=turn&&a.bnS&&a.bnS.hp>0)hit(a.bnS,a,0.6*a.bn,'책략',true,'연소',a.bnS);
+      if(a.hp<=0)continue;
+      if(a.fx.tbase==='창병'&&rnd()<.4)a.guard=Math.min(2,(a.guard||0)+1);
+      if(a.ketsa)healTo(a,a,a.ketsa*(S(a,'지력')+S(a,'통솔'))/2*1.5,'결사');
+      a.sk.filter(s=>s.type==='지휘'&&s.dmg.length).forEach(s=>dealSkill(a,s,s.name));
+      a.sk.forEach(s=>{if(!s.qj)return;['무력','지력','선공'].forEach((st,qi)=>{const al=alive(a.team),en=alive(1-a.team);if(!al.length||!en.length)return;
+        const src=al.reduce((m,x)=>S(x,st)>S(m,st)?x:m,al[0]),tg=en.reduce((m,x)=>S(x,st)<S(m,st)?x:m,en[0]);
+        const kd=st==='지력'?'책략':(st==='무력'?'병기':(S(src,'무력')>=S(src,'지력')?'병기':'책략'));
+        hit(src,tg,s.qj,kd,false,'군웅 집결',a)})});
+      const tt=a.taunt&&a.taunt.t>=turn&&a.taunt.by.hp>0?a.taunt.by:null;
+      const d0=a.disT>=turn?null:(tt||targets(a,1)[0]);
+      if(d0){let k=0,dd=d0,tg='일반 공격';
+        for(;;){normalAtk(a,dd,tg);
+          if(k<1&&a.ytT>=turn&&a.ytP>0&&a.hp>0&&alive(1-a.team).length&&rnd()<a.ytP){k++;dd=targets(a,1)[0];tg='일반 공격(연타)'}else break}}
+      a.sk.forEach(s=>{if(s.prep&&a.prepT[s.name]===turn){delete a.prepT[s.name];if(a.silT<turn&&alive(1-a.team).length)dealSkill(a,s,s.name)}});
+      a.sk.filter(s=>s.type==='액티브').forEach(s=>{
+        if(a.silT>=turn)return;
+        if(s.prep&&a.prepT[s.name]>turn)return;
+        let rt=s.rate+a.fx.rateAll+(turn<=3?a.fx.rate3:0);
+        if(s.own)rt+=a.sk.reduce((t,q)=>t+(q.dsR?q.dsR*(1+S(a,'지력')/306):0),0)+a.fx.rateOwn+(a.ownDyn||0)+(a.fx.tr==='무성'&&turn===1?.08:0);
+        if(rnd()>=Math.min(1,rt)){return}
+        if(s.own&&a.ownDyn)a.ownDyn=0;
+        if(s.prep){a.prepT[s.name]=turn+s.prep;return}
+        if(s.rb){const en=alive(1-a.team);if(en.length)en[Math.floor(rnd()*en.length)].fireT=turn+1;
+          alive(1-a.team).filter(d=>d.fireT>=turn).forEach(d=>{if(d.bnT<turn)d.bn=0;d.bn=Math.min(5,d.bn+1+(rnd()<s.rb.p?1:0));d.bnT=turn+1;d.bnS=a;hit(a,d,s.rb.c,'책략',false,s.name,a)});return}
+        if(s.pos){const P=s.pos,add=1+(rnd()<P.re?1:0);
+          for(let q=0;q<add&&a.pos<P.max;q++){a.pos++;if(!a.pool)a.pool=[0,1,2,3,4,5,6,7];const k=a.pool.splice(Math.floor(rnd()*a.pool.length),1)[0];
+            if(k===0)a.pb.지력+=20;else if(k===1)a.pb.통솔+=20;else if(k===2)a.pcr+=.15;else if(k===3)a.pgan+=.20;else if(k===4)a.pleech+=.10;else if(k===5)a.au.out.책략+=.08;else if(k===6)a.pb.선공+=20;else a.pb.무력+=20;a.au.outAll+=.01}
+          targets(a,P.n).forEach(d=>{hit(a,d,P.c+P.inc*a.pos,'책략',false,s.name,a)});return}
+        if(has(a,'임시'))a.imsiT=turn+1;
+        if(s.own&&a.fx.tr==='황천')alive(1-a.team).forEach(d=>{d.hw=d.hwT>=turn?Math.min(2,d.hw+1):1;d.hwT=turn+1});
+        if(s.mu){alive(1-a.team).slice().forEach(e=>{if(a.hp<=0||e.hp<=0)return;normalAtk(a,e,'일반 공격(무쌍)');if(e.hp>0&&S(a,'무력')>S(e,'무력'))hit(a,e,s.mu.c,'병기',false,s.name,a);if(e.hp>0&&a.hp>0)hit(e,a,SIM.NORM,'병기',false,'일반 공격(반격)')});return}
+        if(s.ct){const al=alive(a.team).slice();for(let q=0;q<s.ct.n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];t.ytT=turn+s.ct.t-1;t.ytP=Math.max(t.ytP,s.ct.p)}}
+        if(s.dr&&!s.drAll){a.drX=s.dr;a.drT=2}
+        if(s.dmg.length){dealSkill(a,s,s.name);if(s.own&&a.fx.tr==='계승'&&tmHit[a.team]>=9&&rnd()<.25)dealSkill(a,s,s.name+'')}
+        if(s.heal){const al=alive(a.team).slice().sort((x,y)=>x.hp/x.mx-y.hp/y.mx);const tg=s.heal1?[al[0]]:al;
+          tg.forEach(t=>{if(!t)return;const h=Math.min(t.mx-t.hp,Math.round(s.heal*S(a,'지력')*1.07*(1+a.fx.healOut)*(1+t.fx.healIn)));if(h>0){t.hp+=h;a.healed+=h;if(logOn)L.push({k:'heal',r:round,t:turn,a:a.name,at:a.team,d:t.name,tag:s.name,v:h,hp:t.hp,mx:t.mx})}
+            if(T[a.team].some(x=>has(x,'근선')))t.leadBufT=turn;})}
+      });
+      a.sk.forEach(s=>{if(s.eoa&&alive(1-a.team).length&&a.hp>0)dealSkill(a,s,s.name);if(s.ax&&a.hp>0){const o=alive(a.team).filter(x=>x!==a),t2=o.length?o[Math.floor(rnd()*o.length)]:null,v=s.ax.h*(S(a,'지력')+S(a,'통솔'))/2*1.5;healTo(a,a,v,s.name);if(t2)healTo(a,t2,v,s.name)}});
+      if(a.fx.tsub==='중방패병')a.fk=.04;
+    }
+    all().forEach(h=>{if(h.hp<=0)return;h.sk.forEach(s=>{
+      if(s.fy){if(turn===1&&s.fy.b){const t=alive(h.team).slice().sort((x,y)=>S(y,'무력')-S(x,'무력'))[0];if(t)t.au.out.병기+=s.fy.b}
+        if(h.fyT===turn){const src=alive(h.team).slice().sort((x,y)=>S(y,'무력')-S(x,'무력'))[0]||h;h.fyL.forEach(t=>{if(t.hp>0)hit(src,t,s.fy.c,'병기',true,s.name,h)})}}
+      if(s.hs){const al=alive(h.team).slice();for(let q=0;q<s.hs.n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];healTo(h,t,s.hs.h*S(h,'지력')*1.07,s.name)}}})});
+    all().forEach(h=>{if(h.hp>0&&turn>=2)h.sk.forEach(s=>{if(s.yy&&rnd()<s.yy.pd&&alive(1-h.team).length)targets(h,s.yy.nd).forEach(d=>hit(h,d,s.yy.c,'책략',false,s.name,h))})});
+    all().forEach(h=>{if(h.hp>0&&h.fx.tr==='선술'&&turn<=3){const t=alive(h.team).sort((x,y)=>x.hp-y.hp)[0];if(t)t.guard=Math.min(2,(t.guard||0)+1)}});
+    all().forEach(h=>{if(h.sk.some(q=>q.gs)||T[h.team].some(x=>x.sk.some(q=>q.gs||q.gw)))h.guard=0});
+    if(logOn)L.push({k:'snap',r:round,t:turn,h:all().map(h=>({n:h.name,tm:h.team,hp:h.hp,mx:h.mx}))});
+    if(!alive(0).length||!alive(1).length)end=true;
+      }
+    if(!alive(0).length||!alive(1).length)end=true;
+  }
+  const r0=alive(0).reduce((t,h)=>t+h.hp,0),r1=alive(1).reduce((t,h)=>t+h.hp,0);
+  const w=!alive(1).length&&alive(0).length?0:!alive(0).length&&alive(1).length?1:(r0===r1?2:r0>r1?0:1);
+  return{w,turns:(round-1>0?(round-2)*SIM.TURNS:0)+Math.min(turn,SIM.TURNS),r:[r0,r1],H:all().map(h=>({tags:h.tags||{},n:h.name,t:h.team,dealt:h.dealt,taken:h.taken,healed:h.healed,hp:h.hp,mx:h.mx})),log:L};
+}
+function simRun(side0,side1,HD,SKD,opt,runs){
+  const A=simBuild(side0,HD,SKD,opt,opt.f0),B=simBuild(side1,HD,SKD,opt,opt.f1);
+  const out={runs,win:0,loss:0,draw:0,turns:0,rem:[0,0],hero:{},sample:null};
+  for(let i=0;i<runs;i++){const r=simOnce(A,B,opt,i===0);if(i===0)out.sample=r;
+    if(r.w===0)out.win++;else if(r.w===1)out.loss++;else out.draw++;out.turns+=r.turns;out.rem[0]+=r.r[0];out.rem[1]+=r.r[1];
+    r.H.forEach((h,j)=>{const o=out.hero[j]||(out.hero[j]={n:h.n,t:h.t,dealt:0,taken:0,healed:0,surv:0});o.dealt+=h.dealt;o.tags=o.tags||{};for(const k in h.tags)o.tags[k]=(o.tags[k]||0)+h.tags[k];o.taken+=h.taken;o.healed+=h.healed;o.surv+=h.hp>0?1:0})}
+  out.turns/=runs;out.rem=out.rem.map(x=>x/runs);Object.values(out.hero).forEach(o=>{o.dealt/=runs;for(const k in (o.tags||{}))o.tags[k]/=runs;o.taken/=runs;o.healed/=runs;o.surv/=runs});
+  return out;
+}
+
+
+
+
+</script>
+<script>
+const H=DATA.h,T=DATA.t,HM={},TM={},HN={},TN={};
+const nk=s=>String(s||'').replace(/[\s·\-]/g,'');
+H.forEach(x=>{HM[x.n]=x;HN[nk(x.n)]=x.n});T.forEach(x=>{TM[x.n]=x;TN[nk(x.n)]=x.n});
+const resolve=(k,v)=>{const n=(k==='h'?HN:TN)[nk(v)]||'';return n&&inS((k==='h'?HM:TM)[n])?n:''};
+const FORMS=['기형진','안형진','일자진','방원진','추형진','구행진','어린진','봉시진','학익진','언월진'];
+const STEPS=['① 월 고정','② 화 랜덤 장수','③ 수 세트','④ 뽑기권·보유 가져오기','⑤ 3덱 편성 (추천)','📖 규칙·일정'];
+const WSEQ=['h','t','t','h','t','t'];
+const SL=['무력','지력','통솔','선공'];
+const QS=new URLSearchParams(location.search);
+let CFG={purple:8,season:3},S=null,VIEW=0;
+try{const c=JSON.parse(localStorage.getItem('ym_cfg')||'null');if(c&&c.purple)CFG.purple=c.purple;if(c&&c.season)CFG.season=c.season}catch(e){}
+if(['1','2','3'].includes(QS.get('s')))CFG.season=+QS.get('s');
+if(QS.get('embed')==='1')document.body.classList.add('emb');
+const saveCfg=()=>{try{localStorage.setItem('ym_cfg',JSON.stringify(CFG))}catch(e){}};
+const inS=x=>(x.season||1)<=CFG.season;
+const $=s=>document.querySelector(s);
+const E=(a,n)=>Array.from({length:n},(_,i)=>(a&&a[i])||'');
+function weekNo(){const d=new Date(),j=new Date(d.getFullYear(),0,1);return Math.ceil(((d-j)/864e5+j.getDay()+1)/7)}
+function fresh(w){return{week:w,mon:{hero:'',purple:E([],CFG.purple)},tue:E([],3),wed:WSEQ.map(()=>E([],3)),tix:{legend:'',tac:E([],2)},imp:{mode:'',out:'',inn:''},
+  decks:[0,1,2].map(()=>({f:'일자진',s:[0,1,2].map(()=>({h:'',t:['','']}))})),final:''}}
+function load(w){try{const x=JSON.parse(localStorage.getItem('ym_S_'+w)||'null');if(x&&x.wed&&x.wed.length===6){x.mon.purple=E(x.mon.purple,CFG.purple);if(!x.imp||x.imp.inn===undefined)x.imp={mode:'',out:'',inn:''};return x}}catch(e){}return fresh(w)}
+function save(){try{localStorage.setItem('ym_S_'+S.week,JSON.stringify(S))}catch(e){}}
+function newWeek(){S=load(+$('#wk').value||weekNo());VIEW=0;SEL=ACT=null;draw()}
+function resetWeek(){if(!confirm_()){return}S=fresh(+$('#wk').value||weekNo());VIEW=0;draw()}
+function confirm_(){return true}
+/* ---- 입력 → 내 연무 풀 ---- */
+function entries(base){const h=[],t=[],add=(L,k,v,src)=>{const n=resolve(k,v);if(n)L.push({n,src})};
+  add(h,'h',S.mon.hero,'월 고정');S.mon.purple.forEach(v=>add(t,'t',v,'월 고정(보라)'));
+  S.tue.forEach(v=>add(h,'h',v,'화 랜덤'));
+  S.wed.forEach((st,i)=>st.forEach(v=>add(WSEQ[i]==='h'?h:t,WSEQ[i],v,'수 '+(i+1)+'차')));
+  add(h,'h',S.tix.legend,'뽑기권(전설)');S.tix.tac.forEach(v=>add(t,'t',v,'뽑기권'));if(!base){const m=S.imp.mode,o=S.imp.out,n=S.imp.inn;
+    if(m==='hero'&&resolve('h',n)){const i=h.findIndex(x=>x.n===o);if(i>=0)h.splice(i,1);add(h,'h',n,'보유(장수 교체)')}
+    else if(m==='tac'&&resolve('t',n)){const i=t.findIndex(x=>x.n===o);if(i>=0)t.splice(i,1);add(t,'t',n,'보유(전법 교체)')}
+    else if(m==='purple'&&resolve('t',n))add(t,'t',n,'보유(보라 추가)')}
+  return{h,t}}
+function owned(k){return[...new Set(entries()[k].map(x=>x.n))]}
+function ref(g,i,j){switch(g){case'mon':return[S.mon,'hero'];case'purple':return[S.mon.purple,i];case'tue':return[S.tue,i];case'wed':return[S.wed[i],j];case'legend':return[S.tix,'legend'];case'tac':return[S.tix.tac,i];default:return[S.imp,i]}}
+function impKind(){return S.imp.mode==='hero'?'h':'t'}
+function kindOf(g,i){return(g==='mon'||g==='tue'||g==='legend'||(g==='wed'&&WSEQ[i]==='h')||(g==='imp'&&S.imp.mode==='hero'))?'h':'t'}
+function setV(g,i,j,v){const [o,key]=ref(g,i,j);v=String(v).trim();const n=resolve(kindOf(g,i),v);o[key]=v?(n||v):'';save();draw()}
+function setMulti(g,i,txt){const parts=String(txt).split(/[,\n、/]+/).map(x=>x.trim()).filter(Boolean);
+  parts.forEach((p,k)=>{if(g==='purple'){if(k<S.mon.purple.length){const n=resolve('t',p);S.mon.purple[k]=n||p}}else if(g==='wed'){if(k<3){const n=resolve(WSEQ[i],p);S.wed[i][k]=n||p}}else if(g==='tue'){if(k<3){const n=resolve('h',p);S.tue[k]=n||p}}});save();draw()}
+function inBox(g,i,j,ph){const [o,key]=ref(g,i,j),v=o[key]||'',k=kindOf(g,i),n=resolve(k,v),cnt=n?entries()[k].filter(x=>x.n===n).length:0;
+  const np=g==='imp'&&S.imp.mode==='purple'&&n&&(TM[n]||{}).grade!=='영웅',cls=!v?'':(!n||np)?'bad':cnt>1?'dup':'ok',msg=!v?'':(!n||np)?'✕':cnt>1?'!':'✓';
+  return`<div class="ib"><input type="text" list="dl${k}" autocomplete="off" class="${cls}" value="${v.replace(/"/g,'&quot;')}" placeholder="${ph||(k==='h'?'장수 이름':'전법 이름')}" onchange="setV('${g}',${typeof i==='number'?i:`'${i}'`},${j===undefined?0:j},this.value)"><span class="im ${cls}" title="${!n&&v?((k==='h'?HN:TN)[nk(v)]?'선택한 시즌에 없는 카드입니다':'목록에 없는 이름'):np?'보라(영웅) 전법이 아닙니다':cnt>1?'중복 입력':''}">${msg}</span></div>`}
+function impPurpleOk(){const n=resolve('t',S.imp.inn);return!!n&&(TM[n]||{}).grade==='영웅'}
+function multiBox(g,i,ph){return`<input type="text" class="multi" placeholder="${ph}" onchange="setMulti('${g}',${i===undefined?0:i},this.value);this.value=''">`}
+function done(i){const ok=(k,v)=>!!resolve(k,v);
+  if(i===0)return ok('h',S.mon.hero)&&S.mon.purple.every(v=>ok('t',v));if(i===1)return S.tue.every(v=>ok('h',v));
+  if(i===2)return S.wed.every((st,x)=>st.every(v=>ok(WSEQ[x],v)));if(i===3)return ok('h',S.tix.legend)&&S.tix.tac.every(v=>ok('t',v));
+  if(i===4)return!!S.final;return false}
+function go(i){VIEW=i;draw()}
+/* ---- 카드 표시 ---- */
+function heroCard(n,extra){const h=HM[n];if(!h)return`<div class="hc"><div class="n">${n}</div></div>`;
+  return`<div class="hc"><div class="n">${h.n}<span class="nat ${h.nat}">${h.nat}</span>${extra?`<span class="src">${extra}</span>`:''}</div><div class="m">${[h.pos,h.troop,h.style].filter(Boolean).join(' · ')}</div><div class="m">${h.sk}${h.sktype?' ('+h.sktype+')':''}</div><div class="s">${h.st.map((v,i)=>`<span>${SL[i]} <b>${Math.round(v)}</b></span>`).join('')}</div></div>`}
+function tacChip(n,extra){const t=TM[n]||{n,trait:'',type:'',grade:''};return`<span class="tc ${t.grade==='전설'?'leg':''}" title="${(t.desc||'').replace(/"/g,'')}">${t.n}<small>${t.trait}·${t.type}</small>${extra?`<span class="src">${extra}</span>`:''}</span>`}
+function pool(){const e=entries();return`<div class="panel"><h3 style="margin-top:0">내 연무 풀 — 장수 ${owned('h').length}명 · 전법 ${owned('t').length}개</h3><div class="pool">${e.h.map(x=>`<span>${x.n}<span class="src">${x.src}</span></span>`).join(' ')||'아직 입력한 장수가 없습니다'}</div><details><summary class="note" style="cursor:pointer">전법 ${owned('t').length}개 보기</summary>${e.t.map(x=>tacChip(x.n,x.src)).join('')}</details></div>`}
+/* ---- 단계 화면 ---- */
+function pMon(){const o=S.mon,hs=resolve('h',o.hero),ps=o.purple.map(v=>resolve('t',v)).filter(Boolean);
+  return`<div class="panel"><h2>월요일 — 고정 지급 입력</h2><div class="note">인게임에서 받은 <b>장수 1명</b>과 <b>보라(영웅) 전법</b>을 입력하세요. 상대도 같은 장수·보라 전법을 받으므로 아래에 그대로 나타납니다. 이름은 입력하면 자동완성이 나옵니다.</div>
+<div class="row2"><div><h3>내 지급</h3>${inBox('mon',0,0,'월요일 지급 장수')}<h3>보라 전법 ${o.purple.length}개</h3>${multiBox('purple',0,'쉼표로 한 번에 입력 (예: 허점 공략, 화검, …)')}<div class="grid2">${o.purple.map((_,i)=>inBox('purple',i,0)).join('')}</div></div>
+<div class="opp"><h3 style="color:var(--red);margin-top:0">상대 (같은 지급)</h3>${hs?heroCard(hs,'동일'):'<div class="note">장수를 입력하면 표시됩니다</div>'}<div style="margin-top:8px">${ps.map(n=>tacChip(n)).join('')}</div></div></div>
+<div class="bar"><button class="btn pri" onclick="go(1)">다음 → 화요일</button></div></div>`}
+function pTue(){return`<div class="panel"><h2>화요일 — 랜덤 장수 3명 입력</h2><div class="note">인게임에서 받은 장수 3명을 입력하세요.</div>${multiBox('tue',0,'쉼표로 한 번에 입력 (예: 장료, 관우, 조운)')}<div class="grid2" style="margin-top:8px">${S.tue.map((_,i)=>inBox('tue',i,0)).join('')}</div>
+<div class="grid" style="margin-top:10px">${S.tue.map(v=>resolve('h',v)).filter(Boolean).map(n=>heroCard(n,'화 랜덤')).join('')}</div><div class="bar"><button class="btn pri" onclick="go(2)">다음 → 수요일</button></div></div>`}
+function pWed(){const names=['장수','전법','전법','장수','전법','전법'];
+  return`<div class="panel"><h2>수요일 — 세트 선택 결과 입력</h2><div class="note">인게임에서 <b>장수 → 전법 → 전법 → 장수 → 전법 → 전법</b> 순서로 3안 중 1개 세트를 고릅니다. 고른 세트의 3개를 순서대로 입력하세요. (장수 6명 · 전법 12개)</div>
+${WSEQ.map((k,i)=>`<div class="set st${k}"><div class="hd">${i+1}회차 — ${k==='h'?'장수 세트 (장수 3명)':'전법 세트 (전법 3개)'}</div>${multiBox('wed',i,'쉼표로 한 번에 입력')}<div class="grid2" style="margin-top:6px">${[0,1,2].map(j=>inBox('wed',i,j)).join('')}</div></div>`).join('')}
+<div class="bar"><button class="btn pri" onclick="go(3)">다음 → 뽑기권</button></div></div>`}
+function pTix(){return`<div class="panel"><h2>뽑기권 결과 입력</h2><div class="note">전설 장수 뽑기권 1회와 전법 카드 뽑기권 2회(병기·책략·보조 택1)를 인게임에서 사용한 뒤 나온 카드를 입력하세요.</div>
+<h3>전설 장수 뽑기권 ×1</h3>${inBox('legend',0,0,'뽑은 전설 장수')}
+<h3>전법 카드 뽑기권 ×2</h3><div class="grid2">${[0,1].map(i=>inBox('tac',i,0,(i+1)+'번째 뽑은 전법')).join('')}</div></div>`}
+function pStep4(){return pTix()+pImp(false)+`<div class="bar" style="justify-content:center"><button class="btn pri" onclick="go(4)">다음 → 3덱 편성 (추천)</button></div>`}
+function setMode(m){S.imp={mode:m,out:'',inn:''};draw()}
+function setOut(v){S.imp.out=v;draw()}
+let IMPOPEN=false;
+function pImp(emb){const m=S.imp.mode,base=entries(true),opts=m==='hero'?base.h:m==='tac'?base.t:[];
+  const card=(k,ico,tt,ds)=>`<button class="mode ${m===k?'on':''}" onclick="setMode('${k}')"><b>${ico} ${tt}</b><small>${ds}</small></button>`;
+  const body=`<div class="note">목요일 전투 중에는 <b>언제든</b> 내 보유 장수·전법을 가져올 수 있습니다. 아래 세 가지 중 <b>하나</b>를 고르고, 가져올 카드는 인게임에서 확인해 입력하세요. 다시 눌러 바꿀 수도 있습니다.</div>
+<div class="modes">${card('hero','🧑','장수 교체','연무 풀의 장수 1명을 내 보유 장수로 바꿉니다')}${card('tac','📜','전법 교체','연무 풀의 전법 1개를 내 보유 전법으로 바꿉니다')}${card('purple','🟣','보라 전법 추가','내 보유 보라(영웅) 전법 1개를 풀에 추가합니다')}</div>
+${m?`<div class="row2" style="margin-top:12px">${m==='purple'?'':`<div><h3>빼는 ${m==='hero'?'장수':'전법'} (연무 풀에서)</h3><select onchange="setOut(this.value)"><option value="">— 선택 —</option>${[...new Set(opts.map(x=>x.n))].map(n=>`<option ${S.imp.out===n?'selected':''}>${n}</option>`).join('')}</select></div>`}
+<div><h3>${m==='hero'?'가져올 보유 장수':m==='tac'?'가져올 보유 전법':'추가할 보라 전법'}</h3>${inBox('imp','inn',0,m==='hero'?'보유 장수 이름':'전법 이름')}${m==='purple'?'<div class="note" style="margin:4px 0 0">보라(영웅) 등급 전법만 추가할 수 있습니다.</div>':''}</div></div>`:'<div class="note" style="margin-top:10px">방식을 먼저 골라 주세요.</div>'}
+`;return emb?`<details class="panel" ${IMPOPEN?'open':''} ontoggle="IMPOPEN=this.open"><summary><b>🔁 목요일 전투 중 — 보유 장수·전법 가져오기</b> <span class="note">(언제든 가능)</span></summary>${body}</details>`:`<div class="panel"><h2>목요일 — 전투 중 내 보유 가져오기</h2>${body}</div>`}/* 편성 — 무장 창고 / 전법 창고 / 나의 조합 */
+let SEL=null,ACT=null,WEXP={h:false,t:false},DTAB='deck';
+function used(kind){const u=new Set();S.decks.forEach(d=>d.s.forEach(sl=>{if(kind==='h'){if(sl.h)u.add(sl.h)}else sl.t.forEach(t=>t&&u.add(t))}));return u}
+function slotGet(a){const sl=S.decks[a.di].s[a.si];return a.k==='h'?sl.h:sl.t[a.ti]}
+function slotSet(a,v){const sl=S.decks[a.di].s[a.si];if(a.k==='h')sl.h=v;else sl.t[a.ti]=v}
+function slotList(){const L=[];S.decks.forEach((d,di)=>d.s.forEach((s,si)=>{L.push({di,si,k:'h'});L.push({di,si,k:'t',ti:0});L.push({di,si,k:'t',ti:1})}));return L}
+const sameSlot=(a,b)=>a&&b&&a.di===b.di&&a.si===b.si&&a.k===b.k&&a.ti===b.ti;
+function nextEmpty(from){const L=slotList();let i=from?L.findIndex(x=>sameSlot(x,from)):-1;for(let n=1;n<=L.length;n++){const c=L[(i+n)%L.length];if(!slotGet(c))return c}return null}
+function removeCard(kind,n){slotList().filter(a=>a.k===kind&&slotGet(a)===n).forEach(a=>slotSet(a,''))}
+function tapCard(kind,n){
+  if(used(kind).has(n)){removeCard(kind,n);ACT=null;SEL=null;draw();return}
+  if(ACT&&ACT.k===kind){slotSet(ACT,n);ACT=nextEmpty(ACT);if(ACT&&ACT.k!==kind){}SEL=null}
+  else SEL=(SEL&&SEL.n===n)?null:{k:kind,n};
+  draw()}
+function tapSlot(di,si,k,ti){const a={di,si,k,ti:k==='t'?ti:undefined},cur=slotGet(a);
+  if(SEL&&SEL.k===k){if(!used(k).has(SEL.n)){slotSet(a,SEL.n);SEL=null;ACT=null}}
+  else if(cur&&sameSlot(ACT,a)){slotSet(a,'');ACT=null}
+  else ACT=sameSlot(ACT,a)?null:a;
+  draw()}
+function focusDeck(di){const f=slotList().find(a=>a.di===di&&!slotGet(a));ACT=f||null;SEL=null;draw()}
+function setForm(di,v){S.decks[di].f=v;draw()}
+function rotateDecks(){S.decks.push(S.decks.shift());ACT=null;draw()}
+function expWh(k){WEXP[k]=!WEXP[k];draw()}
+function setDtab(v){DTAB=v;draw()}
+function htile(n){const h=HM[n],u=used('h').has(n),on=SEL&&SEL.k==='h'&&SEL.n===n;
+  return`<div class="wt ${u?'u':''} ${on?'sel':''} nb${h.nat}" data-card="h|${n}" onclick="tapCard('h','${n}')" title="${SL.map((l,i)=>l+' '+Math.round(h.st[i])).join(' · ')} / ${h.sk}"><b>${n}</b><i>${[h.troop,h.pos].filter(Boolean).join('·')}</i>${u?'<em>출전 중</em>':''}</div>`}
+function ttile(n){const t=TM[n]||{},u=used('t').has(n),on=SEL&&SEL.k==='t'&&SEL.n===n;
+  return`<div class="wt tt ${t.grade==='영웅'?'pr':'gd'} ${u?'u':''} ${on?'sel':''}" data-card="t|${n}" onclick="tapCard('t','${n}')" title="${t.trait}·${t.type} — ${(t.desc||'').replace(/"/g,'')}"><b>${n}</b><i>${t.trait||''}·${t.type||''}</i>${u?'<em>학습 완료</em>':''}</div>`}
+function wh(title,k,list,tile){const ex=WEXP[k];return`<div class="whs"><div class="whh"><span>${title} <small>${list.length}</small></span><button onclick="expWh('${k}')">${ex?'접기 ‹‹':'전체 »'}</button></div><div class="whg ${ex?'ex':''}">${list.map(tile).join('')}</div></div>`}
+function slotLine(a,txt,cls){const on=sameSlot(ACT,a);return`<div class="ln ${cls||''} ${on?'act':''} ${txt?'':'emp'}" data-slot="${a.di}|${a.si}|t|${a.ti}" onclick="tapSlot(${a.di},${a.si},'${a.k}',${a.ti===undefined?0:a.ti})">${txt||'＋ 전법'}</div>`}
+function unitHtml(di,si){const s=S.decks[di].s[si],h=HM[s.h],aH={di,si,k:'h'},on=sameSlot(ACT,aH);
+  const pt=h?`<div class="pt nb${h.nat} ${on?'act':''}" data-slot="${di}|${si}|h|0" onclick="tapSlot(${di},${si},'h')"><b>${h.n}</b><i>${[h.troop,h.pos].filter(Boolean).join('·')}</i></div>`:`<div class="pt emp ${on?'act':''}" data-slot="${di}|${si}|h|0" onclick="tapSlot(${di},${si},'h')"><b>＋</b><i>무장</i></div>`;
+  return`<div class="hcol">${pt}<div class="lns"><div class="ln own">${h?h.sk:'—'}</div>${[0,1].map(ti=>{const t=s.t[ti];return slotLine({di,si,k:'t',ti},t,t&&(TM[t]||{}).grade==='영웅'?'pr':'')}).join('')}</div></div>`}
+function deckInfo(d){const hs=d.s.map(s=>HM[s.h]).filter(Boolean),c=k=>{const m={};hs.forEach(h=>{const v=h[k]||'-';m[v]=(m[v]||0)+1});return Object.entries(m).map(([a,b])=>a+' '+b).join('·')||'-'};
+  return`<div class="sum">국가 <b>${c('nat')}</b> · 병종 <b>${c('troop')}</b> · 진형 <b>${d.f}</b> — 모두 버프 적용</div>`}
+function pDeck(){const hl=owned('h'),tl=owned('t'),ok=S.decks.map(d=>d.s.every(s=>s.h&&s.t[0]&&s.t[1]));
+  const tabs=`<div class="btabs"><button class="${DTAB==='deck'?'on':''}" onclick="setDtab('deck')">편성</button><button class="${DTAB==='pick'?'on':''}" onclick="setDtab('pick')">카드 선택</button></div>`;
+  if(DTAB==='pick')return`<div class="panel"><h2 style="margin-bottom:8px">카드 선택 내역</h2><div class="note">어디서 받은 카드인지 확인합니다.</div><div class="pool">${entries().h.map(x=>`<span>${x.n}<span class="src">${x.src}</span></span>`).join(' ')}</div><div>${entries().t.map(x=>tacChip(x.n,x.src)).join('')}</div></div>${tabs}`;
+  return`<div class="panel dkp">${schedBanner()}<div class="ttl">조합 편성 <small>*무장은 연무에서 병법을 연구할 수 없습니다.</small></div>
+<div class="bar" style="justify-content:center;margin:6px 0;gap:8px"><button class="btn pri" ${RUN?'disabled':''} onclick="simReco()">덱추천받기</button></div>
+${RUN?`<div id="simpg" class="note"><div class="pgb"><i style="width:${Math.round(RUN.p*100)}%"></i></div>${RUN.m}</div>`:''}
+${RN&&RN.err?`<div class="note" style="color:var(--red)">${RN.err}</div>`:RN&&RN.sim?`<div class="note">시즌 ${CFG.season} 기준, 봇 시뮬레이션 엔진으로 연무 규칙(스탯·전법·국가/병종/진형 버프만)에 맞춰 <b>무작위 50덱</b>과 대전시켜 고른 3덱입니다. 평균 승률 <b>${Math.round(RN.total*100)}%</b>. 칸을 눌러 자유롭게 수정할 수 있습니다.${RN.left?` (쓰지 않은 전법 ${RN.left}개)`:''}${RN.skip&&RN.skip.length?`<br>※ 스탯 정보가 없는 장수 ${RN.skip.length}명(${RN.skip.join(', ')})은 추천에서 제외했습니다.`:''}</div>`:RN&&RN.notes?`<div class="note">보유 장수·전법을 기준으로 3덱을 짰습니다. 칸을 눌러 자유롭게 수정할 수 있습니다.${RN.left?` (쓰지 않은 전법 ${RN.left}개)`:''}</div>`:'<div class="note">연무 풀(월·화·수·뽑기권·보유 가져오기)에서 국가·병종 버프, 역할, 전법 궁합을 따져 3덱을 자동으로 짜고, 진형도 장수 배치에 맞게 고릅니다.</div>'}
+${pImp(true)}
+${wh('무장 창고','h',hl,htile)}${wh('전법 창고','t',tl,ttile)}
+<div class="mine"><div class="whh"><span>나의 조합</span><button onclick="rotateDecks()">부대 교체</button></div>
+${S.decks.map((d,di)=>`<div class="bd"><div class="bdh"><span>부대 ${di+1} ${ok[di]?'<em class="ok">✓</em>':''}</span><select onchange="setForm(${di},this.value)">${FORMS.map(f=>`<option ${f===d.f?'selected':''}>${f}</option>`).join('')}</select></div>
+<div class="bdr"><div class="bds">${d.s.map((s,si)=>unitHtml(di,si)).join('')}</div><button class="edit" onclick="focusDeck(${di})">편성</button></div>${deckInfo(d)}${RN&&RN.sim&&RN.sim[di]?`<div class="sum">50덱 대전 승률 <b>${Math.round(RN.sim[di].rate*100)}%</b> (승 ${RN.sim[di].w} · 무 ${RN.sim[di].d} · 패 ${RN.sim[di].l})</div>`:''}${RN&&RN.notes&&RN.notes[di]?`<div class="sum" style="opacity:.8">추천 근거: ${RN.notes[di]}</div>`:''}</div>`).join('')}</div>
+<div class="hint">${SEL?`선택한 카드: <b>${SEL.n}</b> → 아래 빈 칸을 누르세요`:ACT?`선택한 칸: ${ACT.di+1}부대 ${ACT.si+1}번째 ${ACT.k==='h'?'무장':'전법'} → 위 창고에서 카드를 누르세요`:'카드를 <b>끌어서</b> 칸에 놓거나(모바일은 카드를 꾹 누른 채 이동), 칸·카드를 차례로 눌러도 됩니다. 칸끼리 끌어 바꿀 수 있고, 칸의 카드를 창고로 끌어오면 빠집니다.'}</div>
+<div class="bar" style="justify-content:center"><button class="btn pri" ${ok.every(Boolean)?'':'disabled'} onclick="finish()">편성 확정 (${ok.filter(Boolean).length}/3부대 완성)</button></div>
+${S.final?`<div class="out">${S.final}</div><div class="bar"><button class="btn" onclick="copyFin()">복사</button></div>`:''}</div>${tabs}`}
+
+/* ---- 목요일 일정 ---- */
+const MS=[['전반',['13:15','13:30','13:45','14:00','14:15','14:30']],['후반',['21:15','21:30','21:45','22:00']]];
+function nextMatch(){const d=new Date();if(d.getDay()!==4)return'';const now=d.getHours()*60+d.getMinutes();
+  const all=MS.flatMap(([h,a])=>a.map((t,i)=>({h,i:i+1,t,m:+t.slice(0,2)*60+ +t.slice(3)})));const n=all.find(x=>x.m>=now);
+  return n?` · <b>다음 경기: ${n.h} ${n.i}경기 ${n.t}</b>`:' · 오늘 경기는 모두 종료되었습니다'}
+function schedBanner(){return`<div class="note" style="margin:0 0 8px">🕒 목요일 연무 — 13:15부터 15분 간격 · 전반 6경기(13:15~14:30) · 후반 21:15부터 4경기(21:15~22:00)${nextMatch()}</div>`}
+
+/* ---- 진형 추천 (봇 formations.py 데이터: fs=전열 칸 수, e=효과) ---- */
+const FMD={'일자진':{fs:3,e:[['fd',8]]},'기형진':{fs:1,e:[['fd',6],['bo',12]]},'안형진':{fs:2,e:[['st',20],['bo',15]]},'방원진':{fs:2,e:[['fd',5],['cc',40]]},
+ '추형진':{fs:1,e:[['fo',16],['bd',5]]},'어린진':{fs:1,e:[['ev',12],['cr',8]]},'구행진':{fs:1,e:[['fd',8],['cc',25]]},'언월진':{fs:2,e:[['fo',14],['bd',5]]}};
+const FTXT={fd:'전열 받는 피해 감소',bo:'후열 주는 피해 증가',fo:'전열 주는 피해 증가',bd:'후열 받는 피해 감소',st:'전열 통솔 +',cc:'후열 연타 확률',ev:'전열 피신',cr:'후열 회심·묘책'};
+function formScore(f,hs){const D=FMD[f],fs=D.fs,fr=hs.slice(0,fs),bk=hs.slice(fs),nf=hs.filter(h=>h.pos==='전열').length,nm=hs.filter(h=>h.pos==='균형'||!h.pos).length;
+  const dist=(nf<=fs&&fs<=nf+nm)?0:Math.min(Math.abs(fs-nf),Math.abs(fs-nf-nm));let sc=3-3*dist;const why=[];
+  const dl=L=>L.filter(h=>roleOf(h)==='딜').length,wp=L=>L.filter(h=>roleOf(h)==='딜'&&atkOf(h)==='병기').length,mg=L=>L.filter(h=>roleOf(h)==='딜'&&atkOf(h)==='책략').length;
+  D.e.forEach(([k,p])=>{let v=0;
+    if(k==='fd')v=p/10*fr.length*.6;else if(k==='bd')v=p/10*bk.length*.6;else if(k==='st')v=p/10*fr.length*.6;
+    else if(k==='bo')v=p/10*(dl(bk)+.3*(bk.length-dl(bk)));else if(k==='fo')v=p/10*dl(fr);
+    else if(k==='cc')v=wp(bk)*p/20;else if(k==='ev')v=.5;else if(k==='cr')v=p/10*mg(bk);
+    sc+=v;if(v>=1)why.push(FTXT[k]+(k==='st'?p:' '+p+'%'))});
+  return{sc,why,fs}}
+function pickForm(hs){let b=null;Object.keys(FMD).forEach(f=>{const r=formScore(f,hs);if(!b||r.sc>b.sc)b={f,...r}});return b}
+/* ---- 추천 편성 ---- */
+let RN=null;
+const POSO={'전열':0,'균형':1,'':1,'후열':2};
+function atkOf(h){const s=h.style||'';if(/책략/.test(s)&&!/병기/.test(s))return'책략';if(/병기/.test(s)&&!/책략/.test(s))return'병기';return h.st[0]>=h.st[1]?'병기':'책략'}
+function roleOf(h){const s=h.style||'';return/치유/.test(s)?'치유':(/방어/.test(s)||h.pos==='전열')?'방어':/보조/.test(s)?'보조':'딜'}
+function hPower(h){const a=atkOf(h)==='병기'?h.st[0]:h.st[1],o=atkOf(h)==='병기'?h.st[1]:h.st[0];return a+h.st[2]*.7+h.st[3]*.2+o*.2}
+function deckScore(hs){let sc=hs.reduce((a,h)=>a+hPower(h),0);
+  const cnt=(f)=>{const m={};hs.forEach(h=>{const v=f(h);if(v)m[v]=(m[v]||0)+1});return Math.max(0,...Object.values(m))};
+  const n=cnt(h=>h.nat==='군'?'':h.nat),t=cnt(h=>h.troop);sc+=n>=3?60:n===2?25:0;sc+=t>=3?40:t===2?15:0;
+  const r=hs.map(roleOf);if(r.includes('방어'))sc+=30;if(r.includes('치유'))sc+=25;if(cnt(atkOf)>=2)sc+=10;return sc}
+function tacScore(t,h){const A=atkOf(h),R=roleOf(h);let v=t.grade==='전설'?2:0;
+  if(t.trait===A)v+=8;else if(t.trait==='문무')v+=6;else if(t.trait==='병기'||t.trait==='책략')v-=4;
+  else if(t.trait==='보조')v+=4+(R==='보조'?2:0);else if(t.trait==='방어')v+=3+(R==='방어'?3:0);else if(t.trait==='치유')v+=R==='치유'?6:1.5;
+  if((R==='치유'||R==='방어')&&(t.trait==='병기'||t.trait==='책략'||t.trait==='문무'))v-=1;
+  if(t.type==='패시브'||t.type==='지휘')v+=1;return v}
+function recommend(){
+  const hn=owned('h').filter(n=>simOk(HM[n])),tn=owned('t');
+  if(hn.length<9){RN={err:`장수가 ${hn.length}명입니다. 3덱(9명)을 짜려면 9명 이상 입력해야 합니다.`};return}
+  const pool=hn.map(n=>HM[n]).sort((a,b)=>hPower(b)-hPower(a)).slice(0,14),N=pool.length,tr=[];
+  for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)for(let c=b+1;c<N;c++)tr.push({m:(1<<a)|(1<<b)|(1<<c),i:[a,b,c],s:deckScore([pool[a],pool[b],pool[c]])});
+  let best=null,bs=-1;
+  for(let x=0;x<tr.length;x++){const A=tr[x];for(let y=x+1;y<tr.length;y++){const B=tr[y];if(A.m&B.m)continue;const ab=A.m|B.m;
+    for(let z=y+1;z<tr.length;z++){const C=tr[z];if(ab&C.m)continue;const mn=Math.min(A.s,B.s,C.s),sc=A.s+B.s+C.s+mn*.4;if(sc>bs){bs=sc;best=[A,B,C]}}}}
+  const decks=best.map(d=>d.i.map(i=>pool[i]).sort((a,b)=>(POSO[a.pos]??1)-(POSO[b.pos]??1)));
+  // 전법 배정 (장수당 2개, 중복 불가)
+  const slots=[];decks.forEach((d,di)=>d.forEach((h,si)=>slots.push({di,si,h,t:[]})));
+  const left=new Set(tn.map(n=>TM[n]).filter(Boolean).map(t=>t.n)),cap=slots.length*2;
+  for(let r=0;r<cap&&left.size;r++){let pick=null,ps=-1e9;
+    slots.forEach(sl=>{if(sl.t.length>=2)return;const dk=slots.filter(x=>x.di===sl.di);
+      left.forEach(n=>{const t=TM[n];let v=tacScore(t,sl.h);
+        if(t.trait==='치유'||t.trait==='방어'){const c=dk.reduce((a,x)=>a+x.t.filter(m=>(TM[m].trait===t.trait)).length,0);if(c>=1)v-=3*c}
+        if(v>ps){ps=v;pick={sl,n}}})});
+    if(!pick)break;pick.sl.t.push(pick.n);left.delete(pick.n)}
+  const FB=decks.map(d=>pickForm(d));
+  decks.forEach((d,di)=>{const f=FB[di].f;S.decks[di]={f,s:[0,1,2].map(si=>{const sl=slots.find(x=>x.di===di&&x.si===si);return{h:sl.h.n,t:E(sl.t,2)}})}});
+  const cnt=(L,f)=>{const m={};L.forEach(x=>{const v=f(x);if(v)m[v]=(m[v]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ')};
+  RN={notes:decks.map((d,di)=>`진형 ${FB[di].f}(전열 ${FB[di].fs}·후열 ${3-FB[di].fs}${FB[di].why.length?' · '+FB[di].why.join(' · '):''}) · 국가 ${cnt(d,h=>h.nat==='군'?'':h.nat)||'-'} · 병종 ${cnt(d,h=>h.troop)||'-'} · 딜 방식 ${cnt(d,atkOf)}${d.some(h=>roleOf(h)==='방어')?' · 전열 있음':''}${d.some(h=>roleOf(h)==='치유')?' · 치유 있음':''}`),
+    left:[...left].length};
+  S.final='';SEL=ACT=null}
+function doReco(){recommend();draw()}
+/* ---- 시뮬레이션 추천: 봇 엔진(simRun)으로 연무 규칙(스탯·전법·국가/병종/진형 버프만)에 맞춰 50개 덱과 대전 ---- */
+function ymForm(f,i,b,fx){const D=FMD[f];if(!D)return{o:0,d:0};const fr=i<D.fs;let o=0,d=0;
+  D.e.forEach(([k,p])=>{const q=p/100;if(k==='fd'&&fr)d+=q;else if(k==='bd'&&!fr)d+=q;else if(k==='bo'&&!fr)o+=q;else if(k==='fo'&&fr)o+=q;
+    else if(k==='st'&&fr)b.통솔+=p;else if(k==='cc'&&!fr)fx.norm+=q*.5;else if(k==='ev'&&fr)fx.dodge+=q;else if(k==='cr'&&!fr)fx.crit+=q});
+  return{o,d}}
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let OPPC={},RUN=null;
+const pause=()=>new Promise(r=>setTimeout(r,0));
+function greedyTac(slots,left){const cap=slots.length*2;
+  for(let r=0;r<cap&&left.size;r++){let pick=null,ps=-1e9;
+    slots.forEach(sl=>{if(sl.t.length>=2)return;const dk=slots.filter(x=>x.di===sl.di);
+      left.forEach(n=>{const t=TM[n];let v=tacScore(t,sl.h);
+        if(t.trait==='치유'||t.trait==='방어'){const c=dk.reduce((a,x)=>a+x.t.filter(m=>TM[m].trait===t.trait).length,0);if(c>=1)v-=3*c}
+        if(v>ps){ps=v;pick={sl,n}}})});
+    if(!pick)break;pick.sl.t.push(pick.n);left.delete(pick.n)}}
+function oneDeck(hs,tacNames){const sorted=hs.slice().sort((a,b)=>(POSO[a.pos]??1)-(POSO[b.pos]??1)),slots=sorted.map((h,si)=>({di:0,si,h,t:[]}));
+  greedyTac(slots,new Set(tacNames));return{h:sorted.map(h=>h.n),t:slots.map(x=>x.t),f:pickForm(sorted).f}}
+const simOk=h=>!!SIMHD[h.n]&&h.st.some(v=>v>0);
+function opponents(){if(OPPC[CFG.season])return OPPC[CFG.season];const rnd=mulberry(20261203+CFG.season),hp=H.filter(x=>inS(x)&&simOk(x)),tp=T.filter(x=>inS(x)&&SIMSKD[x.n]).map(x=>x.n),out=[];
+  const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  for(let k=0;k<50;k++){const pool=shuf(hp).slice(0,12);let best=null,bs=-1e9;
+    for(let a=0;a<12;a++)for(let b=a+1;b<12;b++)for(let c=b+1;c<12;c++){const sc=deckScore([pool[a],pool[b],pool[c]])+rnd()*40;if(sc>bs){bs=sc;best=[pool[a],pool[b],pool[c]]}}
+    out.push(oneDeck(best,shuf(tp).slice(0,22)))}
+  return OPPC[CFG.season]=out}
+const sideOf=d=>d.h.map((n,i)=>({n,sk:d.t[i]||[]}));
+function evalDeck(d,opps,runs,seed){let w=0,l=0,x=0;opps.forEach((o,k)=>{const r=simRun(sideOf(d),sideOf(o),SIMHD,SIMSKD,{up:0,troops:10000,f0:d.f,f1:o.f,ym:1,random:mulberry(seed+k*131)},runs);w+=r.win;l+=r.loss;x+=r.draw});
+  return{w,l,d:x,rate:(w+x*.5)/Math.max(1,w+l+x)}}
+function setPg(p,m){if(RUN){RUN.p=p;RUN.m=m}const e=document.getElementById('simpg');if(e)e.innerHTML=`<div class="pgb"><i style="width:${Math.round(p*100)}%"></i></div>${m}`}
+async function simReco(){
+  if(RUN)return;const allH=owned('h'),hn=allH.filter(n=>simOk(HM[n])),skip=allH.filter(n=>!simOk(HM[n])),tn=owned('t').filter(n=>SIMSKD[n]);
+  if(hn.length<9){RN={err:`추천에 쓸 수 있는 장수가 ${hn.length}명입니다. 3덱(9명)을 짜려면 9명 이상 필요합니다.${skip.length?` (스탯 정보가 없는 장수 ${skip.length}명 제외: ${skip.join(', ')})`:''}`};draw();return}
+  RUN={p:0,m:'준비 중…'};draw();await pause();
+  try{
+    const opps=opponents(),pool=hn.map(n=>HM[n]).sort((a,b)=>hPower(b)-hPower(a)).slice(0,16),N=pool.length,tr=[];
+    for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)for(let c=b+1;c<N;c++)tr.push({h:[pool[a],pool[b],pool[c]],s:deckScore([pool[a],pool[b],pool[c]])});
+    tr.sort((x,y)=>y.s-x.s);const rnd=mulberry(77),cand=tr.slice(0,20);for(let i=0;i<5;i++)cand.push(tr[20+Math.floor(rnd()*Math.max(1,tr.length-20))]);
+    const decks=[];cand.filter(Boolean).forEach(c=>{const base=oneDeck(c.h,tn),srt=c.h.slice().sort((a,b)=>(POSO[a.pos]??1)-(POSO[b.pos]??1));
+      const fl=Object.keys(FMD).map(f=>({f,sc:formScore(f,srt).sc})).sort((a,b)=>b.sc-a.sc).slice(0,2);fl.forEach(x=>decks.push({...base,f:x.f}))});
+    // 1차: 후보 덱 × 50덱 × 1판
+    for(let i=0;i<decks.length;i++){decks[i].r1=evalDeck(decks[i],opps,1,1000+i).rate;setPg(.05+.35*(i+1)/decks.length,`1차 대전 ${i+1}/${decks.length} 덱 × 상대 50덱`);await pause()}
+    decks.sort((a,b)=>b.r1-a.r1);const top=decks.slice(0,12);
+    // 2차: 상위 12덱 × 50덱 × 5판
+    for(let i=0;i<top.length;i++){const r=evalDeck(top[i],opps,5,5000+i);top[i].ev=r;top[i].rate=r.rate;setPg(.4+.3*(i+1)/top.length,`2차 정밀 대전 ${i+1}/${top.length}`);await pause()}
+    top.sort((a,b)=>b.rate-a.rate);
+    // 장수가 겹치지 않는 3덱 조합 중 승률 합이 가장 높은 것
+    const key=d=>d.h.join('|'),uniq=[];const seen=new Set();top.forEach(d=>{if(!seen.has(key(d))){seen.add(key(d));uniq.push(d)}});
+    let best=null,bs=-1;for(let a=0;a<uniq.length;a++)for(let b=a+1;b<uniq.length;b++)for(let c=b+1;c<uniq.length;c++){
+      const hs=[...uniq[a].h,...uniq[b].h,...uniq[c].h];if(new Set(hs).size<9)continue;const sc=uniq[a].rate+uniq[b].rate+uniq[c].rate+Math.min(uniq[a].rate,uniq[b].rate,uniq[c].rate)*.3;if(sc>bs){bs=sc;best=[uniq[a],uniq[b],uniq[c]]}}
+    if(!best){const used=new Set(),pick=[];[...decks].sort((a,b)=>(b.rate||b.r1)-(a.rate||a.r1)).forEach(d=>{if(pick.length<3&&d.h.every(n=>!used.has(n))){pick.push(d);d.h.forEach(n=>used.add(n))}});
+      if(pick.length<3){const rest=hn.filter(n=>!used.has(n)).map(n=>HM[n]).sort((a,b)=>hPower(b)-hPower(a));while(pick.length<3){const t3=rest.splice(0,3);pick.push(oneDeck(t3,tn))}}best=pick}
+    // 전법은 덱 간 겹치지 않게 강한 덱부터 다시 배정
+    best.sort((a,b)=>(b.rate||0)-(a.rate||0));const left=new Set(tn),fin=[];
+    best.forEach(d=>{const hs=d.h.map(n=>HM[n]),slots=hs.map((h,si)=>({di:0,si,h,t:[]}));greedyTac(slots,left);fin.push({h:d.h,t:slots.map(x=>x.t),f:d.f})});
+    // 전법 미세조정: 남은 전법으로 바꿔 보며 승률이 오르면 채택 (50덱 × 2판)
+    const unused=()=>[...left],tot=fin.length*6;let step=0;
+    const base=fin.map((d,i)=>evalDeck(d,opps,2,3000+i).rate);
+    for(let di=0;di<fin.length;di++){const d=fin[di];
+      for(let si=0;si<3;si++)for(let ti=0;ti<2;ti++){step++;const cur=d.t[si][ti];if(!cur)continue;
+        const cands=unused().map(n=>({n,v:tacScore(TM[n],HM[d.h[si]])})).sort((a,b)=>b.v-a.v).slice(0,2);let moved=false;
+        for(const c of cands){const old=d.t[si][ti];d.t[si][ti]=c.n;const r=evalDeck(d,opps,2,3000+di).rate;
+          if(r>base[di]+.04){base[di]=r;left.delete(c.n);left.add(old);moved=true;break}d.t[si][ti]=old}
+        setPg(.7+.2*step/tot,`전법 조정 ${step}/${tot} (남은 전법으로 교체 시험)`);await pause()}}
+    // 최종 정밀 대전 (50덱 × 12판)
+    const res=[];for(let i=0;i<3;i++){res.push(evalDeck(fin[i],opps,12,9000+i));setPg(.9+.1*(i+1)/3,`최종 검증 ${i+1}/3 (50덱 × 12판)`);await pause()}
+    S.decks=fin.map((d,di)=>({f:d.f,s:[0,1,2].map(si=>({h:d.h[si],t:E(d.t[si],2)}))}));
+    const cnt=(L,f)=>{const m={};L.forEach(x=>{const v=f(x);if(v)m[v]=(m[v]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ')};
+    RN={skip,sim:res.map(r=>({w:r.w,l:r.l,d:r.d,rate:r.rate})),notes:fin.map((d,di)=>{const hs=d.h.map(n=>HM[n]),fb=formScore(d.f,hs);return`진형 ${d.f}(전열 ${fb.fs}·후열 ${3-fb.fs}) · 국가 ${cnt(hs,h=>h.nat==='군'?'':h.nat)||'-'} · 병종 ${cnt(hs,h=>h.troop)||'-'}`}),left:left.size,total:res.reduce((a,r)=>a+r.rate,0)/3};
+    S.final='';SEL=ACT=null;save()
+  }catch(e){RN={err:'시뮬레이션 중 오류가 났습니다: '+e.message}}
+  RUN=null;draw()}
+
+
+/* ---- 드래그로 편성 변경 (마우스 · 터치 길게 누르기) ---- */
+let DR=null,DRAGGED=0;
+const parseSlot=t=>{const [di,si,k,ti]=t.split('|');return{di:+di,si:+si,k,ti:k==='t'?+ti:undefined}};
+function dragBegin(){if(!DR||DR.on)return;DR.on=true;const g=document.createElement('div');g.className='ghost';g.textContent=DR.src.n;document.body.appendChild(g);DR.g=g;
+  g.style.left=DR.x+'px';g.style.top=DR.y+'px';document.body.classList.add('dragging');try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
+function dragEnd(){if(!DR)return;clearTimeout(DR.timer);if(DR.g)DR.g.remove();document.body.classList.remove('dragging');document.querySelectorAll('.dt').forEach(x=>x.classList.remove('dt'));DR=null}
+function dragDrop(x,y){const src=DR.src,el=document.elementFromPoint(x,y),t=el&&el.closest('[data-slot]');
+  if(t){const b=parseSlot(t.dataset.slot);if(b.k!==src.k)return;const cur=slotGet(b);
+    if(src.from){if(sameSlot(src.from,b))return;slotSet(src.from,cur||'');slotSet(b,src.n)}else{removeCard(src.k,src.n);slotSet(b,src.n)}}
+  else if(src.from&&el&&el.closest('.whs'))slotSet(src.from,'');else return;
+  SEL=ACT=null;draw()}
+document.addEventListener('pointerdown',e=>{if(e.button>0)return;const el=e.target.closest('#app [data-card],#app [data-slot]');if(!el)return;let src;
+  if(el.dataset.slot){const a=parseSlot(el.dataset.slot),v=slotGet(a);if(!v)return;src={k:a.k,n:v,from:a}}else{const[k,n]=el.dataset.card.split('|');src={k,n,from:null}}
+  DR={src,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,on:false,touch:e.pointerType==='touch'};
+  if(DR.touch)DR.timer=setTimeout(dragBegin,230)});
+document.addEventListener('pointermove',e=>{if(!DR)return;DR.x=e.clientX;DR.y=e.clientY;const d=Math.hypot(DR.x-DR.sx,DR.y-DR.sy);
+  if(!DR.on){if(DR.touch){if(d>10)dragEnd();return}if(d>6)dragBegin();else return}
+  DR.g.style.left=DR.x+'px';DR.g.style.top=DR.y+'px';document.querySelectorAll('.dt').forEach(x=>x.classList.remove('dt'));
+  const el=document.elementFromPoint(DR.x,DR.y),t=el&&el.closest('[data-slot]');if(t&&parseSlot(t.dataset.slot).k===DR.src.k)t.classList.add('dt')});
+document.addEventListener('pointerup',e=>{if(!DR)return;if(DR.on){DRAGGED=Date.now();dragDrop(e.clientX,e.clientY)}dragEnd()});
+document.addEventListener('pointercancel',()=>{if(DR&&!DR.on)dragEnd()});
+document.addEventListener('touchmove',e=>{if(DR&&DR.on)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(DR)e.preventDefault()});
+document.addEventListener('click',e=>{if(Date.now()-DRAGGED<350){e.stopPropagation();e.preventDefault()}},true);
+function finish(){S.final=`[연무 ${S.week}주차 편성]\n`+S.decks.map((d,i)=>`부대 ${i+1} (${d.f})\n`+d.s.map(s=>`  ${s.h}: ${HM[s.h].sk} / ${s.t.join(' / ')}`).join('\n')).join('\n');draw()}
+
+function copyFin(){try{navigator.clipboard.writeText(S.final)}catch(e){}}
+function pRule(){return`<div class="panel"><h2>연무 규칙 정리</h2>
+<table class="t"><tr><th>요일</th><th>지급</th></tr>
+<tr><td>월</td><td>장수 1명 + 보라(영웅) 전법 ${CFG.purple}개 — 주마다 전법 구성이 바뀜. <b>상대도 같은 장수·전법</b>을 받음</td></tr>
+<tr><td>화</td><td>랜덤 장수 3명</td></tr>
+<tr><td>수</td><td>3안 중 1개 세트 선택, <b>장수 → 전법 → 전법 → 장수 → 전법 → 전법</b> 순서 (세트당 3개) → 장수 6명, 전법 12개</td></tr>
+<tr><td>추가</td><td>전설 장수 랜덤 뽑기권 ×1 · 전법 카드 랜덤 뽑기권 ×2 (병기/책략/보조 택1) · 내 보유에서 <b>장수 교체 / 전법 교체 / 보라 전법 추가</b> 중 1가지 — <b>목요일 전투 중 언제든</b> 가져올 수 있음</td></tr>
+<tr><td>시즌</td><td>상단에서 시즌을 고르면 <b>그 시즌까지 나온 장수·전법만</b> 입력·편성·추천에 쓰입니다 (봇의 시즌 필터와 같은 기준)</td></tr>
+<tr><td>편성</td><td>총 3덱 (덱당 장수 3명, 장수당 전법 2개)</td></tr></table>
+<h3>목요일 경기 일정</h3><table class="t"><tr><th>구분</th><th>시작</th><th>경기</th></tr><tr><td>전반</td><td>13:15부터 15분 간격</td><td>6경기 (13:15 · 13:30 · 13:45 · 14:00 · 14:15 · 14:30)</td></tr><tr><td>후반</td><td>21:15부터 15분 간격</td><td>4경기 (21:15 · 21:30 · 21:45 · 22:00)</td></tr></table>
+<h3>전투 적용 범위</h3><table class="t"><tr><th class="ok">적용</th><th class="bad">제외</th></tr><tr><td>장수 스탯 · 전법 · 국가 버프 · 병종 버프 · 진형 버프</td><td>무기 · 탈것 · 병종 교체</td></tr></table>
+<h3>입력 방식</h3><ul class="note"><li>뽑기는 모두 인게임에서 진행하고, 결과를 이 화면에 입력합니다 (자동완성 · 쉼표로 한 번에 입력 가능)</li><li>입력한 값은 이 브라우저에 주차별로 저장됩니다</li><li>한 번 쓴 장수·전법은 다른 부대에서 다시 쓸 수 없습니다</li><li>국가·병종 버프의 수치는 표시하지 않고 해당 인원 수만 보여줍니다</li></ul></div>`}
+function fillDemo(){const r=a=>a[Math.floor(Math.random()*a.length)],sh=a=>a.slice().sort(()=>Math.random()-.5);
+  let hs=sh(H.filter(x=>inS(x)&&simOk(x)).map(x=>x.n)),ts=sh(T.filter(inS).map(x=>x.n)),pu=sh(T.filter(x=>x.grade==='영웅'&&inS(x)).map(x=>x.n));
+  S.mon.hero=hs.pop();S.mon.purple=pu.slice(0,CFG.purple);ts=ts.filter(n=>!S.mon.purple.includes(n));
+  S.tue=[hs.pop(),hs.pop(),hs.pop()];S.wed=WSEQ.map(k=>k==='h'?[hs.pop(),hs.pop(),hs.pop()]:[ts.pop(),ts.pop(),ts.pop()]);
+  S.tix={legend:hs.pop(),tac:[ts.pop(),ts.pop()]};S.imp={mode:'hero',out:S.tue[0],inn:hs.pop()};
+  const oh=sh(owned('h')).slice(0,9),ot=sh(owned('t')).slice(0,18);S.decks.forEach((d,di)=>d.s.forEach((s,si)=>{s.h=oh[di*3+si];s.t=[ot[(di*3+si)*2],ot[(di*3+si)*2+1]]}));S.final='';save();VIEW=4;draw()}
+function sanitize(){const oh=new Set(owned('h')),ot=new Set(owned('t'));S.decks.forEach(d=>d.s.forEach(s=>{if(s.h&&!oh.has(s.h))s.h='';s.t=s.t.map(t=>t&&ot.has(t)?t:'')}))}
+function draw(){const ae=document.activeElement,fid=ae&&ae.id;sanitize();save();
+  $('#nav').innerHTML=STEPS.map((s,i)=>`<button class="tab ${VIEW===i?'on':''} ${done(i)?'done':''}" onclick="go(${i})">${s}</button>`).join('');
+  const f=[pMon,pTue,pWed,pStep4,pDeck,pRule][VIEW]();$('#app').innerHTML=(VIEW>0&&VIEW<4?pool():'')+f}
+function fillDL(){$('#dlh').innerHTML=H.filter(inS).map(x=>`<option value="${x.n}">`).join('');$('#dlt').innerHTML=T.filter(inS).map(x=>`<option value="${x.n}">`).join('')}
+fillDL();$('#ss').value=CFG.season;$('#ss').onchange=()=>{CFG.season=+$('#ss').value;saveCfg();fillDL();OPPC={};RN=null;draw()};
+$('#cp').value=CFG.purple;$('#cp').onchange=()=>{CFG.purple=Math.max(1,Math.min(20,+$('#cp').value||8));try{localStorage.setItem('ym_cfg',JSON.stringify(CFG))}catch(e){}S.mon.purple=E(S.mon.purple,CFG.purple);draw()};
+$('#wk').value=weekNo();$('#wk').onchange=newWeek;
+newWeek();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+"""연무 탭: 템플릿 자리표시자와 추천 페이지 연결을 확인한다."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_template_placeholders():
+    t = (ROOT / "yeonmu_template.html").read_text("utf-8")
+    assert t.count("__HD__") == 1 and t.count("__SKD__") == 1
+    assert "function simReco" in t and "덱추천받기" in t
+
+
+def test_reco_page_has_yeonmu_tab():
+    r = (ROOT / "reco_web.py").read_text("utf-8")
+    assert "ym:'연무'" in r and "['ym'," in r and "/yeonmu?t=" in r
+
+
+def test_route_registered():
+    b = (ROOT / "bot.py").read_text("utf-8")
+    assert 'add_get("/yeonmu", web_yeonmu)' in b
