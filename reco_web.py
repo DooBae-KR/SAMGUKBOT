@@ -205,11 +205,12 @@ function deckAv(name){const d=((D.rank||{}).decks||[]).find(x=>x.name===name),c=
   return `<img class="dav" src="${h&&h.img?IMS(h.img):PH}" alt="${esc(h?h.n:'')}" title="${esc(h?h.n:'')}">`}
 function wrFill(){
   const els=[...document.querySelectorAll('[data-wr]')];let k=0;
-  const next=()=>{const el=els[k++];if(!el)return;const [i,n]=el.dataset.wr.split('|'),key=MODE+'|'+i+'|'+n,v=el.querySelector('.wv');
+  const next=async()=>{const el=els[k++];if(!el)return;const [i,n]=el.dataset.wr.split('|'),key=MODE+'|'+i+'|'+n,v=el.querySelector('.wv');
     try{let r=WRC[key];if(!r){const A=simFrom('m:'+i),B=simFrom('t:'+n);if(!A||!B){v.textContent='계산할 수 없습니다';return setTimeout(next,0)}
         const mk=u=>u.h.map((nm,q)=>nm?{n:nm,sk:(u.t[q]||[]).filter(Boolean),x:u.x[q]}:null).filter(Boolean);
         const pk='w'+simHash(SIMVER+JSON.stringify(SIM)+simSig(mk(A))+'|'+A.f+'~'+simSig(mk(B))+'|'+B.f),hit=simCacheGet(pk);
-        if(hit)r=WRC[key]=hit;else{const o=simRun(mk(A),mk(B),SHD,SSKD,{up:0,troops:10000,f0:A.f,f1:B.f},100);r=WRC[key]={w:o.win,l:o.loss,d:o.draw,n:o.runs};simCachePut(pk,r)}}
+        if(!hit)await simSrvGet([pk]);const hit2=hit||simCacheGet(pk);
+        if(hit2)r=WRC[key]=hit2;else{const o=simRun(mk(A),mk(B),SHD,SSKD,{up:0,troops:10000,f0:A.f,f1:B.f},100);r=WRC[key]={w:o.win,l:o.loss,d:o.draw,n:o.runs};simCachePut(pk,r)}}
       const p=Math.round(100*r.w/r.n);v.innerHTML=`<span style="display:inline-block;height:10px;border-radius:5px;background:#2e9f5f;width:${Math.max(2,p)}%;vertical-align:middle"></span> <b style="font-size:16px">${p}%</b>`}
     catch(e){v.textContent='계산 실패'}
     setTimeout(next,0)};
@@ -228,9 +229,16 @@ function simHash(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i
   return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
 function simSig(team){return JSON.stringify(team)+team.map(x=>JSON.stringify(SHD[x.n]||null)+(x.sk||[]).map(n=>JSON.stringify(SSKD[n]||null)).join(',')).join('|')}
 function simCacheGet(key){const v=SIMC[key];if(v){v.t=Date.now()}return v?v.r:null}
-function simCachePut(key,r){SIMC[key]={r,t:Date.now()};const ks=Object.keys(SIMC);
+function simCachePut(key,r,fromServer){SIMC[key]={r,t:Date.now()};const ks=Object.keys(SIMC);
   if(ks.length>400)ks.sort((a,b)=>SIMC[a].t-SIMC[b].t).slice(0,ks.length-300).forEach(k=>delete SIMC[k]);
-  clearTimeout(simSaveT);simSaveT=setTimeout(()=>{try{localStorage.setItem(SIMCK,JSON.stringify(SIMC))}catch(e){}},400)}
+  clearTimeout(simSaveT);simSaveT=setTimeout(()=>{try{localStorage.setItem(SIMCK,JSON.stringify(SIMC))}catch(e){}},400);
+  if(!fromServer)simSrvPut(key,r)}
+// 서버에도 내 계정 기준으로 저장 → 새 링크로 들어오거나 다른 기기·브라우저에서 열어도 저장한 결과를 불러온다
+const simApi=body=>fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...body})}).then(r=>r.json());
+async function simSrvGet(keys){keys=keys.filter(k=>!SIMC[k]);if(!keys.length)return;
+  try{const d=await simApi({op:'sget',keys});if(d&&d.ok&&d.hits)Object.keys(d.hits).forEach(k=>simCachePut(k,d.hits[k],true))}catch(e){}}
+let simPutQ={},simPutT=0;
+function simSrvPut(key,r){simPutQ[key]=r;clearTimeout(simPutT);simPutT=setTimeout(()=>{const items=simPutQ;simPutQ={};simApi({op:'sput',items}).catch(()=>{})},1500)}
 function recommendationSeed(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
 function recommendationTeam(cards,mine=false){
   return cards.map(h=>({n:h.n,sk:(h.tac||[]).map(t=>t.n),x:mine?{add:h.add||[0,0,0,0]}:{}}));
@@ -259,6 +267,8 @@ async function rankRecommendations(candidates,progress=()=>{}){
   if(!opponents.length)throw new Error('시뮬레이션에 필요한 티어덱 능력치·전법 데이터가 없습니다.');
   const ranked=[];
   const osig=simHash(SIMVER+JSON.stringify(SIM)+opponents.map(o=>o.name+'|'+o.form+'|'+simSig(o.team)).join('~'));
+  const cks=candidates.map(u=>{const a=recommendationTeam(u.heroes,true);return recommendationValid(a)?'r'+simHash(osig+'|'+normForm(u.form)+'|'+simSig(a)):''}).filter(Boolean);
+  await simSrvGet(cks);
   for(const [index,u] of candidates.entries()){
     const a=recommendationTeam(u.heroes,true);
     if(!recommendationValid(a))continue;
