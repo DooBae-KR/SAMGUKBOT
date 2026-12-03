@@ -7,6 +7,7 @@ import os, re, sys, time, json, logging, traceback, threading, collections, asyn
 from pathlib import Path
 
 BUCKET = 60            # 초
+USER_CAP = 400           # 하루에 따로 세는 유저 수 상한
 KEEP = 24 * 60         # 보관 개수(분) = 24시간
 SAVE_EVERY = 300       # 초
 _PATH = Path(os.environ.get("MONITOR_PATH", "monitor.json"))
@@ -80,7 +81,7 @@ class Monitor:
     def _new_bucket(self, ts):
         self.cur = {"t": ts, "cpu": [], "mem": [], "lag": [], "lat": [], "load": [], "infl": 0, "winfl": 0, "tasks": [], "thr": [],
                     "cmd": [], "cerr": 0, "web": [], "w5": 0, "cn": collections.Counter(), "cg": collections.Counter(),
-                    "cms": collections.defaultdict(list), "cen": collections.Counter(), "g": 0, "m": 0}
+                    "cms": collections.defaultdict(list), "cen": collections.Counter(), "cu": collections.Counter(), "g": 0, "m": 0}
 
     def _summarize(self, b):
         cmd, web = b["cmd"], b["web"]
@@ -102,7 +103,7 @@ class Monitor:
         d = self.dly.get(t)
         if d is None:
             d = self.dly[t] = {"cmd": 0, "cmd_err": 0, "cmd_ms": 0.0, "cmd_max": 0, "web": 0, "web_5xx": 0, "web_ms": 0.0, "web_max": 0, "cpu_sum": 0.0, "cpu_n": 0, "cpu_max": 0.0,
-                               "mem_max": 0.0, "lag_max": 0.0, "lagp_max": 0.0, "ev": {}, "cmds": {}, "gs": {}}
+                               "mem_max": 0.0, "lag_max": 0.0, "lagp_max": 0.0, "ev": {}, "cmds": {}, "gs": {}, "us": {}}
         return d
 
     def _acc(self, b, x):
@@ -121,6 +122,9 @@ class Monitor:
                     v = b["cms"].get(k)
                     if v: c["ms"] += sum(v); c["max"] = max(c["max"], max(v)); c["k"] = c.get("k", 0) + len(v)
                 for g, n in b["cg"].items(): d["gs"][g] = d["gs"].get(g, 0) + n
+                us = d["us"]
+                for u, n in b["cu"].items():                      # 유저별 횟수(숫자 ID만). 하루 400명까지만 따로 세고 그 뒤는 _기타 로 합산(메모리 상한)
+                    k = u if (u in us or len(us) < USER_CAP) else "_기타"; us[k] = us.get(k, 0) + n
         except Exception: pass
 
     def take_daily(self):
@@ -142,11 +146,12 @@ class Monitor:
         return keep_t
 
     # ---------- 기록 ----------
-    def record_cmd(self, name, gid, ms, ok=True):
+    def record_cmd(self, name, gid, ms, ok=True, uid=None):
         with self.lock:
             self._roll(); b = self.cur
             b["cmd"].append(ms); b["cn"][name] += 1
             if gid: b["cg"][str(gid)] += 1
+            if uid: u = str(uid); b["cu"][u if (u in b["cu"] or len(b["cu"]) < 300) else "_기타"] += 1
             if len(b["cms"]) < 200 or name in b["cms"]: b["cms"][name].append(ms)
             if not ok: b["cerr"] += 1; b["cen"][name] += 1
 
