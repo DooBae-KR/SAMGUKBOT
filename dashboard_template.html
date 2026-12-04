@@ -374,6 +374,16 @@ function waffle(){
     return `<div class="grp"><h4 data-w="${W_(m)}" data-t="${k}"><i style="background:${c}"></i>${k}<em>${m.length}명</em></h4><div class="cells" style="--cols:${cols}">${m.map(d=>`<i data-w="${d.i}" style="background:${c}"></i>`).join('')}</div></div>`}).join('');
   document.querySelectorAll('#gseg button').forEach(b=>b.classList.toggle('on',b.dataset.g===GROUP));
 }
+/* 주간 인원 변동: 월요일 기준 이번 주 입장·이탈 인원. 카드를 누르면 명단이 열린다 */
+function flowList(k){const F=CFG.flow||{},md=s=>String(s||'').slice(5).replace('-','/');
+  const sec=(w,ti)=>{const rows=(k==='out'?F.out:F.in)||[];const a=rows.filter(x=>x.w===w);
+    return `<h4 style="margin:12px 0 4px">${k==='out'?'이탈':'입장'} · ${ti} <span class="hr-muted">${a.length}명</span></h4>`+(a.length?`<div class="tw"><table><thead><tr><th>닉네임</th><th>직업</th><th>직위</th><th>${k==='out'?'이탈일':'확인일'}</th>${k==='out'?'<th>마지막 무훈</th><th>마지막 공헌</th>':''}</tr></thead><tbody>${a.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.j||'-')}</td><td>${esc(x.t||'-')}</td><td>${esc(x.d)}</td>${k==='out'?`<td>${f(x.m||0)}</td><td>${f(x.g||0)}</td>`:''}</tr>`).join('')}</tbody></table></div>`:'<p class="lead" style="margin:2px 0">없음</p>')};
+  const wr=`이번 주 (${md(F.mon)} 월요일~)`,pr=`지난주 (${md(F.prev)} ~ ${md(new Date(Date.parse(F.mon)-864e5).toISOString().slice(0,10))})`;
+  return sec(0,wr)+sec(1,pr)+(k==='in'?`<p class="note">입장은 명단에 처음 확인된 날 기준입니다(기록 시작일 ${esc(F.base||'-')} 이전부터 있던 사람은 제외).</p>`:'<p class="note">이탈은 명단에서 빠져 이탈 처리된 날 기준이며 부계정은 제외합니다.</p>')}
+function flowHTML(){const F=CFG.flow;if(!F)return'';const c=(k)=>{const a=F[k];return a?[a.filter(x=>x.w===0).length,a.filter(x=>x.w===1).length]:null},i=c('in'),o=c('out');
+  const net=i&&o?i[0]-o[0]:null,pn=i&&o?i[1]-o[1]:null,sg=v=>v==null?'-':(v>0?'+':'')+v;
+  const TF=(ic,bg,ti,sub,cnt,k)=>`<button class="td flw" data-fl="${k}"><span class="ic" style="background:${bg}">${ic}</span><span class="tx"><b>${ti}</b><span>${sub}</span></span><span class="n">${cnt}</span><span class="cv">›</span></button>`;
+  return `<h2 class="sec">이번 주 인원 변동 <span class="hr-muted" style="font-size:12px;font-weight:400">월요일 ${esc(String(F.mon).slice(5).replace('-','/'))} 기준</span></h2><div class="tdc">${TF('🟢','#e3f3e5','새로 들어온 인원',i?`지난주 ${i[1]}명`:'집계 불가',i?i[0]:'-','in')}${TF('🔴','#fde7e4','나간 인원',o?`지난주 ${o[1]}명`:'집계 불가',o?o[0]:'-','out')}${TF('📊','#e8eefc','순증감',net==null?'집계 불가':`지난주 ${sg(pn)}명`,sg(net),'net')}</div>`}
 function tabSummary(){
   const n=D.length,cn=k=>D.filter(d=>d.ac===k),tk=D.filter(d=>d.t),un=D.filter(d=>d.g==='미편성');
   const S=(b,l,a)=>`<div class="stat" data-w="${a?W_(a):''}" data-t="${l}"><b>${b}</b><span>${l}</span></div>`;
@@ -382,13 +392,14 @@ function tabSummary(){
   const TD=(ic,bg,ti,sub,cnt,go)=>`<button class="td" data-go="${go}"><span class="ic" style="background:${bg}">${ic}</span><span class="tx"><b>${ti}</b><span>${sub}</span></span><span class="n">${cnt}</span><span class="cv">›</span></button>`;
   document.getElementById('t0').innerHTML=`
   <h2 class="sec">오늘 확인할 일</h2><div class="tdc">${CFG.act?.warObserved?TD('🚨','#fde7e4','쟁 미참여 · 주의',`전쟁 판정일 무훈이 낮은 인원`,cn('쟁 미참여').length+cn('주의').length,2):''}${risk.length?TD('📉','#fff1d6','이탈 위험 높음','무훈·공헌이 모두 낮아요',risk.length,2):''}${TD('🧩','#e3f3e5','즉시 편성 대상','미편성 · 공헌 1만 이상',imm.length,2)}${D.some(d=>d.bk)?TD('🎖️','#fff4cf','전투 등급 대장','도감 기준 5부대 편성',gen.length,5):''}</div>
+  ${flowHTML()}
   <h2 class="sec">한눈에 보기</h2>
   <div class="strip">${S(n,'전체 인원',D)}<div class="stat altc" data-go="7" role="button" tabindex="0" style="cursor:pointer;background:#fff7e0!important" title="눌러서 부계정 목록 보기"><b>${altRows().length}</b><span>부계정 · 전체 인원에 불포함</span></div>${S(cn('액티브').length,'액티브',cn('액티브'))}${S(cn('저조').length,'저조',cn('저조'))}${S(cn('주의').length,'주의',cn('주의'))}${S(cn('쟁 미참여').length,'쟁 미참여',cn('쟁 미참여'))}${S(tk.length,'톡방 참여',tk)}${S(D.filter(d=>d.tok).length,'토돼지',D.filter(d=>d.tok))}${S(f(CUT.c10),'무훈 상위 '+RV.t10+'% 기준 · 천하무쌍 '+CUT.n10+'명',D.filter(d=>d.tw))}${S(f(CUT.c30),'무훈 상위 '+RV.t30+'% 기준 · 액티브 '+CUT.n30+'명',D.filter(d=>d.tz))}${S(f(CUT.c50),'무훈 상위 '+RV.t50+'% 기준 · 쟁참여자 '+CUT.n50+'명',D.filter(d=>d.tj))}${S(un.length,'미편성',un)}</div>
   <section class="blk"><h2>진영도</h2><p class="lead">네모 하나가 연맹원 한 명입니다. 묶는 기준을 바꿔 보고, 칸에 마우스를 올리면 누구인지 나옵니다. 각 묶음 안에서는 점수가 높은 사람이 앞에 옵니다.</p>
    <div class="seg" id="gseg">${Object.keys(groupers).map(k=>`<button data-g="${k}">${k}</button>`).join('')}</div><div class="waffle" id="wf"></div></section>
   <section><h2>직업</h2><p class="lead">직업별 인원입니다.</p>${jobs.map(([j,a],i)=>bar(j,a.length,mxj,PAL[i%PAL.length],W_(a))).join('')}</section>`;
   document.querySelectorAll('#gseg button').forEach(b=>b.onclick=()=>{GROUP=b.dataset.g;waffle()});
-  document.querySelectorAll('.td').forEach(b=>b.onclick=()=>show(+b.dataset.go));document.querySelectorAll('.altc').forEach(b=>{b.onclick=()=>show(7);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(7)}}});
+  document.querySelectorAll('.td:not(.flw)').forEach(b=>b.onclick=()=>show(+b.dataset.go));document.querySelectorAll('.flw').forEach(b=>b.onclick=()=>{const k=b.dataset.fl;modal(k==='in'?'새로 들어온 인원':k==='out'?'나간 인원':'이번 주 인원 변동',k==='net'?flowList('in')+flowList('out'):flowList(k))});document.querySelectorAll('.altc').forEach(b=>{b.onclick=()=>show(7);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(7)}}});
   waffle();
 }
 // ---------- 부계정 ----------

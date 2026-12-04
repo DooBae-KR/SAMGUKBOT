@@ -3782,6 +3782,13 @@ def render_html(tok=None, snap=None):
             for d in D:
                 if d.get("_c") in dcc or nk(d.get("n")) in dcn: d["dc"] = 1
     except Exception: log.exception("디코 참여자 매핑 실패")
+    flow = None
+    if SB_ON and not snap:                                      # 지난 날짜 보기에서는 현재 기준 변동을 보여주지 않는다
+        try:
+            who = {d["_c"]: {"n": d.get("n", ""), "j": d.get("j", ""), "t": d.get("r", "")} for d in D if d.get("_c")}
+            flow = people.member_flow(_sb_req, gid, who, set(alts), today)
+        except Exception: log.exception("주간 인원 변동 계산 실패")
+    _lap("인원 변동")
     comparison = act.get("comparison") if isinstance(act, dict) else None
     for d in D:
         if comparison:
@@ -3790,7 +3797,7 @@ def render_html(tok=None, snap=None):
             d["cmp"] = [d.get("m"), d.get("c"), d.get("tm"), None, d.get("s")]
         d.pop("_c", None)
     cfg = {"spy": spy_ok, "rosterFile": roster.src or "명단", "rosterDate": snap or roster_snap_date(gid) or today,
-           "talkFile": ("대시보드 톡방 관리" if managed else "구글 시트 톡방참여자 탭") if names else "없음", "talkDate": tdate or today, "graceEnd": GRACE_END,
+           "talkFile": ("대시보드 톡방 관리" if managed else "구글 시트 톡방참여자 탭") if names else "없음", "talkDate": tdate or today, "graceEnd": GRACE_END, "flow": flow,
            "comparison": {k: comparison[k] for k in ("date", "weekStart")} if comparison else None,
            "act": ({"dates": act["dates"], "quiet": act["quiet"], "n": act["n"], "warn": rules_get()["warn"],
                     "need": rules_get()["need"], "warObserved": act["warObserved"]} if act and act["n"] else None)}
@@ -4361,12 +4368,16 @@ def adm_state(gid):
     blk = sorted(({"c": c, "n": v.get("name", ""), "memo": v.get("memo", ""), "t": v.get("t", ""), "ok": bool(did_of.get(c))} for c, v in (db.get("bl") or {}).items()), key=lambda x: x["c"])
     left = []
     try:
-        for r in _sb_req("GET", f"sam_emp_left?guild_id=eq.{gid}&select=cid,name,job,left_date,last_stat&order=left_date.desc&limit=5000") or []:
+        try: lrows = _sb_req("GET", f"sam_emp_left?guild_id=eq.{gid}&select=cid,name,job,left_date,last_stat,leave_type,to_season,to_alliance&order=left_date.desc&limit=5000") or []
+        except Exception: lrows = _sb_req("GET", f"sam_emp_left?guild_id=eq.{gid}&select=cid,name,job,left_date,last_stat&order=left_date.desc&limit=5000") or []     # 이탈 종류 칸이 아직 없는 DB
+        for r in lrows:
             ls = r.get("last_stat") or {}
             left.append({"c": r["cid"], "n": r.get("name") or "", "j": r.get("job") or "", "d": r.get("left_date") or "", "t": ls.get("title") or "", "p": ls.get("prosperity") or 0,
-                         "w": ls.get("war_merit") or 0, "g": ls.get("contribution") or 0, "s": ls.get("siege_count") or 0, "sd": ls.get("snap_date") or ""})
+                         "w": ls.get("war_merit") or 0, "g": ls.get("contribution") or 0, "s": ls.get("siege_count") or 0, "sd": ls.get("snap_date") or "",
+                         "lt": r.get("leave_type") or "", "ls": r.get("to_season"), "la": r.get("to_alliance") or ""})
     except Exception: log.exception("이탈자 목록 조회 실패")
-    return {"left": left, "blacklist": blk, "reserve": reserve, "alts": alts, "titles": known_titles(), "staffCmds": CMD_HELP["간부"], "cmdperm": {k: v for k, v in (store_get("cmdperm", CMDPERM_PATH, {}) or {}).items() if v and k != "__users"}, "cmduser": dict(((store_get("cmdperm", CMDPERM_PATH, {}) or {}).get("__users")) or {}), "tries": tr, "maxTries": MAX_TRIES, "cmds": CMD_HELP, "stats": cmd_stats_view(), "ally": ally, "talk": names, "talkDate": tdate, "members": mem, "admins": sorted(adm.values(), key=lambda a: (a["src"] != "owner", a["src"] != "discord", a["name"])), "spy": [{"id": str(i), "name": (lambda m: str(m) if m else "")((bot.get_guild(gid).get_member(i) if bot.get_guild(gid) else None))} for i in sorted(spy_ids(gid))], "season": (lambda sn: {"no": sn["no"], "start": sn["start"], "ended": sn["ended"], "check": sn.get("check"), "links": [{"no": a["no"], "at": a.get("at", ""), "url": ss_url(gid, a["no"])} for a in sn["archive"]][::-1]})(season_get()), "notices": list((store_get("notices", NOTICE_PATH, {}) or {}).get("items") or []), "now": int(time.time())}
+    codes = people.code_list(_sb_req, gid) if SB_ON else []
+    return {"left": left, "codes": codes, "blacklist": blk, "reserve": reserve, "alts": alts, "titles": known_titles(), "staffCmds": CMD_HELP["간부"], "cmdperm": {k: v for k, v in (store_get("cmdperm", CMDPERM_PATH, {}) or {}).items() if v and k != "__users"}, "cmduser": dict(((store_get("cmdperm", CMDPERM_PATH, {}) or {}).get("__users")) or {}), "tries": tr, "maxTries": MAX_TRIES, "cmds": CMD_HELP, "stats": cmd_stats_view(), "ally": ally, "talk": names, "talkDate": tdate, "members": mem, "admins": sorted(adm.values(), key=lambda a: (a["src"] != "owner", a["src"] != "discord", a["name"])), "spy": [{"id": str(i), "name": (lambda m: str(m) if m else "")((bot.get_guild(gid).get_member(i) if bot.get_guild(gid) else None))} for i in sorted(spy_ids(gid))], "season": (lambda sn: {"no": sn["no"], "start": sn["start"], "ended": sn["ended"], "check": sn.get("check"), "links": [{"no": a["no"], "at": a.get("at", ""), "url": ss_url(gid, a["no"])} for a in sn["archive"]][::-1]})(season_get()), "notices": list((store_get("notices", NOTICE_PATH, {}) or {}).get("items") or []), "now": int(time.time())}
 
 
 async def adm_grant(gid, did, by):
@@ -4919,6 +4930,18 @@ async def web_admin_api(request):
                     except Exception: pass
             await asyncio.to_thread(bd); msg = f"✅ 블랙리스트에서 뺐습니다: {cid}"
             await hr_notify(bot.get_guild(gid), f"✅ **블랙리스트 해제** — CID `{cid}` · 처리: 관리 페이지")
+        elif op == "code_save":
+            if not SB_ON: raise ValueError("DB(Supabase)가 연결되지 않아 사용할 수 없습니다.")
+            who = str((bot.get_user(uid) or "") or uid)
+            act = await asyncio.to_thread(people.code_save, _sb_req, gid, body, who); msg = f"✅ 공통코드를 {act}했습니다."
+        elif op == "code_del":
+            if not SB_ON: raise ValueError("DB(Supabase)가 연결되지 않아 사용할 수 없습니다.")
+            await asyncio.to_thread(people.code_del, _sb_req, gid, body.get("id")); msg = "✅ 공통코드를 삭제했습니다."
+        elif op == "left_mark":
+            if not SB_ON: raise ValueError("DB(Supabase)가 연결되지 않아 사용할 수 없습니다.")
+            who = str((bot.get_user(uid) or "") or uid)
+            typ = await asyncio.to_thread(people.left_mark, _sb_req, gid, body.get("cid"), body.get("type"), body.get("season"), body.get("alliance"), who)
+            msg = "✅ 이탈 종류를 저장했습니다." if typ else "✅ 이탈 종류를 해제했습니다."
         elif op == "res_save":
             cid, nick, job, memo = str(body.get("cid", "")).strip(), re.sub(r"\s+", " ", str(body.get("nick", ""))).strip(), str(body.get("job", "")).strip()[:20], str(body.get("memo", "")).strip()[:100]
             if not (cid.isascii() and cid.isdigit() and 4 <= len(cid) <= 14): raise ValueError("CID는 숫자만 입력해 주세요.")

@@ -97,6 +97,9 @@ header .wrap,.admin-layout{max-width:1160px}
       <button type="button" data-t="sea" aria-controls="sea">시즌</button>
       <button type="button" data-t="stat" aria-controls="stat">명령어 통계</button>
     </div>
+    <div class="admin-menu-group"><span>코드 관리</span>
+      <button type="button" data-t="code" aria-controls="code">공통코드</button>
+    </div>
   </div>
   <label class="admin-mobile-menu">관리 작업
     <select id="admin-tab">
@@ -123,6 +126,9 @@ header .wrap,.admin-layout{max-width:1160px}
         <option value="sea">시즌</option>
         <option value="stat">명령어 통계</option>
       </optgroup>
+      <optgroup label="코드 관리">
+        <option value="code">공통코드</option>
+      </optgroup>
     </select>
   </label>
 </nav>
@@ -146,7 +152,19 @@ header .wrap,.admin-layout{max-width:1160px}
 </div>
 <div class="tab" id="left">
  <div class="card"><h2>동맹 이탈자 <span class="mute" id="lcnt"></span></h2><p class="lead">명단에서 빠져 이탈 처리된 사람입니다. 이탈 직전 마지막 인사 수치(번영·무훈·공헌·공성)를 함께 보관합니다. 다시 명단에 나타나면 자동으로 복귀 처리됩니다.</p>
-  <input id="lq" placeholder="닉네임·CID 검색"><ul id="llist"></ul><p class="mute" id="lall"></p></div>
+  <div class="row"><input id="lq" placeholder="닉네임·CID 검색"><select id="lf"><option value="">종류 전체</option><option value="-">미분류</option><option value="이맹">이맹</option><option value="미접">미접자</option></select></div><ul id="llist"></ul><p class="mute" id="lall"></p></div>
+</div>
+<div class="tab" id="code">
+ <div class="card"><h2>동맹 정보 <span class="mute" id="cacnt"></span></h2><p class="lead">시즌별 동맹 목록입니다. 분류코드=시즌, 분류명=동맹명, 주코드1=아군·적군 여부, 주코드2=중립 여부, 주코드3=공백(예비)입니다. 이탈자의 <b>이맹</b> 동맹명 선택에 쓰입니다. 이 서버에만 적용됩니다.</p>
+  <div class="row"><input id="ca-s" inputmode="numeric" placeholder="시즌 (분류코드)" style="max-width:130px"><input id="ca-n" placeholder="동맹명 (분류명)" maxlength="30">
+   <select id="ca-1"><option value="아군">아군</option><option value="적군">적군</option></select><label class="mute" style="display:flex;align-items:center;gap:4px;white-space:nowrap"><input type="checkbox" id="ca-2" style="width:auto">중립</label>
+   <button class="b" id="ca-b">저장</button><button class="b g" id="ca-x" style="display:none">수정 취소</button></div></div>
+ <div class="card"><div class="row"><select id="ca-f"><option value="">전체 시즌</option></select><input id="ca-q" placeholder="동맹명 검색"></div><ul id="calist"></ul></div>
+ <div class="card"><h2>성지 정보 <span class="mute" id="cscnt"></span></h2><p class="lead">시즌별 성지 목록입니다. 분류코드=시즌, 분류명=성지, 주코드1=레벨, 주코드2=정철 소모 개수, 주코드3=좌표, 주코드4=성지 구분입니다.</p>
+  <div class="row"><input id="cs-s" inputmode="numeric" placeholder="시즌 (분류코드)" style="max-width:130px"><input id="cs-n" placeholder="성지명 (분류명)" maxlength="30"><input id="cs-1" inputmode="numeric" placeholder="레벨" style="max-width:90px"></div>
+  <div class="row" style="margin-top:8px"><input id="cs-2" inputmode="numeric" placeholder="정철 소모 개수" style="max-width:150px"><input id="cs-3" placeholder="좌표 (예: 123,456)" maxlength="24"><input id="cs-4" placeholder="성지 구분" maxlength="12" list="cs-4l" style="max-width:150px"><datalist id="cs-4l"></datalist>
+   <button class="b" id="cs-b">저장</button><button class="b g" id="cs-x" style="display:none">수정 취소</button></div></div>
+ <div class="card"><div class="row"><select id="cs-f"><option value="">전체 시즌</option></select><input id="cs-q" placeholder="성지명·좌표 검색"></div><ul id="cslist"></ul></div>
 </div>
 <div class="tab" id="adm">
  <div class="card"><h2>공동관리자 추가</h2><p class="lead">관리자만 다른 사람에게 관리자 권한을 줄 수 있습니다. 간부 역할은 관리 기능을 쓸 수 없습니다. 디스코드 설정에서 개발자 모드를 켠 뒤 프로필 → "사용자 ID 복사"로 ID를 얻습니다.</p>
@@ -238,10 +256,7 @@ function render(){if(!S)return;const a=S.ally||{};$("#ally").textContent=(a.serv
  $("#mall").textContent="전체 명단 "+S.members.length+"명";
  $("#clist").innerHTML=[["동맹원","동맹원"],["간부","간부"],["관리자","관리자"]].map(([k,t])=>`<h2 style="margin-top:12px;font-size:15px">${t} 전용</h2><ul>`+(S.cmds[k]||[]).map(c=>`<li><span class="n"><b>${esc(c[0])}</b> <span class="mute">${esc(c[1])}</span></span></li>`).join("")+"</ul>").join("");
  $("#mlst").innerHTML=S.members.map(m=>`<option value="${esc(m.n)}">${esc(m.c)}</option>`).join("");
- {const lq=$("#lq").value.trim(),L=(S.left||[]).filter(x=>!lq||x.n.includes(lq)||x.c.includes(lq)),f=v=>(v||0).toLocaleString();
-  $("#lcnt").textContent="("+(S.left||[]).length+"명)";
-  $("#llist").innerHTML=L.slice(0,200).map(x=>`<li style="display:block"><b>${esc(x.n||x.c)}</b> <span class="mute">${esc(x.c)} · ${esc(x.j)}${x.t?" · "+esc(x.t):""}</span><div class="mute" style="margin-top:2px">이탈 ${esc(x.d)} · 번영 ${f(x.p)} · 무훈 ${f(x.w)} · 공헌 ${f(x.g)} · 공성 ${f(x.s)}${x.sd?" (기준 "+esc(x.sd)+")":""}</div></li>`).join("")||'<li class="mute">없음</li>';
-  $("#lall").textContent=L.length>200?"검색으로 좁혀 보세요 (200명까지 표시, 전체 "+L.length+"명)":""}
+ renderLeft();renderCodes();
  const aq=$("#aq").value.trim();$("#acnt").textContent="(본캐 "+S.alts.length+"명)";
  $("#alts").innerHTML=S.alts.filter(g=>!aq||g.n.includes(aq)||g.alts.some(a=>a.n.includes(aq))).map(g=>`<li style="display:block"><b>${esc(g.n||g.c)}</b> <span class="mute">${esc(g.c)}</span><div class="row" style="gap:6px;margin-top:4px">${g.alts.map(a=>`<span class="tag">${esc(a.n||a.c)} <a href="#" data-ar="${esc(a.c)}" style="color:var(--verm);text-decoration:none">✕</a></span>`).join("")}</div></li>`).join("")||'<li class="mute">연결된 부캐가 없습니다</li>';
  {const ck=(on,attr)=>`<input type="checkbox" ${on?"checked":""} ${attr} style="width:18px;height:18px;accent-color:var(--jade);cursor:pointer">`,TH="padding:6px 8px;text-align:center;white-space:nowrap;font-size:12px;border-bottom:1px solid var(--line)",TD="padding:6px 8px;text-align:center;border-bottom:1px solid var(--line)",TN="padding:6px 8px;white-space:nowrap;border-bottom:1px solid var(--line);position:sticky;left:0;background:var(--card)";
@@ -270,6 +285,49 @@ $("#trlist").innerHTML=S.tries.map(x=>`<li><span class="n">${esc(x.name||"(이�
  $("#alist").innerHTML=S.admins.map(x=>`<li><span class="n">${esc(x.name||"(이름 미확인)")} <span class="mute">${esc(x.id)}</span></span>${x.src=="owner"?'<span class="tag o">제작자</span>':x.src=="discord"?'<span class="tag">디스코드 관리자</span>':'<span class="tag o">부여됨</span>'}${x.src=="grant"&&x.id!=S.me?`<button class="b d" data-rev="${esc(x.id)}">권한 빼기</button>`:""}</li>`).join("")}
 const NCOLOR=s=>esc(s).replace(/\{([rbgy])\}([\s\S]*?)\{\1\}/g,(m,c,t)=>`<span class="nc-${c}">${t}</span>`);
 let NEDIT="";const NOPEN=new Set();
+/* ---- 이탈자: 이탈 종류(이맹·미접자) 분류 ---- */
+let LE=null;                                              // 편집 중인 이탈자 {cid,type,season,alli}
+const AL=()=>(S.codes||[]).filter(x=>x.grp==="alliance"),ALS=()=>[...new Set(AL().map(x=>x.season))].sort((a,b)=>b-a);
+function leftEditor(x){const e=LE,ss=ALS(),names=AL().filter(a=>String(a.season)===String(e.season)).map(a=>a.name);
+ return `<div class="row" style="gap:6px;margin-top:6px;align-items:center"><select data-le="type"><option value="">미분류</option><option value="이맹"${e.type==="이맹"?" selected":""}>이맹</option><option value="미접"${e.type==="미접"?" selected":""}>미접자</option></select>`
+  +(e.type==="이맹"?(ss.length?`<select data-le="season"><option value="">시즌 선택</option>${ss.map(s=>`<option value="${s}"${String(e.season)===String(s)?" selected":""}>시즌 ${s}</option>`).join("")}</select><select data-le="alli"><option value="">동맹명 선택</option>${names.map(n=>`<option${e.alli===n?" selected":""}>${esc(n)}</option>`).join("")}</select>`:`<span class="mute">공통코드 탭에서 동맹을 먼저 등록해 주세요</span>`):"")
+  +`<button class="b" data-lsave="${esc(x.c)}">저장</button><button class="b g" data-lcancel="1">취소</button></div>`}
+function renderLeft(){const lq=$("#lq").value.trim(),lf=$("#lf").value,f=v=>(v||0).toLocaleString(),all=S.left||[];
+ const L=all.filter(x=>(!lq||x.n.includes(lq)||x.c.includes(lq))&&(!lf||(lf==="-"?!x.lt:x.lt===lf)));
+ const cnt=k=>all.filter(x=>k==="-"?!x.lt:x.lt===k).length;
+ $("#lcnt").textContent="("+all.length+"명 · 이맹 "+cnt("이맹")+" · 미접자 "+cnt("미접")+" · 미분류 "+cnt("-")+")";
+ const tag=x=>x.lt==="이맹"?`<span class="tag">이맹 → ${x.ls!=null?"시즌 "+esc(x.ls)+" · ":""}${esc(x.la||"-")}</span>`:x.lt==="미접"?'<span class="tag w">미접자</span>':'<span class="mute">미분류</span>';
+ $("#llist").innerHTML=L.slice(0,200).map(x=>`<li style="display:block"><b>${esc(x.n||x.c)}</b> <span class="mute">${esc(x.c)} · ${esc(x.j)}${x.t?" · "+esc(x.t):""}</span> ${tag(x)} <button class="b g" data-ledit="${esc(x.c)}" style="padding:3px 10px;font-size:12px">분류</button><div class="mute" style="margin-top:2px">이탈 ${esc(x.d)} · 번영 ${f(x.p)} · 무훈 ${f(x.w)} · 공헌 ${f(x.g)} · 공성 ${f(x.s)}${x.sd?" (기준 "+esc(x.sd)+")":""}</div>${LE&&LE.cid===x.c?leftEditor(x):""}</li>`).join("")||'<li class="mute">없음</li>';
+ $("#lall").textContent=L.length>200?"검색으로 좁혀 보세요 (200명까지 표시, 전체 "+L.length+"명)":""}
+$("#lq").oninput=renderLeft;$("#lf").onchange=renderLeft;
+$("#llist").onclick=async e=>{const d=e.target.dataset;
+ if(d.ledit){const x=(S.left||[]).find(v=>v.c===d.ledit);LE=LE&&LE.cid===d.ledit?null:{cid:d.ledit,type:x.lt||"",season:x.ls!=null?x.ls:(ALS()[0]??""),alli:x.la||""};return renderLeft()}
+ if(d.lcancel){LE=null;return renderLeft()}
+ if(d.lsave&&LE){if(LE.type==="이맹"&&(LE.season===""||!LE.alli))return toast("시즌과 동맹명을 선택해 주세요",1);
+  const j=await api({op:"left_mark",cid:LE.cid,type:LE.type,season:LE.season,alliance:LE.alli});if(j){LE=null;renderLeft()}}};
+$("#llist").onchange=e=>{const k=e.target.dataset.le;if(!k||!LE)return;LE[k]=e.target.value;if(k==="season")LE.alli="";if(k==="type"&&e.target.value==="이맹"&&LE.season==="")LE.season=ALS()[0]??"";renderLeft()};
+/* ---- 공통코드: 동맹 정보·성지 정보 ---- */
+let CED={a:null,s:null};                                  // 수정 중인 항목 id
+function seasonSel(id,rows){const el=$("#"+id),cur=el.value,ss=[...new Set(rows.map(x=>x.season))].sort((a,b)=>b-a);el.innerHTML='<option value="">전체 시즌</option>'+ss.map(s=>`<option value="${s}">시즌 ${s}</option>`).join("");el.value=ss.map(String).includes(cur)?cur:""}
+function renderCodes(){const A=AL(),Sh=(S.codes||[]).filter(x=>x.grp==="shrine");
+ $("#cacnt").textContent="("+A.length+"건)";$("#cscnt").textContent="("+Sh.length+"건)";seasonSel("ca-f",A);seasonSel("cs-f",Sh);
+ const fa=$("#ca-f").value,qa=$("#ca-q").value.trim(),fs=$("#cs-f").value,qs=$("#cs-q").value.trim();
+ $("#calist").innerHTML=A.filter(x=>(!fa||String(x.season)===fa)&&(!qa||x.name.includes(qa))).map(x=>`<li><span class="n"><b>${esc(x.name)}</b> <span class="mute">시즌 ${esc(x.season)}</span></span>${x.c2==="Y"?'<span class="tag">중립</span>':`<span class="tag ${x.c1==="적군"?"w":""}">${esc(x.c1||"-")}</span>`}<button class="b g" data-cae="${x.id}">수정</button><button class="b d" data-cad="${x.id}">삭제</button></li>`).join("")||'<li class="mute">등록된 동맹이 없습니다</li>';
+ $("#cslist").innerHTML=Sh.filter(x=>(!fs||String(x.season)===fs)&&(!qs||x.name.includes(qs)||(x.c3||"").includes(qs))).map(x=>`<li><span class="n"><b>${esc(x.name)}</b> <span class="mute">시즌 ${esc(x.season)} · Lv.${esc(x.c1)} · 정철 ${esc(x.c2||0)}${x.c3?" · 좌표 "+esc(x.c3):""}${x.c4?" · "+esc(x.c4):""}</span></span><button class="b g" data-cse="${x.id}">수정</button><button class="b d" data-csd="${x.id}">삭제</button></li>`).join("")||'<li class="mute">등록된 성지가 없습니다</li>';
+ $("#cs-4l").innerHTML=[...new Set(Sh.map(x=>x.c4).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join("")}
+$("#ca-q").oninput=$("#cs-q").oninput=renderCodes;$("#ca-f").onchange=$("#cs-f").onchange=renderCodes;
+$("#ca-2").onchange=()=>{$("#ca-1").disabled=$("#ca-2").checked};
+function caReset(){CED.a=null;["ca-s","ca-n"].forEach(i=>$("#"+i).value="");$("#ca-1").value="아군";$("#ca-2").checked=false;$("#ca-1").disabled=false;$("#ca-b").textContent="저장";$("#ca-x").style.display="none"}
+function csReset(){CED.s=null;["cs-s","cs-n","cs-1","cs-2","cs-3","cs-4"].forEach(i=>$("#"+i).value="");$("#cs-b").textContent="저장";$("#cs-x").style.display="none"}
+$("#ca-x").onclick=caReset;$("#cs-x").onclick=csReset;
+$("#ca-b").onclick=async()=>{if(await api({op:"code_save",grp:"alliance",id:CED.a,season:$("#ca-s").value,name:$("#ca-n").value,c1:$("#ca-1").value,c2:$("#ca-2").checked?"Y":"N"}))caReset()};
+$("#cs-b").onclick=async()=>{if(await api({op:"code_save",grp:"shrine",id:CED.s,season:$("#cs-s").value,name:$("#cs-n").value,c1:$("#cs-1").value,c2:$("#cs-2").value,c3:$("#cs-3").value,c4:$("#cs-4").value}))csReset()};
+$("#calist").onclick=async e=>{const d=e.target.dataset,x=(S.codes||[]).find(v=>String(v.id)===(d.cae||d.cad));if(!x)return;
+ if(d.cae){CED.a=x.id;$("#ca-s").value=x.season;$("#ca-n").value=x.name;$("#ca-2").checked=x.c2==="Y";$("#ca-1").value=x.c1||"아군";$("#ca-1").disabled=x.c2==="Y";$("#ca-b").textContent="수정 저장";$("#ca-x").style.display="";$("#ca-n").focus()}
+ else if(confirm("이 동맹 코드를 삭제할까요?\n이미 이맹으로 기록된 이탈자에는 동맹명이 그대로 남습니다."))api({op:"code_del",id:x.id})};
+$("#cslist").onclick=async e=>{const d=e.target.dataset,x=(S.codes||[]).find(v=>String(v.id)===(d.cse||d.csd));if(!x)return;
+ if(d.cse){CED.s=x.id;$("#cs-s").value=x.season;$("#cs-n").value=x.name;$("#cs-1").value=x.c1||"";$("#cs-2").value=x.c2||"";$("#cs-3").value=x.c3||"";$("#cs-4").value=x.c4||"";$("#cs-b").textContent="수정 저장";$("#cs-x").style.display="";$("#cs-n").focus()}
+ else if(confirm("이 성지 코드를 삭제할까요?"))api({op:"code_del",id:x.id})};
 function renderNotices(){const L=S.notices||[],q=$("#nq").value.trim().toLowerCase();
  $("#ncnt").textContent="("+L.length+"개)";
  $("#nlist").innerHTML=L.filter(x=>!q||(x.title+x.body).toLowerCase().includes(q)).map(x=>`<li class="nitem"><div class="hd"><b>${esc(x.title)}</b><button class="b" data-ncp="${esc(x.id)}">복사하기</button><button class="b g" data-ned="${esc(x.id)}">수정</button><button class="b d" data-ndl="${esc(x.id)}">삭제</button></div><div class="nbody${NOPEN.has(x.id)?"":" nfold"}" data-nfold="${esc(x.id)}" title="누르면 펼치기/접기">${NCOLOR(x.body)}</div></li>`).join("")||'<li class="mute">저장된 공지글이 없습니다</li>'}
@@ -318,7 +376,7 @@ $("#pulist").onchange=e=>{const d=e.target.dataset;if(!d.uc)return;const cur=((S
 $("#pulist").onclick=e=>{const id=e.target.dataset.urm;if(!id)return;e.preventDefault();PUX.delete(id);if((S.cmduser||{})[id])api({op:"cmduser_set",cid:id,cmds:[]});else render()};
 $("#pubtn").onclick=()=>{const v=$("#pu").value.trim(),m=(S.members||[]).find(x=>x.n===v||x.c===v);if(!m)return toast("명단에서 찾을 수 없는 사람입니다",1);PUX.add(m.c);$("#pu").value="";render()};
 $("#abtn2").onclick=async()=>{if(await api({op:"alt_add",main:$("#am").value,names:$("#an").value}))$("#an").value=""};
-$("#aq").oninput=render;$("#lq").oninput=render;
+$("#aq").oninput=render;
 $("#alts").onclick=e=>{const c=e.target.dataset.ar;if(c){e.preventDefault();if(confirm("이 부캐 연결을 해제할까요?"))api({op:"alt_remove",cid:c})}};
 $("#tbtn2").onclick=async()=>{if(await api({op:"tries_reset",id:$("#ti").value}))$("#ti").value=""};
 $("#rq").oninput=render;$("#sq").oninput=render;$("#bq").oninput=render;

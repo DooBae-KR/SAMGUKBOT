@@ -313,6 +313,117 @@ def warn_clear(req, gid, wid):
     req("PATCH", f"sam_warn?guild_id=eq.{gid}&id=eq.{wid}", {"cleared": True}, prefer="return=minimal")
 
 
+# ---------- 공통코드(동맹 정보·성지 정보) · 이탈 종류 ----------
+CODE_GRP = {"alliance": "동맹 정보", "shrine": "성지 정보"}
+LEAVE_TYPES = ("이맹", "미접")
+
+
+def _txt(v, n, label, need=False):
+    v = re.sub(r"\s+", " ", str(v if v is not None else "")).strip()
+    if need and not v: raise ValueError(f"{label}을(를) 입력해 주세요.")
+    if len(v) > n: raise ValueError(f"{label}은(는) {n}자 이내로 입력해 주세요.")
+    return v
+
+
+def _int(v, lo, hi, label, blank_ok=False):
+    s = str(v if v is not None else "").strip()
+    if not s and blank_ok: return ""
+    if not re.fullmatch(r"\d{1,7}", s) or not lo <= int(s) <= hi: raise ValueError(f"{label}은(는) {lo}~{hi} 사이 숫자로 입력해 주세요.")
+    return str(int(s))
+
+
+def code_list(req, gid):
+    """sam_code 전체(서버별) → [{id, grp, season, name, c1..c4}]. 표가 아직 없으면 빈 목록."""
+    try: return req("GET", f"sam_code?guild_id=eq.{gid}&select=id,grp,season,name,c1,c2,c3,c4,by_name&order=grp,season.desc,name&limit=5000") or []
+    except Exception: return []
+
+
+def code_save(req, gid, body, by):
+    """동맹 정보: 주코드1=아군/적군, 주코드2=중립 여부(Y/N), 주코드3=공백. 성지 정보: 주코드1=레벨, 주코드2=정철 소모 수, 주코드3=좌표, 주코드4=성지 구분."""
+    grp = str(body.get("grp") or "")
+    if grp not in CODE_GRP: raise ValueError("구분이 올바르지 않습니다.")
+    season = int(_int(body.get("season"), 0, 999, "분류코드(시즌)"))
+    name = _txt(body.get("name"), 30, "동맹명" if grp == "alliance" else "성지명", need=True)
+    if grp == "alliance":
+        side, neu = str(body.get("c1") or "").strip(), "Y" if str(body.get("c2") or "").strip().upper() in ("Y", "1", "TRUE", "중립") else "N"
+        if neu == "Y": side = ""                                          # 중립이면 아군·적군 구분이 없다
+        elif side not in ("아군", "적군"): raise ValueError("아군/적군 여부를 고르거나 중립으로 표시해 주세요.")
+        c = {"c1": side, "c2": neu, "c3": "", "c4": ""}
+    else:
+        c = {"c1": _int(body.get("c1"), 1, 20, "레벨"), "c2": _int(body.get("c2"), 0, 9999999, "정철 소모 개수", True) or "0",
+             "c3": _txt(body.get("c3"), 24, "좌표"), "c4": _txt(body.get("c4"), 12, "성지 구분")}
+    row = {"guild_id": gid, "grp": grp, "season": season, "name": name, **c, "by_name": str(by or "")[:30], "updated_at": datetime.datetime.utcnow().isoformat() + "Z"}
+    cid = str(body.get("id") or "").strip()
+    try:
+        if cid:
+            if not cid.isdigit(): raise ValueError("수정할 항목이 올바르지 않습니다.")
+            req("PATCH", f"sam_code?guild_id=eq.{gid}&id=eq.{cid}", {k: v for k, v in row.items() if k not in ("guild_id", "grp")}, prefer="return=minimal")
+        else:
+            req("POST", "sam_code?on_conflict=guild_id,grp,season,name", [row], prefer="resolution=merge-duplicates,return=minimal")
+    except RuntimeError as e:
+        s = str(e)
+        if "sam_code" in s and ("PGRST205" in s or "42P01" in s or "does not exist" in s): raise ValueError("공통코드 표(sam_code)가 아직 없습니다. 저장소의 migrations/006_sam_code.sql을 Supabase SQL Editor에서 실행해 주세요.")
+        if "23505" in s or "duplicate" in s: raise ValueError("같은 시즌에 같은 이름이 이미 있습니다.")
+        raise
+    return "수정" if cid else "저장"
+
+
+def code_del(req, gid, cid):
+    if not str(cid).isdigit(): raise ValueError("삭제할 항목이 올바르지 않습니다.")
+    req("DELETE", f"sam_code?guild_id=eq.{gid}&id=eq.{cid}", prefer="return=minimal")
+
+
+def left_mark(req, gid, cid, typ, season, alliance, by):
+    """이탈자에 이탈 종류를 기록한다. typ: '이맹'(시즌+동맹명 필요) | '미접' | ''(분류 해제). 이맹의 동맹명은 그 시즌의 공통코드(동맹 정보)에 있어야 한다."""
+    cid = str(cid or "").strip(); typ = str(typ or "").strip()
+    if not cid.isdigit(): raise ValueError("CID가 올바르지 않습니다.")
+    if typ and typ not in LEAVE_TYPES: raise ValueError("이탈 종류는 이맹 또는 미접자입니다.")
+    patch = {"leave_type": typ or None, "to_season": None, "to_alliance": None, "marked_by": str(by or "")[:30] if typ else None, "marked_at": datetime.datetime.utcnow().isoformat() + "Z" if typ else None}
+    if typ == "이맹":
+        s = int(_int(season, 0, 999, "시즌")); al = _txt(alliance, 30, "동맹명", need=True)
+        if not req("GET", f"sam_code?guild_id=eq.{gid}&grp=eq.alliance&season=eq.{s}&name=eq.{_Q(al)}&select=id&limit=1"):
+            raise ValueError("그 시즌의 공통코드(동맹 정보)에 없는 동맹명입니다. 먼저 공통코드 탭에서 동맹을 등록해 주세요.")
+        patch.update(to_season=s, to_alliance=al)
+    try:
+        if not req("GET", f"sam_emp_left?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=cid&limit=1"): raise ValueError("이탈자 목록에 없는 CID입니다.")
+        req("PATCH", f"sam_emp_left?guild_id=eq.{gid}&cid=eq.{_Q(cid)}", patch, prefer="return=minimal")
+    except RuntimeError as e:
+        if "leave_type" in str(e) or "42703" in str(e) or "PGRST204" in str(e): raise ValueError("이탈 종류 칸이 아직 없습니다. 저장소의 migrations/006_sam_code.sql을 Supabase SQL Editor에서 실행해 주세요.")
+        raise
+    return typ
+
+
+# ---------- 주간 인원 변동(월요일 기준) ----------
+def member_flow(req, gid, who, alt_cids, today):
+    """이번 주(월요일~오늘)·지난주(월~일)에 들어온 사람과 나간 사람. who = {cid: {n, j, t}}(현재 명단의 본계정).
+    입장 = 처음 확인일(sam_person.first_seen, 명단을 반영한 날) 기준. 기록을 시작한 날 이전부터 있던 사람은 신규로 세지 않는다.
+    이탈 = sam_emp_left.left_date 기준(부계정 제외). 읽기에 실패한 쪽은 None."""
+    D = datetime.date.fromisoformat
+    td = D(today); mon = td - datetime.timedelta(days=td.weekday()); prev = mon - datetime.timedelta(days=7)
+    wk = lambda d: 0 if d >= mon.isoformat() else 1 if d >= prev.isoformat() else None
+    out = {"today": today, "mon": mon.isoformat(), "prev": prev.isoformat(), "base": "", "in": None, "out": None}
+    try:
+        fs = {r["cid"]: str(r.get("first_seen") or "")[:10] for r in _fetch_in(req, "sam_person", "cid", list(who), "cid,first_seen")}
+        base = min((v for v in fs.values() if v), default="")
+        out["base"] = base
+        ins = []
+        for c, v in fs.items():
+            w = wk(v) if v and v > base else None
+            if w is not None: ins.append({"n": who[c].get("n", ""), "j": who[c].get("j", ""), "t": who[c].get("t", ""), "d": v, "w": w})
+        out["in"] = sorted(ins, key=lambda x: (x["w"], -int(x["d"].replace("-", "")), x["n"]))
+    except Exception: pass
+    try:
+        outs = []
+        for r in req("GET", f"sam_emp_left?guild_id=eq.{gid}&left_date=gte.{prev.isoformat()}&select=cid,name,job,left_date,last_stat&order=left_date.desc&limit=5000") or []:
+            d = str(r.get("left_date") or "")[:10]; w = wk(d) if d else None
+            if w is None or r["cid"] in alt_cids: continue
+            ls = r.get("last_stat") or {}
+            outs.append({"n": r.get("name") or "", "j": r.get("job") or "", "t": ls.get("title") or "", "d": d, "w": w, "m": ls.get("war_merit") or 0, "g": ls.get("contribution") or 0})
+        out["out"] = outs
+    except Exception: pass
+    return out
+
+
 # ---------- 비고(서버별 메모) ----------
 def note_set(req, gid, cid, note, by):
     """사람(CID)마다 이 서버에서만 보이는 비고 한 줄을 저장한다. 빈 값이면 지운다."""
