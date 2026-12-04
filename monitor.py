@@ -7,6 +7,7 @@ import os, re, sys, time, json, logging, traceback, threading, collections, asyn
 from pathlib import Path
 
 BUCKET = 60            # 초
+USER_CAP = 400           # 하루에 따로 세는 유저 수 상한
 KEEP = 24 * 60         # 보관 개수(분) = 24시간
 SAVE_EVERY = 300       # 초
 _PATH = Path(os.environ.get("MONITOR_PATH", "monitor.json"))
@@ -70,6 +71,7 @@ class Monitor:
         self._cpu_t = time.process_time(); self._cpu_w = time.time()
         self.live = {}
         self.dig = {}; self.errs = collections.deque(maxlen=300); self.logs = collections.deque(maxlen=500)
+        self.dly = {}; self._dlock = threading.Lock()           # 일 단위 집계(한국 날짜별). bot 이 주기적으로 꺼내(take_daily) DB(sam_daily)에 합친다.
         self.stalls = collections.deque(maxlen=30); self.outbox = collections.deque(maxlen=3000); self.hb = time.perf_counter(); self.loop_tid = None
         self._new_bucket(int(time.time() // BUCKET) * BUCKET)
         self._last_save = time.time()
@@ -79,7 +81,7 @@ class Monitor:
     def _new_bucket(self, ts):
         self.cur = {"t": ts, "cpu": [], "mem": [], "lag": [], "lat": [], "load": [], "infl": 0, "winfl": 0, "tasks": [], "thr": [],
                     "cmd": [], "cerr": 0, "web": [], "w5": 0, "cn": collections.Counter(), "cg": collections.Counter(),
-                    "cms": collections.defaultdict(list), "g": 0, "m": 0}
+                    "cms": collections.defaultdict(list), "cen": collections.Counter(), "cu": collections.Counter(), "g": 0, "m": 0}
 
     def _summarize(self, b):
         cmd, web = b["cmd"], b["web"]
@@ -97,7 +99,40 @@ class Monitor:
                "slow": sorted(((k, round(sum(v) / len(v)), round(max(v)), len(v)) for k, v in b["cms"].items()), key=lambda x: -x[1])[:8]}
         return out
 
+    def _day(self, t):
+        d = self.dly.get(t)
+        if d is None:
+            d = self.dly[t] = {"cmd": 0, "cmd_err": 0, "cmd_ms": 0.0, "cmd_max": 0, "web": 0, "web_5xx": 0, "web_ms": 0.0, "web_max": 0, "cpu_sum": 0.0, "cpu_n": 0, "cpu_max": 0.0,
+                               "mem_max": 0.0, "lag_max": 0.0, "lagp_max": 0.0, "ev": {}, "cmds": {}, "gs": {}, "us": {}}
+        return d
+
+    def _acc(self, b, x):
+        """끝난 1분 버킷 하나를 그날의 집계에 더한다."""
+        try:
+            day = time.strftime("%Y-%m-%d", time.gmtime(b["t"] + 9 * 3600))
+            with self._dlock:
+                d = self._day(day)
+                d["cmd"] += x["cn"]; d["cmd_err"] += x["ce"]; d["cmd_ms"] += sum(b["cmd"]); d["cmd_max"] = max(d["cmd_max"], x["cmax"])
+                d["web"] += x["wn"]; d["web_5xx"] += x["we"]; d["web_ms"] += sum(b["web"]); d["web_max"] = max(d["web_max"], max(b["web"]) if b["web"] else 0)
+                if b["cpu"]: d["cpu_sum"] += sum(b["cpu"]); d["cpu_n"] += len(b["cpu"]); d["cpu_max"] = max(d["cpu_max"], max(b["cpu"]))
+                if b["mem"]: d["mem_max"] = max(d["mem_max"], max(b["mem"]))
+                d["lag_max"] = max(d["lag_max"], x["lagx"]); d["lagp_max"] = max(d["lagp_max"], x["lagp"])
+                for k, n in b["cn"].items():
+                    c = d["cmds"].setdefault(k, {"n": 0, "err": 0, "ms": 0.0, "max": 0}); c["n"] += n; c["err"] += b["cen"].get(k, 0)
+                    v = b["cms"].get(k)
+                    if v: c["ms"] += sum(v); c["max"] = max(c["max"], max(v)); c["k"] = c.get("k", 0) + len(v)
+                for g, n in b["cg"].items(): d["gs"][g] = d["gs"].get(g, 0) + n
+                us = d["us"]
+                for u, n in b["cu"].items():                      # 유저별 횟수(숫자 ID만). 하루 400명까지만 따로 세고 그 뒤는 _기타 로 합산(메모리 상한)
+                    k = u if (u in us or len(us) < USER_CAP) else "_기타"; us[k] = us.get(k, 0) + n
+        except Exception: pass
+
+    def take_daily(self):
+        with self._dlock: d, self.dly = self.dly, {}
+        return d
+
     def _finalize(self):
+        self._acc(self.cur, self._summarize(self.cur))
         self.ring.append(self._summarize(self.cur))
 
     def _roll(self):
@@ -111,13 +146,14 @@ class Monitor:
         return keep_t
 
     # ---------- 기록 ----------
-    def record_cmd(self, name, gid, ms, ok=True):
+    def record_cmd(self, name, gid, ms, ok=True, uid=None):
         with self.lock:
             self._roll(); b = self.cur
             b["cmd"].append(ms); b["cn"][name] += 1
             if gid: b["cg"][str(gid)] += 1
+            if uid: u = str(uid); b["cu"][u if (u in b["cu"] or len(b["cu"]) < 300) else "_기타"] += 1
             if len(b["cms"]) < 200 or name in b["cms"]: b["cms"][name].append(ms)
-            if not ok: b["cerr"] += 1
+            if not ok: b["cerr"] += 1; b["cen"][name] += 1
 
     def record_web(self, ms, status):
         with self.lock:
@@ -219,6 +255,10 @@ class Monitor:
 
     def out(self, kind, cmd, msg, tb="", ms=None, gid=None, lv=""):
         """DB(sam_log·sam_err_archive)에 보낼 사건 한 건을 대기열에 둔다. bot 이 주기적으로 꺼내(take_outbox) 저장한다."""
+        try:
+            day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600)); key = lv if kind == "로그" and lv else kind
+            with self._dlock: d = self._day(day)["ev"]; d[key] = d.get(key, 0) + 1
+        except Exception: pass
         try: self.outbox.append({"t": int(time.time()), "k": kind, "cmd": cmd or "", "msg": scrub(msg, 500), "tb": scrub(tb, 2000), "ms": None if ms is None else round(ms), "g": str(gid or ""), "lv": lv})
         except Exception: pass
 
