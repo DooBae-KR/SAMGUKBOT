@@ -25,7 +25,6 @@ button.s{padding:4px 8px;font-size:12px}button:disabled{opacity:.4;cursor:defaul
 <div class="card"><h2>① 기본 설정</h2>
 <div class="g">
 <div><label>시즌 (성지 데이터)</label><select id="season"></select></div>
-<div><label>기준 시각 (아래 현재량을 확인한 때)</label><input id="t0" type="datetime-local"></div>
 <div><label>정철 최대 보유량</label><input id="cap" type="number" min="1" step="100"></div>
 </div></div>
 
@@ -66,12 +65,13 @@ const toL=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth(
 const fromL=v=>v?new Date(v).getTime()/1000:null;
 const fT=t=>{const d=new Date(t*1000);return `${d.getMonth()+1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const COL=['var(--ac)','var(--ac2)','#7aa7ff','#e58bd0','#9bd45c','#ff8f6b','#b79cff','#5fd3e8'],MAXAL=8;
-const newAl=(n,s0)=>({name:n,s0:s0,rate:160,wait:true,rows:[],snaps:[]});
+const newAl=(n,s0)=>({name:n,s0:s0,at:toL(Date.now()),rate:160,wait:true,rows:[],snaps:[]});
 let S=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}})();
 if(!S||!S.al){const n=Math.floor(Date.now()/60000)*60000;S={season:'2',t0:toL(n),cap:10000,tq:toL(n+86400000),al:[newAl('우리 동맹',0),newAl('상대 동맹 1',0)]}}
+S.al.forEach(a=>{if(!a.at)a.at=S.t0||toL(Date.now())});   // 예전 저장값: 동맹별 입력 시각으로 옮김
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const INIT=__INIT__;const CAN=!INIT||INIT.can!==false;const CANSN=!INIT||INIT.canSn!==false;   // 정철량 기록 등록·삭제는 /정철관리 권한자만   // 권한이 없으면 공성 추가·수정 버튼을 숨기고 조회만
-if(INIT&&INIT.s0!=null){S.t0=toL(INIT.t0*1000);S.al[0].s0=INIT.s0;S.al[0].rate=INIT.rate||160;if(INIT.cap&&!S.capSet)S.cap=INIT.cap}
+if(INIT&&INIT.s0!=null){S.al[0].at=toL(INIT.t0*1000);S.al[0].s0=INIT.s0;S.al[0].rate=INIT.rate||160;if(INIT.cap&&!S.capSet)S.cap=INIT.cap}
 const seasons=Object.keys(SH);$('#season').innerHTML=seasons.map(s=>`<option value="${s}">시즌 ${s}</option>`).join('');
 const data=()=>SH[S.season]||{};
 function fillShl(){const o=[];Object.entries(data()).forEach(([r,l])=>l.forEach(([lv,n])=>o.push([lv,n,r])));o.sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko'));
@@ -83,7 +83,7 @@ function pickShrine(x,v){v=(v||'').trim();if(!v)return false;const m=v.match(/^(
 function renderAls(){
  const regs=Object.keys(data());
  $('#als').innerHTML=S.al.map((al,a)=>`<div class="card"><h2 style="color:${COL[a%COL.length]};display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input class="nm" data-a="${a}" data-k="name" value="${al.name}"> <span style="font-weight:400;font-size:13px;color:var(--mu)">정철 관리</span>${a?`<button class="s" data-delal="${a}" style="margin-left:auto">이 동맹 삭제</button>`:''}</h2>
- <div class="g"><div><label>기준 시각의 현재 정철량</label><input type="number" min="0" step="1" data-a="${a}" data-k="s0" value="${al.s0}"></div>
+ <div class="g"><div><label>현재 정철량 <span style="color:var(--mu)">· ${fromL(al.at)?fT(fromL(al.at))+' 입력':''}</span></label><input type="number" min="0" step="1" data-a="${a}" data-k="s0" value="${al.s0}"></div>
  <div><label>시간당 생산량 (a)</label><input type="number" min="0" step="1" data-a="${a}" data-k="rate" value="${al.rate}"></div></div>
 <div style="margin:10px 0 4px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">정철량 기록 <span style="font-weight:400;color:var(--mu)">· 그 시각의 실제 보유량을 등록하면 그 뒤부터는 이 값에서 다시 계산</span></div>
  ${(al.snaps||[]).map((x,k)=>({x,k})).sort((p,q)=>(fromL(p.x.t)||0)-(fromL(q.x.t)||0)).map(({x,k})=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span>${fromL(x.t)?fT(fromL(x.t)):'-'}</span><b>${fmt(x.v)}개</b>${CANSN?`<button class="s" data-a="${a}" data-delsn="${k}">삭제</button>`:''}</div>`).join('')||`<div class="note" style="margin:0 0 6px">등록된 기록이 없습니다.${CANSN?'':' (기록 등록은 /정철관리 권한이 있는 간부만 할 수 있어요.)'}</div>`}
@@ -102,7 +102,7 @@ function renderAls(){
  '<p class="note">‘연결 안 됨’은 관로로 이어지지 않아 추가 소모가 드는 경우(레벨 8 이하 +500, 12 이하 +1,500, 그 위 +3,000), ‘타 진영 시작’은 총량 +50%입니다.</p>'}
 // ---- 시뮬레이션 (동맹 하나) ----
 function simulate(al,tq){
- const t0=fromL(S.t0),cap=Math.max(1,+S.cap||10000),rate=+al.rate||0;let stock=Math.min(cap,Math.max(0,+al.s0||0)),t=t0,n=tickN(t0),wasted=0,used=0,q=null;
+ const t0=fromL(al.at||S.t0),cap=Math.max(1,+S.cap||10000),rate=+al.rate||0;let stock=Math.min(cap,Math.max(0,+al.s0||0)),t=t0,n=tickN(t0),wasted=0,used=0,q=null;
  const ev=[],skip=[],sn=(al.snaps||[]).map(x=>({t:fromL(x.t),v:Math.min(cap,Math.max(0,+x.v||0))})).filter(x=>x.t!=null&&x.t>=t0).sort((a,b)=>a.t-b.t);let si=0;
  const snapTo=lim=>{while(si<sn.length&&sn[si].t<=lim){stock=sn[si].v;si++}};      // 실제 보유량 기록: 그 시각부터 이 값에서 다시 계산
  const stepTo=to=>{while(true){const nt=ANCH+(n+1)*STEP;if(nt>to)break;snapTo(nt-1e-6);
@@ -128,14 +128,14 @@ function render(){
   (R[a].skip.map(i=>`<tr><td>${i+1}</td><td class="l wn" colspan="7">지역·성지·일시를 모두 고르면 계산에 들어갑니다.</td></tr>`).join('')+R[a].ev.map(e=>{const nt=[];if(e.fail)nt.push(`<span class="bad">${e.note}</span>`);if(e.late>0)nt.push(`<span class="wn">정철 대기 ${Math.round(e.late/60)}분</span>`);if(e.adj)nt.push('<span class="wn">앞 순서보다 빨라 순서대로 조정</span>');
   return `<tr><td>${e.i+1}</td><td class="l">${e.x.r} ${e.x.n} (Lv${e.lv})</td><td>${fT(e.want)}</td><td>${e.fail?'—':fT(e.at)}</td><td>${fmt(e.c)}</td><td>${fmt(e.before)}</td><td class="${e.fail?'bad':'ok'}">${e.fail?'—':fmt(e.after)}</td><td class="l">${nt.join(' · ')||'—'}</td></tr>`}).join('')||'<tr><td colspan="8" class="l" style="color:var(--mu)">공성이 없습니다.</td></tr>')+'</table></div>').join('');
 }
-function sync(){$('#season').value=S.season;$('#t0').value=S.t0;$('#cap').value=S.cap;$('#tq').value=S.tq;$('#capv').textContent=fmt(S.cap)}
+function sync(){$('#season').value=S.season;$('#cap').value=S.cap;$('#tq').value=S.tq;$('#capv').textContent=fmt(S.cap)}
 function all(){sync();fillShl();renderAls();render();save()}
 document.addEventListener('input',e=>{const t=e.target,A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
  if(t.id==='season'){S.season=t.value;S.al.forEach(a=>a.rows.forEach(r=>{r.r='';r.n=''}));return all()}
- if(t.id==='t0'||t.id==='tq'){S[t.id]=t.value;render();save();return}
+ if(t.id==='tq'){S[t.id]=t.value;render();save();return}
  if(t.id==='cap'){S.cap=+t.value||0;S.capSet=1;$('#capv').textContent=fmt(S.cap);render();save();return}
  if(!A)return;const k=t.dataset.k;
- if(t.dataset.i===undefined){A[k]=t.type==='checkbox'?t.checked:t.type==='number'?(+t.value||0):t.value;render();save();return}
+ if(t.dataset.i===undefined){A[k]=t.type==='checkbox'?t.checked:t.type==='number'?(+t.value||0):t.value;if(k==='s0'){A.at=toL(Date.now());const lb=t.closest('div').querySelector('label span');if(lb)lb.textContent='· '+fT(fromL(A.at))+' 입력'}render();save();return}
  const x=A.rows[+t.dataset.i];
  if(k==='q'){if(pickShrine(x,t.value)){renderAls();render();save()}return}
  x[k]=t.type==='checkbox'?t.checked:t.value;if(k==='r')x.n='';
@@ -148,7 +148,7 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.dataset.a===undefined)return;const A=S.al[+t.dataset.a];
  if(t.dataset.addsn){const tv=$('#snt'+t.dataset.a).value,vv=$('#snv'+t.dataset.a).value;if(!tv||vv==='')return;A.snaps=(A.snaps||[]).concat({t:tv,v:+vv||0});return all()}
  if(t.dataset.delsn!==undefined){A.snaps.splice(+t.dataset.delsn,1);return all()}
- if(t.dataset.add){const l=A.rows[A.rows.length-1];A.rows.push({r:l?l.r:'',n:'',t:l?l.t:S.t0,un:false,en:false});return all()}
+ if(t.dataset.add){const l=A.rows[A.rows.length-1];A.rows.push({r:l?l.r:'',n:'',t:l?l.t:A.at,un:false,en:false});return all()}
  const mv=(i,d)=>{const j=i+d;[A.rows[i],A.rows[j]]=[A.rows[j],A.rows[i]];all()};
  if(t.dataset.up!==undefined)mv(+t.dataset.up,-1);if(t.dataset.dn!==undefined)mv(+t.dataset.dn,1);
  if(t.dataset.rm!==undefined){A.rows.splice(+t.dataset.rm,1);all()}});

@@ -78,3 +78,4 @@ def test_admin_title_names():
     assert ns["title_names"]() == {"사공": ["가나", "다라"]}
     assert '"titleNames": title_names()' in b
     assert "titleNames" in (ROOT / "admin_template.html").read_text("utf-8")
+    assert 'id="t0"' not in j and "현재 정철량" in j and "A.at=toL(Date.now())" in j       # 기준 시각 입력 없이 '지금' 값만 받는다
