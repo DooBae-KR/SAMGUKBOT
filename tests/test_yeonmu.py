@@ -64,6 +64,7 @@ def test_jungchul_link_in_siege_command():
     assert "data-addloc" in j and "const LR=" in j and "data-promote" in j          # 내 시뮬레이션(나만 보기) 공성 + 공유 일정에 올리기
     assert "localOnly" in j and "if(!localOnly)srvSaveSoon()" in j
     assert 'class="card" hidden><h2>① 기본 설정' in j and "INIT.season" in j and "sortRows" in j and "data-up" not in j   # 시즌·최대량은 봇 데이터로 고정, 일시 순 자동 정렬
+    assert 'id="seas"' in j and "seasonInfo" in j and '"seasonStart": str(season_get()' in b          # 제목 옆 시즌 번호·시작일·성지 수
     assert 'INIT.ally' in j and 'data-al="${a}"' in j and '"ally": _jc_safe(' in b          # 우리 동맹 이름 = /동맹등록 동맹명
     assert '"season": int(season_get().get("no") or 1)' in b
     assert "data-addocc" in j and "ownRegs" in j and "저희 주가 아닙니다" in j and 'id="ynyes"' in j   # 점령 성지 등록 + 점령 주 밖 확인창(예/아니오)                   # 내 시뮬레이션 편집은 서버로 보내지 않는다
