@@ -20,22 +20,23 @@ button.s{padding:4px 8px;font-size:12px}button:disabled{opacity:.4;cursor:defaul
 .note{font-size:12px;color:var(--mu);margin:8px 0 0}
 </style>
 <h1>🪙 정철 예상 시뮬레이션</h1>
-<p class="sub">동맹마다 <b>현재량 + 시간당 생산량(a)</b>을 넣고 공성 순서를 정하면, 정한 시각의 정철 보유량과 소모량을 예측합니다. 우리 동맹과 상대 동맹을 각각 관리할 수 있습니다. (최대 <b id="capv">10,000</b>개)</p>
+<p class="sub">동맹마다 <b>현재량 + 시간당 생산량(a)</b>과 공성 순서를 넣고, 보고 싶은 월·일·시·분을 입력하면 그때의 정철 수를 보여 줍니다. 상대 동맹은 여러 개 추가할 수 있습니다. (최대 <b id="capv">10,000</b>개)</p>
 
-<div class="card"><h2>① 기준 · 예측 시각</h2>
+<div class="card"><h2>① 기본 설정</h2>
 <div class="g">
 <div><label>시즌 (성지 데이터)</label><select id="season"></select></div>
 <div><label>기준 시각 (아래 현재량을 확인한 때)</label><input id="t0" type="datetime-local"></div>
 <div><label>정철 최대 보유량</label><input id="cap" type="number" min="1" step="100"></div>
-<div><label>예측 시각 (월·일·시 입력)</label><div style="display:flex;gap:6px"><input id="tq" type="datetime-local"><button class="s" id="now">지금</button></div></div>
-</div>
-<p class="note">예측 시각을 바꾸면 그 시각의 보유량·소모량을 동맹별로 보여 줍니다. 보유량이 최대치에 닿으면 그 뒤 생산분은 버려집니다.</p></div>
+</div></div>
+
+<div class="card res"><h2>② 예측 — 보고 싶은 시각을 입력하세요</h2>
+<div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:12px"><div style="flex:1;min-width:200px"><label>월·일·시·분</label><input id="tq" type="datetime-local"></div><button id="now">지금</button></div>
+<div id="sum" class="g"></div>
+<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mu);font-size:13px">공성별 내역 보기</summary><div id="tbs" style="margin-top:8px"></div></details></div>
+
 <datalist id="shl"></datalist>
 <div id="als"></div>
-<div class="card" id="sumc"><h2>④ 예측 결과</h2><div id="sum"></div></div>
-<div class="card"><h2>정철 변화</h2><div id="chart"></div></div>
-<div class="card"><h2>공성별 내역</h2><div id="tbs"></div></div>
-
+<div style="margin-bottom:12px"><button class="p" id="addal">+ 상대 동맹 추가</button></div>
 <p class="note">입력값은 이 브라우저에만 저장됩니다. 우리 동맹의 현재량은 봇의 정철 계산값(/정철설정 기준)입니다. 필요 정철은 레벨별 기본 소모량 기준이며, 시즌2 성지 246곳 데이터가 들어 있습니다.</p>
 <style>
 input.nm{width:130px;display:inline-block;font-size:15px;font-weight:700;padding:3px 8px}
@@ -64,10 +65,10 @@ const KEY='jc_sim_v2',pad=n=>String(n).padStart(2,'0');
 const toL=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const fromL=v=>v?new Date(v).getTime()/1000:null;
 const fT=t=>{const d=new Date(t*1000);return `${d.getMonth()+1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`};
-const COL=['var(--ac)','var(--ac2)'];
+const COL=['var(--ac)','var(--ac2)','#7aa7ff','#e58bd0','#9bd45c','#ff8f6b','#b79cff','#5fd3e8'],MAXAL=8;
 const newAl=(n,s0)=>({name:n,s0:s0,rate:160,wait:true,rows:[]});
 let S=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}})();
-if(!S||!S.al){const n=Math.floor(Date.now()/60000)*60000;S={season:'2',t0:toL(n),cap:10000,tq:toL(n+86400000),al:[newAl('우리 동맹',0),newAl('상대 동맹',0)]}}
+if(!S||!S.al){const n=Math.floor(Date.now()/60000)*60000;S={season:'2',t0:toL(n),cap:10000,tq:toL(n+86400000),al:[newAl('우리 동맹',0),newAl('상대 동맹 1',0)]}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const INIT=__INIT__;const CAN=!INIT||INIT.can!==false;   // 권한이 없으면 공성 추가·수정 버튼을 숨기고 조회만
 if(INIT&&INIT.s0!=null){S.t0=toL(INIT.t0*1000);S.al[0].s0=INIT.s0;S.al[0].rate=INIT.rate||160;if(INIT.cap&&!S.capSet)S.cap=INIT.cap}
@@ -81,7 +82,7 @@ function pickShrine(x,v){v=(v||'').trim();if(!v)return false;const m=v.match(/^(
  if(hit.length===1){x.r=hit[0][0];x.n=hit[0][1];return true}return false}
 function renderAls(){
  const regs=Object.keys(data());
- $('#als').innerHTML=S.al.map((al,a)=>`<div class="card"><h2 style="color:${COL[a]}">${a+2-1+1===2?'②':'③'} <input class="nm" data-a="${a}" data-k="name" value="${al.name}"> 정철 관리</h2>
+ $('#als').innerHTML=S.al.map((al,a)=>`<div class="card"><h2 style="color:${COL[a%COL.length]};display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input class="nm" data-a="${a}" data-k="name" value="${al.name}"> <span style="font-weight:400;font-size:13px;color:var(--mu)">정철 관리</span>${a?`<button class="s" data-delal="${a}" style="margin-left:auto">이 동맹 삭제</button>`:''}</h2>
  <div class="g"><div><label>기준 시각의 현재 정철량</label><input type="number" min="0" step="1" data-a="${a}" data-k="s0" value="${al.s0}"></div>
  <div><label>시간당 생산량 (a)</label><input type="number" min="0" step="1" data-a="${a}" data-k="rate" value="${al.rate}"></div></div>
  <p class="note">정철량 = 현재량 + 시간당 생산량 × 경과 시간 − 공성 소모량${al.rate===160?' (160은 5분마다 13·13·14개)':''}</p>
@@ -117,26 +118,13 @@ function atQ(al,tq){ // 예측 시각의 보유·소모
  const E=simulate(al).ev.filter(e=>!e.fail).sort((a,b)=>a.at-b.at);
  const adv=to=>{while(ANCH+(n+1)*STEP<=to){n++;const a=amt(n,rate),ad=Math.min(a,cap-stock);wasted+=a-ad;stock+=ad}};
  let done=0;for(const e of E){if(e.at>tq)break;adv(e.at);stock-=e.c;used+=e.c;done++}adv(tq);return{stock,used,wasted,done,total:E.length}}
-function draw(R){
- const W=900,H=240,pl=48,pr=12,pt=12,pb=26,cap=Math.max(1,+S.cap||10000),tq=fromL(S.tq);
- const all=R.flatMap(r=>r.pts);if(all.length<2){$('#chart').innerHTML='';return}
- const x0=Math.min(...all.map(p=>p[0])),x1=Math.max(Math.max(...all.map(p=>p[0])),tq||0,x0+3600),X=t=>pl+(t-x0)/(x1-x0)*(W-pl-pr),Y=v=>pt+(1-v/cap)*(H-pt-pb);
- let g='';for(let k=0;k<=4;k++){const v=cap*k/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mu)">${fmt(v)}</text>`}
- for(let k=0;k<=4;k++){const t=x0+(x1-x0)*k/4;g+=`<text x="${Math.min(X(t),W-30)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mu)">${fT(t)}</text>`}
- let body='';R.forEach((r,a)=>{const P=r.pts.slice().sort((p,q)=>p[0]-q[0]);
-  body+=`<path d="${P.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${COL[a]}" stroke-width="2"/>`+
-  r.ev.filter(e=>!e.fail).map(e=>`<circle cx="${X(e.at)}" cy="${Y(e.after)}" r="4" fill="${COL[a]}" stroke="var(--card)"><title>${S.al[a].name} ${e.x.n} −${fmt(e.c)}</title></circle>`).join('')});
- const q=tq&&tq>=x0&&tq<=x1?`<line x1="${X(tq)}" x2="${X(tq)}" y1="${pt}" y2="${H-pb}" stroke="var(--tx)" stroke-dasharray="4 3" opacity=".6"/>`:'';
- $('#chart').innerHTML=`<div style="display:flex;gap:14px;font-size:12px;margin-bottom:4px">${S.al.map((al,a)=>`<span><b style="color:${COL[a]}">━</b> ${al.name}</span>`).join('')}<span style="color:var(--mu)">┆ 예측 시각</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="정철 보유량 변화">${g}${body}${q}</svg>`}
 function render(){
  const R=S.al.map(simulate),tq=fromL(S.tq);
- $('#sum').innerHTML=S.al.map((al,a)=>{const Q=tq?atQ(al,tq):null;return `<div style="margin-bottom:12px"><div style="font-weight:700;color:${COL[a]};margin-bottom:6px">${al.name}</div><div class="g">`+
-  (Q?`<div class="big"><b>${fmt(Q.stock)}</b><span>${fT(tq)} 보유 정철</span></div><div class="big w"><b>${fmt(Q.used)}</b><span>${fT(tq)}까지 소모 (${Q.done}/${Q.total}건)</span></div>`:'')+
-  `<div class="big w"><b>${fmt(R[a].used)}</b><span>전체 일정 총 소모</span></div><div class="big ${R[a].wasted>0.5?'b':''}"><b>${fmt(R[a].wasted)}</b><span>상한으로 버려진 양</span></div></div></div>`}).join('');
- $('#tbs').innerHTML=S.al.map((al,a)=>`<div style="font-weight:700;color:${COL[a]};margin:8px 0 4px">${al.name}</div><div style="overflow-x:auto"><table><tr><th>#</th><th class="l">성지</th><th>요청 일시</th><th>실행 일시</th><th>필요</th><th>공성 전</th><th>공성 후</th><th class="l">비고</th></tr>`+
+ $('#sum').innerHTML=tq?S.al.map((al,a)=>{const Q=atQ(al,tq),full=Q.stock>=(+S.cap||10000)-0.5;return `<div class="big" style="border-top:3px solid ${COL[a%COL.length]}"><span style="color:${COL[a%COL.length]};font-weight:700">${al.name}</span><b>${fmt(Q.stock)}</b><span>${fT(tq)} 정철${full?' (최대)':''} · 소모 ${fmt(Q.used)}${Q.total>Q.done?` · 남은 공성 ${Q.total-Q.done}건`:''}</span></div>`}).join(''):'<p class="note">시각을 입력하면 동맹별 정철 수가 나옵니다.</p>';
+ $('#tbs').innerHTML=S.al.map((al,a)=>`<div style="font-weight:700;color:${COL[a%COL.length]};margin:8px 0 4px">${al.name}</div><div style="overflow-x:auto"><table><tr><th>#</th><th class="l">성지</th><th>요청 일시</th><th>실행 일시</th><th>필요</th><th>공성 전</th><th>공성 후</th><th class="l">비고</th></tr>`+
   (R[a].skip.map(i=>`<tr><td>${i+1}</td><td class="l wn" colspan="7">지역·성지·일시를 모두 고르면 계산에 들어갑니다.</td></tr>`).join('')+R[a].ev.map(e=>{const nt=[];if(e.fail)nt.push(`<span class="bad">${e.note}</span>`);if(e.late>0)nt.push(`<span class="wn">정철 대기 ${Math.round(e.late/60)}분</span>`);if(e.adj)nt.push('<span class="wn">앞 순서보다 빨라 순서대로 조정</span>');
   return `<tr><td>${e.i+1}</td><td class="l">${e.x.r} ${e.x.n} (Lv${e.lv})</td><td>${fT(e.want)}</td><td>${e.fail?'—':fT(e.at)}</td><td>${fmt(e.c)}</td><td>${fmt(e.before)}</td><td class="${e.fail?'bad':'ok'}">${e.fail?'—':fmt(e.after)}</td><td class="l">${nt.join(' · ')||'—'}</td></tr>`}).join('')||'<tr><td colspan="8" class="l" style="color:var(--mu)">공성이 없습니다.</td></tr>')+'</table></div>').join('');
- draw(R)}
+}
 function sync(){$('#season').value=S.season;$('#t0').value=S.t0;$('#cap').value=S.cap;$('#tq').value=S.tq;$('#capv').textContent=fmt(S.cap)}
 function all(){sync();fillShl();renderAls();render();save()}
 document.addEventListener('input',e=>{const t=e.target,A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
@@ -149,7 +137,10 @@ document.addEventListener('input',e=>{const t=e.target,A=t.dataset.a!==undefined
  if(k==='q'){if(pickShrine(x,t.value)){renderAls();render();save()}return}
  x[k]=t.type==='checkbox'?t.checked:t.value;if(k==='r')x.n='';
  if(k==='r'||k==='n'||k==='un'||k==='en')renderAls();render();save()});
+const confirmDel=n=>true;
 document.addEventListener('click',e=>{const t=e.target;
+ if(t.id==='addal'){if(S.al.length<MAXAL){S.al.push(newAl('상대 동맹 '+S.al.length,0));all()}return}
+ if(t.dataset.delal!==undefined){const i=+t.dataset.delal;if(i>0&&confirmDel(S.al[i].name)){S.al.splice(i,1);all()}return}
  if(t.id==='now'){S.tq=toL(Math.floor(Date.now()/60000)*60000);return all()}
  if(t.dataset.a===undefined)return;const A=S.al[+t.dataset.a];
  if(t.dataset.add){const l=A.rows[A.rows.length-1];A.rows.push({r:l?l.r:'',n:'',t:l?l.t:S.t0,un:false,en:false});return all()}
