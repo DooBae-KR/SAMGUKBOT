@@ -8119,15 +8119,17 @@ async def siege_view(it: discord.Interaction):
     if not staff_ok(it, "/공성"): return await it.response.send_message(noperm_text(it), ephemeral=True)
     st = jc_load(); now = time.time(); cur = jc_stock_now(st, now)
     nxt = JC_ANCHOR + (_tick_n(now) + 1) * JC_STEP
+    cid = await asyncio.to_thread(_my_cid, it.user.id); view = discord.ui.View()          # 정철 예상 시뮬레이션 링크(간부 전용 페이지)
+    if cid: view.add_item(discord.ui.Button(label="🪙 정철 예상 시뮬레이션", style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/jungchul?t={tier_token(cid, cur_gid())}"))
     head = f"🪙 현재 정철 약 **{int(cur):,}**개 · 5분마다 13·13·14개 지급(시간당 160개) · 다음 지급 <t:{int(nxt)}:R>"
     rows = siege_rows(st, now); rs = sorted(st.get("reserve", []), key=lambda r: r["t"])
     rsv = ("\n**📅 공성 예약**\n```\n" + "\n".join(f"{i}. {fmt_t(r['t'])} | {siege_name(r)} | {r.get('name', '-')}" for i, r in enumerate(rs, 1)) + "\n```") if rs else ""
-    if not rows: return await it.response.send_message(head + rsv + "\n등록된 공성이 없습니다. `/공성등록`으로 주둔지를 등록하세요.", ephemeral=True)
+    if not rows: return await it.response.send_message(head + rsv + "\n등록된 공성이 없습니다. `/공성등록`으로 주둔지를 등록하세요.", view=view, ephemeral=True)
     names = [r[0] or "-" for r in rows]; w = max(_w("등록자"), *(_w(n) for n in names))
     lines = [f"{_pad('등록자', w)} | 성지레벨 | 주둔지 건설 완료시간"]
     for n, (_, lv, end, kind) in zip(names, rows):
         lines.append(f"{_pad(n, w)} | {_pad(str(lv) + ('관문' if lv == 12 else ''), 8)} | {fmt_t(end)}{' *' if kind == '대기' else ''}")
-    await it.response.send_message(head + "\n```\n" + "\n".join(lines) + "\n```\n`*` 정철이 아직 모이지 않은 대기 건(정철 도달 후 건축 시작). 01~08시에는 건축이 멈추고 08시에 재개됩니다." + rsv, ephemeral=True)
+    await it.response.send_message(head + "\n```\n" + "\n".join(lines) + "\n```\n`*` 정철이 아직 모이지 않은 대기 건(정철 도달 후 건축 시작). 01~08시에는 건축이 멈추고 08시에 재개됩니다." + rsv, view=view, ephemeral=True)
 
 
 @bot.tree.command(name="공성취소", description="[간부] 등록한 공성을 취소합니다(번호 생략 시 마지막 등록)")
