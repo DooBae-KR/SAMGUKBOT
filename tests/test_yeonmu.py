@@ -63,6 +63,8 @@ def test_jungchul_link_in_siege_command():
     assert "data-addsn" in j and "snapTo" in j
     assert "data-addloc" in j and "const LR=" in j and "data-promote" in j          # 내 시뮬레이션(나만 보기) 공성 + 공유 일정에 올리기
     assert "localOnly" in j and "if(!localOnly)srvSaveSoon()" in j
+    assert 'class="card" hidden><h2>① 기본 설정' in j and "INIT.season" in j and "sortRows" in j and "data-up" not in j   # 시즌·최대량은 봇 데이터로 고정, 일시 순 자동 정렬
+    assert '"season": int(season_get().get("no") or 1)' in b
     assert "data-addocc" in j and "ownRegs" in j and "저희 주가 아닙니다" in j and 'id="ynyes"' in j   # 점령 성지 등록 + 점령 주 밖 확인창(예/아니오)                   # 내 시뮬레이션 편집은 서버로 보내지 않는다
     assert "P.sort((a,b)=>a.t-b.t)" in j and "x.t>=t0" not in j                  # 기록이 기준 시각보다 이르더라도 버리지 않는다                                    # 동맹별 정철량 기록(실제 보유량 재설정)
     assert '"/정철관리")' in b and '"canSn": bool(can_sn)' in b and 'name="정철관리"' in b    # 정철량 기록 권한
