@@ -4266,6 +4266,24 @@ async def web_yeonmu(request):
     return gz_html_response(request, _YM_TPL[0].replace("__HD__", hj).replace("__SKD__", sj), ("yeonmu", len(hj), len(sj), hash(hj), hash(sj)))
 
 
+_JC_TPL = []
+
+
+async def web_jungchul(request):
+    """/추천의 '정철' 탭(iframe) — 정철 예상 시뮬레이션(간부 전용: /공성과 같은 권한). 우리 동맹 현재량은 봇의 정철 계산값으로 채운다."""
+    pr = tier_parse(request.query.get("t"))
+    if not pr: return notice_page("링크가 올바르지 않습니다", "디스코드에서 /추천 으로 새 링크를 받으세요.")
+    gid, cid = pr; set_gid(gid)
+    did = (await asyncio.to_thread(db_load)).get("uid", {}).get(cid)
+    if not did or not await asyncio.to_thread(staff_ok_uid, gid, did, "/공성"):
+        return notice_page("간부 전용 화면입니다", "정철 정보는 대외비라 /공성을 쓸 수 있는 간부만 볼 수 있습니다.")
+    st = await asyncio.to_thread(jc_load); now = time.time()
+    init = {"s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000}
+    if not _JC_TPL: _JC_TPL.append((Path(__file__).parent / "jungchul_template.html").read_text("utf-8"))
+    ij = json.dumps(init, separators=(",", ":"))
+    return web.Response(text=_JC_TPL[0].replace("__INIT__", ij), content_type="text/html", headers={"Cache-Control": "no-store"})
+
+
 async def web_dex_save(request):
     try: b = await request.json()
     except Exception: return web.json_response({"ok": False, "error": "형식 오류"}, status=400)
@@ -5092,7 +5110,7 @@ async def start_web():
     if not WEB_PORT: return
     app = web.Application(middlewares=[gzip_mw]); app.router.add_get("/", web_index)
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
-    app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
+    app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)

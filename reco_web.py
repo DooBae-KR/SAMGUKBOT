@@ -141,7 +141,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const NAT={'촉':'#50aa6e','위':'#648cdc','오':'#dc645a','군':'#aaaaaa'};const KC={'한방딜':'burst','도트딜':'dot','일반딜':'norm','회복':'heal','지원':'sup'};
 let MODE='pvp';try{if(sessionStorage.getItem('rmode')==='dev')MODE='dev'}catch(e){}
 const RECOMMEND={pvp:{},dev:{}};
-const FR={chart:'상성 차트',mx:'상성표',devg:'개척 가이드',ym:'연무'};
+const FR={chart:'상성 차트',mx:'상성표',devg:'개척 가이드',ym:'연무',jc:'정철'};
 let DEXV='dogam';
 const POPWIN=/[?&]pop=1/.test(location.search);const WINMODE=/[?&]win=1/.test(location.search);let EQ='';let TAB='mine';try{TAB=sessionStorage.getItem('rtab')||'mine';if(TAB==='own'||TAB==='guide'||TAB==='fill')TAB='mine';if(TAB==='dogam'||TAB==='skdex'){DEXV=TAB;TAB='dex'}}catch(e){}
 async function post(o){try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...o})});const j=await r.json();if(!j.ok)alert(j.error||'실패');else location.reload()}catch(e){alert('네트워크 오류')}}
@@ -412,7 +412,7 @@ function eqBody(){const E=D.equip,TC=[['필수','S','#c0392b'],['권장','A','#0
 function equip(){return `<div class="m" style="margin-bottom:8px">장비 특기 15종·이펙트 19종. 추천 부대 카드의 <b>🛡 특기·이펙트</b>는 장수 역할(병기·책략 딜러/탱커/서포터)과 쓰는 전법 종류로 고른 추천입니다. 평가는 중국 서버 기준이라 한국 서버와 다를 수 있습니다. (출처: cheonha-deck.xyz)</div>
   <div class="bar"><input class="sq" placeholder="특기·이펙트 검색" value="${esc(EQ)}" oninput="EQ=this.value;document.getElementById('el').innerHTML=eqBody()"></div>
   <div id="el">${eqBody()}</div>`}
-function frame(v){return v==='ym'?`<iframe class="fr" src="/yeonmu?t=${encodeURIComponent(D.t)}&s=${D.season}&embed=1"></iframe>`:`<iframe class="fr" src="/tier?t=${encodeURIComponent(D.t)}&s=${D.season}&embed=1#${v}"></iframe>`}
+function frame(v){return v==='jc'?`<iframe class="fr" src="/jungchul?t=${encodeURIComponent(D.t)}"></iframe>`:v==='ym'?`<iframe class="fr" src="/yeonmu?t=${encodeURIComponent(D.t)}&s=${D.season}&embed=1"></iframe>`:`<iframe class="fr" src="/tier?t=${encodeURIComponent(D.t)}&s=${D.season}&embed=1#${v}"></iframe>`}
 let MENU=false,LATE=true;
 function toggleMenu(){MENU=!MENU;draw()}
 function toggleLate(){LATE=!LATE;try{sessionStorage.setItem('rlate',LATE?'1':'0')}catch(e){}draw()}
@@ -1280,8 +1280,8 @@ function draw(){
   const tb=(k,l,c)=>`<button class="tab ${c||''} ${TAB===k?'on':''}" onclick="setTab('${k}')">${l}</button>`;
   const NAME={dex:'도감',sim:'시뮬레이션',mine:'내 추천',board:'자유게시판',rank:'티어덱',build:'편성기',market:'편성대요청',strat:'지략가',equip:'장비',...FR};
   const NAV=[['mine','🃏','내 추천'],['rank','📊','티어덱'],['sim','⚔','시뮬레이션']],GRP=['mine','build','market'];
-  const MORE=[['dex','📖 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['ym','⚔ 연무'],['devg','개척 가이드']];
-  const MICON={dex:'📖',board:'💬',strat:'🧠',equip:'🛡️',chart:'⚔️',mx:'🔢',ym:'🪖',devg:'🌱',sim:'🧪'};
+  const MORE=[['dex','📖 도감'],['board','💬 자유게시판'],['strat','🧠 지략가'],['equip','장비'],['chart','상성 차트'],['mx','상성표'],['ym','⚔ 연무'],['jc','🪙 정철'],['devg','개척 가이드']];
+  const MICON={dex:'📖',board:'💬',strat:'🧠',equip:'🛡️',chart:'⚔️',mx:'🔢',ym:'🪖',jc:'🪙',devg:'🌱',sim:'🧪'};
   const inMore=MORE.some(m=>m[0]===TAB);
   const nav=`<nav class="mb">${NAV.map(n=>`<button class="${(n[0]==='mine'?GRP.includes(TAB):TAB===n[0])?'on':''}" onclick="MENU=false;setTab('${n[0]}')"><i>${n[1]}</i>${n[2]}</button>`).join('')}${MORE.map(m=>`<button class="x ${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')"><i>${MICON[m[0]]||'•'}</i>${m[1].replace(/^[^\s가-힣A-Za-z]+\s*/,'')}</button>`).join('')}<button class="mo ${inMore||MENU?'on':''}" onclick="toggleMenu()"><i>⋯</i>더보기</button></nav>`;
   const sheet=MENU?`<div class="mbg" onclick="if(event.target===this)toggleMenu()"><div class="msh"><h4>더보기</h4>${MORE.map(m=>`<button class="${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`:'';

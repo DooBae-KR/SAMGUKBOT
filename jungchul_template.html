@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>정철 예상 시뮬레이션</title>
+<style>
+:root{--bg:#0f1917;--card:#16231f;--ln:#27403a;--tx:#e6f1ee;--mu:#8fb0a8;--ac:#2fbfa5;--ac2:#f0b429;--bad:#ef6a5b;--ok:#4cc38a;--in:#0c1513}
+@media(prefers-color-scheme:light){:root{--bg:#f3f8f6;--card:#fff;--ln:#cfe0db;--tx:#16302a;--mu:#5d7f77;--ac:#12896f;--ac2:#b97d00;--bad:#c43a2b;--ok:#1b8a55;--in:#f7fbfa}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Noto Sans KR",sans-serif}
+.w{max-width:980px;margin:0 auto;padding:16px 14px 60px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div class="w">
+<style>
+h1{font-size:20px;margin:6px 0 2px}.sub{color:var(--mu);margin:0 0 14px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
+input,select,button{font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--ln);border-radius:8px;padding:7px 9px;min-width:0}
+input,select{width:100%}button{cursor:pointer}button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+button.s{padding:4px 8px;font-size:12px}button:disabled{opacity:.4;cursor:default}
+.note{font-size:12px;color:var(--mu);margin:8px 0 0}
+</style>
+<h1>🪙 정철 예상 시뮬레이션</h1>
+<p class="sub">동맹마다 <b>현재량 + 시간당 생산량(a)</b>을 넣고 공성 순서를 정하면, 정한 시각의 정철 보유량과 소모량을 예측합니다. 우리 동맹과 상대 동맹을 각각 관리할 수 있습니다. (최대 <b id="capv">10,000</b>개)</p>
+
+<div class="card"><h2>① 기준 · 예측 시각</h2>
+<div class="g">
+<div><label>시즌 (성지 데이터)</label><select id="season"></select></div>
+<div><label>기준 시각 (아래 현재량을 확인한 때)</label><input id="t0" type="datetime-local"></div>
+<div><label>정철 최대 보유량</label><input id="cap" type="number" min="1" step="100"></div>
+<div><label>예측 시각 (월·일·시 입력)</label><div style="display:flex;gap:6px"><input id="tq" type="datetime-local"><button class="s" id="now">지금</button></div></div>
+</div>
+<p class="note">예측 시각을 바꾸면 그 시각의 보유량·소모량을 동맹별로 보여 줍니다. 보유량이 최대치에 닿으면 그 뒤 생산분은 버려집니다.</p></div>
+<div id="als"></div>
+<div class="card" id="sumc"><h2>④ 예측 결과</h2><div id="sum"></div></div>
+<div class="card"><h2>정철 변화</h2><div id="chart"></div></div>
+<div class="card"><h2>공성별 내역</h2><div id="tbs"></div></div>
+
+<p class="note">입력값은 이 브라우저에만 저장됩니다. 우리 동맹의 현재량은 봇의 정철 계산값(/정철설정 기준)입니다. 필요 정철은 레벨별 기본 소모량 기준이며, 시즌2 성지 246곳 데이터가 들어 있습니다.</p>
+<style>
+input.nm{width:130px;display:inline-block;font-size:15px;font-weight:700;padding:3px 8px}
+.rw{display:grid;grid-template-columns:28px 1.5fr .9fr 1.1fr auto;gap:8px;align-items:end;padding:8px 0;border-top:1px solid var(--ln)}
+.rw:first-child{border-top:0}.rw .no{font-weight:700;color:var(--ac);padding-bottom:8px}
+.rw .ops{display:flex;gap:10px;grid-column:2/-1;flex-wrap:wrap;font-size:12px;align-items:center}
+.rw .ops label{display:flex;gap:4px;align-items:center;margin:0;color:var(--tx)}.rw .ops input{width:auto}
+.rw .cst{grid-column:2/-1;font-size:12px;color:var(--mu)}
+@media(max-width:620px){.rw{grid-template-columns:24px 1fr 1fr}.rw>*:nth-child(n+4){grid-column:2/-1}}
+.big{background:var(--in);border:1px solid var(--ln);border-radius:10px;padding:10px}.big b{display:block;font-size:22px;color:var(--ac)}.big span{font-size:12px;color:var(--mu)}
+.big.w b{color:var(--ac2)}.big.b b{color:var(--bad)}
+table{border-collapse:collapse;width:100%;min-width:640px}th,td{padding:7px 8px;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap}
+th{color:var(--mu);font-weight:600;font-size:12px}th:first-child,td:first-child,td.l,th.l{text-align:left}
+.bad{color:var(--bad)}.ok{color:var(--ok)}.wn{color:var(--ac2)}
+</style>
+<script>
+const SH={"2":{"강한":[[15,"양양"],[13,"방릉"],[13,"번성"],[13,"안육"],[11,"수현"],[11,"운구"],[11,"축양"],[11,"협구"],[9,"상창성"],[9,"임저"]],"강회":[[16,"시상"],[16,"즉구"],[10,"건업"],[8,"남둔"],[8,"안오"],[8,"오현"],[8,"하비"],[8,"환현"],[6,"광릉"],[6,"구용"],[6,"기춘"],[6,"담현"],[6,"량성현"],[6,"비릉"],[6,"우후"],[6,"음릉"],[6,"팽택"],[4,"루현"],[4,"사오"],[4,"심양"],[4,"해서"],[4,"호림"]],"관중":[[15,"임진"],[13,"무공"],[13,"장안"],[13,"중천"],[11,"두현"],[11,"산관"],[11,"정현"],[11,"칠현"],[11,"하규"],[11,"해현"],[11,"화음"],[9,"니양"],[9,"진창"]],"농우":[[10,"기현"],[8,"양무"],[8,"음밀"],[8,"음평"],[8,"중도"],[8,"하변"],[6,"경양"],[6,"무도"],[6,"신흥"],[6,"약양"],[6,"임경"],[6,"임위"],[6,"임조"],[6,"평무"],[6,"하지"],[4,"가정"],[4,"경곡도"],[4,"광무"],[4,"오씨"],[4,"적도"]],"산서":[[16,"월지성"],[16,"정형"],[10,"진양"],[8,"누번"],[8,"대현"],[8,"둔류"],[8,"영수"],[8,"첨현"],[6,"광목"],[6,"대릉"],[6,"번현"],[6,"북굴"],[6,"상애"],[6,"이석"],[6,"정양"],[6,"중구"],[6,"호관"],[4,"광창"],[4,"악평"],[4,"운중"],[4,"탁록"],[4,"평도"]],"상어":[[15,"상락"],[12,"상락 동쪽"],[12,"상락 서쪽"],[11,"거양"],[11,"남전"],[11,"만천관"],[11,"무관"],[11,"상현"],[11,"유영관"],[11,"총령"],[11,"풍양"]],"연사":[[15,"복양"],[13,"산조"],[13,"수장"],[13,"정도"],[11,"노현"],[11,"돈구"],[11,"봉구"],[11,"위현"],[11,"준의"],[11,"진류"],[11,"창읍"],[9,"늠구"],[9,"임성"]],"연제":[[10,"임치"],[8,"남피"],[8,"요안"],[8,"임기"],[8,"평수"],[8,"평원"],[6,"관도"],[6,"로노"],[6,"봉고"],[6,"부양"],[6,"서평창"],[6,"염차"],[6,"주허"],[6,"축기"],[6,"합성"],[4,"난릉"],[4,"동무"],[4,"신두"],[4,"장무"],[4,"청하"]],"완허":[[20,"허창"],[18,"노씨"],[18,"부구"],[18,"양현"],[16,"노양"],[16,"석현"],[16,"신급"],[16,"신야"],[16,"의양"],[16,"장평"],[14,"서화"],[14,"완성"],[14,"육혼"]],"파촉":[[16,"강유"],[10,"성도"],[8,"강양"],[8,"강주"],[8,"도안"],[8,"랑중"],[8,"재동"],[6,"관성"],[6,"광한"],[6,"면죽"],[6,"무양"],[6,"부현"],[6,"선한"],[6,"양거"],[6,"잠릉"],[6,"한평"],[4,"검각"],[4,"광유"],[4,"부릉"],[4,"탕거"],[4,"한풍"]],"하락":[[20,"낙양"],[18,"개봉"],[18,"등봉"],[18,"홍농"],[16,"고시"],[16,"관도"],[16,"동관"],[16,"맹진"],[16,"중모"],[16,"협현"],[14,"공현"],[14,"하음"],[14,"형양"]],"하북":[[15,"업현"],[13,"안읍"],[13,"탕음"],[13,"회현"],[11,"무안"],[11,"임분"],[11,"조가"],[11,"협진"],[9,"문시"],[9,"한단"]],"한중":[[15,"상용"],[13,"건시"],[13,"남정"],[13,"서성"],[11,"남향"],[11,"단수"],[11,"목란새"],[11,"무당"],[11,"미창도"],[11,"수양"],[11,"양평관"],[9,"면양"],[9,"성고"]],"형남":[[16,"백제성"],[10,"강릉"],[8,"경릉"],[8,"당양"],[8,"영양"],[8,"이릉"],[8,"파구"],[6,"공안"],[6,"맥성"],[6,"무현"],[6,"섭양"],[6,"악현"],[6,"이도"],[6,"충현"],[6,"화용"],[6,"흥산"],[4,"사거"],[4,"유양"],[4,"자귀"],[4,"적벽"],[4,"하구"]],"회남":[[15,"합비"],[13,"서곡양"],[13,"수춘"],[13,"안풍"],[11,"무강구"],[11,"부리"],[11,"안성"],[11,"여현"],[11,"용항"],[11,"익양현"],[11,"진현"],[9,"거소"],[9,"종리현"]],"회사":[[15,"팽성"],[12,"팽성 동쪽"],[12,"팽성 서쪽"],[11,"산상"],[11,"양국"],[11,"우현"],[11,"주읍"],[11,"죽읍"],[11,"초현"],[11,"패현"],[11,"호육"]]}};
+const COST={4:500,6:750,8:1000,9:1000,10:1500,11:1500,12:500,13:2000,14:2000,15:2500,16:2500,18:3000,20:6000};
+const extra=l=>l<=8?500:l<=12?1500:3000;
+const need=(lv,un,en)=>{const b=(COST[lv]||0)+(un?extra(lv):0);return en?Math.floor(b*1.5):b};
+const ANCH=new Date('2026-10-25T21:23:10+09:00').getTime()/1000,STEP=300,PAT=[13,13,14];
+const tickN=t=>Math.floor((t-ANCH)/STEP);
+const amt=(n,rate)=>rate===160?PAT[(((n-1)%3)+3)%3]:rate/12;   // 시간당 160이면 13·13·14 패턴, 그 외는 균등
+const $=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('ko-KR');
+const KEY='jc_sim_v2',pad=n=>String(n).padStart(2,'0');
+const toL=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const fromL=v=>v?new Date(v).getTime()/1000:null;
+const fT=t=>{const d=new Date(t*1000);return `${d.getMonth()+1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const COL=['var(--ac)','var(--ac2)'];
+const newAl=(n,s0)=>({name:n,s0:s0,rate:160,wait:true,rows:[]});
+let S=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}})();
+if(!S||!S.al){const n=Math.floor(Date.now()/60000)*60000;S={season:'2',t0:toL(n),cap:10000,tq:toL(n+86400000),al:[newAl('우리 동맹',0),newAl('상대 동맹',0)]}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const INIT=__INIT__;
+if(INIT&&INIT.s0!=null){S.t0=toL(INIT.t0*1000);S.al[0].s0=INIT.s0;S.al[0].rate=INIT.rate||160;if(INIT.cap&&!S.capSet)S.cap=INIT.cap}
+const seasons=Object.keys(SH);$('#season').innerHTML=seasons.map(s=>`<option value="${s}">시즌 ${s}</option>`).join('');
+const data=()=>SH[S.season]||{};
+function renderAls(){
+ const regs=Object.keys(data());
+ $('#als').innerHTML=S.al.map((al,a)=>`<div class="card"><h2 style="color:${COL[a]}">${a+2-1+1===2?'②':'③'} <input class="nm" data-a="${a}" data-k="name" value="${al.name}"> 정철 관리</h2>
+ <div class="g"><div><label>기준 시각의 현재 정철량</label><input type="number" min="0" step="1" data-a="${a}" data-k="s0" value="${al.s0}"></div>
+ <div><label>시간당 생산량 (a)</label><input type="number" min="0" step="1" data-a="${a}" data-k="rate" value="${al.rate}"></div></div>
+ <p class="note">정철량 = 현재량 + 시간당 생산량 × 경과 시간 − 공성 소모량${al.rate===160?' (160은 5분마다 13·13·14개)':''}</p>
+ <div>${al.rows.map((x,i)=>{const list=(data()[x.r]||[]).slice().sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko')),sh=list.find(y=>y[1]===x.n),lv=sh?sh[0]:0,c=lv?need(lv,x.un,x.en):0;
+  return `<div class="rw"><div class="no">${i+1}</div>
+  <div><label>지역 · 성지</label><div style="display:flex;gap:6px"><select data-a="${a}" data-i="${i}" data-k="r"><option value="">지역</option>${regs.map(r=>`<option ${r===x.r?'selected':''}>${r}</option>`).join('')}</select>
+  <select data-a="${a}" data-i="${i}" data-k="n"><option value="">성지</option>${list.map(y=>`<option value="${y[1]}" ${y[1]===x.n?'selected':''}>Lv${y[0]} ${y[1]}</option>`).join('')}</select></div></div>
+  <div><label>공성 일시</label><input type="datetime-local" data-a="${a}" data-i="${i}" data-k="t" value="${x.t||''}"></div>
+  <div><label>&nbsp;</label><div style="display:flex;gap:4px"><button class="s" data-a="${a}" data-up="${i}" ${i?'':'disabled'}>↑</button><button class="s" data-a="${a}" data-dn="${i}" ${i<al.rows.length-1?'':'disabled'}>↓</button><button class="s" data-a="${a}" data-rm="${i}">삭제</button></div></div>
+  <div class="ops"><label><input type="checkbox" data-a="${a}" data-i="${i}" data-k="un" ${x.un?'checked':''}>연결 안 됨</label><label><input type="checkbox" data-a="${a}" data-i="${i}" data-k="en" ${x.en?'checked':''}>타 진영 시작</label></div>
+  <div class="cst">${lv?`필요 정철 <b>${fmt(c)}</b>개 (기본 ${fmt(COST[lv]||0)}${x.un?` + 연결 안 됨 ${fmt(extra(lv))}`:''}${x.en?' × 1.5':''})`:'지역과 성지를 고르세요.'}</div></div>`}).join('')||'<p class="note">공성이 없습니다. 아래 버튼으로 추가하세요.</p>'}</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="p" data-a="${a}" data-add="1">+ 공성 추가</button>
+ <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--tx)"><input type="checkbox" style="width:auto" data-a="${a}" data-k="wait" ${al.wait?'checked':''}> 정철이 모자라면 모일 때까지 자동으로 미룸</label></div></div>`).join('')+
+ '<p class="note">‘연결 안 됨’은 관로로 이어지지 않아 추가 소모가 드는 경우(레벨 8 이하 +500, 12 이하 +1,500, 그 위 +3,000), ‘타 진영 시작’은 총량 +50%입니다.</p>'}
+// ---- 시뮬레이션 (동맹 하나) ----
+function simulate(al){
+ const t0=fromL(S.t0),cap=Math.max(1,+S.cap||10000),rate=+al.rate||0;let stock=Math.min(cap,Math.max(0,+al.s0||0)),t=t0,n=tickN(t0),wasted=0,used=0;
+ const pts=[[t0,stock]],ev=[],skip=[];
+ const stepTo=to=>{while(true){const nt=ANCH+(n+1)*STEP;if(nt>to)break;n++;const a=amt(n,rate),add=Math.min(a,cap-stock);wasted+=a-add;stock+=add;t=nt;if(n%12===0)pts.push([nt,stock])}t=to};
+ al.rows.forEach((x,i)=>{
+  const sh=(data()[x.r]||[]).find(y=>y[1]===x.n),want=fromL(x.t);if(!sh||want==null){skip.push(i);return}
+  const lv=sh[0],c=need(lv,x.un,x.en);let st=Math.max(want,t),adj=st>want&&want<t;
+  stepTo(st);let note='',ok=true,late=0;
+  if(stock<c){if(c>cap){ok=false;note='필요량이 최대 보유량보다 큼'}
+   else if(!(rate>0)){ok=false;note='생산량이 0이라 모이지 않음'}
+   else if(al.wait){let g=0;while(stock<c&&g++<400000)stepTo(ANCH+(n+1)*STEP);late=t-st;st=t}
+   else{ok=false;note='정철 부족(차감 안 함)'}}
+  if(ok&&stock>=c){const b=stock;stock-=c;used+=c;pts.push([t,b],[t,stock]);ev.push({i,x,lv,c,want,at:t,before:b,after:stock,late,adj,note})}
+  else ev.push({i,x,lv,c,want,at:st,before:stock,after:stock,late:0,adj,fail:true,note})});
+ return{ev,skip,pts,stock,used,wasted,end:t}}
+function atQ(al,tq){ // 예측 시각의 보유·소모
+ const cap=Math.max(1,+S.cap||10000),rate=+al.rate||0;let stock=Math.min(cap,Math.max(0,+al.s0||0)),n=tickN(fromL(S.t0)),used=0,wasted=0;
+ const E=simulate(al).ev.filter(e=>!e.fail).sort((a,b)=>a.at-b.at);
+ const adv=to=>{while(ANCH+(n+1)*STEP<=to){n++;const a=amt(n,rate),ad=Math.min(a,cap-stock);wasted+=a-ad;stock+=ad}};
+ let done=0;for(const e of E){if(e.at>tq)break;adv(e.at);stock-=e.c;used+=e.c;done++}adv(tq);return{stock,used,wasted,done,total:E.length}}
+function draw(R){
+ const W=900,H=240,pl=48,pr=12,pt=12,pb=26,cap=Math.max(1,+S.cap||10000),tq=fromL(S.tq);
+ const all=R.flatMap(r=>r.pts);if(all.length<2){$('#chart').innerHTML='';return}
+ const x0=Math.min(...all.map(p=>p[0])),x1=Math.max(Math.max(...all.map(p=>p[0])),tq||0,x0+3600),X=t=>pl+(t-x0)/(x1-x0)*(W-pl-pr),Y=v=>pt+(1-v/cap)*(H-pt-pb);
+ let g='';for(let k=0;k<=4;k++){const v=cap*k/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mu)">${fmt(v)}</text>`}
+ for(let k=0;k<=4;k++){const t=x0+(x1-x0)*k/4;g+=`<text x="${Math.min(X(t),W-30)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mu)">${fT(t)}</text>`}
+ let body='';R.forEach((r,a)=>{const P=r.pts.slice().sort((p,q)=>p[0]-q[0]);
+  body+=`<path d="${P.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${COL[a]}" stroke-width="2"/>`+
+  r.ev.filter(e=>!e.fail).map(e=>`<circle cx="${X(e.at)}" cy="${Y(e.after)}" r="4" fill="${COL[a]}" stroke="var(--card)"><title>${S.al[a].name} ${e.x.n} −${fmt(e.c)}</title></circle>`).join('')});
+ const q=tq&&tq>=x0&&tq<=x1?`<line x1="${X(tq)}" x2="${X(tq)}" y1="${pt}" y2="${H-pb}" stroke="var(--tx)" stroke-dasharray="4 3" opacity=".6"/>`:'';
+ $('#chart').innerHTML=`<div style="display:flex;gap:14px;font-size:12px;margin-bottom:4px">${S.al.map((al,a)=>`<span><b style="color:${COL[a]}">━</b> ${al.name}</span>`).join('')}<span style="color:var(--mu)">┆ 예측 시각</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="정철 보유량 변화">${g}${body}${q}</svg>`}
+function render(){
+ const R=S.al.map(simulate),tq=fromL(S.tq);
+ $('#sum').innerHTML=S.al.map((al,a)=>{const Q=tq?atQ(al,tq):null;return `<div style="margin-bottom:12px"><div style="font-weight:700;color:${COL[a]};margin-bottom:6px">${al.name}</div><div class="g">`+
+  (Q?`<div class="big"><b>${fmt(Q.stock)}</b><span>${fT(tq)} 보유 정철</span></div><div class="big w"><b>${fmt(Q.used)}</b><span>${fT(tq)}까지 소모 (${Q.done}/${Q.total}건)</span></div>`:'')+
+  `<div class="big w"><b>${fmt(R[a].used)}</b><span>전체 일정 총 소모</span></div><div class="big ${R[a].wasted>0.5?'b':''}"><b>${fmt(R[a].wasted)}</b><span>상한으로 버려진 양</span></div></div></div>`}).join('');
+ $('#tbs').innerHTML=S.al.map((al,a)=>`<div style="font-weight:700;color:${COL[a]};margin:8px 0 4px">${al.name}</div><div style="overflow-x:auto"><table><tr><th>#</th><th class="l">성지</th><th>요청 일시</th><th>실행 일시</th><th>필요</th><th>공성 전</th><th>공성 후</th><th class="l">비고</th></tr>`+
+  (R[a].skip.map(i=>`<tr><td>${i+1}</td><td class="l wn" colspan="7">지역·성지·일시를 모두 고르면 계산에 들어갑니다.</td></tr>`).join('')+R[a].ev.map(e=>{const nt=[];if(e.fail)nt.push(`<span class="bad">${e.note}</span>`);if(e.late>0)nt.push(`<span class="wn">정철 대기 ${Math.round(e.late/60)}분</span>`);if(e.adj)nt.push('<span class="wn">앞 순서보다 빨라 순서대로 조정</span>');
+  return `<tr><td>${e.i+1}</td><td class="l">${e.x.r} ${e.x.n} (Lv${e.lv})</td><td>${fT(e.want)}</td><td>${e.fail?'—':fT(e.at)}</td><td>${fmt(e.c)}</td><td>${fmt(e.before)}</td><td class="${e.fail?'bad':'ok'}">${e.fail?'—':fmt(e.after)}</td><td class="l">${nt.join(' · ')||'—'}</td></tr>`}).join('')||'<tr><td colspan="8" class="l" style="color:var(--mu)">공성이 없습니다.</td></tr>')+'</table></div>').join('');
+ draw(R)}
+function sync(){$('#season').value=S.season;$('#t0').value=S.t0;$('#cap').value=S.cap;$('#tq').value=S.tq;$('#capv').textContent=fmt(S.cap)}
+function all(){sync();renderAls();render();save()}
+document.addEventListener('input',e=>{const t=e.target,A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
+ if(t.id==='season'){S.season=t.value;S.al.forEach(a=>a.rows.forEach(r=>{r.r='';r.n=''}));return all()}
+ if(t.id==='t0'||t.id==='tq'){S[t.id]=t.value;render();save();return}
+ if(t.id==='cap'){S.cap=+t.value||0;S.capSet=1;$('#capv').textContent=fmt(S.cap);render();save();return}
+ if(!A)return;const k=t.dataset.k;
+ if(t.dataset.i===undefined){A[k]=t.type==='checkbox'?t.checked:t.type==='number'?(+t.value||0):t.value;render();save();return}
+ const x=A.rows[+t.dataset.i];x[k]=t.type==='checkbox'?t.checked:t.value;if(k==='r')x.n='';
+ if(k==='r'||k==='n'||k==='un'||k==='en')renderAls();render();save()});
+document.addEventListener('click',e=>{const t=e.target;
+ if(t.id==='now'){S.tq=toL(Math.floor(Date.now()/60000)*60000);return all()}
+ if(t.dataset.a===undefined)return;const A=S.al[+t.dataset.a];
+ if(t.dataset.add){const l=A.rows[A.rows.length-1];A.rows.push({r:l?l.r:'',n:'',t:l?l.t:S.t0,un:false,en:false});return all()}
+ const mv=(i,d)=>{const j=i+d;[A.rows[i],A.rows[j]]=[A.rows[j],A.rows[i]];all()};
+ if(t.dataset.up!==undefined)mv(+t.dataset.up,-1);if(t.dataset.dn!==undefined)mv(+t.dataset.dn,1);
+ if(t.dataset.rm!==undefined){A.rows.splice(+t.dataset.rm,1);all()}});
+all();
+</script></div></body></html>
