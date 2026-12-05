@@ -19,7 +19,7 @@ input,select{width:100%}button{cursor:pointer}button.p{background:var(--ac);bord
 button.s{padding:4px 8px;font-size:12px}button:disabled{opacity:.4;cursor:default}
 .note{font-size:12px;color:var(--mu);margin:8px 0 0}
 </style>
-<h1>🪙 정철 예상 시뮬레이션</h1>
+<h1>🪙 정철 예상 시뮬레이션 <span id="seas" style="font-size:13px;font-weight:600;color:var(--ac);white-space:nowrap"></span></h1>
 <p class="sub">동맹마다 <b>현재량 + 시간당 생산량(a)</b>과 공성 순서를 넣고, 보고 싶은 월·일·시·분을 입력하면 그때의 정철 수를 보여 줍니다. 상대 동맹은 여러 개 추가할 수 있습니다. (최대 <b id="capv">10,000</b>개)</p>
 
 <div class="card" hidden><h2>① 기본 설정</h2>
@@ -159,7 +159,9 @@ function render(){
   (R[a].skip.map(k=>`<tr><td>${k.loc?'나'+(k.i+1):k.i+1}</td><td class="l wn" colspan="7">지역·성지·일시를 모두 고르면 계산에 들어갑니다.</td></tr>`).join('')+R[a].ev.map(e=>{const nt=[];if(e.fail)nt.push(`<span class="bad">${e.note}</span>`);if(e.late>0)nt.push(`<span class="wn">정철 대기 ${Math.round(e.late/60)}분</span>`);if(e.adj)nt.push('<span class="wn">앞 순서보다 빨라 순서대로 조정</span>');
   return `<tr><td>${e.loc?'나'+(e.i+1):e.i+1}</td><td class="l">${e.x.r} ${e.x.n} (Lv${e.lv})</td><td>${fT(e.want)}</td><td>${e.fail?'—':fT(e.at)}</td><td>${fmt(e.c)}</td><td>${fmt(e.before)}</td><td class="${e.fail?'bad':'ok'}">${e.fail?'—':fmt(e.after)}</td><td class="l">${nt.join(' · ')||'—'}</td></tr>`}).join('')||'<tr><td colspan="8" class="l" style="color:var(--mu)">공성이 없습니다.</td></tr>')+'</table></div>').join('');
 }
-function sync(){const ln=$('#locline');if(ln){const n=SRV?S.al.reduce((k,a)=>k+LR(a).length,0):0;ln.style.display=n?'flex':'none';$('#useloc').checked=S.useLoc!==false;$('#loccnt').textContent=n?'('+n+'건 — 서버에 저장되지 않음)':''}$('#season').value=S.season;$('#cap').value=S.cap;$('#tq').value=S.tq;$('#capv').textContent=fmt(S.cap)}
+function seasonInfo(){const n=INIT&&INIT.season!=null?INIT.season:S.season,st=INIT&&INIT.seasonStart?String(INIT.seasonStart):'',m=st.match(/^(\d{4})-(\d{2})-(\d{2})/),cnt=Object.values(data()).reduce((k,l)=>k+l.length,0);
+ return {n,start:m?`${+m[2]}/${+m[3]}`:'',cnt}}                                           // 시즌 번호·시작일은 봇의 시즌 데이터(/시즌시작), 성지 수는 그 시즌 성지 데이터
+function sync(){{const i=seasonInfo(),e=$('#seas');if(e)e.textContent=`· 시즌 ${i.n}${i.start?` (${i.start} 시작)`:''} · 성지 ${i.cnt}곳`}const ln=$('#locline');if(ln){const n=SRV?S.al.reduce((k,a)=>k+LR(a).length,0):0;ln.style.display=n?'flex':'none';$('#useloc').checked=S.useLoc!==false;$('#loccnt').textContent=n?'('+n+'건 — 서버에 저장되지 않음)':''}$('#season').value=S.season;$('#cap').value=S.cap;$('#tq').value=S.tq;$('#capv').textContent=fmt(S.cap)}
 const LR=A=>{S.loc=S.loc||{};return S.loc[A.id]||(S.loc[A.id]=[])};
 S.al.forEach(a=>{a.rows.sort(byT);LR(a).sort(byT)});   // 내 시뮬레이션(나만 보기) 공성: 서버로 보내지 않는다
 let localOnly=false;const allLoc=()=>{localOnly=true;all();localOnly=false};
