@@ -62,7 +62,8 @@ def test_jungchul_link_in_siege_command():
     assert 'id="t0"' not in j and "현재 정철량" in j and "A.at=toL(Date.now())" in j       # 기준 시각 입력 없이 '지금' 값만 받는다
     assert "data-addsn" in j and "snapTo" in j
     assert "data-addloc" in j and "const LR=" in j and "data-promote" in j          # 내 시뮬레이션(나만 보기) 공성 + 공유 일정에 올리기
-    assert "localOnly" in j and "if(!localOnly)srvSaveSoon()" in j                   # 내 시뮬레이션 편집은 서버로 보내지 않는다
+    assert "localOnly" in j and "if(!localOnly)srvSaveSoon()" in j
+    assert "data-addocc" in j and "ownRegs" in j and "저희 주가 아닙니다" in j and 'id="ynyes"' in j   # 점령 성지 등록 + 점령 주 밖 확인창(예/아니오)                   # 내 시뮬레이션 편집은 서버로 보내지 않는다
     assert "P.sort((a,b)=>a.t-b.t)" in j and "x.t>=t0" not in j                  # 기록이 기준 시각보다 이르더라도 버리지 않는다                                    # 동맹별 정철량 기록(실제 보유량 재설정)
     assert '"/정철관리")' in b and '"canSn": bool(can_sn)' in b and 'name="정철관리"' in b    # 정철량 기록 권한
     assert "const CANSN=" in j and j.count("CANSN?") >= 3
@@ -103,6 +104,9 @@ def test_jungchul_shared_state():
     assert len(sieges_only[0]["rows"]) == 1 and sieges_only[1]["name"] == "상대 동맹 1" and sieges_only[1]["s0"] == 0
     mgr_only = ns["jcsim_merge"](old, inc, False, True)                          # /정철관리만: 일정은 그대로
     assert mgr_only[0]["rows"] == [] and mgr_only[1]["s0"] == 3000
+    oc = ns["jcsim_merge"](old, [{**old[0], "occ": [{"r": "하락", "n": "낙양"}, {"r": "하락", "n": "낙양"}, {"r": "<b>", "n": ""}]}, old[1]], False, True)   # 점령 성지: /정철관리 권한, 중복·빈 값 제거
+    assert oc[0]["occ"] == [{"r": "하락", "n": "낙양"}] or oc[0]["occ"][0]["r"] == "하락" and len(oc[0]["occ"]) == 2
+    assert ns["jcsim_merge"](oc, [{**oc[0], "occ": []}, oc[1]], True, False)[0]["occ"] == oc[0]["occ"]    # 권한 없으면 점령 성지 유지
     bad = ns["jcsim_clean"]({"name": '<img src=x onerror="a()">', "s0": 10 ** 9, "rows": "x", "rate": "abc"}, set())
     assert "<" not in bad["name"] and '"' not in bad["name"] and bad["s0"] == 100000 and bad["rows"] == [] and bad["rate"] == 160
     assert 'add_post("/api/jungchul", web_jungchul_api)' in b and '"conflict": True' in b

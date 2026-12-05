@@ -4273,7 +4273,7 @@ _JC_TPL = []
 JCSIM_PATH = Path(os.environ.get("JCSIM_PATH", "jcsim.json"))
 _jcsim_lock = threading.RLock()
 _JC_DT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
-JC_MAXAL, JC_MAXROWS, JC_MAXSNAP = 8, 60, 100
+JC_MAXAL, JC_MAXROWS, JC_MAXSNAP, JC_MAXOCC = 8, 60, 100, 120
 
 
 def _jc_num(v, lo, hi, d=0):
@@ -4301,8 +4301,12 @@ def jcsim_clean(a, used):
     rows = [{"r": _jc_safe(x.get("r"), 12), "n": _jc_safe(x.get("n"), 12), "t": _jc_dt(x.get("t")), "un": bool(x.get("un")), "en": bool(x.get("en"))}
             for x in (a.get("rows") if isinstance(a.get("rows"), list) else [])[:JC_MAXROWS] if isinstance(x, dict)]
     snaps = [{"t": _jc_dt(x.get("t")), "v": _jc_num(x.get("v"), 0, 100000)} for x in (a.get("snaps") if isinstance(a.get("snaps"), list) else [])[:JC_MAXSNAP] if isinstance(x, dict) and _jc_dt(x.get("t"))]
+    occ = []
+    for x in (a.get("occ") if isinstance(a.get("occ"), list) else [])[:JC_MAXOCC]:
+        if isinstance(x, dict) and _jc_safe(x.get("r"), 12) and _jc_safe(x.get("n"), 12) and not any(o["r"] == _jc_safe(x.get("r"), 12) and o["n"] == _jc_safe(x.get("n"), 12) for o in occ):
+            occ.append({"r": _jc_safe(x.get("r"), 12), "n": _jc_safe(x.get("n"), 12)})
     return {"id": i, "name": _jc_safe(a.get("name"), 16) or "동맹", "s0": _jc_num(a.get("s0"), 0, 100000), "at": _jc_dt(a.get("at")),
-            "rate": _jc_num(a.get("rate"), 0, 5000, 160), "wait": bool(a.get("wait", True)), "rows": rows, "snaps": snaps}
+            "rate": _jc_num(a.get("rate"), 0, 5000, 160), "wait": bool(a.get("wait", True)), "rows": rows, "snaps": snaps, "occ": occ}
 
 
 def jcsim_default():
