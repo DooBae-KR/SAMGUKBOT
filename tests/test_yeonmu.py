@@ -61,6 +61,8 @@ def test_jungchul_link_in_siege_command():
     assert 'id="addal"' in j and "상대 동맹 추가" in j and 'id="chart"' not in j    # 상대 동맹 여러 개, 차트 없음
     assert 'id="t0"' not in j and "현재 정철량" in j and "A.at=toL(Date.now())" in j       # 기준 시각 입력 없이 '지금' 값만 받는다
     assert "data-addsn" in j and "snapTo" in j
+    assert "data-addloc" in j and "const LR=" in j and "data-promote" in j          # 내 시뮬레이션(나만 보기) 공성 + 공유 일정에 올리기
+    assert "localOnly" in j and "if(!localOnly)srvSaveSoon()" in j                   # 내 시뮬레이션 편집은 서버로 보내지 않는다
     assert "P.sort((a,b)=>a.t-b.t)" in j and "x.t>=t0" not in j                  # 기록이 기준 시각보다 이르더라도 버리지 않는다                                    # 동맹별 정철량 기록(실제 보유량 재설정)
     assert '"/정철관리")' in b and '"canSn": bool(can_sn)' in b and 'name="정철관리"' in b    # 정철량 기록 권한
     assert "const CANSN=" in j and j.count("CANSN?") >= 3
