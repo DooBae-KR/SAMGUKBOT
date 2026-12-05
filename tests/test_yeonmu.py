@@ -59,6 +59,7 @@ def test_jungchul_link_in_siege_command():
     assert '"/공성등록")' in b and '"can": bool(can)' in b
     assert 'list="shl"' in j and "pickShrine" in j                              # 성지 검색(자동완성)
     assert 'id="addal"' in j and "상대 동맹 추가" in j and 'id="chart"' not in j    # 상대 동맹 여러 개, 차트 없음
+    assert 'id="t0"' not in j and "현재 정철량" in j and "A.at=toL(Date.now())" in j       # 기준 시각 입력 없이 '지금' 값만 받는다
     assert "data-addsn" in j and "snapTo" in j                                    # 동맹별 정철량 기록(실제 보유량 재설정)
     assert '"/정철관리")' in b and '"canSn": bool(can_sn)' in b and 'name="정철관리"' in b    # 정철량 기록 권한
     assert "const CANSN=" in j and j.count("CANSN?") >= 3
@@ -78,4 +79,3 @@ def test_admin_title_names():
     assert ns["title_names"]() == {"사공": ["가나", "다라"]}
     assert '"titleNames": title_names()' in b
     assert "titleNames" in (ROOT / "admin_template.html").read_text("utf-8")
-    assert 'id="t0"' not in j and "현재 정철량" in j and "A.at=toL(Date.now())" in j       # 기준 시각 입력 없이 '지금' 값만 받는다
