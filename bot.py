@@ -4278,7 +4278,8 @@ async def web_jungchul(request):
     if not did or not await asyncio.to_thread(staff_ok_uid, gid, did, "/공성"):
         return notice_page("간부 전용 화면입니다", "정철 정보는 대외비라 /공성을 쓸 수 있는 간부만 볼 수 있습니다.")
     st = await asyncio.to_thread(jc_load); now = time.time()
-    init = {"s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000}
+    can = await asyncio.to_thread(staff_ok_uid, gid, did, "/공성등록")                 # 공성 추가·수정 버튼은 /공성등록 권한자에게만
+    init = {"s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "can": bool(can)}
     if not _JC_TPL: _JC_TPL.append((Path(__file__).parent / "jungchul_template.html").read_text("utf-8"))
     ij = json.dumps(init, separators=(",", ":"))
     return web.Response(text=_JC_TPL[0].replace("__INIT__", ij), content_type="text/html", headers={"Cache-Control": "no-store"})

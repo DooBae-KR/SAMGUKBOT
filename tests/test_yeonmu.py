@@ -54,3 +54,6 @@ def test_jungchul_link_in_siege_command():
     assert 'add_get("/jungchul", web_jungchul)' in b and '"/공성"' in b
     assert "/jungchul?t=" in b and b.count("view=view, ephemeral=True)") >= 2
     assert "jungchul" not in (ROOT / "reco_web.py").read_text("utf-8")        # 추천 탭에는 넣지 않는다
+    j = (ROOT / "jungchul_template.html").read_text("utf-8")
+    assert "const CAN=" in j and "CAN?`<button" in j                           # 권한 없으면 공성 추가 버튼 숨김
+    assert '"/공성등록")' in b and '"can": bool(can)' in b

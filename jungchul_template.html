@@ -68,7 +68,7 @@ const newAl=(n,s0)=>({name:n,s0:s0,rate:160,wait:true,rows:[]});
 let S=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}})();
 if(!S||!S.al){const n=Math.floor(Date.now()/60000)*60000;S={season:'2',t0:toL(n),cap:10000,tq:toL(n+86400000),al:[newAl('우리 동맹',0),newAl('상대 동맹',0)]}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const INIT=__INIT__;
+const INIT=__INIT__;const CAN=!INIT||INIT.can!==false;   // 권한이 없으면 공성 추가·수정 버튼을 숨기고 조회만
 if(INIT&&INIT.s0!=null){S.t0=toL(INIT.t0*1000);S.al[0].s0=INIT.s0;S.al[0].rate=INIT.rate||160;if(INIT.cap&&!S.capSet)S.cap=INIT.cap}
 const seasons=Object.keys(SH);$('#season').innerHTML=seasons.map(s=>`<option value="${s}">시즌 ${s}</option>`).join('');
 const data=()=>SH[S.season]||{};
@@ -83,10 +83,10 @@ function renderAls(){
   <div><label>지역 · 성지</label><div style="display:flex;gap:6px"><select data-a="${a}" data-i="${i}" data-k="r"><option value="">지역</option>${regs.map(r=>`<option ${r===x.r?'selected':''}>${r}</option>`).join('')}</select>
   <select data-a="${a}" data-i="${i}" data-k="n"><option value="">성지</option>${list.map(y=>`<option value="${y[1]}" ${y[1]===x.n?'selected':''}>Lv${y[0]} ${y[1]}</option>`).join('')}</select></div></div>
   <div><label>공성 일시</label><input type="datetime-local" data-a="${a}" data-i="${i}" data-k="t" value="${x.t||''}"></div>
-  <div><label>&nbsp;</label><div style="display:flex;gap:4px"><button class="s" data-a="${a}" data-up="${i}" ${i?'':'disabled'}>↑</button><button class="s" data-a="${a}" data-dn="${i}" ${i<al.rows.length-1?'':'disabled'}>↓</button><button class="s" data-a="${a}" data-rm="${i}">삭제</button></div></div>
+  <div><label>&nbsp;</label><div style="display:${CAN?'flex':'none'};gap:4px"><button class="s" data-a="${a}" data-up="${i}" ${i?'':'disabled'}>↑</button><button class="s" data-a="${a}" data-dn="${i}" ${i<al.rows.length-1?'':'disabled'}>↓</button><button class="s" data-a="${a}" data-rm="${i}">삭제</button></div></div>
   <div class="ops"><label><input type="checkbox" data-a="${a}" data-i="${i}" data-k="un" ${x.un?'checked':''}>연결 안 됨</label><label><input type="checkbox" data-a="${a}" data-i="${i}" data-k="en" ${x.en?'checked':''}>타 진영 시작</label></div>
-  <div class="cst">${lv?`필요 정철 <b>${fmt(c)}</b>개 (기본 ${fmt(COST[lv]||0)}${x.un?` + 연결 안 됨 ${fmt(extra(lv))}`:''}${x.en?' × 1.5':''})`:'지역과 성지를 고르세요.'}</div></div>`}).join('')||'<p class="note">공성이 없습니다. 아래 버튼으로 추가하세요.</p>'}</div>
- <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><button class="p" data-a="${a}" data-add="1">+ 공성 추가</button>
+  <div class="cst">${lv?`필요 정철 <b>${fmt(c)}</b>개 (기본 ${fmt(COST[lv]||0)}${x.un?` + 연결 안 됨 ${fmt(extra(lv))}`:''}${x.en?' × 1.5':''})`:'지역과 성지를 고르세요.'}</div></div>`}).join('')||`<p class="note">공성이 없습니다.${CAN?' 아래 버튼으로 추가하세요.':''}</p>`}</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">${CAN?`<button class="p" data-a="${a}" data-add="1">+ 공성 추가</button>`:'<span class="note" style="margin:0">공성 추가·수정은 /공성등록 권한이 있는 간부만 할 수 있어요.</span>'}
  <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--tx)"><input type="checkbox" style="width:auto" data-a="${a}" data-k="wait" ${al.wait?'checked':''}> 정철이 모자라면 모일 때까지 자동으로 미룸</label></div></div>`).join('')+
  '<p class="note">‘연결 안 됨’은 관로로 이어지지 않아 추가 소모가 드는 경우(레벨 8 이하 +500, 12 이하 +1,500, 그 위 +3,000), ‘타 진영 시작’은 총량 +50%입니다.</p>'}
 // ---- 시뮬레이션 (동맹 하나) ----
