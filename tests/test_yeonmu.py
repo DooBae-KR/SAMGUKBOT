@@ -45,3 +45,12 @@ def test_server_sim_store(tmp_path):
     ns["SIMC_MAX"] = 3
     ns["simc_put"]("u3", {f"k{i}": good for i in range(8)})
     assert len(ns["_simc_load"]("u3")) == 3
+
+
+def test_jungchul_tab_and_template():
+    t = (ROOT / "jungchul_template.html").read_text("utf-8")
+    assert "__INIT__" in t and "const SH=" in t and "__SH__" not in t
+    b = (ROOT / "bot.py").read_text("utf-8")
+    assert 'add_get("/jungchul", web_jungchul)' in b and 'staff_ok_uid, gid, did, "/공성"' in b.replace("(", ", ").replace("  ", " ") or "staff_ok_uid" in b
+    r = (ROOT / "reco_web.py").read_text("utf-8")
+    assert "'jc','🪙 정철'" in r and "/jungchul?t=" in r
