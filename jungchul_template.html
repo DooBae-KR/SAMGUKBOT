@@ -70,7 +70,7 @@ const newAl=(n,s0)=>({name:n,s0:s0,rate:160,wait:true,rows:[],snaps:[]});
 let S=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}})();
 if(!S||!S.al){const n=Math.floor(Date.now()/60000)*60000;S={season:'2',t0:toL(n),cap:10000,tq:toL(n+86400000),al:[newAl('우리 동맹',0),newAl('상대 동맹 1',0)]}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const INIT=__INIT__;const CAN=!INIT||INIT.can!==false;   // 권한이 없으면 공성 추가·수정 버튼을 숨기고 조회만
+const INIT=__INIT__;const CAN=!INIT||INIT.can!==false;const CANSN=!INIT||INIT.canSn!==false;   // 정철량 기록 등록·삭제는 /정철관리 권한자만   // 권한이 없으면 공성 추가·수정 버튼을 숨기고 조회만
 if(INIT&&INIT.s0!=null){S.t0=toL(INIT.t0*1000);S.al[0].s0=INIT.s0;S.al[0].rate=INIT.rate||160;if(INIT.cap&&!S.capSet)S.cap=INIT.cap}
 const seasons=Object.keys(SH);$('#season').innerHTML=seasons.map(s=>`<option value="${s}">시즌 ${s}</option>`).join('');
 const data=()=>SH[S.season]||{};
@@ -86,8 +86,8 @@ function renderAls(){
  <div class="g"><div><label>기준 시각의 현재 정철량</label><input type="number" min="0" step="1" data-a="${a}" data-k="s0" value="${al.s0}"></div>
  <div><label>시간당 생산량 (a)</label><input type="number" min="0" step="1" data-a="${a}" data-k="rate" value="${al.rate}"></div></div>
 <div style="margin:10px 0 4px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">정철량 기록 <span style="font-weight:400;color:var(--mu)">· 그 시각의 실제 보유량을 등록하면 그 뒤부터는 이 값에서 다시 계산</span></div>
- ${(al.snaps||[]).map((x,k)=>({x,k})).sort((p,q)=>(fromL(p.x.t)||0)-(fromL(q.x.t)||0)).map(({x,k})=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span>${fromL(x.t)?fT(fromL(x.t)):'-'}</span><b>${fmt(x.v)}개</b>${CAN?`<button class="s" data-a="${a}" data-delsn="${k}">삭제</button>`:''}</div>`).join('')||'<div class="note" style="margin:0 0 6px">등록된 기록이 없습니다.</div>'}
- ${CAN?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-top:6px"><div style="flex:1;min-width:170px"><label>일시</label><input type="datetime-local" id="snt${a}"></div><div style="width:120px"><label>정철량</label><input type="number" min="0" step="1" id="snv${a}"></div><button class="p" data-a="${a}" data-addsn="1">기록 추가</button></div>`:''}</div>
+ ${(al.snaps||[]).map((x,k)=>({x,k})).sort((p,q)=>(fromL(p.x.t)||0)-(fromL(q.x.t)||0)).map(({x,k})=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span>${fromL(x.t)?fT(fromL(x.t)):'-'}</span><b>${fmt(x.v)}개</b>${CANSN?`<button class="s" data-a="${a}" data-delsn="${k}">삭제</button>`:''}</div>`).join('')||`<div class="note" style="margin:0 0 6px">등록된 기록이 없습니다.${CANSN?'':' (기록 등록은 /정철관리 권한이 있는 간부만 할 수 있어요.)'}</div>`}
+ ${CANSN?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-top:6px"><div style="flex:1;min-width:170px"><label>일시</label><input type="datetime-local" id="snt${a}"></div><div style="width:120px"><label>정철량</label><input type="number" min="0" step="1" id="snv${a}"></div><button class="p" data-a="${a}" data-addsn="1">기록 추가</button></div>`:''}</div>
  <p class="note">정철량 = 현재량 + 시간당 생산량 × 경과 시간 − 공성 소모량${al.rate===160?' (160은 5분마다 13·13·14개)':''}</p>
  <div>${al.rows.map((x,i)=>{const list=(data()[x.r]||[]).slice().sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko')),sh=list.find(y=>y[1]===x.n),lv=sh?sh[0]:0,c=lv?need(lv,x.un,x.en):0;
   return `<div class="rw"><div class="no">${i+1}</div>

@@ -3050,7 +3050,7 @@ CMD_HELP = {
     "간부": [("/인사", "인사데이터(상황판) 링크"),
            ("/공성등록", "공성 주둔지 등록"), ("/공성", "정철 개수·공성 예상 일정"), ("/공성취소", "등록한 공성 취소"),
            ("/공성예약", "공성 시각 예약(30분 전 간부 호출)"), ("/공성예약취소", "공성 예약 취소"),
-           ("/정철설정", "정철 보유량 맞추기"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
+           ("/정철설정", "정철 보유량 맞추기"), ("/정철관리", "정철 시뮬레이션에서 동맹별 정철량 기록 등록·삭제"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
            ("/동맹원추가", "게임 엑셀(오전 8시 반영)에 아직 없는 동맹원을 직접 추가"),
            ("/부캐대리", "다른 사람의 부계정을 대신 등록(/부캐 본캐 지정, /인사 페이지 등록 탭)"),
            ("/외부인원", "적·중립 인원을 명단 엑셀 또는 CID·닉네임으로 등록 (/인사 페이지 유저검색 탭에서도 가능)")],
@@ -4279,7 +4279,8 @@ async def web_jungchul(request):
         return notice_page("간부 전용 화면입니다", "정철 정보는 대외비라 /공성을 쓸 수 있는 간부만 볼 수 있습니다.")
     st = await asyncio.to_thread(jc_load); now = time.time()
     can = await asyncio.to_thread(staff_ok_uid, gid, did, "/공성등록")                 # 공성 추가·수정 버튼은 /공성등록 권한자에게만
-    init = {"s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "can": bool(can)}
+    can_sn = await asyncio.to_thread(staff_ok_uid, gid, did, "/정철관리")             # 동맹별 정철량 기록은 /정철관리 권한자에게만
+    init = {"s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "can": bool(can), "canSn": bool(can_sn)}
     if not _JC_TPL: _JC_TPL.append((Path(__file__).parent / "jungchul_template.html").read_text("utf-8"))
     ij = json.dumps(init, separators=(",", ":"))
     return web.Response(text=_JC_TPL[0].replace("__INIT__", ij), content_type="text/html", headers={"Cache-Control": "no-store"})
@@ -8131,6 +8132,15 @@ async def siege_view(it: discord.Interaction):
     for n, (_, lv, end, kind) in zip(names, rows):
         lines.append(f"{_pad(n, w)} | {_pad(str(lv) + ('관문' if lv == 12 else ''), 8)} | {fmt_t(end)}{' *' if kind == '대기' else ''}")
     await it.response.send_message(head + "\n```\n" + "\n".join(lines) + "\n```\n`*` 정철이 아직 모이지 않은 대기 건(정철 도달 후 건축 시작). 01~08시에는 건축이 멈추고 08시에 재개됩니다." + rsv, view=view, ephemeral=True)
+
+
+@bot.tree.command(name="정철관리", description="[간부] 정철 시뮬레이션 페이지를 엽니다(동맹별 정철량 기록은 이 권한이 있어야 등록할 수 있음)")
+async def jc_manage(it: discord.Interaction):
+    if not staff_ok(it, "/정철관리"): return await it.response.send_message(noperm_text(it), ephemeral=True)
+    cid = await asyncio.to_thread(_my_cid, it.user.id)
+    if not cid: return await it.response.send_message("먼저 `/인증`으로 CID 인증을 해 주세요.", ephemeral=True)
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label="🪙 정철 예상 시뮬레이션", style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/jungchul?t={tier_token(cid, cur_gid())}"))
+    await it.response.send_message("🪙 **정철 관리** 링크입니다. 다른 사람에게 공유하지 마세요. 동맹별 정철량 기록을 등록·삭제할 수 있습니다.", view=view, ephemeral=True)
 
 
 @bot.tree.command(name="공성취소", description="[간부] 등록한 공성을 취소합니다(번호 생략 시 마지막 등록)")
