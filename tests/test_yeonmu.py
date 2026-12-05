@@ -57,7 +57,7 @@ def test_jungchul_link_in_siege_command():
     j = (ROOT / "jungchul_template.html").read_text("utf-8")
     assert "const CAN=" in j and "CAN?`<button" in j                           # 권한 없으면 공성 추가 버튼 숨김
     assert '"/공성등록")' in b and '"can": bool(can)' in b
-    assert 'list="shl"' in j and "pickShrine" in j                              # 성지 검색(자동완성)
+    assert 'list="shl${a}"' in j and 'list="shlo"' in j and "pickShrine" in j                              # 성지 검색(자동완성)
     assert 'id="addal"' in j and "상대 동맹 추가" in j and 'id="chart"' not in j    # 상대 동맹 여러 개, 차트 없음
     assert 'id="t0"' not in j and "현재 정철량" in j and "A.at=toL(Date.now())" in j       # 기준 시각 입력 없이 '지금' 값만 받는다
     assert "data-addsn" in j and "snapTo" in j
