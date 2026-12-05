@@ -4397,7 +4397,7 @@ def adm_state(gid):
                          "lt": r.get("leave_type") or "", "ls": r.get("to_season"), "la": r.get("to_alliance") or ""})
     except Exception: log.exception("이탈자 목록 조회 실패")
     codes = people.code_list(_sb_req, gid) if SB_ON else []
-    return {"left": left, "codes": codes, "blacklist": blk, "reserve": reserve, "alts": alts, "titles": known_titles(), "staffCmds": CMD_HELP["간부"], "cmdperm": {k: v for k, v in (store_get("cmdperm", CMDPERM_PATH, {}) or {}).items() if v and k != "__users"}, "cmduser": dict(((store_get("cmdperm", CMDPERM_PATH, {}) or {}).get("__users")) or {}), "tries": tr, "maxTries": MAX_TRIES, "cmds": CMD_HELP, "stats": cmd_stats_view(), "ally": ally, "talk": names, "talkDate": tdate, "members": mem, "admins": sorted(adm.values(), key=lambda a: (a["src"] != "owner", a["src"] != "discord", a["name"])), "spy": [{"id": str(i), "name": (lambda m: str(m) if m else "")((bot.get_guild(gid).get_member(i) if bot.get_guild(gid) else None))} for i in sorted(spy_ids(gid))], "season": (lambda sn: {"no": sn["no"], "start": sn["start"], "ended": sn["ended"], "check": sn.get("check"), "links": [{"no": a["no"], "at": a.get("at", ""), "url": ss_url(gid, a["no"])} for a in sn["archive"]][::-1]})(season_get()), "notices": list((store_get("notices", NOTICE_PATH, {}) or {}).get("items") or []), "now": int(time.time())}
+    return {"left": left, "codes": codes, "blacklist": blk, "reserve": reserve, "alts": alts, "titles": known_titles(), "titleNames": title_names(), "staffCmds": CMD_HELP["간부"], "cmdperm": {k: v for k, v in (store_get("cmdperm", CMDPERM_PATH, {}) or {}).items() if v and k != "__users"}, "cmduser": dict(((store_get("cmdperm", CMDPERM_PATH, {}) or {}).get("__users")) or {}), "tries": tr, "maxTries": MAX_TRIES, "cmds": CMD_HELP, "stats": cmd_stats_view(), "ally": ally, "talk": names, "talkDate": tdate, "members": mem, "admins": sorted(adm.values(), key=lambda a: (a["src"] != "owner", a["src"] != "discord", a["name"])), "spy": [{"id": str(i), "name": (lambda m: str(m) if m else "")((bot.get_guild(gid).get_member(i) if bot.get_guild(gid) else None))} for i in sorted(spy_ids(gid))], "season": (lambda sn: {"no": sn["no"], "start": sn["start"], "ended": sn["ended"], "check": sn.get("check"), "links": [{"no": a["no"], "at": a.get("at", ""), "url": ss_url(gid, a["no"])} for a in sn["archive"]][::-1]})(season_get()), "notices": list((store_get("notices", NOTICE_PATH, {}) or {}).get("items") or []), "now": int(time.time())}
 
 
 async def adm_grant(gid, did, by):
@@ -7980,6 +7980,15 @@ def known_titles():
     ts = {t for t in OFFICER_TITLES}
     ts |= {title_norm(v.get("title")) for v in roster.by_uid.values() if v.get("title")}
     return sorted(t for t in ts if t)
+
+
+def title_names():
+    """직책별 닉네임(명단 기준) — 명령어 권한 표의 직책 머리글 아래에 보여 준다."""
+    out = {}
+    for v in roster.by_uid.values():
+        t = title_norm(v.get("title")); n = (v.get("name") or "").strip()
+        if t and n and n not in out.setdefault(t, []): out[t].append(n)
+    return {t: sorted(ns) for t, ns in out.items()}
 
 
 def my_title(did):

@@ -63,3 +63,18 @@ def test_jungchul_link_in_siege_command():
     assert '"/정철관리")' in b and '"canSn": bool(can_sn)' in b and 'name="정철관리"' in b    # 정철량 기록 권한
     assert "const CANSN=" in j and j.count("CANSN?") >= 3
     assert any(c == "/정철관리" for c, _ in __import__("re").findall(r'\("(/[^"]+)", "([^"]*)"\)', b))
+
+
+def test_admin_title_names():
+    """관리 페이지 명령어 권한 표: 직책 머리글 아래에 그 직책의 닉네임을 보여 준다."""
+    b = (ROOT / "bot.py").read_text("utf-8")
+    code = b[b.index("def title_norm(t):"):b.index("def title_norm(t):") + 60].split("\n")[0]
+    ns = {}
+    exec(code, ns)
+    i = b.index("def title_names():"); j = b.index("def my_title(did):")
+    class R: by_uid = {"1": {"title": "사 공", "name": "가나"}, "2": {"title": "사공", "name": "다라"}, "3": {"title": "사도", "name": ""}, "4": {"title": "사공", "name": "가나"}}
+    ns["roster"] = R
+    exec(b[i:j], ns)
+    assert ns["title_names"]() == {"사공": ["가나", "다라"]}
+    assert '"titleNames": title_names()' in b
+    assert "titleNames" in (ROOT / "admin_template.html").read_text("utf-8")
