@@ -34,7 +34,7 @@ button.s{padding:4px 8px;font-size:12px}button:disabled{opacity:.4;cursor:defaul
 <div id="sum" class="g"></div>
 <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mu);font-size:13px">공성별 내역 보기</summary><div id="tbs" style="margin-top:8px"></div></details></div>
 
-<div id="yn" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;align-items:center;justify-content:center"><div class="card" style="max-width:340px;margin:16px"><div id="ynmsg" style="font-size:15px;font-weight:700;margin-bottom:14px"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="s" id="ynno">아니오</button><button class="p" id="ynyes">예</button></div></div></div><datalist id="shl"></datalist><datalist id="shlo"></datalist><span id="shls"></span>
+<div id="yn" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;align-items:center;justify-content:center"><div class="card" style="max-width:340px;margin:16px"><div id="ynmsg" style="font-size:15px;font-weight:700;margin-bottom:14px"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="s" id="ynno">아니오</button><button class="p" id="ynyes">예</button></div></div></div><datalist id="shl"></datalist><span id="shls"></span>
 <div id="als"></div>
 <div style="margin-bottom:12px"><button class="p" id="addal">+ 상대 동맹 추가</button></div>
 <div id="toast" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9"></div>
@@ -88,13 +88,13 @@ const seasons=Object.keys(SH);$('#season').innerHTML=seasons.map(s=>`<option val
 const byT=(a,b)=>(fromL(a.t)??1e15)-(fromL(b.t)??1e15);          // 공성 일시가 빠른 순 (일시가 비면 맨 뒤)
 const sortRows=(A,loc)=>{(loc?LR(A):A.rows).sort(byT)};
 const data=()=>SH[S.season]||{};
-const OCC_MAX=84;      // 한 동맹이 점령할 수 있는 성지는 최대 84개, 관문은 성지에서 제외
+const OCC_MAX=84;      // 한 동맹이 점령할 수 있는 성지는 최대 84개 (관문은 점령은 되지만 개수에는 포함하지 않음)
 const GATES=new Set('한중|미창도 형남|백제성 한중|양평관 관중|산관 파촉|강유 강한|협구 강한|운구 강회|시상 회남|무강구 완허|장평 회사|산상 회사|죽읍 회남|여현 연사|노현 회사|호육 회사|양국 하락|관도 산서|정형 하북|무안 관중|칠현 하락|동관 상어|거양 상어|남전 상어|무관 상어|만천관'.split(' '));
 const isGate=(r,n)=>GATES.has(r+'|'+n);
+const occCnt=al=>(al.occ||[]).filter(o=>!isGate(o.r,o.n)).length;       // 관문도 점령할 수 있지만 84개 세기에는 넣지 않는다
 const ownRegs=al=>[...new Set((al.occ||[]).map(o=>o.r))].filter(r=>data()[r]);          // 점령한 성지가 있는 주
 function fillShl(){const o=[];Object.entries(data()).forEach(([r,l])=>l.forEach(([lv,n])=>o.push([lv,n,r])));o.sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko'));
  $('#shl').innerHTML=o.map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('');
- $('#shlo').innerHTML=o.filter(([lv,n,r])=>!isGate(r,n)).map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('');
  $('#shls').innerHTML=S.al.map((al,a)=>{const g=ownRegs(al);return `<datalist id="shl${a}">${(g.length?o.filter(x=>g.includes(x[2])):o).map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('')}</datalist>`}).join('')}
 function askYN(msg,yes,no){$('#ynmsg').textContent=msg;$('#yn').style.display='flex';const done=f=>{$('#yn').style.display='none';f&&f()};$('#ynyes').onclick=()=>done(yes);$('#ynno').onclick=()=>done(no)}
 function pickShrine(x,v){v=(v||'').trim();if(!v)return false;const m=v.match(/^(.+?) \((.+?) Lv\d+\)$/);
@@ -118,9 +118,9 @@ function renderAls(){
 <div style="margin:10px 0 4px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">정철량 기록 <span style="font-weight:400;color:var(--mu)">· 그 시각의 실제 보유량을 등록하면 그 뒤부터는 이 값에서 다시 계산</span></div>
  ${(al.snaps||[]).map((x,k)=>({x,k})).sort((p,q)=>(fromL(p.x.t)||0)-(fromL(q.x.t)||0)).map(({x,k})=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span>${fromL(x.t)?fT(fromL(x.t)):'-'}</span><b>${fmt(x.v)}개</b>${CANSN?`<button class="s" data-a="${a}" data-delsn="${k}">삭제</button>`:''}</div>`).join('')||`<div class="note" style="margin:0 0 6px">등록된 기록이 없습니다.${CANSN?'':' (기록 등록은 /정철관리 권한이 있는 간부만 할 수 있어요.)'}</div>`}
  ${CANSN?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-top:6px"><div style="flex:1;min-width:170px"><label>일시</label><input type="datetime-local" id="snt${a}"></div><div style="width:120px"><label>정철량</label><input type="number" min="0" step="1" id="snv${a}"></div><button class="p" data-a="${a}" data-addsn="1">기록 추가</button></div>`:''}</div>
- <div style="margin:4px 0 8px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">점령한 성지 <span style="color:var(--ac)">${(al.occ||[]).length}/${OCC_MAX}</span> <span style="font-weight:400;color:var(--mu)">· 등록하면 공성 추가 때 ${ownRegs(al).length?`<b>${ownRegs(al).join('·')}</b> 주`:'점령한 주'}만 보여요 (다른 주는 검색해서 넣으면 확인창이 떠요)</span></div>
- <div style="display:flex;gap:6px;flex-wrap:wrap">${(al.occ||[]).map((o,k)=>`<span class="chip">${o.n} <i>${o.r}</i>${CANSN?` <a href="#" data-a="${a}" data-delocc="${k}">✕</a>`:''}</span>`).join('')||'<span class="note" style="margin:0">등록된 점령 성지가 없습니다. 없으면 모든 주가 보여요.</span>'}</div>
- ${CANSN?`<div style="display:flex;gap:6px;margin-top:8px"><input list="shlo" id="occq${a}" placeholder="점령한 성지 검색 (예: 낙양)" autocomplete="off" style="flex:1"><button class="p" data-a="${a}" data-addocc="1">추가</button></div>`:''}</div>
+ <div style="margin:4px 0 8px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">점령한 성지 <span style="color:var(--ac)">${occCnt(al)}/${OCC_MAX}</span>${(al.occ||[]).length>occCnt(al)?` <span style="font-weight:400;color:var(--mu)">(+관문 ${(al.occ||[]).length-occCnt(al)})</span>`:''} <span style="font-weight:400;color:var(--mu)">· 등록하면 공성 추가 때 ${ownRegs(al).length?`<b>${ownRegs(al).join('·')}</b> 주`:'점령한 주'}만 보여요 (다른 주는 검색해서 넣으면 확인창이 떠요)</span></div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap">${(al.occ||[]).map((o,k)=>`<span class="chip">${o.n} <i>${o.r}${isGate(o.r,o.n)?' · 관문':''}</i>${CANSN?` <a href="#" data-a="${a}" data-delocc="${k}">✕</a>`:''}</span>`).join('')||'<span class="note" style="margin:0">등록된 점령 성지가 없습니다. 없으면 모든 주가 보여요.</span>'}</div>
+ ${CANSN?`<div style="display:flex;gap:6px;margin-top:8px"><input list="shl" id="occq${a}" placeholder="점령한 성지 검색 (예: 낙양)" autocomplete="off" style="flex:1"><button class="p" data-a="${a}" data-addocc="1">추가</button></div>`:''}</div>
  <p class="note">정철량 = 현재량 + 시간당 생산량 × 경과 시간 − 건축 소모량 (건축은 공성시간 2시간 전에 시작)${al.rate===160?' (160은 5분마다 13·13·14개)':''}</p>
  <div>${al.rows.map((x,i)=>rowHtml(al,a,x,i,false,regs)).join('')||`<p class="note">공유 일정이 없습니다.${CAN?' 아래 버튼으로 추가하세요.':''}</p>`}</div>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">${CAN?`<button class="p" data-a="${a}" data-add="1">+ 공성 추가${SRV?' (공유 일정)':''}</button>`:'<span class="note" style="margin:0">공유 일정은 /공성등록 권한이 있는 간부만 바꿀 수 있어요.</span>'}
@@ -207,9 +207,9 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.id==='now'){S.tq=toL(Math.floor(Date.now()/60000)*60000);return all()}
  if(t.dataset.a===undefined)return;const A=S.al[+t.dataset.a];
  if(t.dataset.addsn){const tv=$('#snt'+t.dataset.a).value,vv=$('#snv'+t.dataset.a).value;if(!tv||vv==='')return;A.snaps=(A.snaps||[]).concat({t:tv,v:+vv||0});return all()}
- if(t.dataset.addocc){const q={};if(!pickShrine(q,$('#occq'+t.dataset.a).value)){msg('목록에서 성지를 골라 주세요.',true);return}A.occ=A.occ||[];if(isGate(q.r,q.n)){msg('관문은 성지에 포함되지 않아 점령 성지로 등록할 수 없어요.',true);return}
+ if(t.dataset.addocc){const q={};if(!pickShrine(q,$('#occq'+t.dataset.a).value)){msg('목록에서 성지를 골라 주세요.',true);return}A.occ=A.occ||[];
   if(A.occ.some(o=>o.r===q.r&&o.n===q.n)){msg('이미 등록된 성지예요.',true);return}
-  if(A.occ.length>=OCC_MAX){msg('점령 성지는 최대 '+OCC_MAX+'개까지 등록할 수 있어요.',true);return}
+  if(!isGate(q.r,q.n)&&occCnt(A)>=OCC_MAX){msg('점령 성지는 최대 '+OCC_MAX+'개까지 등록할 수 있어요.',true);return}
   A.occ.push({r:q.r,n:q.n});return all()}
  if(t.dataset.delocc!==undefined){e.preventDefault();A.occ.splice(+t.dataset.delocc,1);return all()}
  if(t.dataset.delsn!==undefined){A.snaps.splice(+t.dataset.delsn,1);return all()}
