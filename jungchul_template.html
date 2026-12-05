@@ -30,6 +30,7 @@ button.s{padding:4px 8px;font-size:12px}button:disabled{opacity:.4;cursor:defaul
 <div><label>예측 시각 (월·일·시 입력)</label><div style="display:flex;gap:6px"><input id="tq" type="datetime-local"><button class="s" id="now">지금</button></div></div>
 </div>
 <p class="note">예측 시각을 바꾸면 그 시각의 보유량·소모량을 동맹별로 보여 줍니다. 보유량이 최대치에 닿으면 그 뒤 생산분은 버려집니다.</p></div>
+<datalist id="shl"></datalist>
 <div id="als"></div>
 <div class="card" id="sumc"><h2>④ 예측 결과</h2><div id="sum"></div></div>
 <div class="card"><h2>정철 변화</h2><div id="chart"></div></div>
@@ -72,6 +73,12 @@ const INIT=__INIT__;const CAN=!INIT||INIT.can!==false;   // 권한이 없으면 
 if(INIT&&INIT.s0!=null){S.t0=toL(INIT.t0*1000);S.al[0].s0=INIT.s0;S.al[0].rate=INIT.rate||160;if(INIT.cap&&!S.capSet)S.cap=INIT.cap}
 const seasons=Object.keys(SH);$('#season').innerHTML=seasons.map(s=>`<option value="${s}">시즌 ${s}</option>`).join('');
 const data=()=>SH[S.season]||{};
+function fillShl(){const o=[];Object.entries(data()).forEach(([r,l])=>l.forEach(([lv,n])=>o.push([lv,n,r])));o.sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko'));
+ $('#shl').innerHTML=o.map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('')}
+function pickShrine(x,v){v=(v||'').trim();if(!v)return false;const m=v.match(/^(.+?) \((.+?) Lv\d+\)$/);
+ if(m&&(data()[m[2]]||[]).some(y=>y[1]===m[1])){x.r=m[2];x.n=m[1];return true}
+ const hit=[];Object.entries(data()).forEach(([r,l])=>l.forEach(([lv,n])=>{if(n===v)hit.push([r,n])}));   // 이름만 쳤을 때: 한 곳뿐이면 바로 선택
+ if(hit.length===1){x.r=hit[0][0];x.n=hit[0][1];return true}return false}
 function renderAls(){
  const regs=Object.keys(data());
  $('#als').innerHTML=S.al.map((al,a)=>`<div class="card"><h2 style="color:${COL[a]}">${a+2-1+1===2?'②':'③'} <input class="nm" data-a="${a}" data-k="name" value="${al.name}"> 정철 관리</h2>
@@ -80,7 +87,7 @@ function renderAls(){
  <p class="note">정철량 = 현재량 + 시간당 생산량 × 경과 시간 − 공성 소모량${al.rate===160?' (160은 5분마다 13·13·14개)':''}</p>
  <div>${al.rows.map((x,i)=>{const list=(data()[x.r]||[]).slice().sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko')),sh=list.find(y=>y[1]===x.n),lv=sh?sh[0]:0,c=lv?need(lv,x.un,x.en):0;
   return `<div class="rw"><div class="no">${i+1}</div>
-  <div><label>지역 · 성지</label><div style="display:flex;gap:6px"><select data-a="${a}" data-i="${i}" data-k="r"><option value="">지역</option>${regs.map(r=>`<option ${r===x.r?'selected':''}>${r}</option>`).join('')}</select>
+  <div><label>지역 · 성지 (검색 가능)</label><input list="shl" placeholder="성지 이름을 검색하세요 (예: 낙양)" data-a="${a}" data-i="${i}" data-k="q" value="${x.n?`${x.n} (${x.r} Lv${lv})`:''}" style="margin-bottom:6px" autocomplete="off"><div style="display:flex;gap:6px"><select data-a="${a}" data-i="${i}" data-k="r"><option value="">지역</option>${regs.map(r=>`<option ${r===x.r?'selected':''}>${r}</option>`).join('')}</select>
   <select data-a="${a}" data-i="${i}" data-k="n"><option value="">성지</option>${list.map(y=>`<option value="${y[1]}" ${y[1]===x.n?'selected':''}>Lv${y[0]} ${y[1]}</option>`).join('')}</select></div></div>
   <div><label>공성 일시</label><input type="datetime-local" data-a="${a}" data-i="${i}" data-k="t" value="${x.t||''}"></div>
   <div><label>&nbsp;</label><div style="display:${CAN?'flex':'none'};gap:4px"><button class="s" data-a="${a}" data-up="${i}" ${i?'':'disabled'}>↑</button><button class="s" data-a="${a}" data-dn="${i}" ${i<al.rows.length-1?'':'disabled'}>↓</button><button class="s" data-a="${a}" data-rm="${i}">삭제</button></div></div>
@@ -131,14 +138,16 @@ function render(){
   return `<tr><td>${e.i+1}</td><td class="l">${e.x.r} ${e.x.n} (Lv${e.lv})</td><td>${fT(e.want)}</td><td>${e.fail?'—':fT(e.at)}</td><td>${fmt(e.c)}</td><td>${fmt(e.before)}</td><td class="${e.fail?'bad':'ok'}">${e.fail?'—':fmt(e.after)}</td><td class="l">${nt.join(' · ')||'—'}</td></tr>`}).join('')||'<tr><td colspan="8" class="l" style="color:var(--mu)">공성이 없습니다.</td></tr>')+'</table></div>').join('');
  draw(R)}
 function sync(){$('#season').value=S.season;$('#t0').value=S.t0;$('#cap').value=S.cap;$('#tq').value=S.tq;$('#capv').textContent=fmt(S.cap)}
-function all(){sync();renderAls();render();save()}
+function all(){sync();fillShl();renderAls();render();save()}
 document.addEventListener('input',e=>{const t=e.target,A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
  if(t.id==='season'){S.season=t.value;S.al.forEach(a=>a.rows.forEach(r=>{r.r='';r.n=''}));return all()}
  if(t.id==='t0'||t.id==='tq'){S[t.id]=t.value;render();save();return}
  if(t.id==='cap'){S.cap=+t.value||0;S.capSet=1;$('#capv').textContent=fmt(S.cap);render();save();return}
  if(!A)return;const k=t.dataset.k;
  if(t.dataset.i===undefined){A[k]=t.type==='checkbox'?t.checked:t.type==='number'?(+t.value||0):t.value;render();save();return}
- const x=A.rows[+t.dataset.i];x[k]=t.type==='checkbox'?t.checked:t.value;if(k==='r')x.n='';
+ const x=A.rows[+t.dataset.i];
+ if(k==='q'){if(pickShrine(x,t.value)){renderAls();render();save()}return}
+ x[k]=t.type==='checkbox'?t.checked:t.value;if(k==='r')x.n='';
  if(k==='r'||k==='n'||k==='un'||k==='en')renderAls();render();save()});
 document.addEventListener('click',e=>{const t=e.target;
  if(t.id==='now'){S.tq=toL(Math.floor(Date.now()/60000)*60000);return all()}
