@@ -4269,6 +4269,98 @@ async def web_yeonmu(request):
 _JC_TPL = []
 
 
+# ---------- 정철 시뮬레이션: 간부끼리 공유하는 동맹별 상태 ----------
+JCSIM_PATH = Path(os.environ.get("JCSIM_PATH", "jcsim.json"))
+_jcsim_lock = threading.RLock()
+_JC_DT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+JC_MAXAL, JC_MAXROWS, JC_MAXSNAP = 8, 60, 100
+
+
+def _jc_num(v, lo, hi, d=0):
+    try: x = float(v)
+    except (TypeError, ValueError): return d
+    if x != x: return d
+    x = min(hi, max(lo, x)); return int(x) if x == int(x) else round(x, 2)
+
+
+def _jc_txt(v, n): return re.sub(r"\s+", " ", str(v if v is not None else "")).strip()[:n]
+
+
+def _jc_safe(v, n): return re.sub(r"[<>&\"'`\\$]", "", _jc_txt(v, n * 2))[:n]      # 화면에 그대로 들어가는 글자라 태그·따옴표 문자는 뺀다
+
+
+def _jc_dt(v): v = str(v or ""); return v if _JC_DT.match(v) else ""
+
+
+def jcsim_clean(a, used):
+    """동맹 한 개 입력 정리: 길이·범위를 제한하고 모르는 값은 버린다."""
+    if not isinstance(a, dict): a = {}
+    i = re.sub(r"[^0-9A-Za-z]", "", str(a.get("id") or ""))[:12]
+    if not i or i in used: i = uuid.uuid4().hex[:8]
+    used.add(i)
+    rows = [{"r": _jc_safe(x.get("r"), 12), "n": _jc_safe(x.get("n"), 12), "t": _jc_dt(x.get("t")), "un": bool(x.get("un")), "en": bool(x.get("en"))}
+            for x in (a.get("rows") if isinstance(a.get("rows"), list) else [])[:JC_MAXROWS] if isinstance(x, dict)]
+    snaps = [{"t": _jc_dt(x.get("t")), "v": _jc_num(x.get("v"), 0, 100000)} for x in (a.get("snaps") if isinstance(a.get("snaps"), list) else [])[:JC_MAXSNAP] if isinstance(x, dict) and _jc_dt(x.get("t"))]
+    return {"id": i, "name": _jc_safe(a.get("name"), 16) or "동맹", "s0": _jc_num(a.get("s0"), 0, 100000), "at": _jc_dt(a.get("at")),
+            "rate": _jc_num(a.get("rate"), 0, 5000, 160), "wait": bool(a.get("wait", True)), "rows": rows, "snaps": snaps}
+
+
+def jcsim_default():
+    return {"v": 0, "al": [jcsim_clean({"id": "us", "name": "우리 동맹"}, set()), jcsim_clean({"id": "o1", "name": "상대 동맹 1"}, {"us"})]}
+
+
+def jcsim_load():
+    d = store_get("jcsim", JCSIM_PATH, None)
+    if not isinstance(d, dict) or not isinstance(d.get("al"), list) or not d["al"]: return jcsim_default()
+    used = set(); al = [jcsim_clean(a, used) for a in d["al"][:JC_MAXAL]]
+    if al[0]["id"] != "us": al[0]["id"] = "us"
+    return {"v": int(d.get("v") or 0), "al": al}
+
+
+def jcsim_merge(old, inc, can, can_sn):
+    """권한별로 반영: /정철관리 = 동맹 목록·이름·정철량·생산량·기록, /공성등록 = 공성 일정(rows). 권한 밖 부분은 기존 값을 유지한다."""
+    used = set(); inc = [jcsim_clean(a, used) for a in (inc if isinstance(inc, list) else [])[:JC_MAXAL]]
+    om = {a["id"]: a for a in old}
+    if can_sn:
+        out = []
+        for a in inc:
+            o = om.get(a["id"])
+            if not can: a["rows"] = o["rows"] if o else []
+            out.append(a)
+        if not out or out[0]["id"] != "us": out.insert(0, om.get("us") or jcsim_clean({"id": "us", "name": "우리 동맹"}, set()))
+        return out[:JC_MAXAL]
+    out = []
+    for o in old:
+        n = dict(o); i = next((a for a in inc if a["id"] == o["id"]), None)
+        if i and can: n["rows"] = i["rows"]
+        out.append(n)
+    return out
+
+
+async def web_jungchul_api(request):
+    try: b = await request.json()
+    except Exception: return web.json_response({"ok": False}, status=400)
+    pr = tier_parse(b.get("t"))
+    if not pr: return web.json_response({"ok": False, "err": "링크가 올바르지 않습니다."}, status=403)
+    gid, cid = pr; set_gid(gid)
+    did = (await asyncio.to_thread(db_load)).get("uid", {}).get(cid)
+    if not did or not await asyncio.to_thread(staff_ok_uid, gid, did, "/공성"): return web.json_response({"ok": False, "err": "권한이 없습니다."}, status=403)
+    op = b.get("op")
+    if op == "get":
+        d = await asyncio.to_thread(jcsim_load); return web.json_response({"ok": True, "v": d["v"], "al": d["al"]})
+    if op != "save": return web.json_response({"ok": False}, status=400)
+    can = await asyncio.to_thread(staff_ok_uid, gid, did, "/공성등록"); can_sn = await asyncio.to_thread(staff_ok_uid, gid, did, "/정철관리")
+    if not (can or can_sn): return web.json_response({"ok": False, "err": "저장 권한이 없습니다."}, status=403)
+
+    def work():
+        with _jcsim_lock:
+            d = jcsim_load()
+            if int(_jc_num(b.get("v"), -1, 10 ** 9, -1)) != d["v"]: return {"ok": False, "conflict": True, "v": d["v"], "al": d["al"]}
+            d = {"v": d["v"] + 1, "al": jcsim_merge(d["al"], b.get("al"), can, can_sn), "at": int(time.time())}
+            store_set("jcsim", JCSIM_PATH, d); return {"ok": True, "v": d["v"], "al": d["al"]}
+    return web.json_response(await asyncio.to_thread(work))
+
+
 async def web_jungchul(request):
     """/추천의 '정철' 탭(iframe) — 정철 예상 시뮬레이션(간부 전용: /공성과 같은 권한). 우리 동맹 현재량은 봇의 정철 계산값으로 채운다."""
     pr = tier_parse(request.query.get("t"))
@@ -4280,9 +4372,10 @@ async def web_jungchul(request):
     st = await asyncio.to_thread(jc_load); now = time.time()
     can = await asyncio.to_thread(staff_ok_uid, gid, did, "/공성등록")                 # 공성 추가·수정 버튼은 /공성등록 권한자에게만
     can_sn = await asyncio.to_thread(staff_ok_uid, gid, did, "/정철관리")             # 동맹별 정철량 기록은 /정철관리 권한자에게만
-    init = {"s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "can": bool(can), "canSn": bool(can_sn)}
+    init = {"s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "can": bool(can), "canSn": bool(can_sn), "t": request.query.get("t") or ""}
+    sd = await asyncio.to_thread(jcsim_load); init["v"] = sd["v"]; init["state"] = sd["al"]            # 간부끼리 공유하는 동맹별 상태
     if not _JC_TPL: _JC_TPL.append((Path(__file__).parent / "jungchul_template.html").read_text("utf-8"))
-    ij = json.dumps(init, separators=(",", ":"))
+    ij = json.dumps(init, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
     return web.Response(text=_JC_TPL[0].replace("__INIT__", ij), content_type="text/html", headers={"Cache-Control": "no-store"})
 
 
@@ -5112,7 +5205,7 @@ async def start_web():
     if not WEB_PORT: return
     app = web.Application(middlewares=[gzip_mw]); app.router.add_get("/", web_index)
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
-    app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
+    app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)

@@ -36,6 +36,7 @@ button.s{padding:4px 8px;font-size:12px}button:disabled{opacity:.4;cursor:defaul
 <datalist id="shl"></datalist>
 <div id="als"></div>
 <div style="margin-bottom:12px"><button class="p" id="addal">+ 상대 동맹 추가</button></div>
+<div id="toast" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9"></div>
 <p class="note">입력값은 이 브라우저에만 저장됩니다. 우리 동맹의 현재량은 봇의 정철 계산값(/정철설정 기준)입니다. 필요 정철은 레벨별 기본 소모량 기준이며, 시즌2 성지 246곳 데이터가 들어 있습니다.</p>
 <style>
 input.nm{width:130px;display:inline-block;font-size:15px;font-weight:700;padding:3px 8px}
@@ -65,12 +66,14 @@ const toL=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth(
 const fromL=v=>v?new Date(v).getTime()/1000:null;
 const fT=t=>{const d=new Date(t*1000);return `${d.getMonth()+1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const COL=['var(--ac)','var(--ac2)','#7aa7ff','#e58bd0','#9bd45c','#ff8f6b','#b79cff','#5fd3e8'],MAXAL=8;
-const newAl=(n,s0)=>({name:n,s0:s0,at:toL(Date.now()),rate:160,wait:true,rows:[],snaps:[]});
+const newAl=(n,s0)=>({id:Math.random().toString(36).slice(2,10),name:n,s0:s0,at:toL(Date.now()),rate:160,wait:true,rows:[],snaps:[]});
 let S=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}})();
 if(!S||!S.al){const n=Math.floor(Date.now()/60000)*60000;S={season:'2',t0:toL(n),cap:10000,tq:toL(n+86400000),al:[newAl('우리 동맹',0),newAl('상대 동맹 1',0)]}}
 S.al.forEach(a=>{if(!a.at)a.at=S.t0||toL(Date.now())});   // 예전 저장값: 동맹별 입력 시각으로 옮김
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}srvSaveSoon()};
 const INIT=__INIT__;const CAN=!INIT||INIT.can!==false;const CANSN=!INIT||INIT.canSn!==false;   // 정철량 기록 등록·삭제는 /정철관리 권한자만   // 권한이 없으면 공성 추가·수정 버튼을 숨기고 조회만
+const SRV=!!(INIT&&INIT.state);let SV=SRV?INIT.v:0,srvT=0,srvBusy=false,srvPend=false,noSrv=false;   // 봇이 주는 공유 상태가 있으면 간부끼리 같은 값을 본다
+if(SRV)S.al=INIT.state.map(a=>({...a,rows:a.rows||[],snaps:a.snaps||[]}));
 if(INIT&&INIT.s0!=null){S.al[0].at=toL(INIT.t0*1000);S.al[0].s0=INIT.s0;S.al[0].rate=INIT.rate||160;if(INIT.cap&&!S.capSet)S.cap=INIT.cap}
 const seasons=Object.keys(SH);$('#season').innerHTML=seasons.map(s=>`<option value="${s}">시즌 ${s}</option>`).join('');
 const data=()=>SH[S.season]||{};
@@ -83,7 +86,7 @@ function pickShrine(x,v){v=(v||'').trim();if(!v)return false;const m=v.match(/^(
 function renderAls(){
  const regs=Object.keys(data());
  $('#als').innerHTML=S.al.map((al,a)=>`<div class="card"><h2 style="color:${COL[a%COL.length]};display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input class="nm" data-a="${a}" data-k="name" value="${al.name}"> <span style="font-weight:400;font-size:13px;color:var(--mu)">정철 관리</span>${a?`<button class="s" data-delal="${a}" style="margin-left:auto">이 동맹 삭제</button>`:''}</h2>
- <div class="g"><div><label>현재 정철량 <span style="color:var(--mu)">· ${fromL(al.at)?fT(fromL(al.at))+' 입력':''}</span></label><input type="number" min="0" step="1" data-a="${a}" data-k="s0" value="${al.s0}"></div>
+ <div class="g"><div><label>현재 정철량 <span style="color:var(--mu)">· ${a===0&&SRV?'봇 계산값':fromL(al.at)?fT(fromL(al.at))+' 입력':''}</span></label><input type="number" min="0" step="1" data-a="${a}" data-k="s0" value="${al.s0}"></div>
  <div><label>시간당 생산량 (a)</label><input type="number" min="0" step="1" data-a="${a}" data-k="rate" value="${al.rate}"></div></div>
 <div style="margin:10px 0 4px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">정철량 기록 <span style="font-weight:400;color:var(--mu)">· 그 시각의 실제 보유량을 등록하면 그 뒤부터는 이 값에서 다시 계산</span></div>
  ${(al.snaps||[]).map((x,k)=>({x,k})).sort((p,q)=>(fromL(p.x.t)||0)-(fromL(q.x.t)||0)).map(({x,k})=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span>${fromL(x.t)?fT(fromL(x.t)):'-'}</span><b>${fmt(x.v)}개</b>${CANSN?`<button class="s" data-a="${a}" data-delsn="${k}">삭제</button>`:''}</div>`).join('')||`<div class="note" style="margin:0 0 6px">등록된 기록이 없습니다.${CANSN?'':' (기록 등록은 /정철관리 권한이 있는 간부만 할 수 있어요.)'}</div>`}
@@ -129,7 +132,19 @@ function render(){
   return `<tr><td>${e.i+1}</td><td class="l">${e.x.r} ${e.x.n} (Lv${e.lv})</td><td>${fT(e.want)}</td><td>${e.fail?'—':fT(e.at)}</td><td>${fmt(e.c)}</td><td>${fmt(e.before)}</td><td class="${e.fail?'bad':'ok'}">${e.fail?'—':fmt(e.after)}</td><td class="l">${nt.join(' · ')||'—'}</td></tr>`}).join('')||'<tr><td colspan="8" class="l" style="color:var(--mu)">공성이 없습니다.</td></tr>')+'</table></div>').join('');
 }
 function sync(){$('#season').value=S.season;$('#cap').value=S.cap;$('#tq').value=S.tq;$('#capv').textContent=fmt(S.cap)}
-function all(){sync();fillShl();renderAls();render();save()}
+let toastT=0;function msg(t,bad){const e=$('#toast');e.textContent=t;e.style.background=bad?'var(--bad)':'var(--ac)';e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,2600)}
+function srvSaveSoon(){if(!SRV||noSrv||!(CAN||CANSN))return;srvPend=true;clearTimeout(srvT);srvT=setTimeout(srvSave,700)}
+async function srvSave(){if(srvBusy){srvSaveSoon();return}srvBusy=true;srvPend=false;
+ try{const r=await fetch('/api/jungchul',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'save',t:INIT.t,v:SV,al:S.al})}).then(r=>r.json());
+  if(r.ok){SV=r.v;msg('저장됨 · 간부 모두에게 공유돼요')}else if(r.conflict){adopt(r);msg('다른 간부가 먼저 수정해서 최신 내용으로 바꿨어요',1)}else msg(r.err||'저장하지 못했어요',1)}
+ catch(e){msg('저장하지 못했어요 — 네트워크를 확인하세요',1)}finally{srvBusy=false}}
+function adopt(r){SV=r.v;const u=S.al[0];S.al=r.al.map(a=>({...a,rows:a.rows||[],snaps:a.snaps||[]}));const n=S.al[0];n.at=u.at;n.s0=u.s0;n.rate=u.rate;noSrv=true;all();noSrv=false}
+document.addEventListener('visibilitychange',async()=>{if(!SRV||document.hidden||srvBusy||srvPend)return;
+ try{const r=await fetch('/api/jungchul',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'get',t:INIT.t})}).then(r=>r.json());if(r.ok&&r.v!==SV&&!srvPend){adopt(r);msg('최신 내용으로 바꿨어요')}}catch(e){}});
+function lockUI(){if(!SRV)return;document.querySelectorAll('#als [data-k]').forEach(el=>{el.disabled=el.dataset.i!==undefined?!CAN:!CANSN});
+ const us=document.querySelector('#als [data-a="0"][data-k="s0"]');if(us)us.disabled=true;           // 우리 동맹 현재량은 봇 계산값
+ document.querySelectorAll('[data-delal]').forEach(b=>b.style.display=CANSN?'':'none');$('#addal').style.display=CANSN?'':'none'}
+function all(){sync();fillShl();renderAls();lockUI();render();save()}
 document.addEventListener('input',e=>{const t=e.target,A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
  if(t.id==='season'){S.season=t.value;S.al.forEach(a=>a.rows.forEach(r=>{r.r='';r.n=''}));return all()}
  if(t.id==='tq'){S[t.id]=t.value;render();save();return}
