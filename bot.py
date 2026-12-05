@@ -4273,7 +4273,7 @@ _JC_TPL = []
 JCSIM_PATH = Path(os.environ.get("JCSIM_PATH", "jcsim.json"))
 _jcsim_lock = threading.RLock()
 _JC_DT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
-JC_MAXAL, JC_MAXROWS, JC_MAXSNAP, JC_MAXOCC = 8, 60, 100, 120
+JC_MAXAL, JC_MAXROWS, JC_MAXSNAP, JC_MAXOCC = 8, 60, 100, 84
 
 
 def _jc_num(v, lo, hi, d=0):

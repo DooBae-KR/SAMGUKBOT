@@ -57,7 +57,7 @@ def test_jungchul_link_in_siege_command():
     j = (ROOT / "jungchul_template.html").read_text("utf-8")
     assert "const CAN=" in j and "CAN?`<button" in j                           # 권한 없으면 공성 추가 버튼 숨김
     assert '"/공성등록")' in b and '"can": bool(can)' in b
-    assert 'list="shl"' in j and "pickShrine" in j                              # 성지 검색(자동완성)
+    assert 'list="shl${a}"' in j and 'list="shlo"' in j and "pickShrine" in j                              # 성지 검색(자동완성)
     assert 'id="addal"' in j and "상대 동맹 추가" in j and 'id="chart"' not in j    # 상대 동맹 여러 개, 차트 없음
     assert 'id="t0"' not in j and "현재 정철량" in j and "A.at=toL(Date.now())" in j       # 기준 시각 입력 없이 '지금' 값만 받는다
     assert "data-addsn" in j and "snapTo" in j
@@ -66,6 +66,7 @@ def test_jungchul_link_in_siege_command():
     assert 'class="card" hidden><h2>① 기본 설정' in j and "INIT.season" in j and "sortRows" in j and "data-up" not in j   # 시즌·최대량은 봇 데이터로 고정, 일시 순 자동 정렬
     assert 'id="seas"' in j and "seasonInfo" in j and '"seasonStart": str(season_get()' in b          # 제목 옆 시즌 번호·시작일·성지 수
     assert "const LEAD=7200" in j and "에 건축 가능, 공성은" in j          # 건축은 공성시간 2시간 전, 정철이 모자라면 건축 가능 시각을 알려 줌
+    assert "OCC_MAX=84" in j and "const GATES=" in j and "점령 성지로 등록할 수 없어요" in j and "JC_MAXOCC = 8, 60, 100, 84" in b   # 점령 성지 최대 84개, 관문 제외
     assert 'INIT.ally' in j and 'data-al="${a}"' in j and '"ally": _jc_safe(' in b          # 우리 동맹 이름 = /동맹등록 동맹명
     assert '"season": int(season_get().get("no") or 1)' in b
     assert "data-addocc" in j and "ownRegs" in j and "저희 주가 아닙니다" in j and 'id="ynyes"' in j   # 점령 성지 등록 + 점령 주 밖 확인창(예/아니오)                   # 내 시뮬레이션 편집은 서버로 보내지 않는다
