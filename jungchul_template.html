@@ -80,6 +80,7 @@ const INIT=__INIT__;const CAN=!INIT||INIT.can!==false;const CANSN=!INIT||INIT.ca
 const SRV=!!(INIT&&INIT.state);let SV=SRV?INIT.v:0,srvT=0,srvBusy=false,srvPend=false,noSrv=false;   // 봇이 주는 공유 상태가 있으면 간부끼리 같은 값을 본다
 if(SRV)S.al=INIT.state.map(a=>({...a,rows:a.rows||[],snaps:a.snaps||[],occ:a.occ||[]}));
 S.loc=S.loc||{};
+if(INIT&&INIT.ally)S.al[0].name=INIT.ally;                                  // 우리 동맹 이름은 /동맹등록 때 입력한 동맹명
 if(INIT&&INIT.s0!=null){S.al[0].at=toL(INIT.t0*1000);S.al[0].s0=INIT.s0;S.al[0].rate=INIT.rate||160;if(INIT.cap&&!S.capSet)S.cap=INIT.cap}
 const seasons=Object.keys(SH);$('#season').innerHTML=seasons.map(s=>`<option value="${s}">시즌 ${s}</option>`).join('');
 {const ks=seasons.map(Number).sort((a,b)=>a-b),w=INIT&&INIT.season!=null?+INIT.season:null;      // 시즌은 봇의 시즌 시작 데이터(/시즌시작) 기준 — 성지 데이터가 없는 시즌이면 가장 가까운 이전 시즌
@@ -107,7 +108,7 @@ function rowHtml(al,a,x,i,loc,regs){const arr=loc?LR(al):al.rows,ED=loc||CAN,LC=
   <div class="cst">${lv?`필요 정철 <b>${fmt(c)}</b>개 (기본 ${fmt(COST[lv]||0)}${x.un?` + 연결 안 됨 ${fmt(extra(lv))}`:''}${x.en?' × 1.5':''})`:'지역과 성지를 고르세요.'}</div></div>`}
 function renderAls(){
  const regs=Object.keys(data());
- $('#als').innerHTML=S.al.map((al,a)=>`<div class="card"><h2 style="color:${COL[a%COL.length]};display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input class="nm" data-a="${a}" data-k="name" value="${al.name}"> <span style="font-weight:400;font-size:13px;color:var(--mu)">정철 관리</span>${a?`<button class="s" data-delal="${a}" style="margin-left:auto">이 동맹 삭제</button>`:''}</h2>
+ $('#als').innerHTML=S.al.map((al,a)=>`<div class="card" data-al="${a}"><h2 style="color:${COL[a%COL.length]};display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input class="nm" data-a="${a}" data-k="name" value="${al.name}"> <span style="font-weight:400;font-size:13px;color:var(--mu)">정철 관리</span>${a?`<button class="s" data-delal="${a}" style="margin-left:auto">이 동맹 삭제</button>`:''}</h2>
  <div class="g"><div><label>현재 정철량 <span style="color:var(--mu)">· ${a===0&&SRV?'봇 계산값':fromL(al.at)?fT(fromL(al.at))+' 입력':'아직 입력 안 함'}</span></label><input type="number" min="0" step="1" data-a="${a}" data-k="s0" value="${al.s0}"></div>
  <div><label>시간당 생산량 (a)</label><input type="number" min="0" step="1" data-a="${a}" data-k="rate" value="${al.rate}"></div></div>
 <div style="margin:10px 0 4px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">정철량 기록 <span style="font-weight:400;color:var(--mu)">· 그 시각의 실제 보유량을 등록하면 그 뒤부터는 이 값에서 다시 계산</span></div>
@@ -168,11 +169,12 @@ async function srvSave(){if(srvBusy){srvSaveSoon();return}srvBusy=true;srvPend=f
  try{const r=await fetch('/api/jungchul',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'save',t:INIT.t,v:SV,al:S.al})}).then(r=>r.json());
   if(r.ok){SV=r.v;msg('저장됨 · 간부 모두에게 공유돼요')}else if(r.conflict){adopt(r);msg('다른 간부가 먼저 수정해서 최신 내용으로 바꿨어요',1)}else msg(r.err||'저장하지 못했어요',1)}
  catch(e){msg('저장하지 못했어요 — 네트워크를 확인하세요',1)}finally{srvBusy=false}}
-function adopt(r){SV=r.v;const u=S.al[0];S.al=r.al.map(a=>({...a,rows:a.rows||[],snaps:a.snaps||[],occ:a.occ||[]}));S.al.forEach(a=>a.rows.sort(byT));const n=S.al[0];n.at=u.at;n.s0=u.s0;n.rate=u.rate;noSrv=true;all();noSrv=false}
+function adopt(r){SV=r.v;const u=S.al[0];S.al=r.al.map(a=>({...a,rows:a.rows||[],snaps:a.snaps||[],occ:a.occ||[]}));S.al.forEach(a=>a.rows.sort(byT));if(INIT&&INIT.ally)S.al[0].name=INIT.ally;const n=S.al[0];n.at=u.at;n.s0=u.s0;n.rate=u.rate;noSrv=true;all();noSrv=false}
 document.addEventListener('visibilitychange',async()=>{if(!SRV||document.hidden||srvBusy||srvPend)return;
  try{const r=await fetch('/api/jungchul',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'get',t:INIT.t})}).then(r=>r.json());if(r.ok&&r.v!==SV&&!srvPend){adopt(r);msg('최신 내용으로 바꿨어요')}}catch(e){}});
 function lockUI(){if(!SRV)return;document.querySelectorAll('#als [data-k]').forEach(el=>{el.disabled=el.dataset.i!==undefined?(el.dataset.loc?false:!CAN):!CANSN});
- const us=document.querySelector('#als [data-a="0"][data-k="s0"]');if(us)us.disabled=true;           // 우리 동맹 현재량은 봇 계산값
+ const us=document.querySelector('#als [data-a="0"][data-k="s0"]');if(us)us.disabled=true;
+ if(INIT&&INIT.ally){const nm=document.querySelector('#als [data-a="0"][data-k="name"]');if(nm)nm.disabled=true}           // 우리 동맹 현재량은 봇 계산값
  document.querySelectorAll('[data-delal]').forEach(b=>b.style.display=CANSN?'':'none');$('#addal').style.display=CANSN?'':'none'}
 function all(){sync();fillShl();renderAls();lockUI();render();save()}
 document.addEventListener('input',e=>{const t=e.target,A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
