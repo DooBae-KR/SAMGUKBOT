@@ -58,3 +58,4 @@ def test_jungchul_link_in_siege_command():
     assert "const CAN=" in j and "CAN?`<button" in j                           # 권한 없으면 공성 추가 버튼 숨김
     assert '"/공성등록")' in b and '"can": bool(can)' in b
     assert 'list="shl"' in j and "pickShrine" in j                              # 성지 검색(자동완성)
+    assert 'id="addal"' in j and "상대 동맹 추가" in j and 'id="chart"' not in j    # 상대 동맹 여러 개, 차트 없음
