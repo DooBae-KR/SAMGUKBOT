@@ -117,7 +117,7 @@ function renderAls(){
  <div style="margin:4px 0 8px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">점령한 성지 <span style="font-weight:400;color:var(--mu)">· 등록하면 공성 추가 때 ${ownRegs(al).length?`<b>${ownRegs(al).join('·')}</b> 주`:'점령한 주'}만 보여요 (다른 주는 검색해서 넣으면 확인창이 떠요)</span></div>
  <div style="display:flex;gap:6px;flex-wrap:wrap">${(al.occ||[]).map((o,k)=>`<span class="chip">${o.n} <i>${o.r}</i>${CANSN?` <a href="#" data-a="${a}" data-delocc="${k}">✕</a>`:''}</span>`).join('')||'<span class="note" style="margin:0">등록된 점령 성지가 없습니다. 없으면 모든 주가 보여요.</span>'}</div>
  ${CANSN?`<div style="display:flex;gap:6px;margin-top:8px"><input list="shl" id="occq${a}" placeholder="점령한 성지 검색 (예: 낙양)" autocomplete="off" style="flex:1"><button class="p" data-a="${a}" data-addocc="1">추가</button></div>`:''}</div>
- <p class="note">정철량 = 현재량 + 시간당 생산량 × 경과 시간 − 공성 소모량${al.rate===160?' (160은 5분마다 13·13·14개)':''}</p>
+ <p class="note">정철량 = 현재량 + 시간당 생산량 × 경과 시간 − 건축 소모량 (건축은 공성시간 2시간 전에 시작)${al.rate===160?' (160은 5분마다 13·13·14개)':''}</p>
  <div>${al.rows.map((x,i)=>rowHtml(al,a,x,i,false,regs)).join('')||`<p class="note">공유 일정이 없습니다.${CAN?' 아래 버튼으로 추가하세요.':''}</p>`}</div>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">${CAN?`<button class="p" data-a="${a}" data-add="1">+ 공성 추가${SRV?' (공유 일정)':''}</button>`:'<span class="note" style="margin:0">공유 일정은 /공성등록 권한이 있는 간부만 바꿀 수 있어요.</span>'}
  <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--tx)"><input type="checkbox" style="width:auto" data-a="${a}" data-k="wait" ${al.wait?'checked':''}> 정철이 모자라면 모일 때까지 자동으로 미룸</label></div>
@@ -126,6 +126,7 @@ function renderAls(){
  <button class="s" data-a="${a}" data-addloc="1" style="margin-top:8px">+ 내 시뮬레이션에 공성 추가</button></div>`:''}</div>`).join('')+
  '<p class="note">‘연결 안 됨’은 관로로 이어지지 않아 추가 소모가 드는 경우(레벨 8 이하 +500, 12 이하 +1,500, 그 위 +3,000), ‘타 진영 시작’은 총량 +50%입니다.</p>'}
 // ---- 시뮬레이션 (동맹 하나) ----
+const LEAD=7200;      // 공성시간은 건축 시각보다 2시간 늦게 시작 → 정철은 공성시간 2시간 전에 소모된다
 function simulate(al,tq){
  const cap=Math.max(1,+S.cap||10000),rate=+al.rate||0;
  // 기준점 = 입력한 현재 정철량(입력 시각) + 등록한 정철량 기록. 가장 이른 점에서 시작해 이후 점을 만나면 그 값으로 다시 맞춘다
@@ -140,15 +141,16 @@ function simulate(al,tq){
   snapTo(to);t=to};
  const RS=al.rows.map((x,i)=>({x,i,loc:0})).concat(SRV&&S.useLoc!==false?LR(al).map((x,i)=>({x,i,loc:1})):[]);
  RS.forEach(({x,i,loc})=>{
-  const sh=(data()[x.r]||[]).find(y=>y[1]===x.n),want=fromL(x.t);if(!sh||want==null){skip.push({i,loc});return}
+  const sh=(data()[x.r]||[]).find(y=>y[1]===x.n),gong=fromL(x.t),want=gong==null?null:gong-LEAD;if(!sh||want==null){skip.push({i,loc});return}
   const lv=sh[0],c=need(lv,x.un,x.en);let st=Math.max(want,t),adj=st>want&&want<t;
-  stepTo(st);let note='',ok=true,late=0;
+  stepTo(st);let note='',ok=true,late=0,ready=null;
   if(stock<c){if(c>cap){ok=false;note='필요량이 최대 보유량보다 큼'}
    else if(!(rate>0)){ok=false;note='생산량이 0이라 모이지 않음'}
-   else if(al.wait){let g=0;while(stock<c&&g++<400000)stepTo(ANCH+(n+1)*STEP);late=t-st;st=t}
-   else{ok=false;note='정철 부족(차감 안 함)'}}
-  if(ok&&stock>=c){const b=stock;stock-=c;used+=c;ev.push({i,loc,x,lv,c,want,at:t,before:b,after:stock,late,adj,note})}
-  else ev.push({i,loc,x,lv,c,want,at:st,before:stock,after:stock,late:0,adj,fail:true,note})});
+   else if(al.wait){let g=0;while(stock<c&&g++<400000)stepTo(ANCH+(n+1)*STEP);late=t-st;st=t;ready=t}
+   else{ok=false;const sv={stock,t,n,wasted,si,q:q&&{...q}};let g=0;while(stock<c&&g++<400000)stepTo(ANCH+(n+1)*STEP);ready=stock>=c?t:null;      // 부족하면 언제 모이는지만 계산하고 상태는 되돌린다
+    ({stock,t,n,wasted,si}=sv);q=sv.q;note='정철 부족(차감 안 함)'}}
+  if(ok&&stock>=c){const b=stock;stock-=c;used+=c;ev.push({i,loc,x,lv,c,want,gong,at:t,before:b,after:stock,late,ready,adj,note})}
+  else ev.push({i,loc,x,lv,c,want,gong,at:st,before:stock,after:stock,late:0,ready,adj,fail:true,note})});
  if(tq!=null&&q===null)stepTo(Math.max(t,tq)+STEP);                                  // 마지막 공성 뒤의 예측 시각까지 진행
  const okEv=ev.filter(e=>!e.fail);
  return{ev,skip,stock,used,wasted,end:t,q:q?{...q,done:tq!=null?okEv.filter(e=>e.at<=tq).length:0,total:okEv.length}:null}}
@@ -156,8 +158,8 @@ function render(){
  const tq=fromL(S.tq),R=S.al.map(al=>simulate(al,tq));
  $('#sum').innerHTML=tq?S.al.map((al,a)=>{const Q=R[a].q;if(!Q)return '';const full=Q.stock>=(+S.cap||10000)-0.5,sn=(al.snaps||[]).some(x=>{const t=fromL(x.t);return t!=null&&t<=tq});return `<div class="big" style="border-top:3px solid ${COL[a%COL.length]}"><span style="color:${COL[a%COL.length]};font-weight:700">${al.name}</span><b>${fmt(Q.stock)}</b><span>${fT(tq)} 정철${full?' (최대)':''} · 소모 ${fmt(Q.used)}${Q.total>Q.done?` · 남은 공성 ${Q.total-Q.done}건`:''}${sn?' · 기록 반영':''}</span></div>`}).join(''):'<p class="note">시각을 입력하면 동맹별 정철 수가 나옵니다.</p>';
  $('#tbs').innerHTML=S.al.map((al,a)=>`<div style="font-weight:700;color:${COL[a%COL.length]};margin:8px 0 4px">${al.name}</div><div style="overflow-x:auto"><table><tr><th>#</th><th class="l">성지</th><th>공성시간</th><th>필요</th><th>공성 전</th><th>공성 후</th><th class="l">비고</th></tr>`+
-  (R[a].skip.map(k=>`<tr><td>${k.loc?'나'+(k.i+1):k.i+1}</td><td class="l wn" colspan="6">지역·성지·일시를 모두 고르면 계산에 들어갑니다.</td></tr>`).join('')+R[a].ev.map(e=>{const nt=[];if(e.fail)nt.push(`<span class="bad">${e.note}</span>`);if(e.late>0)nt.push(`<span class="wn">정철 대기 ${Math.round(e.late/60)}분</span>`);if(e.adj)nt.push('<span class="wn">앞 순서보다 빨라 순서대로 조정</span>');
-  return `<tr><td>${e.loc?'나'+(e.i+1):e.i+1}</td><td class="l">${e.x.r} ${e.x.n} (Lv${e.lv})</td><td>${fT(e.want)}</td><td>${fmt(e.c)}</td><td>${fmt(e.before)}</td><td class="${e.fail?'bad':'ok'}">${e.fail?'—':fmt(e.after)}</td><td class="l">${nt.join(' · ')||'—'}</td></tr>`}).join('')||'<tr><td colspan="7" class="l" style="color:var(--mu)">공성이 없습니다.</td></tr>')+'</table></div>').join('');
+  (R[a].skip.map(k=>`<tr><td>${k.loc?'나'+(k.i+1):k.i+1}</td><td class="l wn" colspan="6">지역·성지·일시를 모두 고르면 계산에 들어갑니다.</td></tr>`).join('')+R[a].ev.map(e=>{const nt=[];if(e.fail&&e.ready==null)nt.push(`<span class="bad">${e.note}</span>`);if(e.ready!=null)nt.push(`<span class="wn">정철 부족${e.fail?'(차감 안 함)':''} — ${fT(e.ready)}에 건축 가능, 공성은 ${fT(e.ready+LEAD)} 이후</span>`);if(e.adj)nt.push('<span class="wn">앞 순서보다 빨라 순서대로 조정</span>');
+  return `<tr><td>${e.loc?'나'+(e.i+1):e.i+1}</td><td class="l">${e.x.r} ${e.x.n} (Lv${e.lv})</td><td>${fT(e.gong)}</td><td>${fmt(e.c)}</td><td>${fmt(e.before)}</td><td class="${e.fail?'bad':'ok'}">${e.fail?'—':fmt(e.after)}</td><td class="l">${nt.join(' · ')||'—'}</td></tr>`}).join('')||'<tr><td colspan="7" class="l" style="color:var(--mu)">공성이 없습니다.</td></tr>')+'</table></div>').join('');
 }
 function seasonInfo(){const n=INIT&&INIT.season!=null?INIT.season:S.season,st=INIT&&INIT.seasonStart?String(INIT.seasonStart):'',m=st.match(/^(\d{4})-(\d{2})-(\d{2})/),cnt=Object.values(data()).reduce((k,l)=>k+l.length,0);
  return {n,start:m?`${+m[2]}/${+m[3]}`:'',cnt}}                                           // 시즌 번호·시작일은 봇의 시즌 데이터(/시즌시작), 성지 수는 그 시즌 성지 데이터

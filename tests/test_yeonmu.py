@@ -65,6 +65,7 @@ def test_jungchul_link_in_siege_command():
     assert "localOnly" in j and "if(!localOnly)srvSaveSoon()" in j
     assert 'class="card" hidden><h2>① 기본 설정' in j and "INIT.season" in j and "sortRows" in j and "data-up" not in j   # 시즌·최대량은 봇 데이터로 고정, 일시 순 자동 정렬
     assert 'id="seas"' in j and "seasonInfo" in j and '"seasonStart": str(season_get()' in b          # 제목 옆 시즌 번호·시작일·성지 수
+    assert "const LEAD=7200" in j and "에 건축 가능, 공성은" in j          # 건축은 공성시간 2시간 전, 정철이 모자라면 건축 가능 시각을 알려 줌
     assert 'INIT.ally' in j and 'data-al="${a}"' in j and '"ally": _jc_safe(' in b          # 우리 동맹 이름 = /동맹등록 동맹명
     assert '"season": int(season_get().get("no") or 1)' in b
     assert "data-addocc" in j and "ownRegs" in j and "저희 주가 아닙니다" in j and 'id="ynyes"' in j   # 점령 성지 등록 + 점령 주 밖 확인창(예/아니오)                   # 내 시뮬레이션 편집은 서버로 보내지 않는다
