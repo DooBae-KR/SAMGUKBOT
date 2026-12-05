@@ -79,3 +79,29 @@ def test_admin_title_names():
     assert ns["title_names"]() == {"사공": ["가나", "다라"]}
     assert '"titleNames": title_names()' in b
     assert "titleNames" in (ROOT / "admin_template.html").read_text("utf-8")
+
+
+def test_jungchul_shared_state():
+    """정철 시뮬레이션 공유 저장: 권한별 병합·입력 정리·충돌 처리."""
+    import json, os, re, threading, time, uuid
+    from pathlib import Path
+    b = (ROOT / "bot.py").read_text("utf-8")
+    code = b[b.index("JCSIM_PATH = Path("):b.index("async def web_jungchul_api(request):")]
+    store = {}
+    ns = {"Path": Path, "os": os, "re": re, "json": json, "threading": threading, "time": time, "uuid": uuid,
+          "store_get": lambda n, p, d: store.get(n, d), "store_set": lambda n, p, d: store.__setitem__(n, d)}
+    exec(code, ns)
+    old = ns["jcsim_load"]()["al"]
+    inc = [{**old[0], "rows": [{"r": "하락", "n": "낙양", "t": "2026-12-06T10:00"}]},
+           {**old[1], "name": "적맹", "s0": 3000, "snaps": [{"t": "2026-12-06T08:00", "v": 500}]}]
+    both = ns["jcsim_merge"](old, inc, True, True)
+    assert len(both[0]["rows"]) == 1 and both[1]["name"] == "적맹" and both[1]["snaps"][0]["v"] == 500
+    sieges_only = ns["jcsim_merge"](old, inc, True, False)                       # /공성등록만: 일정만 바뀜
+    assert len(sieges_only[0]["rows"]) == 1 and sieges_only[1]["name"] == "상대 동맹 1" and sieges_only[1]["s0"] == 0
+    mgr_only = ns["jcsim_merge"](old, inc, False, True)                          # /정철관리만: 일정은 그대로
+    assert mgr_only[0]["rows"] == [] and mgr_only[1]["s0"] == 3000
+    bad = ns["jcsim_clean"]({"name": '<img src=x onerror="a()">', "s0": 10 ** 9, "rows": "x", "rate": "abc"}, set())
+    assert "<" not in bad["name"] and '"' not in bad["name"] and bad["s0"] == 100000 and bad["rows"] == [] and bad["rate"] == 160
+    assert 'add_post("/api/jungchul", web_jungchul_api)' in b and '"conflict": True' in b
+    j = (ROOT / "jungchul_template.html").read_text("utf-8")
+    assert "srvSave" in j and "lockUI" in j and "conflict" in j
