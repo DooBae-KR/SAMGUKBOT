@@ -118,3 +118,9 @@ def test_jungchul_shared_state():
     assert 'add_post("/api/jungchul", web_jungchul_api)' in b and '"conflict": True' in b
     j = (ROOT / "jungchul_template.html").read_text("utf-8")
     assert "srvSave" in j and "lockUI" in j and "conflict" in j
+
+
+def test_tier_dex_has_dsbar():
+    """도감(장수·전법)이 dsBar()를 호출하므로 정의가 있어야 목록이 뜬다(정의가 빠져 도감이 비던 회귀 방지)."""
+    h = (ROOT / "tier_template.html").read_text("utf-8")
+    assert "dsBar()" in h and "function dsBar()" in h
