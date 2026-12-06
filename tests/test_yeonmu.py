@@ -124,3 +124,15 @@ def test_tier_dex_has_dsbar():
     """도감(장수·전법)이 dsBar()를 호출하므로 정의가 있어야 목록이 뜬다(정의가 빠져 도감이 비던 회귀 방지)."""
     h = (ROOT / "tier_template.html").read_text("utf-8")
     assert "dsBar()" in h and "function dsBar()" in h
+
+
+def test_tier_dex_hides_recommendation():
+    """장수 도감에서는 도감만 보이게: 내 덱 추천·내 덱 완성도는 hidden."""
+    h = (ROOT / "tier_template.html").read_text("utf-8")
+    assert "<div hidden>${recHTML()}" in h
+
+
+def test_tier_dex_only_heroes_and_skills():
+    """도감에는 장수·전법만: 나라·전법 유형이 없는 행(성지 등)은 제외."""
+    h = (ROOT / "tier_template.html").read_text("utf-8")
+    assert "HERO_OK(n)" in h and "SK_OK(n)" in h and "['촉','위','오','군']" in h
