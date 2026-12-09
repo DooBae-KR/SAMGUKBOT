@@ -4321,6 +4321,8 @@ def jcsim_clean(a, used):
         for x in (v if isinstance(v, list) else [])[:cap]:
             if not isinstance(x, dict): continue
             row = {"r": _jc_safe(x.get("r"), 12), "n": _jc_safe(x.get("n"), 12), "t": _jc_dt(x.get("t")), "un": bool(x.get("un")), "en": bool(x.get("en"))}
+            c = int(_jc_num(x.get("c"), 0, 10000))
+            if c: row["c"] = c                          # 페이지가 계산한 필요 정철 — 봇이 지난 웹 공성을 재고에서 차감할 때 쓴다
             if x.get("fl"): row["fl"] = True            # 공성 실패 표시 — 정철을 차감하지 않는다
             out.append(row)
         return out
@@ -4400,10 +4402,11 @@ async def web_jungchul(request):
     if not did or not await asyncio.to_thread(staff_ok_uid, gid, did, "/공성"):
         return notice_page("간부 전용 화면입니다", "정철 정보는 대외비라 /공성을 쓸 수 있는 간부만 볼 수 있습니다.")
     st = await asyncio.to_thread(jc_load); now = time.time()
+    if jc_web_settle(st, now): await asyncio.to_thread(jc_save, st)
     can = await asyncio.to_thread(staff_ok_uid, gid, did, "/공성등록")                 # 공성 추가·수정 버튼은 /공성등록 권한자에게만
     can_sn = await asyncio.to_thread(staff_ok_uid, gid, did, "/정철관리")             # 동맹별 정철량 기록은 /정철관리 권한자에게만
     init = {"pend": [{"c": int(e.get("cost", 0)), "lv": int(e.get("level", 0)), "tg": str(e.get("tags", ""))[:20], "nm": str(e.get("name", ""))[:20]} for e in st.get("sieges", [])[:30]], "s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "season": int(season_get().get("no") or 1), "seasonStart": str(season_get().get("start") or ""), "ally": _jc_safe((store_get("alliance", ALLY_PATH, {}) or {}).get("name"), 16), "can": bool(can), "canSn": bool(can_sn), "t": request.query.get("t") or ""}
-    sd = await asyncio.to_thread(jcsim_load); init["v"] = sd["v"]; init["state"] = sd["al"]            # 간부끼리 공유하는 동맹별 상태
+    sd = await asyncio.to_thread(jcsim_load); init["v"] = sd["v"]; init["state"] = sd["al"]; init["ded"] = sorted(st.get("webded", {}))[:300]            # 간부끼리 공유하는 동맹별 상태
     if not _JC_TPL: _JC_TPL.append((Path(__file__).parent / "jungchul_template.html").read_text("utf-8"))
     ij = json.dumps(init, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
     return web.Response(text=_JC_TPL[0].replace("__INIT__", ij), content_type="text/html", headers={"Cache-Control": "no-store"})
@@ -8453,9 +8456,48 @@ async def siege_notice(r, m):
     await officer_call(target.id, f"⚔️ **공성 {max(1, round(left / 60))}분 전!**\n• 시각: **{fmt_t(r['t'])}** (<t:{int(r['t'])}:R>)\n• 성지 레벨: **{jc_label(r['level'])}**\n• 성지명: **{r.get('sg') or '미정'}**\n모두 준비해 주세요.")
 
 
+JC_LEAD = 7200      # 정철은 공성 시각 2시간 전에 소모
+JC_CAP = 10000
+
+
+def jc_web_key(x): return f"{x.get('r', '')}|{x.get('n', '')}|{x.get('t', '')}"
+
+
+def jc_web_settle(st, now):
+    """웹(정철 예상 시뮬레이션)에 등록한 우리 동맹 공성이 소모 시각(공성 2시간 전)에 이르면 봇 정철 재고에서도 한 번만 차감한다.
+    실패 처리했거나 삭제한 건은 되돌려 준다. 처음 켠 시각 이전의 지난 공성은 건드리지 않는다. → 바뀌었으면 True"""
+    led = st.setdefault("webded", {}); st.setdefault("webfrom", now); changed = False
+    try: al = jcsim_load()["al"][0]
+    except Exception: return False
+    seen = {}
+    for x in list(al.get("rows") or []) + list(al.get("hist") or []):
+        c = int(x.get("c") or 0)
+        if not c or not x.get("t"): continue
+        try: want = datetime.datetime.strptime(x["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp() - JC_LEAD
+        except Exception: continue
+        seen[jc_web_key(x)] = (x, c, want)
+    def put(delta):
+        cur = jc_stock_now(st, now); st["stock"] = min(JC_CAP, max(0, cur + delta)); st["at"] = now
+    for k, (x, c, want) in sorted(seen.items(), key=lambda kv: kv[1][2]):
+        if k in led:
+            if x.get("fl"): put(led.pop(k)); changed = True                  # 나중에 실패로 바꾸면 정철을 돌려준다
+        elif not x.get("fl") and st["webfrom"] <= want <= now:
+            put(-c); led[k] = c; changed = True
+    for k in [k for k in led if k not in seen]:                                # 삭제한 건: 최근 3일 안이면 돌려주고, 오래된 건 장부에서만 지운다
+        t = k.rsplit("|", 1)[-1]
+        try: want = datetime.datetime.strptime(t, "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp() - JC_LEAD
+        except Exception: want = 0
+        if now - want < 3 * 86400: put(led[k])
+        del led[k]; changed = True
+    if len(led) > 300:
+        for k in sorted(led, key=lambda k: k.rsplit("|", 1)[-1])[:len(led) - 300]: del led[k]; changed = True
+    return changed
+
+
 async def jc_tick():
     try:
         st = jc_load(); sg = st.setdefault("sieges", []); bl = st.setdefault("building", [])
+        if jc_web_settle(st, time.time()): jc_save(st)
         rv = st.setdefault("reserve", [])
         if not sg and not bl and not rv: return
         now = time.time(); changed = False
