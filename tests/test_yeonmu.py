@@ -61,7 +61,7 @@ def test_jungchul_link_in_siege_command():
     assert 'id="addal"' in j and "상대 동맹 추가" in j and 'id="chart"' not in j    # 상대 동맹 여러 개, 차트 없음
     assert 'id="t0"' not in j and "현재 정철량" in j and "A.at=toL(Date.now())" in j       # 기준 시각 입력 없이 '지금' 값만 받는다
     assert "data-addsn" in j and "snapTo" in j
-    assert "data-addloc" in j and "const LR=" in j and "data-promote" in j          # 내 시뮬레이션(나만 보기) 공성 + 공유 일정에 올리기
+    assert 'id="rq-l"' in j and "const LR=" in j and "data-promote" in j          # 내 시뮬레이션(나만 보기) 공성 + 공유 일정에 올리기
     assert "localOnly" in j and "if(!localOnly)srvSaveSoon()" in j
     assert 'class="card" hidden><h2>① 기본 설정' in j and "INIT.season" in j and "sortRows" in j and "data-up" not in j   # 시즌·최대량은 봇 데이터로 고정, 일시 순 자동 정렬
     assert 'id="seas"' in j and "seasonInfo" in j and '"seasonStart": str(season_get()' in b          # 제목 옆 시즌 번호·시작일·성지 수
@@ -150,14 +150,14 @@ def test_jungchul_video_background_assets():
 
 def test_jungchul_dashboard_tabs_structure():
     t = (ROOT / "jungchul_template.html").read_text("utf-8")
-    for k in ('id="dash"', 'id="hero"', 'id="tabs"', 'data-tpg="pred"', 'data-tpg="plan"', 'data-tpg="hist"', 'data-tpg="set"', "function alStats"):
+    for k in ('id="dash"', 'id="tabbar"', 'id="view-daily"', 'id="view-history"', 'id="view-settings"', 'id="rqsec"', "function alStats"):
         assert k in t
 
 
 def test_jungchul_card_design_and_always_wait():
     """공성 카드 디자인·물 게이지·빠른 등록, 자동 연기 체크박스 제거(항상 적용)."""
     t = (ROOT / "jungchul_template.html").read_text("utf-8")
-    for k in ("function waterGauge", "function planBoard", "function qregHtml", 'class="delay-banner"', "water-gauge"):
+    for k in ("function waterGauge", "function viewItems", "function submitRq", 'class="delay-banner"', "water-gauge"):
         assert k in t
     assert 'data-k="wait"' not in t and "al.wait" not in t
 
