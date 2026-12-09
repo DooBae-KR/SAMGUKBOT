@@ -45,12 +45,14 @@ button.s{padding:4px 8px;font-size:12px}button:disabled{opacity:.4;cursor:defaul
 .lcbox{margin-top:12px;padding:10px;border:1px dashed var(--ac2);border-radius:10px;background:color-mix(in srgb,var(--ac2) 6%,transparent)}
 .rw.lc{border-left:3px solid var(--ac2);padding-left:8px}
 input.nm{width:130px;display:inline-block;font-size:15px;font-weight:700;padding:3px 8px}
-.rw{display:grid;grid-template-columns:28px 1.5fr .9fr 1.1fr auto;gap:8px;align-items:end;padding:8px 0;border-top:1px solid var(--ln)}
-.rw:first-child{border-top:0}.rw .no{font-weight:700;color:var(--ac);padding-bottom:8px}
-.rw .ops{display:flex;gap:10px;grid-column:2/-1;flex-wrap:wrap;font-size:12px;align-items:center}
+.rwl{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin-top:6px}
+.rw{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;padding:12px;border:1px solid var(--ln);border-radius:12px;background:color-mix(in srgb,var(--ac) 3%,transparent);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.rw>.sum,.rw>.shr,.rw .ops,.rw .cst{grid-column:1/-1}
+.rw .sum{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rw .no{font-weight:700;color:#fff;background:var(--ac);border-radius:999px;min-width:24px;height:24px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.rw .tt{font-weight:700;font-size:15px}.rw .tm{margin-left:auto;font-size:12px;color:var(--mu);text-align:right}.rw .tm b{color:var(--ac)}
+.rw .ops{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;align-items:center}
 .rw .ops label{display:flex;gap:4px;align-items:center;margin:0;color:var(--tx)}.rw .ops input{width:auto}
-.rw .cst{grid-column:2/-1;font-size:12px;color:var(--mu)}
-@media(max-width:620px){.rw{grid-template-columns:24px 1fr 1fr}.rw>*:nth-child(n+4){grid-column:2/-1}}
+.rw .cst{font-size:12px;color:var(--mu)}
 .big{background:var(--in);border:1px solid var(--ln);border-radius:10px;padding:10px}.big b{display:block;font-size:22px;color:var(--ac)}.big span{font-size:12px;color:var(--mu)}
 .big.w b{color:var(--ac2)}.big.b b{color:var(--bad)}
 table{border-collapse:collapse;width:100%;min-width:640px}th,td{padding:7px 8px;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap}
@@ -101,10 +103,11 @@ function pickShrine(x,v){v=(v||'').trim();if(!v)return false;const m=v.match(/^(
  if(m&&(data()[m[2]]||[]).some(y=>y[1]===m[1])){x.r=m[2];x.n=m[1];return true}
  const hit=[];Object.entries(data()).forEach(([r,l])=>l.forEach(([lv,n])=>{if(n===v)hit.push([r,n])}));   // 이름만 쳤을 때: 한 곳뿐이면 바로 선택
  if(hit.length===1){x.r=hit[0][0];x.n=hit[0][1];return true}return false}
+const tmTxt=v=>{const tt=fromL(v);if(tt==null)return '일시 미정';const d=tt-Date.now()/1000,s=fT(tt);if(d<=0)return s+' · <b>진행 시간 지남</b>';const m=Math.floor(d/60),r=m>=1440?Math.floor(m/1440)+'일 '+Math.floor(m%1440/60)+'시간':m>=60?Math.floor(m/60)+'시간 '+m%60+'분':m+'분';return s+' · <b>'+r+' 후</b>'};
 function rowHtml(al,a,x,i,loc,regs){const arr=loc?LR(al):al.rows,ED=loc||CAN,LC=loc?'data-loc="1"':'';
  const list=(data()[x.r]||[]).slice().sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko')),sh=list.find(y=>y[1]===x.n),lv=sh?sh[0]:0,c=lv?need(lv,x.un,x.en):0;
- return `<div class="rw${loc?' lc':''}"><div class="no">${loc?'나'+(i+1):i+1}</div>
-  <div><label>지역 · 성지 (검색 가능)</label><input list="shl${a}" placeholder="성지 이름을 검색하세요 (예: 낙양)" data-a="${a}" data-i="${i}" ${LC} data-k="q" value="${x.n?`${x.n} (${x.r} Lv${lv})`:''}" style="margin-bottom:6px" autocomplete="off"><div style="display:flex;gap:6px"><select data-a="${a}" data-i="${i}" ${LC} data-k="r"><option value="">지역</option>${(ownRegs(al).length?regs.filter(r=>ownRegs(al).includes(r)||r===x.r):regs).map(r=>`<option ${r===x.r?'selected':''}>${r}</option>`).join('')}</select>
+ return `<div class="rw${loc?' lc':''}"><div class="sum"><span class="no">${loc?'나'+(i+1):i+1}</span><span class="tt">${x.n?`${x.n} <span style="font-weight:400;font-size:12px;color:var(--mu)">${x.r}${lv?` · Lv${lv}`:''}</span>`:'성지 미선택'}</span><span class="tm">${tmTxt(x.t)}</span></div>
+  <div class="shr"><label>지역 · 성지 (검색 가능)</label><input list="shl${a}" placeholder="성지 이름을 검색하세요 (예: 낙양)" data-a="${a}" data-i="${i}" ${LC} data-k="q" value="${x.n?`${x.n} (${x.r} Lv${lv})`:''}" style="margin-bottom:6px" autocomplete="off"><div style="display:flex;gap:6px"><select data-a="${a}" data-i="${i}" ${LC} data-k="r"><option value="">지역</option>${(ownRegs(al).length?regs.filter(r=>ownRegs(al).includes(r)||r===x.r):regs).map(r=>`<option ${r===x.r?'selected':''}>${r}</option>`).join('')}</select>
   <select data-a="${a}" data-i="${i}" ${LC} data-k="n"><option value="">성지</option>${list.map(y=>`<option value="${y[1]}" ${y[1]===x.n?'selected':''}>Lv${y[0]} ${y[1]}</option>`).join('')}</select></div></div>
   <div><label>공성시간</label><input type="datetime-local" data-a="${a}" data-i="${i}" ${LC} data-k="t" value="${x.t||''}"></div>
   <div><label>&nbsp;</label><div style="display:${ED?'flex':'none'};gap:4px"><button class="s" data-a="${a}" data-rm="${i}" ${LC}>삭제</button></div></div>
@@ -121,11 +124,12 @@ function renderAls(){
  <div style="margin:4px 0 8px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">점령한 성지 <span style="color:var(--ac)">${occCnt(al)}/${OCC_MAX}</span>${(al.occ||[]).length>occCnt(al)?` <span style="font-weight:400;color:var(--mu)">(+관문 ${(al.occ||[]).length-occCnt(al)})</span>`:''}</div>
  <div style="display:flex;gap:6px;flex-wrap:wrap">${(al.occ||[]).map((o,k)=>`<span class="chip">${o.n} <i>${o.r}${isGate(o.r,o.n)?' · 관문':''}</i>${CANSN?` <a href="#" data-a="${a}" data-delocc="${k}">✕</a>`:''}</span>`).join('')||'<span class="note" style="margin:0">등록된 점령 성지가 없습니다. 없으면 모든 주가 보여요.</span>'}</div>
  ${CANSN?`<div style="display:flex;gap:6px;margin-top:8px"><input list="shl" id="occq${a}" placeholder="점령한 성지 검색 (예: 낙양)" autocomplete="off" style="flex:1"><button class="p" data-a="${a}" data-addocc="1">추가</button></div>`:''}</div>
- <div>${al.rows.map((x,i)=>rowHtml(al,a,x,i,false,regs)).join('')||`<p class="note">공유 일정이 없습니다.${CAN?' 아래 버튼으로 추가하세요.':''}</p>`}</div>
+ <div class="rwl">${al.rows.map((x,i)=>rowHtml(al,a,x,i,false,regs)).join('')}</div>${al.rows.length?'':`<p class="note">공유 일정이 없습니다.${CAN?' 아래 버튼으로 추가하세요.':''}</p>`}
+ <p class="note" style="margin:6px 0 0">공성 시간이 지난 계획은 자동으로 ‘점령한 성지’로 옮겨지고 이 목록에서 사라져요.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">${CAN?`<button class="p" data-a="${a}" data-add="1">+ 공성 추가${SRV?' (공유 일정)':''}</button>`:'<span class="note" style="margin:0">공유 일정은 /공성등록 권한이 있는 간부만 바꿀 수 있어요.</span>'}
  <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--tx)"><input type="checkbox" style="width:auto" data-a="${a}" data-k="wait" ${al.wait?'checked':''}> 정철이 모자라면 모일 때까지 자동으로 미룸</label></div>
  ${SRV?`<div class="lcbox"><div style="font-size:13px;font-weight:700;margin-bottom:2px">내 시뮬레이션 <span style="font-weight:400;color:var(--mu)">· 나만 보기 — 서버에 저장되지 않고 이 브라우저에서만 예측에 더해져요</span></div>
- ${LR(al).map((x,i)=>rowHtml(al,a,x,i,true,regs)).join('')}
+ <div class="rwl">${LR(al).map((x,i)=>rowHtml(al,a,x,i,true,regs)).join('')}</div>
  <button class="s" data-a="${a}" data-addloc="1" style="margin-top:8px">+ 내 시뮬레이션에 공성 추가</button></div>`:''}</div>`).join('')+
  '<p class="note">‘연결 안 됨’은 관로로 이어지지 않아 추가 소모가 드는 경우(레벨 8 이하 +500, 12 이하 +1,500, 그 위 +3,000), ‘타 진영 시작’은 총량 +50%입니다.</p>'}
 // ---- 시뮬레이션 (동맹 하나) ----
@@ -218,5 +222,9 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.dataset.promote!==undefined&&CAN){const L=LR(A),r=L.splice(+t.dataset.promote,1)[0];if(r){A.rows.push(r);A.rows.sort(byT);all()}return}      // 내 시뮬레이션 → 공유 일정(서버 저장)
  const loc=!!t.dataset.loc,arr=loc?LR(A):A.rows,done=()=>loc?allLoc():all();
   if(t.dataset.rm!==undefined){arr.splice(+t.dataset.rm,1);done()}});
-all();
+function promoteDone(){if(SRV&&!(CAN&&CANSN))return 0;const now=Date.now()/1000;let n=0;
+ S.al.forEach(A=>{A.occ=A.occ||[];const keep=[];A.rows.forEach(x=>{const tt=fromL(x.t);
+  if(x.r&&x.n&&tt!=null&&tt<=now){if(!A.occ.some(o=>o.r===x.r&&o.n===x.n)){if(!isGate(x.r,x.n)&&occCnt(A)>=OCC_MAX){keep.push(x);return}A.occ.push({r:x.r,n:x.n})}n++}else keep.push(x)});A.rows=keep});
+ return n}            // 예상 공성 시간이 지난 공유 일정 → 점령 성지로 옮기고 일정에서 삭제
+{const n=promoteDone();all();if(n)msg(n+'건을 점령한 성지로 옮겼어요');setInterval(()=>{if(document.hidden||srvBusy)return;const n=promoteDone();if(n){all();msg(n+'건을 점령한 성지로 옮겼어요')}},60000)}
 </script></div></body></html>
