@@ -417,7 +417,7 @@ function tabAlt(){
 }
 // ---------- 명부 ----------
 const COLS=[
- {h:'닉네임',s:d=>d.n,f:d=>`<b>${d.n}</b>${d.alts?` <span class="lead" style="margin:0">부 ${(L=>`<span title="${esc(L.map(a=>a.n).join(', '))}">${esc(altShort(L[0].n))}${L[0].idle?'(미접)':''}${L.length>1?` 외 ${L.length-1}개`:''}</span>`)(d.altd&&d.altd.length?d.altd:d.alts.map(n=>({n})))}</span>`:''}`},{h:'직위',s:d=>d.r,f:d=>d.r},{h:'직업',s:d=>d.j,f:d=>d.j},{h:'조',s:d=>d.g,f:d=>d.g},
+ {h:'닉네임',s:d=>d.n,f:d=>`<b>${d.n}</b>${(d.alts&&d.alts.length)||(d.altd&&d.altd.length)?` <span class="lead" style="margin:0">부 ${(L=>`<span title="${esc(L.map(a=>a.n).join(', '))}">${esc(altShort(L[0].n))}${L[0].idle?'(미접)':''}${L.length>1?` 외 ${L.length-1}개`:''}</span>`)(d.altd&&d.altd.length?d.altd:d.alts.map(n=>({n})))}</span>`:''}`},{h:'직위',s:d=>d.r,f:d=>d.r},{h:'직업',s:d=>d.j,f:d=>d.j},{h:'조',s:d=>d.g,f:d=>d.g},
  {h:'액티브 판정',s:d=>d.ac,f:d=>acTag(d.ac)},{h:'등급',s:d=>d.score,f:d=>`<span class="grade">${d.grade}</span>`},
  {h:'점수',n:1,s:d=>d.score,f:d=>d.score.toFixed(1)},{h:'최근 일 무훈',n:1,s:d=>lastM(d)==null?-1:lastM(d),f:d=>lastM(d)==null?'':f(lastM(d))},
  {h:'주간 무훈',n:1,s:d=>d.m,f:d=>f(d.m)},{h:'주간 공헌',n:1,s:d=>d.c,f:d=>f(d.c)},{h:'번영',n:1,s:d=>d.p,f:d=>f(d.p)},
