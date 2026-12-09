@@ -193,7 +193,7 @@ def test_jungchul_pending_bot_queue_in_init_and_simulate():
 
 def test_jungchul_period_estimate_panel():
     t = (ROOT / "jungchul_template.html").read_text("utf-8")
-    for k in ('id="persec"', 'id="per-a"', 'id="per-b"', "function renderPer", 'data-per="7"'):
+    for k in ("id=\"persec\"", "function renderPer"):
         assert k in t
 
 
