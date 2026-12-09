@@ -216,3 +216,11 @@ def test_jungchul_hides_occupied_shrines():
 def test_jungchul_gates_always_in_search():
     j = (ROOT / "jungchul_template.html").read_text("utf-8")
     assert "...o.filter(x=>!g.includes(x[2]))" in j and "!isGate(q.r,q.n))askYN(" in j
+
+
+def test_jungchul_season_cost_tables():
+    j = (ROOT / "jungchul_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
+    assert "2:{4:500,6:750,8:1000,9:1000,10:1500,11:1500,12:1500,13:2000,14:2500,15:2500,16:3000,18:4500,20:6000}" in j
+    assert "costTab()" in j and "COST[" not in j
+    assert "12: 1500, 13: 2000, 14: 2500, 15: 2500, 16: 3000, 18: 4500, 20: 6000}" in b and "cost_tab()[level]" in b
+    assert "elif led[k] != c" in b
