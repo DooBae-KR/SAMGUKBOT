@@ -177,3 +177,9 @@ def test_jungchul_cancel_buttons_and_all_board():
     t = (ROOT / "jungchul_template.html").read_text("utf-8")
     for k in ("data-cancel", "data-flt", "function renderAllBoard", 'id="allbb"'):
         assert k in t
+
+
+def test_jungchul_timeline_unify_now_marker_and_no_siege_hours():
+    s = (Path(__file__).parent.parent / "jungchul_template.html").read_text("utf-8")
+    assert "tl-now" in s and "withNow" in s and "NOSG" in s and "class=\"mini" in s
+    assert "<table><tr><th>#</th><th class=\"l\">성지</th>" not in s
