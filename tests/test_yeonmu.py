@@ -166,3 +166,8 @@ def test_dashboard_total_gap_low_rule():
     """저조: 총 무훈·총 공헌이 모두 상위 50% 컷보다 tgap(기본 5만) 이상 낮을 때."""
     t = (ROOT / "dashboard_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
     assert "RV.tgap" in t and "CUT.cc50" in t and '"tgap": (50000' in b and '"tc": x.get("total_contribution")' in b
+
+
+def test_jungchul_past_web_siege_deducts_from_bot_stock():
+    s = (Path(__file__).parent.parent / "jungchul_template.html").read_text("utf-8")
+    assert "past:true" in s and "지난 공성" in s and "botAl" in s
