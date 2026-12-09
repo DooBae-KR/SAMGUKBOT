@@ -215,4 +215,4 @@ def test_jungchul_hides_occupied_shrines():
 
 def test_jungchul_gates_always_in_search():
     j = (ROOT / "jungchul_template.html").read_text("utf-8")
-    assert "g.includes(x[2])||isGate(x[2],x[1])" in j and "!isGate(q.r,q.n))askYN(" in j
+    assert "...o.filter(x=>!g.includes(x[2]))" in j and "!isGate(q.r,q.n))askYN(" in j
