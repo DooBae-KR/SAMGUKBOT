@@ -152,3 +152,11 @@ def test_jungchul_dashboard_tabs_structure():
     t = (ROOT / "jungchul_template.html").read_text("utf-8")
     for k in ('id="dash"', 'id="hero"', 'id="tabs"', 'data-tpg="pred"', 'data-tpg="plan"', 'data-tpg="hist"', 'data-tpg="set"', "function alStats"):
         assert k in t
+
+
+def test_jungchul_card_design_and_always_wait():
+    """공성 카드 디자인·물 게이지·빠른 등록, 자동 연기 체크박스 제거(항상 적용)."""
+    t = (ROOT / "jungchul_template.html").read_text("utf-8")
+    for k in ("function waterGauge", "function planBoard", "function qregHtml", 'class="delay-banner"', "water-gauge"):
+        assert k in t
+    assert 'data-k="wait"' not in t and "al.wait" not in t
