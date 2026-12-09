@@ -274,7 +274,7 @@ const ownRegs=al=>[...new Set((al.occ||[]).map(o=>o.r))].filter(r=>data()[r]);  
 const isOwned=(al,r,n)=>(al.occ||[]).some(o=>o.r===r&&o.n===n);      // 이미 점령한 성지는 공성 등록 검색에서 뺀다
 function fillShl(){const o=[];Object.entries(data()).forEach(([r,l])=>l.forEach(([lv,n])=>o.push([lv,n,r])));o.sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko'));
  $('#shl').innerHTML=o.map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('');
- $('#shls').innerHTML=S.al.map((al,a)=>{const g=ownRegs(al);return `<datalist id="shl${a}">${(g.length?o.filter(x=>g.includes(x[2])):o).filter(x=>!isOwned(al,x[2],x[1])).map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('')}</datalist>`}).join('')}
+ $('#shls').innerHTML=S.al.map((al,a)=>{const g=ownRegs(al);return `<datalist id="shl${a}">${(g.length?o.filter(x=>g.includes(x[2])||isGate(x[2],x[1])):o).filter(x=>!isOwned(al,x[2],x[1])).map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('')}</datalist>`}).join('')}
 function askYN(msg,yes,no){$('#ynmsg').textContent=msg;$('#yn').style.display='flex';const done=f=>{$('#yn').style.display='none';f&&f()};$('#ynyes').onclick=()=>done(yes);$('#ynno').onclick=()=>done(no)}
 function pickShrine(x,v){v=(v||'').trim();if(!v)return false;const m=v.match(/^(.+?) \((.+?) Lv\d+\)$/);
  if(m&&(data()[m[2]]||[]).some(y=>y[1]===m[1])){x.r=m[2];x.n=m[1];return true}
@@ -537,7 +537,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id&&t.id.indexOf('rq
  if(k==='q'){const q={};if(!pickShrine(q,t.value))return;
   if(isOwned(A,q.r,q.n)&&!(x.r===q.r&&x.n===q.n)){msg('이미 점령한 성지예요.',true);renderAls();lockUI();return}
   const ap=()=>{x.r=q.r;x.n=q.n;renderAls();lockUI();render();sv()},g=ownRegs(A);
-  if(g.length&&!g.includes(q.r))askYN('해당 주('+q.r+')는 저희 주가 아닙니다. 그래도 넣으시겠습니까?',ap,()=>{renderAls();lockUI()});else ap();return}
+  if(g.length&&!g.includes(q.r)&&!isGate(q.r,q.n))askYN('해당 주('+q.r+')는 저희 주가 아닙니다. 그래도 넣으시겠습니까?',ap,()=>{renderAls();lockUI()});else ap();return}
  if(k==='t'&&NOSG(t.value))return;      // 불가 시간은 입력 도중 반영하지 않고, 입력을 마친 뒤 안내한다
  x[k]=t.type==='checkbox'?t.checked:t.value;if(k==='r')x.n='';
  if(k==='r'||k==='n'||k==='un'||k==='en'||k==='fl'){renderAls();lockUI()}render();sv()});
