@@ -160,3 +160,9 @@ def test_jungchul_card_design_and_always_wait():
     for k in ("function waterGauge", "function planBoard", "function qregHtml", 'class="delay-banner"', "water-gauge"):
         assert k in t
     assert 'data-k="wait"' not in t and "al.wait" not in t
+
+
+def test_dashboard_total_gap_low_rule():
+    """저조: 총 무훈·총 공헌이 모두 상위 50% 컷보다 tgap(기본 5만) 이상 낮을 때."""
+    t = (ROOT / "dashboard_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
+    assert "RV.tgap" in t and "CUT.cc50" in t and '"tgap": (50000' in b and '"tc": x.get("total_contribution")' in b

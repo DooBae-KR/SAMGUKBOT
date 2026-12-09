@@ -241,6 +241,30 @@ input:focus-visible,select:focus-visible,button:focus-visible,[tabindex]:focus-v
 /* 모바일 */
 @media(max-width:767px){.hr-grid-wrapper{max-height:calc(100vh - 300px)}.ovl .hr-drawer{width:100%}.hr-detail-grid{grid-template-columns:1fr 1fr}}
 tbody th{position:static;background:transparent;color:var(--text-primary);font-weight:600;font-size:13px;cursor:default}
+/* 상세 패널·비교 창 모션: 부드럽게 열고 닫고, 내용은 순서대로 떠오른다 */
+.ovl{animation:ovIn .22s ease-out both;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.ovl.out{animation:ovOut .18s ease-in both;pointer-events:none}
+.ovl .hr-drawer,.ovl .drw{animation:drIn .32s cubic-bezier(.22,1,.36,1) both;box-shadow:-12px 0 32px rgba(23,60,48,.18);will-change:transform}
+.ovl.out .hr-drawer,.ovl.out .drw{animation:drOut .2s cubic-bezier(.4,0,1,1) both}
+.ovl .mdl{animation:mdIn .26s cubic-bezier(.22,1,.36,1) both}
+.ovl.out .mdl{animation:mdOut .16s ease-in both}
+.hr-drawer .ovb{scroll-behavior:smooth;overscroll-behavior:contain}
+.hr-drawer .hr-drawer-profile,.hr-drawer .hr-detail-section{animation:secIn .42s cubic-bezier(.22,1,.36,1) both}
+.hr-drawer .hr-drawer-profile{animation-delay:.06s}
+.hr-drawer .hr-detail-section:nth-child(2){animation-delay:.11s}.hr-drawer .hr-detail-section:nth-child(3){animation-delay:.16s}.hr-drawer .hr-detail-section:nth-child(4){animation-delay:.21s}
+.hr-drawer .hr-detail-section:nth-child(5){animation-delay:.26s}.hr-drawer .hr-detail-section:nth-child(6){animation-delay:.31s}.hr-drawer .hr-detail-section:nth-child(n+7){animation-delay:.36s}
+.hr-detail-metric{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.hr-detail-metric:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(23,60,48,.12);border-color:var(--primary)}
+.hr-detail-metric b{display:inline-block;animation:numIn .5s cubic-bezier(.22,1,.36,1) .3s both}
+.hr-drawer .kv{transition:background-color .15s ease}.hr-drawer .kv:hover{background:var(--primary-soft)}
+.hr-drawer .btn,.hr-drawer input{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .1s ease}
+.hr-drawer .btn:active{transform:scale(.96)}.hr-drawer input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);outline:0}
+.hr-detail-days span{transition:transform .15s ease}.hr-detail-days span:hover{transform:translateY(-2px)}
+@keyframes ovIn{from{opacity:0}to{opacity:1}}@keyframes ovOut{from{opacity:1}to{opacity:0}}
+@keyframes drIn{from{transform:translateX(36px);opacity:.4}to{transform:none;opacity:1}}@keyframes drOut{from{transform:none;opacity:1}to{transform:translateX(36px);opacity:0}}
+@keyframes mdIn{from{transform:translateY(12px) scale(.97);opacity:0}to{transform:none;opacity:1}}@keyframes mdOut{from{opacity:1}to{transform:scale(.98);opacity:0}}
+@keyframes secIn{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+@keyframes numIn{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <header><div class="wrap"><h1>연맹 인사 상황판</h1><p class="sub"><span id="meta"></span><span class="live" id="live"><i></i><span>시트 기준</span></span></p><button class="hr-button hr-sync" id="hrsync" type="button" aria-label="새로고침">⟳ 새로고침</button>
@@ -296,7 +320,7 @@ function prep(){if(TALK)D.forEach(d=>d.t=TALK.has(d.n)?1:0);D.forEach((d,i)=>d.i
 const ACC={'액티브':'--jade','저조':'--ash','주의':'--gold','쟁 미참여':'--verm','집계 중':'--blue','관찰 필요':'--blue','신규 유예':'--blue'};
 const ACB={'액티브':'active','주의':'warning','저조':'low','관찰 필요':'observe','집계 중':'pending','쟁 미참여':'war','신규 유예':'grace'};
 const PAL=['--jade','--gold','--blue','--verm','--ash','#b48ad6','#e08fb0','#9bd36c'];
-const RV=Object.assign({warn:50000,need:30,quiet:30,t10:10,t30:30,t50:50,tokp:140000,wm:55,wc:35,wt:10,g_s:10,g_a:30,g_b:70,ty:50,r_obs:30,r_cau:50,r_high:70,rw_core:45,rw_trend:15,rw_war:20,rw_stall:10,rw_talk:10,sgw:30,spy_min:60,spy_need:2},(CFG.rules&&CFG.rules.v)||{});   // 서버별 기준표 수치(기본값은 예전 고정값)
+const RV=Object.assign({warn:50000,need:30,quiet:30,t10:10,t30:30,t50:50,tokp:140000,tgap:50000,wm:55,wc:35,wt:10,g_s:10,g_a:30,g_b:70,ty:50,r_obs:30,r_cau:50,r_high:70,rw_core:45,rw_trend:15,rw_war:20,rw_stall:10,rw_talk:10,sgw:30,spy_min:60,spy_need:2},(CFG.rules&&CFG.rules.v)||{});   // 서버별 기준표 수치(기본값은 예전 고정값)
 const W={m:RV.wm,c:RV.wc,talk:RV.wt};
 const TOK_P=RV.tokp,TIER={t10:RV.t10/100,t30:RV.t30/100,t50:RV.t50/100};   // 총(누적) 무훈 순위: 상위10% 천하무쌍 · 상위30% 액티브 · 상위50% 쟁참여자 · 나머지(하위50%) 중 번영 14만 이상 토돼지
 let CUT={c10:0,c30:0,c50:0,n10:0,n30:0,n50:0,basis:'총(누적) 무훈'};
@@ -334,6 +358,13 @@ function derive(){
      d.tok=!d.tj&&d.p>=TOK_P&&d.r!=='예비';
      
      d.wg=d.tw?'천하무쌍':d.tz?'액티브':d.tj?'쟁참여자':'';});
+   const hasTC=D.some(d=>d.tc!=null);CUT.tcOn=hasTM&&hasTC;
+   if(CUT.tcOn){const sc2=[...D].sort((a,b)=>(b.tc||0)-(a.tc||0)),h=Math.ceil(n*TIER.t50),top=sc2.slice(0,h).filter(d=>(d.tc||0)>0),cc=top.length?Math.min(...top.map(d=>d.tc||0)):0,cm=srt.slice(0,h).filter(d=>(d.tm||0)>0).reduce((m,d)=>Math.min(m,d.tm||0),Infinity);
+     CUT.cc50=cc;CUT.cm50=isFinite(cm)?cm:0;
+     D.forEach(d=>{if(d.ac==='집계 중'||d.ac==='쟁 미참여'||d.ac==='신규 유예'||d.tm==null||d.tc==null){d.tg=null;return}
+       const gm=CUT.cm50-(d.tm||0),gc=CUT.cc50-(d.tc||0);d.tg={m:gm,c:gc};
+       const low=gm>=RV.tgap&&gc>=RV.tgap;                                   // 총무훈·총공헌 둘 다 상위 50% 컷보다 tgap 이상 낮으면 저조 — 공헌이 충분하면 저조로 보지 않는다
+       if(low)d.ac='저조';else if(d.ac==='저조')d.ac='관찰 필요'})}
    const mn=a=>a.length?Math.min(...a.map(val)):0;
    CUT={...CUT,c10:mn(srt.filter(d=>d.tw)),c30:mn(srt.filter(d=>d.tz)),c50:mn(srt.filter(d=>d.tj)),n10:srt.filter(d=>d.tw).length,n30:srt.filter(d=>d.tz).length,n50:srt.filter(d=>d.tj).length}}
   const sc=D.map(d=>d.score),t=[q(sc,1-RV.g_s/100),q(sc,1-RV.g_a/100),q(sc,1-RV.g_b/100)];
@@ -510,21 +541,21 @@ function tabRoster(){
   render();
 }
 /* 오른쪽 상세 패널·가운데 비교 창 (한 번에 하나만 열린다) */
-function closeOv(){document.querySelectorAll('.ovl').forEach(e=>e.remove());document.removeEventListener('keydown',ovKey)}
+function closeOv(now){document.removeEventListener('keydown',ovKey);document.querySelectorAll('.ovl:not(.out)').forEach(e=>{if(now===true||matchMedia('(prefers-reduced-motion:reduce)').matches){e.remove();return}e.classList.add('out');setTimeout(()=>e.remove(),200)});if(now===true)document.querySelectorAll('.ovl.out').forEach(e=>e.remove())}   // 닫을 때는 살짝 사라진 뒤 지운다(새 창을 열 때는 즉시)
 function ovKey(e){if(e.key==='Escape')closeOv()}
-function ovOpen(cls,title,body){closeOv();const o=document.createElement('div');o.className='ovl';o.innerHTML=`<div class="${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="ovh"><h3>${title}</h3><button class="btn sm" data-x>닫기</button></div><div class="ovb">${body}</div></div>`;o.onclick=e=>{if(e.target===o||e.target.closest('[data-x]'))closeOv()};document.body.appendChild(o);document.addEventListener('keydown',ovKey);o.querySelector('[data-x]').focus()}
+function ovOpen(cls,title,body){closeOv(true);const o=document.createElement('div');o.className='ovl';o.innerHTML=`<div class="${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="ovh"><h3>${title}</h3><button class="btn sm" data-x>닫기</button></div><div class="ovb">${body}</div></div>`;o.onclick=e=>{if(e.target===o||e.target.closest('[data-x]'))closeOv()};document.body.appendChild(o);document.addEventListener('keydown',ovKey);o.querySelector('[data-x]').focus()}
 const modal=(t,b)=>ovOpen('mdl',t,b);
 function drawer(d){if(!d)return;
   const a=d.a,hr=a&&a.hr_delta,ref=a&&a.hr_ref,dash='<span class="hr-muted">—</span>';
   const metric=(label,val,thr,note)=>`<tr><th scope="row">${label}</th><td class="n">${val==null?dash:(val>=0?'+':'')+f(val)}</td><td class="n">${thr==null?dash:f(thr)}</td><td>${val==null||thr==null?dash:val>=thr?'<span class="hr-ok">충족</span>':'<span class="hr-bad">미달</span>'}${note?`<small>${note}</small>`:''}</td></tr>`;
   const mean=RV.hr_mean?'평균':'중앙값',pp=RV.hr_p==null?30:RV.hr_p,pm=RV.hr_m==null?30:RV.hr_m,pc=RV.hr_c==null?30:RV.hr_c;
-  const reasons={'액티브':'무훈과 공헌이 모두 상대 기준 이상입니다.','주의':'번영은 늘었지만 무훈 또는 공헌 증가량이 상대 기준에 못 미쳤습니다.','저조':'번영·무훈·공헌 증가량이 모두 상대 기준에 못 미쳤습니다.','쟁 미참여':`전쟁 판정일에 연속 ${a&&a.warn?a.warn:2}일 일 무훈이 ${f(CFG.act?CFG.act.warn:RV.warn)} 이하였습니다.`,'관찰 필요':'기준에 근접해 한 번 더 지켜볼 대상입니다.','집계 중':'인사파일이 이틀 이상 쌓이기 전이거나 신규 멤버라 아직 판정하지 않았습니다.'};
+  const reasons={'액티브':'무훈과 공헌이 모두 상대 기준 이상입니다.','주의':'번영은 늘었지만 무훈 또는 공헌 증가량이 상대 기준에 못 미쳤습니다.','저조':(CUT.tcOn?`총 무훈과 총 공헌이 모두 상위 ${RV.t50}% 컷보다 ${f(RV.tgap)} 이상 낮습니다.`:'번영·무훈·공헌 증가량이 모두 상대 기준에 못 미쳤습니다.'),'쟁 미참여':`전쟁 판정일에 연속 ${a&&a.warn?a.warn:2}일 일 무훈이 ${f(CFG.act?CFG.act.warn:RV.warn)} 이하였습니다.`,'관찰 필요':'기준에 근접해 한 번 더 지켜볼 대상입니다.','집계 중':'인사파일이 이틀 이상 쌓이기 전이거나 신규 멤버라 아직 판정하지 않았습니다.'};
   const judge=d._alt?'':`<section class="hr-detail-section"><h4>판정 사유</h4><div class="hr-detail-reason">${acTag(d.ac)}<p>${reasons[d.ac]||'판정 정보가 없습니다.'}</p></div>
    ${hr&&ref?`<table class="hr-detail-table"><thead><tr><th></th><th class="n">실제 변화</th><th class="n">적용 기준</th><th>결과</th></tr></thead><tbody>
    ${metric('번영',hr[0],null,`비교 ${mean} ${f(ref[0])}의 ${pp}%를 기준선으로 쓰되 분포에 따라 달라집니다`)}${metric('무훈',hr[1],ref[1]*pm/100,`${mean} ${f(ref[1])}의 ${pm}%`)}${metric('공헌',hr[2],ref[2]*pc/100,`${mean} ${f(ref[2])}의 ${pc}%`)}</tbody></table>`:'<p class="lead">비교할 기록이 부족해 지표를 계산하지 않았습니다(집계 중).</p>'}</section>`;
   const days=a&&a.days&&a.days.length?`<section class="hr-detail-section"><h4>최근 활동</h4>${hmCell(d,14)}<div class="hr-detail-days">${a.days.slice(-7).map(x=>`<span><em>${x.d}</em>${x.x?'제외일':'+'+f(x.m)}</span>`).join('')}</div></section>`:'';
   const met=(l,v)=>`<div class="hr-detail-metric"><span>${l}</span><b>${v}</b></div>`;
-  const nums=`<section class="hr-detail-section"><h4>활동 데이터</h4><div class="hr-detail-grid">${met('번영',f(d.p))}${met('주간 무훈',f(d.m))}${met('주간 공헌',f(d.c))}${d.tm!=null?met('누적 무훈',f(d.tm)):''}${d._alt?'':met('점수',d.score.toFixed(1)+' ('+d.grade+')')}${d.rk&&d.rk.r!=null?met('이탈 위험',d.rk.r):''}</div>${!d._alt&&med(D.map(x=>x.m))?`<p class="lead">연맹 중앙값 · 무훈 ${f(med(D.map(x=>x.m)))} · 공헌 ${f(med(D.map(x=>x.c)))} · 번영 ${f(med(D.map(x=>x.p)))}</p>`:''}</section>`;
+  const nums=`<section class="hr-detail-section"><h4>활동 데이터</h4><div class="hr-detail-grid">${met('번영',f(d.p))}${d.tg?met('총 무훈 · 상위 컷 대비',(d.tg.m>0?'−':'+')+f(Math.abs(d.tg.m))):''}${d.tg?met('총 공헌 · 상위 컷 대비',(d.tg.c>0?'−':'+')+f(Math.abs(d.tg.c))):''}${met('주간 무훈',f(d.m))}${met('주간 공헌',f(d.c))}${d.tm!=null?met('누적 무훈',f(d.tm)):''}${d._alt?'':met('점수',d.score.toFixed(1)+' ('+d.grade+')')}${d.rk&&d.rk.r!=null?met('이탈 위험',d.rk.r):''}</div>${!d._alt&&med(D.map(x=>x.m))?`<p class="lead">연맹 중앙값 · 무훈 ${f(med(D.map(x=>x.m)))} · 공헌 ${f(med(D.map(x=>x.c)))} · 번영 ${f(med(D.map(x=>x.p)))}</p>`:''}</section>`;
   const bk=d.bk?`<section class="hr-detail-section"><h4>전투 등급</h4><div class="kv"><span>등급</span><b>${esc(d.bk.c)} · 완성 부대 ${d.bk.n}개</b></div>${d.bk.d&&d.bk.d.length?`<p class="lead">${d.bk.d.map(u=>esc(u.n)).join(' · ')}</p>`:''}</section>`:'';
   const alts=d.altd&&d.altd.length?`<section class="hr-detail-section"><h4>부계정</h4>${d.altd.map(x=>`<div class="kv"><span>${esc(x.n)}</span><b>${esc(x.j||'')} ${x.idle?'<span class="hr-status hr-status--low">미접</span>':''}</b></div>`).join('')}</section>`:'';
   const etc=`<section class="hr-detail-section"><h4>기타</h4>${['직위','지역','톡방','활동유형','공성위탁'].map(h=>{const c=COLS.find(x=>x.h===h),v=c?cellH(c,d):'';return v===''||v==null||v==='—'?'':`<div class="kv"><span>${h}</span><b>${v}</b></div>`}).join('')}${d.dc!=null?`<div class="kv"><span>디스코드</span><b>${d.dc?'참여':'미확인'}</b></div>`:''}</section>`;
@@ -631,7 +662,7 @@ function tabRules(){
   <section class="blk"><h2 style="font-size:17px">액티브 판정</h2><div class="tw"><table class="rules"><tbody>
    <tr><td>${acTag('쟁 미참여')}</td><td>이번 주 무훈 증가가 관측된 판정일에 연속 2일 일 무훈 ${n('warn')} 이하</td></tr>
    <tr><td>${acTag('주의')}</td><td>번영 성장 및 무훈·공헌 상대 기준 미달 (설정에 따라 모두 또는 하나)</td></tr>
-   <tr><td>${acTag('액티브')}</td><td>무훈과 공헌 모두 상대 기준 충족</td></tr><tr><td>${acTag('저조')}</td><td>번영·무훈·공헌 모두 상대 기준 미달</td></tr>
+   <tr><td>${acTag('액티브')}</td><td>무훈과 공헌 모두 상대 기준 충족</td></tr><tr><td>${acTag('저조')}</td><td>${CUT.tcOn?`총 무훈·총 공헌이 모두 상위 ${n('t50')}% 컷(무훈 ${f(CUT.cm50)} · 공헌 ${f(CUT.cc50)})보다 ${n('tgap')} 이상 낮음. 무훈이 낮아도 공헌(공성·운송 등)이 충분하면 저조로 보지 않고 관찰 필요`:'번영·무훈·공헌 모두 상대 기준 미달'}</td></tr>
    <tr><td>${acTag('집계 중')}</td><td>인사파일이 이틀 이상 쌓이기 전이거나 신규 멤버입니다.</td></tr>
    <tr><td>무훈 등급</td><td>${CUT.basis} 순위로 매깁니다. 상위 ${n('t10')}% 천하무쌍(${f(CUT.c10)} 이상), 상위 ${n('t30')}% 액티브(${f(CUT.c30)} 이상, 활동 판정과 별개), 상위 ${n('t50')}% 쟁참여자(${f(CUT.c50)} 이상). 무훈 0은 포함하지 않습니다.</td></tr>
    <tr><td>토돼지</td><td>무훈 상위 ${n('t50')}%에 들지 못했고 번영 ${n('tokp')} 이상인 인원(예비 제외). 판정과 별개의 표시입니다.</td></tr>
@@ -649,7 +680,7 @@ function tabRules(){
   document.querySelectorAll('#t4 .rv.ch').forEach(e=>e.insertAdjacentText('afterend','✎'));
   if(can)document.getElementById('rlEdit').onclick=ruleForm;
 }
-const RFIELDS=[['상대 활동 판정',[['hr_days','비교 기간','일',0],['hr_p','번영 저조 기준','%',0],['hr_m','무훈 저조 기준','%',0],['hr_c','공헌 저조 기준','%',0],['hr_mean','비교 기준 (0 중앙값 / 1 평균)','',0],['hr_either','경고 조건 (0 모두 / 1 하나라도)','',0],['hr_growth','성장 조건 (0 증가 / 1 정상 기준)','',0],['hr_war','쟁 미참여 우선 (0 끔 / 1 켬)','',0]]],['액티브 판정',[['warn','일 무훈 경고 기준(이하)','',0],['need','액티브 점수 기준(이상)','점',0],['quiet','제외일 기준(직전 평균 대비)','%',0]]],
+const RFIELDS=[['상대 활동 판정',[['hr_days','비교 기간','일',0],['hr_p','번영 저조 기준','%',0],['hr_m','무훈 저조 기준','%',0],['hr_c','공헌 저조 기준','%',0],['hr_mean','비교 기준 (0 중앙값 / 1 평균)','',0],['hr_either','경고 조건 (0 모두 / 1 하나라도)','',0],['hr_growth','성장 조건 (0 증가 / 1 정상 기준)','',0],['hr_war','쟁 미참여 우선 (0 끔 / 1 켬)','',0],['tgap','총 무훈·공헌 저조 차이(상위 컷 대비)','',0]]],['액티브 판정',[['warn','일 무훈 경고 기준(이하)','',0],['need','액티브 점수 기준(이상)','점',0],['quiet','제외일 기준(직전 평균 대비)','%',0]]],
  ['무훈 등급',[['t10','천하무쌍 — 상위','%',0],['t30','액티브 — 상위','%',0],['t50','쟁참여자 — 상위','%',0],['tokp','토돼지 번영 기준(이상)','',0]]],
  ['점수 비중(합계 100)',[['wm','일 무훈','점',0],['wc','일 공헌','점',0],['wt','톡방 참여','점',0]]],
  ['점수 등급(상위 %)',[['g_s','S','%',0],['g_a','A','%',0],['g_b','B','%',0]]],

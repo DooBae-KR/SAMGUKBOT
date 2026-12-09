@@ -461,7 +461,7 @@ def roster_build_db(gid, snap=None):
         by[e["cid"]] = {"job": job, "title": x.get("title") or "", "name": e.get("name") or ""}
         if job and job not in jobs: jobs.append(job)
         members.append({"_c": e["cid"], "n": e.get("name") or "", "j": job, "g": (e.get("extra") or {}).get("조별", ""), "r": x.get("title") or "",
-                        "p": x.get("prosperity") or 0, "m": x.get("war_merit") or 0, "tm": x.get("total_merit"), "c": x.get("contribution") or 0, "s": x.get("siege_count") or 0,
+                        "p": x.get("prosperity") or 0, "m": x.get("war_merit") or 0, "tm": x.get("total_merit"), "tc": x.get("total_contribution"), "c": x.get("contribution") or 0, "s": x.get("siege_count") or 0,
                         "reg": x.get("camp") or "", "x": x.get("camp_x") or 0, "y": x.get("camp_y") or 0, "t": 0})
     return by, members, jobs, (str(last[0]["snap_date"]) if last else "")
 
@@ -3167,7 +3167,7 @@ RULES_DEF = {
     "hr_days": (7, 3, 30), "hr_p": (30, 0, 200), "hr_m": (30, 0, 200), "hr_c": (30, 0, 200),
     "hr_mean": (0, 0, 1), "hr_either": (0, 0, 1), "hr_growth": (0, 0, 1), "hr_war": (1, 0, 1),                      # 키: (기본값, 최소, 최대)
     "warn": (50000, 0, 5_000_000), "need": (30, 1, 100), "quiet": (30, 0, 100),
-    "t10": (10, 1, 99), "t30": (30, 1, 99), "t50": (50, 1, 99), "tokp": (140000, 0, 100_000_000),
+    "t10": (10, 1, 99), "t30": (30, 1, 99), "t50": (50, 1, 99), "tokp": (140000, 0, 100_000_000), "tgap": (50000, 0, 100_000_000),
     "wm": (55, 0, 100), "wc": (35, 0, 100), "wt": (10, 0, 100),
     "g_s": (10, 1, 99), "g_a": (30, 1, 99), "g_b": (70, 1, 99),
     "ty": (50, 1, 99), "r_obs": (30, 1, 100), "r_cau": (50, 1, 100), "r_high": (70, 1, 100),

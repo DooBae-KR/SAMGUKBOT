@@ -425,13 +425,13 @@ def member_flow(req, gid, who, alt_cids, today):
 
 
 # ---------- 비고(서버별 메모) ----------
-def note_set(req, gid, cid, note, by, frm=None):
+def note_set(req, gid, cid, note, by, frm=None, check=False):
     """사람(CID)마다 이 서버에서만 보이는 비고 한 줄과 '중간합류 동맹'(타 동맹에서 넘어온 이력)을 저장한다.
     note·frm이 None이면 그 칸은 건드리지 않고, 둘 다 비면 기록을 지운다."""
     cid = str(cid or "").strip()
     note = None if note is None else re.sub(r"\s+", " ", str(note)).strip()[:200]
     frm = None if frm is None else re.sub(r"\s+", " ", str(frm)).strip()[:30]
-    if not cid or len(cid) > 60 or not known_here(req, gid, cid): raise ValueError("이 서버에서 등록된 사람이 아닙니다.")
+    if not cid or len(cid) > 60 or (check and not known_here(req, gid, cid)): raise ValueError("이 서버에서 등록된 사람이 아닙니다.")      # 타 동맹과 오가는 사람은 이 서버 이력에 없을 수 있어 기본은 확인하지 않는다(check=True일 때만 확인)
     miss8 = ValueError("중간합류 동맹 저장용 칸이 아직 없습니다. 저장소의 migrations/008_sam_person_from_alliance.sql을 Supabase SQL Editor에서 실행해 주세요.")
     try:
         has_f = True
@@ -459,6 +459,45 @@ def notes_for(req, gid, cids):
         try: return {r["cid"]: {"note": r.get("note") or "", "by": r.get("by_name") or "", "frm": r.get("from_alliance") or ""} for r in _fetch_in(req, "sam_person_note", "cid", cids, cols, f"&guild_id=eq.{gid}")}
         except Exception: continue
     return {}
+
+
+# ---------- 인사 페이지 메모 (인원별 여러 건 + 공용 메모장) ----------
+def _memo_err(e):
+    if "sam_memo" in str(e) or "PGRST205" in str(e) or "42P01" in str(e):
+        return ValueError("메모 저장용 표(sam_memo)가 아직 없습니다. 저장소의 migrations/007_sam_memo.sql을 Supabase SQL Editor에서 실행해 주세요.")
+    return e
+
+
+def memo_add(req, gid, cid, body, by):
+    """cid가 비어 있으면 공용 메모장, 있으면 그 사람의 메모 한 건을 추가한다."""
+    cid = str(cid or "").strip(); body = re.sub(r"[ \t]+", " ", str(body or "").replace("\r", "")).strip()[:500]
+    if not body: raise ValueError("메모 내용을 입력해 주세요.")
+    if len(cid) > 60: raise ValueError("잘못된 CID입니다.")      # 타 동맹 인원도 적을 수 있어 이 서버 이력은 확인하지 않는다
+    try:
+        if len(req("GET", f"sam_memo?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=id&limit=201") or []) > 200: raise ValueError("메모가 너무 많습니다(200건). 오래된 메모를 지워 주세요.")
+        req("POST", "sam_memo", [{"guild_id": gid, "cid": cid, "body": body, "by_name": str(by or "")[:30]}], prefer="return=minimal")
+    except RuntimeError as e: raise _memo_err(e)
+
+
+def memo_del(req, gid, mid):
+    try: mid = int(mid)
+    except Exception: raise ValueError("잘못된 메모입니다.")
+    try: req("DELETE", f"sam_memo?guild_id=eq.{gid}&id=eq.{mid}", prefer="return=minimal")
+    except RuntimeError as e: raise _memo_err(e)
+
+
+def memo_list(req, gid, cid=""):
+    try: return req("GET", f"sam_memo?guild_id=eq.{gid}&cid=eq.{_Q(str(cid or ''))}&select=id,body,by_name,created_at&order=created_at.desc&limit=200") or []
+    except RuntimeError as e: raise _memo_err(e)
+
+
+def memos_for(req, gid, cids):
+    """cid → 메모 목록(최신순). 표가 없거나 읽기에 실패하면 빈 결과."""
+    out = {}
+    try:
+        for r in _fetch_in(req, "sam_memo", "cid", cids, "id,cid,body,by_name,created_at", f"&guild_id=eq.{gid}&order=created_at.desc"): out.setdefault(r["cid"], []).append(r)
+    except Exception: pass
+    return out
 
 
 # ---------- 지난 시즌 무훈·공헌 ----------
