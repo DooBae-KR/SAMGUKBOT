@@ -271,9 +271,10 @@ const GATES=new Set('한중|미창도 형남|백제성 한중|양평관 관중|�
 const isGate=(r,n)=>GATES.has(r+'|'+n);
 const occCnt=al=>(al.occ||[]).filter(o=>!isGate(o.r,o.n)).length;       // 관문도 점령할 수 있지만 84개 세기에는 넣지 않는다
 const ownRegs=al=>[...new Set((al.occ||[]).map(o=>o.r))].filter(r=>data()[r]);          // 점령한 성지가 있는 주
+const isOwned=(al,r,n)=>(al.occ||[]).some(o=>o.r===r&&o.n===n);      // 이미 점령한 성지는 공성 등록 검색에서 뺀다
 function fillShl(){const o=[];Object.entries(data()).forEach(([r,l])=>l.forEach(([lv,n])=>o.push([lv,n,r])));o.sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko'));
  $('#shl').innerHTML=o.map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('');
- $('#shls').innerHTML=S.al.map((al,a)=>{const g=ownRegs(al);return `<datalist id="shl${a}">${(g.length?o.filter(x=>g.includes(x[2])):o).map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('')}</datalist>`}).join('')}
+ $('#shls').innerHTML=S.al.map((al,a)=>{const g=ownRegs(al);return `<datalist id="shl${a}">${(g.length?o.filter(x=>g.includes(x[2])):o).filter(x=>!isOwned(al,x[2],x[1])).map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('')}</datalist>`}).join('')}
 function askYN(msg,yes,no){$('#ynmsg').textContent=msg;$('#yn').style.display='flex';const done=f=>{$('#yn').style.display='none';f&&f()};$('#ynyes').onclick=()=>done(yes);$('#ynno').onclick=()=>done(no)}
 function pickShrine(x,v){v=(v||'').trim();if(!v)return false;const m=v.match(/^(.+?) \((.+?) Lv\d+\)$/);
  if(m&&(data()[m[2]]||[]).some(y=>y[1]===m[1])){x.r=m[2];x.n=m[1];return true}
@@ -330,8 +331,9 @@ function fillRq(){const sl=$('#rq-al');if(!sl)return;const v=sl.value;sl.innerHT
 function rqList(){const sl=$('#rq-al'),q=$('#rq-q');if(q&&sl)q.setAttribute('list','shl'+sl.value)}
 function rqPrev(){const x={},v=$('#rq-q').value,ok=pickShrine(x,v),sh=ok&&(data()[x.r]||[]).find(y=>y[1]===x.n),u=$('#rq-u').checked,e=$('#rq-e').checked;
  $('#rq-cost').textContent=sh?fmt(need(sh[0],u,e)):'-';$('#rq-bd').textContent=sh?`(${x.r} Lv${sh[0]}${u?' · 연결 안 됨':''}${e?' · ×1.5':''})`:'';
- const tv=$('#rq-t').value;$('#rq-info').textContent=tv&&NOSG(tv)?'⚠ 01:00~10:00에는 공성할 수 없어요':''}
+ const tv=$('#rq-t').value;const A=S.al[+$('#rq-al').value];$('#rq-info').textContent=ok&&A&&isOwned(A,x.r,x.n)?'⚠ 이미 점령한 성지예요':(tv&&NOSG(tv)?'⚠ 01:00~10:00에는 공성할 수 없어요':'')}
 function submitRq(){const a=+$('#rq-al').value,A=S.al[a],x={};if(!A)return;if(!pickShrine(x,$('#rq-q').value)){msg('목록에서 성지를 골라 주세요.',true);return}
+ if(isOwned(A,x.r,x.n)){msg('이미 점령한 성지예요.',true);return}
  const tv=$('#rq-t').value;if(!tv){msg('공성 일시를 입력해 주세요.',true);return}if(NOSG(tv)){msg(NOSG_MSG,true);return}
  const row={r:x.r,n:x.n,t:tv,un:$('#rq-u').checked,en:$('#rq-e').checked},toLoc=SRV&&(!CAN||$('#rq-l').checked);
  if(toLoc){LR(A).push(row);sortRows(A,true);allLoc()}else{if(!CAN){msg('공유 일정은 /공성등록 권한이 있는 간부만 등록할 수 있어요.',true);return}A.rows.push(row);A.rows.sort(byT);all()}
@@ -533,6 +535,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id&&t.id.indexOf('rq
  if(t.dataset.i===undefined){A[k]=t.type==='checkbox'?t.checked:t.type==='number'?(+t.value||0):t.value;if(k==='s0'){A.at=toL(Date.now());const lb=t.closest('div').querySelector('label span');if(lb)lb.textContent='· '+fT(fromL(A.at))+' 입력'}render();save();return}
  const LOCR=!!t.dataset.loc,x=(LOCR?LR(A):A.rows)[+t.dataset.i],sv=LOCR?()=>{localOnly=true;save();localOnly=false}:save;
  if(k==='q'){const q={};if(!pickShrine(q,t.value))return;
+  if(isOwned(A,q.r,q.n)&&!(x.r===q.r&&x.n===q.n)){msg('이미 점령한 성지예요.',true);renderAls();lockUI();return}
   const ap=()=>{x.r=q.r;x.n=q.n;renderAls();lockUI();render();sv()},g=ownRegs(A);
   if(g.length&&!g.includes(q.r))askYN('해당 주('+q.r+')는 저희 주가 아닙니다. 그래도 넣으시겠습니까?',ap,()=>{renderAls();lockUI()});else ap();return}
  if(k==='t'&&NOSG(t.value))return;      // 불가 시간은 입력 도중 반영하지 않고, 입력을 마친 뒤 안내한다
