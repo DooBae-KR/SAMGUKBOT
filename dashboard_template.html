@@ -428,8 +428,10 @@ let RMSG='';let PQ='',PR=null,PMSG='',PRU=null,PBL=null,PMM=null,PTAB='s';
 let rosterView=()=>[];
 let M={ac:'',q:'',j:'',g:'',t:'',a:''};
 const ALTCOL=['닉네임','직위','직업','조','주간 무훈','주간 공헌','번영','지역','톡방'];
-const cellH=(c,d)=>d._alt?(c.h==='닉네임'?`<span class="altb">부</span><b>${d.n}</b> <span class="lead" style="margin:0">(${d.main})</span>${d.idle?' <b style="color:var(--bad,#c0392b)">미접</b>':''}`:ALTCOL.includes(c.h)?c.f(d):'<span class="lead" style="margin:0">—</span>'):c.f(d);
-const cellS=(c,d)=>d._alt?(ALTCOL.includes(c.h)?c.s(d):(c.n||c.h==='등급'?-1:'')):c.s(d);
+const cellH=(c,d)=>{try{return cellH0(c,d)}catch(e){console.error('명부 칸 오류',c.h,d&&d.n,e);return '<span class="lead" style="margin:0" title="'+esc(String(e&&e.message||e))+'">오류</span>'}};
+const cellH0=(c,d)=>d._alt?(c.h==='닉네임'?`<span class="altb">부</span><b>${d.n}</b> <span class="lead" style="margin:0">(${d.main})</span>${d.idle?' <b style="color:var(--bad,#c0392b)">미접</b>':''}`:ALTCOL.includes(c.h)?c.f(d):'<span class="lead" style="margin:0">—</span>'):c.f(d);
+const cellS=(c,d)=>{try{return cellS0(c,d)}catch(e){return -1}};
+const cellS0=(c,d)=>d._alt?(ALTCOL.includes(c.h)?c.s(d):(c.n||c.h==='등급'?-1:'')):c.s(d);
 const GR_DEF=['닉네임','직위','직업','조','액티브 판정','등급','주간 무훈','주간 공헌','번영'];      // 처음 보이는 열(나머지는 '열 설정'에서 켠다)
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const GR={cols:new Set(lsGet('hr_cols',GR_DEF)),grp:false,sel:new Set(),shut:new Set(),shutInit:false,den:lsGet('hr_den',36)};
@@ -461,12 +463,13 @@ function tabRoster(){
     const off=0,page=view,V=vis(),flt=!!(M.q||M.j||M.g||M.ac||M.t!==''||M.a!==''),isShut=g=>GR.grp&&!flt&&GR.shut.has(g);      // 쪽 나눔 없이 전체를 스크롤로 보여 준다(200명 규모)
         document.querySelector('#rtab thead').innerHTML=`<tr><th class="ck"></th>${V.map(([c,i])=>`<th class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}${i===col?' sorted':''}" data-i="${i}" tabindex="0" aria-sort="${i===col?(dir<0?'descending':'ascending'):'none'}">${c.h}<span class="hr-sort">${i===col?(dir<0?'↓':'↑'):'↕'}</span></th>`).join('')}<th></th></tr>`;
     let html='',last=null,ri=0;
-    page.forEach((d,j)=>{const k=off+j;
+    let rerr='';
+    page.forEach((d,j)=>{try{const k=off+j;
       if(GR.grp&&d.g!==last){last=d.g;const n=view.filter(x=>x.g===d.g).length,sh=isShut(d.g);html+=`<tr class="grp" data-g="${esc(d.g)}"><td colspan="${V.length+2}">${sh?'▸':'▾'} ${esc(d.g||'조 없음')} · ${n}명</td></tr>`}
       if(isShut(d.g))return;
       const cls=['hr-grid-row',(ri++)%2?'hr-grid-row--alt':'',d._alt?'altr':'',GR.sel.has(rkey(d))?'hr-grid-row--selected':'',d.ac==='주의'?'hr-row--warning':d.ac==='저조'?'hr-row--low':d.ac==='쟁 미참여'?'hr-row--war':''].filter(Boolean).join(' ');
-      html+=`<tr data-k="${k}" class="${cls}"><td class="ck">${d._alt?'':`<input type="checkbox" data-s="${k}" aria-label="${esc(d.n)} 선택"${GR.sel.has(rkey(d))?' checked':''}>`}</td>${V.map(([c])=>`<td class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}">${cellH(c,d)}</td>`).join('')}<td><button class="btn sm" data-d="${k}">상세</button></td></tr>`});
-    document.getElementById('rb').innerHTML=html||`<tr><td colspan="${V.length+2}"><div class="hr-empty"><b>${D.length?'검색 결과가 없습니다':'표시할 명단이 없습니다'}</b><span>${D.length?'검색어나 필터를 지워 보세요.':'명단 엑셀을 반영하면 표시됩니다.'}</span></div></td></tr>`;
+      html+=`<tr data-k="${k}" class="${cls}"><td class="ck">${d._alt?'':`<input type="checkbox" data-s="${k}" aria-label="${esc(d.n)} 선택"${GR.sel.has(rkey(d))?' checked':''}>`}</td>${V.map(([c])=>`<td class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}">${cellH(c,d)}</td>`).join('')}<td><button class="btn sm" data-d="${k}">상세</button></td></tr>`}catch(e){console.error('명부 행 오류',d&&d.n,e);rerr=rerr||String(e&&e.message||e)}});
+    document.getElementById('rb').innerHTML=html||`<tr><td colspan="${V.length+2}"><div class="hr-empty"><b>${D.length?(rerr?'명단을 그리는 중 오류가 났습니다':'검색 결과가 없습니다'):'표시할 명단이 없습니다'}</b><span>${rerr?esc(rerr):D.length?'검색어나 필터를 지워 보세요.':'명단 엑셀을 반영하면 표시됩니다.'}</span></div></td></tr>`;
     const na=view.filter(d=>d._alt).length;document.getElementById('hrcnt').innerHTML=`<b>${view.length-na}</b> / ${D.length}명`+(na?` · 부계정 ${na}명`:'')+`<small>${esc(CFG.rosterDate||'')} 기준</small>`;sumStrip();actFilters();if(typeof syncGrp==='function')syncGrp();
     const cb=document.getElementById('rcmpb');cb.disabled=GR.sel.size<2||GR.sel.size>4;cb.textContent=GR.sel.size?`선택 비교 (${GR.sel.size})`:'선택 비교';cb.title=GR.sel.size>4?'비교는 최대 4명까지입니다':GR.sel.size<2?'2~4명을 체크하세요':'';
   };
