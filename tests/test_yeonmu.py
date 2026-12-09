@@ -193,8 +193,7 @@ def test_jungchul_pending_bot_queue_in_init_and_simulate():
 
 def test_jungchul_period_estimate_panel():
     t = (ROOT / "jungchul_template.html").read_text("utf-8")
-    for k in ("id=\"persec\"", "function renderPer"):
-        assert k in t
+    assert "persec" not in t and "function renderPer" not in t
 
 
 def test_jungchul_web_siege_deducts_bot_stock():
