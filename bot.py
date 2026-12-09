@@ -8469,6 +8469,13 @@ def jc_web_settle(st, now):
     led = st.setdefault("webded", {}); st.setdefault("webfrom", now); changed = False
     try: al = jcsim_load()["al"][0]
     except Exception: return False
+    def _ts(t):
+        try: return datetime.datetime.strptime(t, "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp()
+        except Exception: return 0
+    sn = max(((_ts(x.get("t")), int(x.get("v") or 0)) for x in (al.get("snaps") or []) if x.get("t")), default=(0, 0))
+    if sn[0] and sn[0] > st.get("snapt", 0) and sn[0] <= now:      # 웹에서 정철량 기록을 새로 남기면 그 시각의 실제 보유량으로 봇 재고를 맞춘다
+        st["stock"] = sn[1]; st["at"] = sn[0]; st["snapt"] = sn[0]; led.clear(); changed = True
+    base = st.get("snapt") or st["webfrom"]                          # 기록 시각(없으면 처음 켠 시각) 이후의 공성만 차감 — 그 전 건은 이미 기록량에 반영됨
     seen = {}
     for x in list(al.get("rows") or []) + list(al.get("hist") or []):
         c = int(x.get("c") or 0)
@@ -8481,7 +8488,7 @@ def jc_web_settle(st, now):
     for k, (x, c, want) in sorted(seen.items(), key=lambda kv: kv[1][2]):
         if k in led:
             if x.get("fl"): put(led.pop(k)); changed = True                  # 나중에 실패로 바꾸면 정철을 돌려준다
-        elif not x.get("fl") and st["webfrom"] <= want <= now:
+        elif not x.get("fl") and base < want <= now:
             put(-c); led[k] = c; changed = True
     for k in [k for k in led if k not in seen]:                                # 삭제한 건: 최근 3일 안이면 돌려주고, 오래된 건 장부에서만 지운다
         t = k.rsplit("|", 1)[-1]
