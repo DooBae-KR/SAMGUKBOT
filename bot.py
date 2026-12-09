@@ -3790,7 +3790,15 @@ def render_html(tok=None, snap=None):
         except Exception: log.exception("주간 인원 변동 계산 실패")
     _lap("인원 변동")
     comparison = act.get("comparison") if isinstance(act, dict) else None
+    nts = {}
+    if SB_ON and not snap:                                      # 명단의 비고·중간합류 동맹(타 동맹에서 넘어온 이력)
+        try: nts = people.notes_for(_sb_req, gid, [d["_c"] for d in D if d.get("_c")])
+        except Exception: log.exception("명단 비고 조회 실패")
     for d in D:
+        x = nts.get(d.get("_c"))
+        if x:
+            if x.get("note"): d["nt"] = x["note"]
+            if x.get("frm"): d["fa"] = x["frm"]
         if comparison:
             d["cmp"] = comparison["values"].get(d.get("_c"))
         elif not SB_ON:
@@ -3806,7 +3814,7 @@ def render_html(tok=None, snap=None):
     try:
         vu = int(str(tok).split(".")[0]) if tok else 0
         if vu: cfg["reg"] = {"add": staff_ok_uid(gid, vu, "/동맹원추가"), "alt": staff_ok_uid(gid, vu, "/부캐대리")}
-        if vu: cfg["people"] = {"edit": staff_ok_uid(gid, vu, "/외부인원"), "sb": bool(SB_ON)}
+        if vu: cfg["people"] = {"edit": staff_ok_uid(gid, vu, "/외부인원"), "sb": bool(SB_ON), "allies": sorted({c["name"] for c in (people.code_list(_sb_req, gid) if SB_ON else []) if c.get("grp") == "alliance"})}
         if vu: cfg["rules"]["can"] = rules_ok_uid(gid, vu)
     except Exception: log.exception("등록 권한 계산 실패")
     body = tpl.replace("__D__", json.dumps(D, ensure_ascii=False)).replace("__CFG__", json.dumps(cfg, ensure_ascii=False))
@@ -3946,7 +3954,7 @@ async def web_hrpeople(request):
             rows += [{"cid": c, "nick": v.get("name") or "", "reason": v.get("memo") or "", "shared": False, "mine": True} for c, v in leg.items() if c not in {r["cid"] for r in rows if r["mine"]}]
             return web.json_response({"bl": rows, "season": no})
         if op == "memo_list": return web.json_response({"memos": await asyncio.to_thread(people.memo_list, _sb_req, gid, str(body.get("cid", ""))[:60]), "season": no})
-        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set", "note_set", "memo_add", "memo_del"):
+        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del"):
             if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
         msg = ""
         if op in ("ext_add", "ext_paste"):
@@ -3974,6 +3982,11 @@ async def web_hrpeople(request):
             await asyncio.to_thread(people.memo_add, _sb_req, gid, body.get("cid", ""), body.get("body", ""), who); msg = "✅ 메모를 추가했습니다."
         elif op == "memo_del":
             await asyncio.to_thread(people.memo_del, _sb_req, gid, body.get("id")); msg = "✅ 메모를 삭제했습니다."
+        elif op == "roster_note":
+            nm = str(body.get("n", "")).strip()
+            cs = [m.get("_c") for m in roster.members if m.get("n") == nm and m.get("_c")]
+            if len(cs) != 1: raise ValueError("명단에서 이 닉네임을 하나로 특정할 수 없습니다(없거나 동명이인). 유저검색에서 CID로 저장해 주세요.")
+            await asyncio.to_thread(people.note_set, _sb_req, gid, cs[0], body.get("note"), who, body.get("frm")); msg = "✅ 저장했습니다."
         elif op == "warn_clear":
             await asyncio.to_thread(people.warn_clear, _sb_req, gid, body.get("id")); msg = "✅ 기록을 삭제했습니다."
         elif op == "bl_add":

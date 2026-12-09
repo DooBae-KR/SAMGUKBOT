@@ -423,16 +423,17 @@ const COLS=[
  {h:'주간 무훈',n:1,s:d=>d.m,f:d=>f(d.m)},{h:'주간 공헌',n:1,s:d=>d.c,f:d=>f(d.c)},{h:'번영',n:1,s:d=>d.p,f:d=>f(d.p)},
  {h:'지역',s:d=>d.reg||'재기',f:d=>d.reg||'재기'},{h:'톡방',s:d=>d.t,f:d=>d.t?'참여':'비참여'},{h:'무훈 등급',s:d=>d.wrank||9999,f:d=>(d.wg?acTag2(d.wg):'')+(d.tok?' '+acTag2('토돼지'):'')},{h:'누적 무훈',s:d=>d.wv||0,f:d=>f(d.wv||0)},
  {h:'7일 활동',s:d=>d.a&&d.a.days?d.a.days.reduce((t,x)=>t+(x.x?0:x.m),0):-1,f:d=>hmCell(d)},{h:'활동유형',s:d=>d.rk?d.rk.ty:'',f:d=>d.rk?d.rk.ty:''},{h:'이탈 위험',n:1,s:d=>d.rk&&d.rk.r!=null?d.rk.r:-1,f:d=>d.rk&&d.rk.r!=null?d.rk.r:''},
+ {h:'중간합류 동맹',s:d=>d.fa||'',f:d=>d.fa?esc(d.fa):''},{h:'비고',s:d=>d.nt||'',f:d=>d.nt?`<span class="lead" style="margin:0;display:inline-block;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom" title="${esc(d.nt)}">${esc(d.nt)}</span>`:''},
  {h:'공성위탁',s:d=>d.rk?d.rk.sg:0,f:d=>d.rk&&d.rk.sg?(d.rk.sg===2?'필요':'관찰'):''}].concat(CFG.spy?[{h:'간첩 의심',n:1,s:d=>d.rk&&d.rk.sp?d.rk.sp.s:-1,f:d=>d.rk&&d.rk.sp&&d.rk.sp.lv>=2?(d.rk.sp.lv===3?'간첩 의심 ':'주의 ')+d.rk.sp.s:''}]:[]);
 let RMSG='';let PQ='',PR=null,PMSG='',PRU=null,PBL=null,PMM=null,PTAB='s';
-let rosterView=()=>[];
+let rosterView=()=>[],rosterRedraw=null;
 let M={ac:'',q:'',j:'',g:'',t:'',a:''};
 const ALTCOL=['닉네임','직위','직업','조','주간 무훈','주간 공헌','번영','지역','톡방'];
 const cellH=(c,d)=>{try{return cellH0(c,d)}catch(e){console.error('명부 칸 오류',c.h,d&&d.n,e);return '<span class="lead" style="margin:0" title="'+esc(String(e&&e.message||e))+'">오류</span>'}};
 const cellH0=(c,d)=>d._alt?(c.h==='닉네임'?`<span class="altb">부</span><b>${d.n}</b> <span class="lead" style="margin:0">(${d.main})</span>${d.idle?' <b style="color:var(--bad,#c0392b)">미접</b>':''}`:ALTCOL.includes(c.h)?c.f(d):'<span class="lead" style="margin:0">—</span>'):c.f(d);
 const cellS=(c,d)=>{try{return cellS0(c,d)}catch(e){return -1}};
 const cellS0=(c,d)=>d._alt?(ALTCOL.includes(c.h)?c.s(d):(c.n||c.h==='등급'?-1:'')):c.s(d);
-const GR_DEF=['닉네임','직위','직업','조','액티브 판정','등급','주간 무훈','주간 공헌','번영'];      // 처음 보이는 열(나머지는 '열 설정'에서 켠다)
+const GR_DEF=['닉네임','직위','직업','조','액티브 판정','등급','주간 무훈','주간 공헌','번영','중간합류 동맹','비고'];      // 처음 보이는 열(나머지는 '열 설정'에서 켠다)
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const GR={cols:new Set(lsGet('hr_cols',GR_DEF)),grp:false,sel:new Set(),shut:new Set(),shutInit:false,den:lsGet('hr_den',36)};
 GR.cols.add('닉네임');
@@ -476,7 +477,7 @@ function tabRoster(){
   const sumStrip=()=>{const cnt={};D.forEach(d=>cnt[d.ac]=(cnt[d.ac]||0)+1);const keys=AC_ORDER.filter(k=>cnt[k]||['액티브','주의','저조','쟁 미참여','집계 중'].includes(k));
     document.getElementById('hrsum').innerHTML=`<button class="hr-summary-item${M.ac?'':' hr-summary-item--selected'}" data-ac=""><span class="hr-summary-label">전체 인원</span><b class="hr-summary-value">${D.length}</b><em>본계 기준</em></button>`+keys.map(k=>`<button class="hr-summary-item${M.ac===k?' hr-summary-item--selected':''}" data-ac="${k}" aria-pressed="${M.ac===k}"><span class="hr-summary-label">${acTag(k)}</span><b class="hr-summary-value">${cnt[k]||0}</b><em>${D.length?Math.round((cnt[k]||0)/D.length*100):0}%</em></button>`).join('')};
   const actFilters=()=>{[['q','q'],['fj','j'],['fg','g'],['fac','ac'],['ft','t'],['fa','a']].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.classList.toggle('hr-filter--active',M[k]!=='')})};
-  rosterView=()=>view;
+  rosterView=()=>view;rosterRedraw=()=>render();
   const $r=id=>document.getElementById(id),redo=()=>{render();const w=document.querySelector('#t1 .tw.rg');if(w)w.scrollTop=0};
   $r('rtab').addEventListener('click',e=>{
     const th=e.target.closest('th[data-i]');if(th){const i=+th.dataset.i;dir=col===i?-dir:(COLS[i].n||COLS[i].h==='등급'?-1:1);col=i;render();return}
@@ -494,7 +495,7 @@ function tabRoster(){
   const cmp=$r('rcmp'),syncCm=()=>cmp.querySelectorAll('[data-c]').forEach(i=>i.checked=GR.cols.has(i.dataset.c));syncCm();
   $r('rcm').onclick=e=>{e.stopPropagation();cmp.hidden=!cmp.hidden};document.addEventListener('click',e=>{if(!cmp.hidden&&!e.target.closest('.cm'))cmp.hidden=true});
   cmp.onchange=e=>{const c=e.target.dataset.c;if(!c)return;e.target.checked?GR.cols.add(c):GR.cols.delete(c);GR.cols.add('닉네임');lsSet('hr_cols',[...GR.cols]);syncHm();render()};
-  const PRESET={def:GR_DEF,act:['닉네임','직업','조','액티브 판정','점수','최근 일 무훈','주간 무훈','주간 공헌','7일 활동','활동유형'],hr:['닉네임','직위','직업','조','톡방','지역','번영','이탈 위험','공성위탁'],war:['닉네임','직업','등급','무훈 등급','누적 무훈','주간 무훈','점수']};
+  const PRESET={def:GR_DEF,act:['닉네임','직업','조','액티브 판정','점수','최근 일 무훈','주간 무훈','주간 공헌','7일 활동','활동유형'],hr:['닉네임','직위','직업','조','톡방','지역','번영','중간합류 동맹','비고','이탈 위험','공성위탁'],war:['닉네임','직업','등급','무훈 등급','누적 무훈','주간 무훈','점수']};
   $r('rcmp').querySelector('.hr-presets').onclick=e=>{const b=e.target.closest('[data-pr]');if(!b)return;GR.cols=new Set(b.dataset.pr==='all'?COLS.map(c=>c.h):PRESET[b.dataset.pr]);GR.cols.add('닉네임');lsSet('hr_cols',[...GR.cols]);syncCm();syncHm();render()};
   $r('rcq').oninput=e=>{const v=e.target.value.trim();$r('rcl').querySelectorAll('label').forEach(l=>l.style.display=!v||l.dataset.h.includes(v)?'':'none')};
   const syncHm=()=>{const on=GR.cols.has('7일 활동');$r('rhm').setAttribute('aria-pressed',on);$r('rhm').classList.toggle('on',on)};syncHm();
@@ -528,7 +529,9 @@ function drawer(d){if(!d)return;
   const alts=d.altd&&d.altd.length?`<section class="hr-detail-section"><h4>부계정</h4>${d.altd.map(x=>`<div class="kv"><span>${esc(x.n)}</span><b>${esc(x.j||'')} ${x.idle?'<span class="hr-status hr-status--low">미접</span>':''}</b></div>`).join('')}</section>`:'';
   const etc=`<section class="hr-detail-section"><h4>기타</h4>${['직위','지역','톡방','활동유형','공성위탁'].map(h=>{const c=COLS.find(x=>x.h===h),v=c?cellH(c,d):'';return v===''||v==null||v==='—'?'':`<div class="kv"><span>${h}</span><b>${v}</b></div>`}).join('')}${d.dc!=null?`<div class="kv"><span>디스코드</span><b>${d.dc?'참여':'미확인'}</b></div>`:''}</section>`;
   const head=`<div class="hr-drawer-profile"><div class="hr-drawer-name">${esc(d.n)}${d._alt?` <small>부계정 · 본계 ${esc(d.main||'')}</small>`:''}</div><div class="hr-drawer-tags">${[d.j,d.g&&d.g!=='--'?d.g:'',d.r].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}${d._alt?'':acTag(d.ac)}${d.bk?`<span class="hr-chip">${esc(d.bk.c)}</span>`:''}</div></div>`;
-  ovOpen('drw hr-drawer',esc(d.n),head+judge+nums+days+bk+alts+etc)}
+  const PE=(CFG.people||{}),memo=d._alt?'':`<section class="hr-detail-section"><h4>중간합류 동맹 · 비고</h4>${PE.edit?`<div class="filters" style="margin:0 0 6px"><input id="dfa" list="dfal" value="${esc(d.fa||'')}" maxlength="30" placeholder="중간합류 동맹 (타 동맹에서 넘어온 경우)" size="26" style="font:14px var(--sans);padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--text)"><datalist id="dfal">${(PE.allies||[]).map(a=>`<option value="${esc(a)}">`).join('')}</datalist></div><div class="filters" style="margin:0"><input id="dnt" value="${esc(d.nt||'')}" maxlength="200" placeholder="비고 (예: 시즌2 ○○맹에서 이맹, 사유 등)" size="30" style="flex:1;min-width:200px;font:14px var(--sans);padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--text)"><button class="btn" id="dns">저장</button></div><p class="lead" id="dnm" style="margin:4px 0 0"></p>`:`<div class="kv"><span>중간합류 동맹</span><b>${esc(d.fa||'-')}</b></div><div class="kv"><span>비고</span><b>${esc(d.nt||'-')}</b></div>`}</section>`;
+  ovOpen('drw hr-drawer',esc(d.n),head+judge+memo+nums+days+bk+alts+etc);
+  const sv=document.getElementById('dns');if(sv)sv.onclick=async()=>{const m=document.getElementById('dnm');m.textContent='저장 중…';try{const fa=document.getElementById('dfa').value.trim(),nt=document.getElementById('dnt').value.trim();await pApi({op:'roster_note',n:d.n,note:nt,frm:fa});d.fa=fa||undefined;d.nt=nt||undefined;m.textContent='✅ 저장했습니다.';if(typeof rosterRedraw==='function')rosterRedraw()}catch(e){m.textContent='❌ '+e.message}}}
 
 // ---------- 명부 우클릭: 부계정 등록·해제 ----------
 (function(){
