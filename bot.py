@@ -4316,15 +4316,23 @@ def jcsim_clean(a, used):
     i = re.sub(r"[^0-9A-Za-z]", "", str(a.get("id") or ""))[:12]
     if not i or i in used: i = uuid.uuid4().hex[:8]
     used.add(i)
-    rows = [{"r": _jc_safe(x.get("r"), 12), "n": _jc_safe(x.get("n"), 12), "t": _jc_dt(x.get("t")), "un": bool(x.get("un")), "en": bool(x.get("en"))}
-            for x in (a.get("rows") if isinstance(a.get("rows"), list) else [])[:JC_MAXROWS] if isinstance(x, dict)]
+    def _rows(v, cap):
+        out = []
+        for x in (v if isinstance(v, list) else [])[:cap]:
+            if not isinstance(x, dict): continue
+            row = {"r": _jc_safe(x.get("r"), 12), "n": _jc_safe(x.get("n"), 12), "t": _jc_dt(x.get("t")), "un": bool(x.get("un")), "en": bool(x.get("en"))}
+            if x.get("fl"): row["fl"] = True            # 공성 실패 표시 — 정철을 차감하지 않는다
+            out.append(row)
+        return out
+    rows = _rows(a.get("rows"), JC_MAXROWS)
+    hist = _rows(a.get("hist"), 400)                  # 지난 공성 기록(일자별 목록·정철 소모 집계용)
     snaps = [{"t": _jc_dt(x.get("t")), "v": _jc_num(x.get("v"), 0, 100000)} for x in (a.get("snaps") if isinstance(a.get("snaps"), list) else [])[:JC_MAXSNAP] if isinstance(x, dict) and _jc_dt(x.get("t"))]
     occ = []
     for x in (a.get("occ") if isinstance(a.get("occ"), list) else [])[:JC_MAXOCC]:
         if isinstance(x, dict) and _jc_safe(x.get("r"), 12) and _jc_safe(x.get("n"), 12) and not any(o["r"] == _jc_safe(x.get("r"), 12) and o["n"] == _jc_safe(x.get("n"), 12) for o in occ):
             occ.append({"r": _jc_safe(x.get("r"), 12), "n": _jc_safe(x.get("n"), 12)})
     return {"id": i, "name": _jc_safe(a.get("name"), 16) or "동맹", "s0": _jc_num(a.get("s0"), 0, 100000), "at": _jc_dt(a.get("at")),
-            "rate": _jc_num(a.get("rate"), 0, 5000, 160), "wait": bool(a.get("wait", True)), "rows": rows, "snaps": snaps, "occ": occ}
+            "rate": _jc_num(a.get("rate"), 0, 5000, 160), "wait": bool(a.get("wait", True)), "rows": rows, "snaps": snaps, "occ": occ, "hist": hist}
 
 
 def jcsim_default():
