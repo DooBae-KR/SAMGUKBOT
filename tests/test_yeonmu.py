@@ -171,3 +171,9 @@ def test_dashboard_total_gap_low_rule():
 def test_jungchul_past_web_siege_deducts_from_bot_stock():
     s = (Path(__file__).parent.parent / "jungchul_template.html").read_text("utf-8")
     assert "past:true" in s and "지난 공성" in s and "botAl" in s
+
+
+def test_jungchul_cancel_buttons_and_all_board():
+    t = (ROOT / "jungchul_template.html").read_text("utf-8")
+    for k in ("data-cancel", "data-flt", "function renderAllBoard", 'id="allbb"'):
+        assert k in t

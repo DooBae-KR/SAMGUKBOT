@@ -28,7 +28,7 @@ button.s{padding:4px 8px;font-size:12px}button:disabled{opacity:.4;cursor:defaul
 <div><label>정철 최대 보유량</label><input id="cap" type="number" min="1" step="100"></div>
 </div></div>
 
-<div id="dash"></div><div id="hero"></div><div id="tabs"></div>
+<div id="dash"></div><div class="card" id="allb"><h2>일자별 공성 리스트 <span style="font-weight:400;font-size:12px;color:var(--mu)">· 모든 동맹</span></h2><div id="allbb"></div></div><div id="hero"></div><div id="tabs"></div>
 <div class="card res" data-tpg="pred"><h2>예측 — 보고 싶은 시각을 입력하세요</h2>
 <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:12px"><div style="flex:1;min-width:200px"><label>월·일·시·분</label><input id="tq" type="datetime-local"></div><button id="now">지금</button></div>
 <label id="locline" style="display:none;align-items:center;gap:6px;margin:-4px 0 10px;color:var(--tx);font-size:13px"><input type="checkbox" id="useloc" style="width:auto"> 내 시뮬레이션(나만 보기) 공성 포함 <span id="loccnt" style="color:var(--mu)"></span></label>
@@ -88,7 +88,7 @@ body[data-v="all"] #als,body[data-v="all"] #hist{display:none}
 @media(max-width:560px){.w{margin-left:70px;padding-right:10px}#side{width:62px}#side .it{width:56px}}
 
 /* 화면 구조: 전체(대시보드) / 동맹(히어로 + 탭) */
-body[data-v="one"] #dash,body[data-v="all"] #hero,body[data-v="all"] #tabs{display:none}
+body[data-v="one"] #allb,body[data-v="one"] #dash,body[data-v="all"] #hero,body[data-v="all"] #tabs{display:none}
 body[data-v="one"]:not([data-t="pred"]) [data-tpg="pred"],body[data-v="one"]:not([data-t="plan"]) [data-tpg="plan"],body[data-v="one"]:not([data-t="hist"]) [data-tpg="hist"],body[data-v="one"]:not([data-t="set"]) [data-tpg="set"]{display:none}
 body[data-v="one"] #als>.card{background:none!important;border:0!important;backdrop-filter:none!important;padding:0!important;margin:0!important}
 body[data-v="one"] #als>.card>h2{display:none!important}
@@ -179,6 +179,8 @@ body[data-v="one"][data-t="plan"] #als>.card>h2{display:none!important}
     .siege-card .rw{border:0!important;background:none!important;box-shadow:none!important;padding:6px 0 0!important}
     .siege-card.lc{border-left-color:var(--ac2)}
     .siege-card.is-fail{opacity:.72}.siege-card.is-done{border-color:rgba(76,195,138,.35)}
+    .sc-act{display:flex;flex-direction:column;gap:6px;flex:none}.sc-act button{min-width:74px;padding:6px 10px;font-weight:700}.sc-act .cx{color:#fda4af;border-color:rgba(244,63,94,.45);background:rgba(244,63,94,.1)}.sc-act .cx:hover{background:rgba(244,63,94,.28)}.sc-act .on{color:#6ee7b7;border-color:rgba(16,185,129,.5)}
+    .chip-al{font-size:11px;font-weight:800;padding:1px 8px;border-radius:6px;color:var(--c);border:1px solid var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
     .qreg{margin-bottom:12px;padding:12px;border-radius:14px;border:2px solid rgba(16,185,129,.35);background:linear-gradient(135deg,rgba(19,32,30,.85),rgba(15,22,21,.85))}
     .qreg .r{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end}
     .qreg .o{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px}.qreg .o label{display:flex;gap:4px;align-items:center;margin:0;color:var(--tx)}.qreg .o input{width:auto}
@@ -234,7 +236,7 @@ const GATE_SVG='<svg viewBox="0 0 32 32" width="22" height="22" fill="none" stro
 const OPENED=new Set();
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.ok){d.open?OPENED.add(d.dataset.ok):OPENED.delete(d.dataset.ok)}},true);
 const durTxt=sec=>{const m=Math.round(sec/60),h=Math.floor(m/60),r=m%60;return (h?h+'시간 ':'')+(r?r+'분':'')||'0분'};
-function rowHtml(al,a,x,i,loc,regs,E,nx){const arr=loc?LR(al):al.rows,ED=loc||CAN,LC=loc?'data-loc="1"':'';
+function rowHtml(al,a,x,i,loc,regs,E,nx,showAl){const arr=loc?LR(al):al.rows,ED=loc||CAN,LC=loc?'data-loc="1"':'';
  const list=(data()[x.r]||[]).slice().sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko')),sh=list.find(y=>y[1]===x.n),lv=sh?sh[0]:0,c=lv?need(lv,x.un,x.en):0;
  const ac=colOf(a),key=`${a}:${loc?1:0}:${i}`,isNext=nx&&x===nx,st=stOf(x);
  const have=E&&E.have0!=null?E.have0:null,short=E&&!E.fl&&!E.pre&&E.late>0,blocked=E&&E.fail&&!E.fl&&E.ready==null&&!E.pre;
@@ -245,9 +247,10 @@ function rowHtml(al,a,x,i,loc,regs,E,nx){const arr=loc?LR(al):al.rows,ED=loc||CA
  const open=OPENED.has(key)||!x.n?' open':'';
  return `<article class="siege-card${loc?' lc':''}${short?' is-delay':''}${blocked?' is-blocked':''}${x.fl?' is-fail':''}${st==='done'?' is-done':''}" style="--ac:${ac}">
   <div class="sc-top"><div class="crest ${tier}">${GATE_SVG}<span class="lv-medal">${lv?'Lv.'+lv:'?'}</span></div>
-   <div class="sc-main"><div class="sc-name">${x.n||'성지 미선택'}${x.r?`<span class="sc-rg">${x.r}</span>`:''}${loc?'<span class="chip-me">내 시뮬레이션</span>':''}${isNext?'<span class="next-flag">NEXT</span>':''}<span class="bd" data-bd data-a="${a}" data-i="${i}" ${LC} style="margin-left:0">${bdHtml(x)}</span></div>
+   <div class="sc-main"><div class="sc-name">${x.n||'성지 미선택'}${x.r?`<span class="sc-rg">${x.r}</span>`:''}${loc?'<span class="chip-me">내 시뮬레이션</span>':''}${showAl?`<span class="chip-al" style="--c:${ac}">${al.name}</span>`:''}${isNext?'<span class="next-flag">NEXT</span>':''}<span class="bd" data-bd data-a="${a}" data-i="${i}" ${LC} style="margin-left:0">${bdHtml(x)}</span></div>
     <div class="sc-meta"><span class="chip-time">⏱ ${tmTxt(x.t)}</span>${x.un?`<span class="chip-warn">연결 안 됨 +${fmt(lv?extra(lv):0)}</span>`:''}${x.en?'<span class="chip-bad">타 진영 시작 +50%</span>':''}</div></div>
-   <div class="sc-cost"><div class="ln"><span>필요 정철</span><span><b>${lv?fmt(c):'-'}</b> ${lv?`<span style="color:var(--mu)">(기본 ${fmt(COST[lv]||0)})</span>`:''}</span></div>${waterGauge(fill,gc,{h:10})}<div class="tx">${txt}</div></div></div>
+   <div class="sc-cost"><div class="ln"><span>필요 정철</span><span><b>${lv?fmt(c):'-'}</b> ${lv?`<span style="color:var(--mu)">(기본 ${fmt(COST[lv]||0)})</span>`:''}</span></div>${waterGauge(fill,gc,{h:10})}<div class="tx">${txt}</div></div>
+   ${ED?`<div class="sc-act"><button class="s${x.fl?' on':''}" data-a="${a}" data-i="${i}" ${LC} data-flt="1" title="실패 처리하면 정철을 차감하지 않아요">${x.fl?'↩ 성공으로':'✖ 실패'}</button><button class="s cx" data-a="${a}" data-i="${i}" ${LC} data-cancel="1" title="이 공성 일정을 취소(삭제)해요">취소</button></div>`:''}</div>
   ${short?`<div class="delay-banner"><span class="delay-ico">⏳</span><span>정철이 모자라 <b>자동 연기</b> — ${durTxt(E.late)} 뒤 <b>${fT(E.gong+E.late)}</b>에 정철이 모여 진행됩니다.</span></div>`:''}
   <details class="sc-edit" data-ok="${key}"${open}><summary>✎ 수정 · 옵션${ED?'':' (보기 전용)'}</summary><div class="rw">
   <div class="shr"><label>지역 · 성지 (검색 가능)</label><input list="shl${a}" placeholder="성지 이름을 검색하세요 (예: 낙양)" data-a="${a}" data-i="${i}" ${LC} data-k="q" value="${x.n?`${x.n} (${x.r} Lv${lv})`:''}" style="margin-bottom:6px" autocomplete="off"><div style="display:flex;gap:6px"><select data-a="${a}" data-i="${i}" ${LC} data-k="r"><option value="">지역</option>${(ownRegs(al).length?regs.filter(r=>ownRegs(al).includes(r)||r===x.r):regs).map(r=>`<option ${r===x.r?'selected':''}>${r}</option>`).join('')}</select>
@@ -268,6 +271,16 @@ function qregHtml(al,a){const def=toL(Math.ceil((Date.now()+4*3600000)/60000)*60
   <div class="o"><label><input type="checkbox" id="qru${a}" data-qr="${a}">연결 안 됨</label><label><input type="checkbox" id="qre${a}" data-qr="${a}">타 진영 시작 (+50%)</label>${SRV&&CAN?`<label style="color:var(--ac2)"><input type="checkbox" id="qrl${a}" data-qr="${a}">내 시뮬레이션 (나만 보기)</label>`:''}<span class="pv" id="qrp${a}">성지를 고르세요</span><button class="p" data-a="${a}" data-qreg="1">공성 등록</button></div></div>`}
 function qrPrev(a){const x={},v=$('#qrq'+a).value,el=$('#qrp'+a);if(!el)return;const ok=pickShrine(x,v),sh=ok&&(data()[x.r]||[]).find(y=>y[1]===x.n);
  el.innerHTML=sh?`${x.r} Lv${sh[0]} · 필요 정철 <b>${fmt(need(sh[0],$('#qru'+a).checked,$('#qre'+a).checked))}</b>`:'성지를 고르세요'}
+
+function renderAllBoard(){const el=$('#allbb');if(!el)return;const regs=Object.keys(data());
+ const EM=S.al.map(al=>{const m={};try{simulate(al,null).ev.forEach(e=>{m[`${e.loc}:${e.i}`]=e})}catch(e){}return m}),NX=S.al.map(al=>alStats(al).nx);
+ const items=[];S.al.forEach((al,a)=>al.rows.forEach((x,i)=>items.push({al,a,x,i,g:fromL(x.t)})));
+ if(!items.length){el.innerHTML='<div class="note" style="margin:0">등록된 공성 일정이 없습니다. 동맹을 눌러 일정 탭에서 등록하세요.</div>';return}
+ items.sort((p,q)=>(p.g??1e15)-(q.g??1e15));const gs=[];let cur=null;
+ items.forEach(o=>{const k=o.g!=null?o.x.t.slice(0,10):'미정';if(!cur||cur.k!==k){cur={k,L:[]};gs.push(cur)}cur.L.push(o)});
+ el.innerHTML=gs.map(g=>{const d=g.k==='미정'?null:new Date(g.k+'T00:00'),tot=g.L.reduce((s,o)=>{const sh=(data()[o.x.r]||[]).find(y=>y[1]===o.x.n);return s+(sh&&!o.x.fl?need(sh[0],o.x.un,o.x.en):0)},0);
+  return `<div class="dayb"><div style="display:flex;gap:12px;align-items:center"><div class="dm"><i>${d?d.getMonth()+1+'月':'-'}</i><b>${d?d.getDate():'?'}</b></div><div><div style="font-weight:800;font-size:14px">${d?`${d.getMonth()+1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`:'일시 미정'} 작전</div><div style="font-size:12px;color:var(--mu)">공성 <b style="color:var(--ac)">${g.L.length}</b>건</div></div></div><div style="text-align:right"><div style="font-size:10px;color:var(--mu)">일일 총 필요 정철</div><div style="font-size:17px;font-weight:900;color:var(--ac2)">${fmt(tot)}</div></div></div>
+  <div class="tl-wrap">${g.L.map(o=>`<div class="tl-row" style="--ac:${colOf(o.a)}"><div class="tl-time"><div>${o.g!=null?`${pad(new Date(o.g*1000).getHours())}:${pad(new Date(o.g*1000).getMinutes())}`:'--:--'}</div><div class="tl-node"></div></div><div style="flex:1;min-width:0">${rowHtml(o.al,o.a,o.x,o.i,false,regs,EM[o.a][`0:${o.i}`],NX[o.a],true)}</div></div>`).join('')}</div>`}).join('')}
 function renderAls(){
  const regs=Object.keys(data());
  const EM=S.al.map(al=>{const m={};try{simulate(al,null).ev.forEach(e=>{m[`${e.loc}:${e.i}`]=e})}catch(e){}return m}),NX=S.al.map(al=>alStats(al).nx);
@@ -405,7 +418,7 @@ function lockUI(){if(!SRV)return;document.querySelectorAll('#als [data-k]').forE
  const us=document.querySelector('#als [data-a="0"][data-k="s0"]');if(us)us.disabled=true;
  if(INIT&&INIT.ally){const nm=document.querySelector('#als [data-a="0"][data-k="name"]');if(nm)nm.disabled=true}           // 우리 동맹 현재량은 봇 계산값
  document.querySelectorAll('[data-delal]').forEach(b=>b.style.display=CANSN?'':'none');$('#addal').style.display=CANSN?'':'none'}
-function all(){sync();fillShl();renderAls();lockUI();render();save();applyAct()}
+function all(){sync();fillShl();renderAls();renderAllBoard();lockUI();render();save();applyAct()}
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.qr!==undefined){qrPrev(+t.dataset.qr);return}const A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
  if(t.id==='season'){S.season=t.value;S.al.forEach(a=>{a.rows.forEach(r=>{r.r='';r.n=''});a.occ=[];LR(a).length=0});return all()}
  if(t.id==='useloc'){S.useLoc=t.checked;sync();render();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
@@ -444,6 +457,8 @@ document.addEventListener('click',e=>{const t=e.target;
  const loc=!!t.dataset.loc,arr=loc?LR(A):A.rows,done=()=>loc?allLoc():all();
   if(t.dataset.hfl!==undefined&&CAN){const h=S.al[+t.dataset.a].hist[+t.dataset.hfl];if(h){if(h.fl)delete h.fl;else h.fl=true;all()}return}
   if(t.dataset.hdel!==undefined&&CAN){S.al[+t.dataset.a].hist.splice(+t.dataset.hdel,1);all();return}
+  if(t.dataset.flt!==undefined){const x=arr[+t.dataset.i];if(x){if(x.fl)delete x.fl;else x.fl=true;done()}return}
+  if(t.dataset.cancel!==undefined){const i=+t.dataset.i,x=arr[i];if(!x)return;askYN(`‘${x.n||'이 공성'}’ 공성 일정을 취소(삭제)할까요?`,()=>{arr.splice(i,1);done()},()=>{});return}
   if(t.dataset.rm!==undefined){arr.splice(+t.dataset.rm,1);done()}});
 function promoteDone(){if(SRV&&!(CAN&&CANSN))return 0;const now=Date.now()/1000;let n=0;
  S.al.forEach(A=>{A.occ=A.occ||[];const keep=[];A.rows.forEach(x=>{const tt=fromL(x.t);
