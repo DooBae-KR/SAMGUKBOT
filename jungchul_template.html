@@ -471,8 +471,7 @@ function renderPer(){const el=$('#perout');if(!el)return;const ta=Math.floor(Dat
   if(!A||!B)return '';const use=B.used-A.used,lost=B.wasted-A.wasted,gross=B.stock-A.stock+use+lost,late=evs.filter(e=>e.late>0).length,d=B.stock-A.stock;TA+=A.stock;TB+=B.stock;
   const row=(k,v,c)=>`<div class="flex items-center justify-between py-1 border-b border-borderSubtle/60 last:border-0"><span class="text-xs text-slate-400">${k}</span><span class="text-sm font-bold ${c||'text-white'}">${v}</span></div>`;
   return `<div class="rounded-2xl border border-borderSubtle bg-bgCard p-4"><div class="flex items-center gap-2 mb-2">${stoneAv(a,'w-9 h-9')}<h3 class="font-extrabold text-white">${al.name}</h3></div>
-   ${row('현재 ('+hm(ta)+')',fmt(A.stock))}${row('기준일시 ('+hm(tb)+')',fmt(B.stock),B.stock<0?'text-rose-300':'text-emerald-300')}${row('변화',(d>=0?'+':'')+fmt(d),d>=0?'text-emerald-300':'text-amber-300')}
-   ${fwd?row('└ 생산','+'+fmt(gross),'text-slate-200')+row('└ 공성 소모 ('+evs.length+'건)','-'+fmt(use),'text-slate-200')+(lost>0?row('└ 최대치 초과로 버려짐','-'+fmt(lost),'text-rose-300'):'')+(late?row('└ 정철 부족으로 연기',late+'건','text-rose-300'):''):''}</div>`}).join('');
+   ${row('현재 ('+hm(ta)+')',fmt(A.stock))}${row('기준일시 ('+hm(tb)+')',fmt(B.stock),B.stock<0?'text-rose-300':'text-emerald-300')}</div>`}).join('');
  el.innerHTML=(S.al.length>1?`<div class="grid grid-cols-2 gap-2 mb-4"><div class="rounded-xl bg-bgCard border border-borderSubtle px-3 py-2"><div class="text-[11px] text-slate-400">현재 합계</div><div class="text-lg font-black text-white">${fmt(TA)}</div></div><div class="rounded-xl bg-bgCard border border-borderSubtle px-3 py-2"><div class="text-[11px] text-slate-400">기준일시 합계</div><div class="text-lg font-black text-emerald-300">${fmt(TB)}</div></div></div>`:'')+`<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">${cards}</div>`}
 function renderDash(){renderPer();const el=$('#dash');if(!el)return;const tq=fromL(S.tq),cap=+S.cap||10000;
  const fl=$('#curFilter');if(fl)fl.textContent=ACT==='all'||!S.al[+ACT]?'전체 동맹 표시 중':`${S.al[+ACT].name} 집중 보기`;
@@ -542,8 +541,8 @@ function all(){sync();fillShl();renderAls();lockUI();render();save();applyAct()}
 document.addEventListener('input',e=>{const t=e.target;if(t.id&&t.id.indexOf('rq-')===0){if(t.id==='rq-al')rqList();rqPrev();return}const A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
  if(t.id==='season'){S.season=t.value;S.al.forEach(a=>{a.rows.forEach(r=>{r.r='';r.n=''});a.occ=[];LR(a).length=0});return all()}
  if(t.id==='useloc'){S.useLoc=t.checked;sync();render();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
- if(t.id==='tq'){S[t.id]=t.value;render();save();return}
- if(t.id==='cap'){S.cap=+t.value||0;S.capSet=1;$('#capv').textContent=fmt(S.cap);render();save();return}
+ if(t.id==='tq'){S[t.id]=t.value;render();save();applyAct();return}
+ if(t.id==='cap'){S.cap=+t.value||0;S.capSet=1;$('#capv').textContent=fmt(S.cap);render();save();applyAct();return}
  if(!A)return;const k=t.dataset.k;
  if(t.dataset.i===undefined){A[k]=t.type==='checkbox'?t.checked:t.type==='number'?(+t.value||0):t.value;if(k==='s0'){A.at=toL(Date.now());const lb=t.closest('div').querySelector('label span');if(lb)lb.textContent='· '+fT(fromL(A.at))+' 입력'}render();save();return}
  const LOCR=!!t.dataset.loc,x=(LOCR?LR(A):A.rows)[+t.dataset.i],sv=LOCR?()=>{localOnly=true;save();localOnly=false}:save;
