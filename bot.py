@@ -5235,7 +5235,7 @@ async def start_web():
     if not WEB_PORT: return
     app = web.Application(middlewares=[gzip_mw]); app.router.add_get("/", web_index)
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
-    app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
+    app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/{name:jc-bg\\.(?:mp4|jpg)}", web_jcbg); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)
@@ -7102,6 +7102,15 @@ async def web_img(request):
     bts = await asyncio.to_thread(reco_img.img_bytes, request.match_info["k"], request.match_info["size"], request.match_info["name"])
     if not bts: return web.Response(status=404)
     return web.Response(body=bts, content_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+async def web_jcbg(request):
+    """정철 시뮬레이션 배경 영상·첫 화면 이미지(assets/jc-bg.*). FileResponse라 Range 요청(영상 탐색)도 된다."""
+    nm = request.match_info["name"]
+    if nm not in ("jc-bg.mp4", "jc-bg.jpg"): return web.Response(status=404)
+    f = Path(__file__).parent / "assets" / nm
+    if not f.is_file(): return web.Response(status=404)
+    return web.FileResponse(f, headers={"Cache-Control": "public, max-age=604800", "X-Robots-Tag": "noindex"})
 
 
 async def web_guide(request):

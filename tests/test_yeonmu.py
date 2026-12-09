@@ -141,6 +141,27 @@ def test_tier_dex_only_heroes_and_skills():
     assert "HERO_OK(n)" in h and "SK_OK(n)" in h and "['촉','위','오','군']" in h
 
 
+def test_jungchul_video_background_assets():
+    """정철 시뮬레이션 배경 영상: 에셋 파일·라우트·템플릿 연결."""
+    b = (ROOT / "bot.py").read_text("utf-8"); t = (ROOT / "jungchul_template.html").read_text("utf-8")
+    assert (ROOT / "assets" / "jc-bg.mp4").is_file() and (ROOT / "assets" / "jc-bg.jpg").is_file()
+    assert "web_jcbg" in b and "/jc-bg.mp4" in t and 'id="side"' in t and "data-side" in t
+
+
+def test_jungchul_dashboard_tabs_structure():
+    t = (ROOT / "jungchul_template.html").read_text("utf-8")
+    for k in ('id="dash"', 'id="hero"', 'id="tabs"', 'data-tpg="pred"', 'data-tpg="plan"', 'data-tpg="hist"', 'data-tpg="set"', "function alStats"):
+        assert k in t
+
+
+def test_jungchul_card_design_and_always_wait():
+    """공성 카드 디자인·물 게이지·빠른 등록, 자동 연기 체크박스 제거(항상 적용)."""
+    t = (ROOT / "jungchul_template.html").read_text("utf-8")
+    for k in ("function waterGauge", "function planBoard", "function qregHtml", 'class="delay-banner"', "water-gauge"):
+        assert k in t
+    assert 'data-k="wait"' not in t and "al.wait" not in t
+
+
 def test_dashboard_total_gap_low_rule():
     """저조: 총 무훈·총 공헌이 모두 상위 50% 컷보다 tgap(기본 5만) 이상 낮을 때."""
     t = (ROOT / "dashboard_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
