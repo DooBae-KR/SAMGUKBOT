@@ -146,3 +146,9 @@ def test_jungchul_video_background_assets():
     b = (ROOT / "bot.py").read_text("utf-8"); t = (ROOT / "jungchul_template.html").read_text("utf-8")
     assert (ROOT / "assets" / "jc-bg.mp4").is_file() and (ROOT / "assets" / "jc-bg.jpg").is_file()
     assert "web_jcbg" in b and "/jc-bg.mp4" in t and 'id="side"' in t and "data-side" in t
+
+
+def test_jungchul_dashboard_tabs_structure():
+    t = (ROOT / "jungchul_template.html").read_text("utf-8")
+    for k in ('id="dash"', 'id="hero"', 'id="tabs"', 'data-tpg="pred"', 'data-tpg="plan"', 'data-tpg="hist"', 'data-tpg="set"', "function alStats"):
+        assert k in t
