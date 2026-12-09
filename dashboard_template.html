@@ -241,6 +241,30 @@ input:focus-visible,select:focus-visible,button:focus-visible,[tabindex]:focus-v
 /* 모바일 */
 @media(max-width:767px){.hr-grid-wrapper{max-height:calc(100vh - 300px)}.ovl .hr-drawer{width:100%}.hr-detail-grid{grid-template-columns:1fr 1fr}}
 tbody th{position:static;background:transparent;color:var(--text-primary);font-weight:600;font-size:13px;cursor:default}
+/* 상세 패널·비교 창 모션: 부드럽게 열고 닫고, 내용은 순서대로 떠오른다 */
+.ovl{animation:ovIn .22s ease-out both;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.ovl.out{animation:ovOut .18s ease-in both;pointer-events:none}
+.ovl .hr-drawer,.ovl .drw{animation:drIn .32s cubic-bezier(.22,1,.36,1) both;box-shadow:-12px 0 32px rgba(23,60,48,.18);will-change:transform}
+.ovl.out .hr-drawer,.ovl.out .drw{animation:drOut .2s cubic-bezier(.4,0,1,1) both}
+.ovl .mdl{animation:mdIn .26s cubic-bezier(.22,1,.36,1) both}
+.ovl.out .mdl{animation:mdOut .16s ease-in both}
+.hr-drawer .ovb{scroll-behavior:smooth;overscroll-behavior:contain}
+.hr-drawer .hr-drawer-profile,.hr-drawer .hr-detail-section{animation:secIn .42s cubic-bezier(.22,1,.36,1) both}
+.hr-drawer .hr-drawer-profile{animation-delay:.06s}
+.hr-drawer .hr-detail-section:nth-child(2){animation-delay:.11s}.hr-drawer .hr-detail-section:nth-child(3){animation-delay:.16s}.hr-drawer .hr-detail-section:nth-child(4){animation-delay:.21s}
+.hr-drawer .hr-detail-section:nth-child(5){animation-delay:.26s}.hr-drawer .hr-detail-section:nth-child(6){animation-delay:.31s}.hr-drawer .hr-detail-section:nth-child(n+7){animation-delay:.36s}
+.hr-detail-metric{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.hr-detail-metric:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(23,60,48,.12);border-color:var(--primary)}
+.hr-detail-metric b{display:inline-block;animation:numIn .5s cubic-bezier(.22,1,.36,1) .3s both}
+.hr-drawer .kv{transition:background-color .15s ease}.hr-drawer .kv:hover{background:var(--primary-soft)}
+.hr-drawer .btn,.hr-drawer input{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .1s ease}
+.hr-drawer .btn:active{transform:scale(.96)}.hr-drawer input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);outline:0}
+.hr-detail-days span{transition:transform .15s ease}.hr-detail-days span:hover{transform:translateY(-2px)}
+@keyframes ovIn{from{opacity:0}to{opacity:1}}@keyframes ovOut{from{opacity:1}to{opacity:0}}
+@keyframes drIn{from{transform:translateX(36px);opacity:.4}to{transform:none;opacity:1}}@keyframes drOut{from{transform:none;opacity:1}to{transform:translateX(36px);opacity:0}}
+@keyframes mdIn{from{transform:translateY(12px) scale(.97);opacity:0}to{transform:none;opacity:1}}@keyframes mdOut{from{opacity:1}to{transform:scale(.98);opacity:0}}
+@keyframes secIn{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+@keyframes numIn{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <header><div class="wrap"><h1>연맹 인사 상황판</h1><p class="sub"><span id="meta"></span><span class="live" id="live"><i></i><span>시트 기준</span></span></p><button class="hr-button hr-sync" id="hrsync" type="button" aria-label="새로고침">⟳ 새로고침</button>
@@ -510,9 +534,9 @@ function tabRoster(){
   render();
 }
 /* 오른쪽 상세 패널·가운데 비교 창 (한 번에 하나만 열린다) */
-function closeOv(){document.querySelectorAll('.ovl').forEach(e=>e.remove());document.removeEventListener('keydown',ovKey)}
+function closeOv(now){document.removeEventListener('keydown',ovKey);document.querySelectorAll('.ovl:not(.out)').forEach(e=>{if(now===true||matchMedia('(prefers-reduced-motion:reduce)').matches){e.remove();return}e.classList.add('out');setTimeout(()=>e.remove(),200)});if(now===true)document.querySelectorAll('.ovl.out').forEach(e=>e.remove())}   // 닫을 때는 살짝 사라진 뒤 지운다(새 창을 열 때는 즉시)
 function ovKey(e){if(e.key==='Escape')closeOv()}
-function ovOpen(cls,title,body){closeOv();const o=document.createElement('div');o.className='ovl';o.innerHTML=`<div class="${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="ovh"><h3>${title}</h3><button class="btn sm" data-x>닫기</button></div><div class="ovb">${body}</div></div>`;o.onclick=e=>{if(e.target===o||e.target.closest('[data-x]'))closeOv()};document.body.appendChild(o);document.addEventListener('keydown',ovKey);o.querySelector('[data-x]').focus()}
+function ovOpen(cls,title,body){closeOv(true);const o=document.createElement('div');o.className='ovl';o.innerHTML=`<div class="${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="ovh"><h3>${title}</h3><button class="btn sm" data-x>닫기</button></div><div class="ovb">${body}</div></div>`;o.onclick=e=>{if(e.target===o||e.target.closest('[data-x]'))closeOv()};document.body.appendChild(o);document.addEventListener('keydown',ovKey);o.querySelector('[data-x]').focus()}
 const modal=(t,b)=>ovOpen('mdl',t,b);
 function drawer(d){if(!d)return;
   const a=d.a,hr=a&&a.hr_delta,ref=a&&a.hr_ref,dash='<span class="hr-muted">—</span>';
