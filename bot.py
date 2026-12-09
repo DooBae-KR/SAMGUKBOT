@@ -3945,7 +3945,8 @@ async def web_hrpeople(request):
             rows = [{"cid": b["cid"], "nick": b.get("nick") or "", "reason": b.get("reason") or "", "shared": bool(b.get("shared")), "mine": b.get("guild_id") == gid} for b in bl]
             rows += [{"cid": c, "nick": v.get("name") or "", "reason": v.get("memo") or "", "shared": False, "mine": True} for c, v in leg.items() if c not in {r["cid"] for r in rows if r["mine"]}]
             return web.json_response({"bl": rows, "season": no})
-        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set", "note_set"):
+        if op == "memo_list": return web.json_response({"memos": await asyncio.to_thread(people.memo_list, _sb_req, gid, str(body.get("cid", ""))[:60]), "season": no})
+        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set", "note_set", "memo_add", "memo_del"):
             if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
         msg = ""
         if op in ("ext_add", "ext_paste"):
@@ -3969,6 +3970,10 @@ async def web_hrpeople(request):
             if g: await hr_notify(g, f"{'🌟 **우수 기록**' if kind == '우수' else '⚠️ **경고 기록**'} — **{nick or cid}** · CID `{cid}` · {str(body.get('reason', ''))[:100]} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
         elif op == "note_set":
             saved = await asyncio.to_thread(people.note_set, _sb_req, gid, body.get("cid", ""), body.get("note", ""), who); msg = "✅ 비고를 저장했습니다." if saved else "✅ 비고를 지웠습니다."
+        elif op == "memo_add":
+            await asyncio.to_thread(people.memo_add, _sb_req, gid, body.get("cid", ""), body.get("body", ""), who); msg = "✅ 메모를 추가했습니다."
+        elif op == "memo_del":
+            await asyncio.to_thread(people.memo_del, _sb_req, gid, body.get("id")); msg = "✅ 메모를 삭제했습니다."
         elif op == "warn_clear":
             await asyncio.to_thread(people.warn_clear, _sb_req, gid, body.get("id")); msg = "✅ 기록을 삭제했습니다."
         elif op == "bl_add":

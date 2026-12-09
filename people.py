@@ -444,6 +444,45 @@ def notes_for(req, gid, cids):
     except Exception: return {}
 
 
+# ---------- 인사 페이지 메모 (인원별 여러 건 + 공용 메모장) ----------
+def _memo_err(e):
+    if "sam_memo" in str(e) or "PGRST205" in str(e) or "42P01" in str(e):
+        return ValueError("메모 저장용 표(sam_memo)가 아직 없습니다. 저장소의 migrations/007_sam_memo.sql을 Supabase SQL Editor에서 실행해 주세요.")
+    return e
+
+
+def memo_add(req, gid, cid, body, by):
+    """cid가 비어 있으면 공용 메모장, 있으면 그 사람의 메모 한 건을 추가한다."""
+    cid = str(cid or "").strip(); body = re.sub(r"[ \t]+", " ", str(body or "").replace("\r", "")).strip()[:500]
+    if not body: raise ValueError("메모 내용을 입력해 주세요.")
+    if cid and (len(cid) > 60 or not known_here(req, gid, cid)): raise ValueError("이 서버에서 등록된 사람이 아닙니다.")
+    try:
+        if len(req("GET", f"sam_memo?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=id&limit=201") or []) > 200: raise ValueError("메모가 너무 많습니다(200건). 오래된 메모를 지워 주세요.")
+        req("POST", "sam_memo", [{"guild_id": gid, "cid": cid, "body": body, "by_name": str(by or "")[:30]}], prefer="return=minimal")
+    except RuntimeError as e: raise _memo_err(e)
+
+
+def memo_del(req, gid, mid):
+    try: mid = int(mid)
+    except Exception: raise ValueError("잘못된 메모입니다.")
+    try: req("DELETE", f"sam_memo?guild_id=eq.{gid}&id=eq.{mid}", prefer="return=minimal")
+    except RuntimeError as e: raise _memo_err(e)
+
+
+def memo_list(req, gid, cid=""):
+    try: return req("GET", f"sam_memo?guild_id=eq.{gid}&cid=eq.{_Q(str(cid or ''))}&select=id,body,by_name,created_at&order=created_at.desc&limit=200") or []
+    except RuntimeError as e: raise _memo_err(e)
+
+
+def memos_for(req, gid, cids):
+    """cid → 메모 목록(최신순). 표가 없거나 읽기에 실패하면 빈 결과."""
+    out = {}
+    try:
+        for r in _fetch_in(req, "sam_memo", "cid", cids, "id,cid,body,by_name,created_at", f"&guild_id=eq.{gid}&order=created_at.desc"): out.setdefault(r["cid"], []).append(r)
+    except Exception: pass
+    return out
+
+
 # ---------- 지난 시즌 무훈·공헌 ----------
 def _season_totals(rows):
     """한 사람의 한 시즌 stat 기록들 → {m: 총 무훈, c: 총 공헌, s: 공성 합, approx: 주간 값으로 추정했는지}.
@@ -528,6 +567,8 @@ def search(req, gid, q, limit=15):
         out.append({"cid": cid, "nick": p.get("nick") or (last or {}).get("nick") or "", "side": (last or {}).get("side") or "", "pending": str(cid).startswith("N:"), "first": p.get("first_seen"), "last": p.get("last_seen"),
                     "nicks": [{"nick": n["nick"], "first": n.get("first_seen"), "last": n.get("last_seen")} for n in nicks.get(cid, [])],
                     "seasons": sl, "warns": warns.get(cid, []), "bl": ({"reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid} if bl else None), "stat": stat, "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", "")})
+    mm = memos_for(req, gid, cids)
+    for o in out: o["memos"] = mm.get(o["cid"], [])
     return out
 
 

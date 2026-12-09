@@ -417,14 +417,14 @@ function tabAlt(){
 }
 // ---------- 명부 ----------
 const COLS=[
- {h:'닉네임',s:d=>d.n,f:d=>`<b>${d.n}</b>${d.alts?` <span class="lead" style="margin:0">부 ${(d.altd||d.alts.map(n=>({n}))).map(a=>a.n+(a.idle?'(미접)':'')).join(', ')}</span>`:''}`},{h:'직위',s:d=>d.r,f:d=>d.r},{h:'직업',s:d=>d.j,f:d=>d.j},{h:'조',s:d=>d.g,f:d=>d.g},
+ {h:'닉네임',s:d=>d.n,f:d=>`<b>${d.n}</b>${d.alts?` <span class="lead" style="margin:0">부 ${(L=>`<span title="${esc(L.map(a=>a.n).join(', '))}">${esc(altShort(L[0].n))}${L[0].idle?'(미접)':''}${L.length>1?` 외 ${L.length-1}개`:''}</span>`)(d.altd&&d.altd.length?d.altd:d.alts.map(n=>({n})))}</span>`:''}`},{h:'직위',s:d=>d.r,f:d=>d.r},{h:'직업',s:d=>d.j,f:d=>d.j},{h:'조',s:d=>d.g,f:d=>d.g},
  {h:'액티브 판정',s:d=>d.ac,f:d=>acTag(d.ac)},{h:'등급',s:d=>d.score,f:d=>`<span class="grade">${d.grade}</span>`},
  {h:'점수',n:1,s:d=>d.score,f:d=>d.score.toFixed(1)},{h:'최근 일 무훈',n:1,s:d=>lastM(d)==null?-1:lastM(d),f:d=>lastM(d)==null?'':f(lastM(d))},
  {h:'주간 무훈',n:1,s:d=>d.m,f:d=>f(d.m)},{h:'주간 공헌',n:1,s:d=>d.c,f:d=>f(d.c)},{h:'번영',n:1,s:d=>d.p,f:d=>f(d.p)},
  {h:'지역',s:d=>d.reg||'재기',f:d=>d.reg||'재기'},{h:'톡방',s:d=>d.t,f:d=>d.t?'참여':'비참여'},{h:'무훈 등급',s:d=>d.wrank||9999,f:d=>(d.wg?acTag2(d.wg):'')+(d.tok?' '+acTag2('토돼지'):'')},{h:'누적 무훈',s:d=>d.wv||0,f:d=>f(d.wv||0)},
  {h:'7일 활동',s:d=>d.a&&d.a.days?d.a.days.reduce((t,x)=>t+(x.x?0:x.m),0):-1,f:d=>hmCell(d)},{h:'활동유형',s:d=>d.rk?d.rk.ty:'',f:d=>d.rk?d.rk.ty:''},{h:'이탈 위험',n:1,s:d=>d.rk&&d.rk.r!=null?d.rk.r:-1,f:d=>d.rk&&d.rk.r!=null?d.rk.r:''},
  {h:'공성위탁',s:d=>d.rk?d.rk.sg:0,f:d=>d.rk&&d.rk.sg?(d.rk.sg===2?'필요':'관찰'):''}].concat(CFG.spy?[{h:'간첩 의심',n:1,s:d=>d.rk&&d.rk.sp?d.rk.sp.s:-1,f:d=>d.rk&&d.rk.sp&&d.rk.sp.lv>=2?(d.rk.sp.lv===3?'간첩 의심 ':'주의 ')+d.rk.sp.s:''}]:[]);
-let RMSG='';let PQ='',PR=null,PMSG='',PRU=null,PBL=null,PTAB='s';
+let RMSG='';let PQ='',PR=null,PMSG='',PRU=null,PBL=null,PMM=null,PTAB='s';
 let rosterView=()=>[];
 let M={ac:'',q:'',j:'',g:'',t:'',a:''};
 const ALTCOL=['닉네임','직위','직업','조','주간 무훈','주간 공헌','번영','지역','톡방'];
@@ -813,12 +813,15 @@ function tabReg(){
 async function pApi(body){
   const r=await fetch('/api/hrpeople?t='+encodeURIComponent(CFG.tok),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('오류 '+r.status));return j}
+const altShort=n=>{n=String(n||'');const c=[...n];return c.length>=3?c.slice(0,2).join('')+'…':n};  // 부캐 닉: 3글자 이상이면 앞 2글자+…
 const nf=v=>v==null?'-':Number(v).toLocaleString();
 const SIDEN={ally:'아군',enemy:'적',neutral:'중립'},SIDEC={ally:'#1f7a5a',enemy:'#b3261e',neutral:'#6b6f76'};
 function tabPeople(){
   const P=CFG.people||{},IN='font:14px var(--sans);padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--text)',BT='background:var(--gold);color:#17201e;border-color:var(--gold);font-weight:700';
-  const tabs=[['s','검색'],['x','외부 인원'],['r','시즌 롤업'],['b','블랙리스트']];
+  const tabs=[['s','검색'],['x','외부 인원'],['r','시즌 롤업'],['b','블랙리스트'],['m','메모장']];
   const chip=(l,c)=>`<span style="display:inline-block;font-size:12px;font-weight:700;color:#fff;background:${c};border-radius:8px;padding:1px 7px">${l}</span>`;
+  const memoList=(arr,cid)=>(arr||[]).map(m=>`<div class="lead" style="margin:3px 0;white-space:pre-wrap">• ${esc(m.body)} <span style="opacity:.7">— ${esc(m.by_name||'')} ${esc(String(m.created_at||'').slice(0,10))}</span>${P.edit?` <button class="btn" data-md="${m.id}">삭제</button>`:''}</div>`).join('');
+  const memoAdd=cid=>P.edit?`<div class="filters" style="margin:4px 0 0"><input data-mi="${esc(cid)}" placeholder="메모 추가 (최대 500자)" maxlength="500" size="30" style="${IN};flex:1;min-width:200px"><button class="btn" data-ma="${esc(cid)}">메모 추가</button></div>`:'';
   const card=p=>`<div class="blk" style="margin:10px 0;padding:12px 14px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">${esc(p.nick||'(닉네임 없음)')}</b>${p.side?chip(SIDEN[p.side]||p.side,SIDEC[p.side]||'#6b6f76'):chip('이 서버 기록 없음','#6b6f76')}${p.pending?chip('CID 미확인','#8a5a00'):''}${p.bl?chip(p.bl.shared?'공유 블랙리스트':'블랙리스트','#17201e'):''}${p.warns.filter(w=>w.kind!=='우수').length?chip('경고 '+p.warns.filter(w=>w.kind!=='우수').length,'#b36b00'):''}${p.warns.filter(w=>w.kind==='우수').length?chip('우수 '+p.warns.filter(w=>w.kind==='우수').length,'#1f7a5a'):''}</div>
     <div class="lead" style="margin:4px 0">CID <code>${esc(p.cid)}</code> · 처음 ${esc(p.first||'-')} · 마지막 ${esc(p.last||'-')}</div>
     ${p.bl?`<p class="lead" style="margin:4px 0;color:#b3261e">⛔ ${esc(p.bl.reason||'사유 없음')}${p.bl.shared&&!p.bl.mine?' (다른 서버가 공유한 기록)':''}</p>`:''}
@@ -827,6 +830,7 @@ function tabPeople(){
     ${p.stat?`<p class="lead" style="margin:8px 0 0">최근 수치(${esc(String(p.stat.snap_date||'').slice(0,10))}): ${esc(p.stat.title||'-')} · 번영 ${p.stat.prosperity??'-'} · 주간 무훈 ${p.stat.war_merit??'-'} · 주간 공헌 ${p.stat.contribution??'-'}${p.stat.total_merit!=null||p.stat.total_contribution!=null?` · 총 무훈 ${nf(p.stat.total_merit)} · 총 공헌 ${nf(p.stat.total_contribution)}`:''}</p>`:''}
     ${(p.hist||[]).length?`<h4 style="margin:10px 0 4px">지난 시즌 무훈·공헌</h4><div class="tw"><table><thead><tr><th>시즌</th><th>총 무훈</th><th>총 공헌</th><th>공성</th><th>비고</th></tr></thead><tbody>${p.hist.map(h=>`<tr><td>${h.season}</td><td>${nf(h.m)}</td><td>${nf(h.c)}</td><td>${nf(h.s)}</td><td>${[h.left?'이탈':'',h.approx?'주간 값 합산(근사)':''].filter(Boolean).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`:''}
     <h4 style="margin:10px 0 4px">비고</h4>${P.edit?`<div class="filters" style="margin:0"><input data-nt="${esc(p.cid)}" value="${esc(p.note||'')}" placeholder="이 사람에 대한 메모 (이 서버에서만 보임)" maxlength="200" size="30" style="${IN};flex:1;min-width:200px"><button class="btn" data-nts="${esc(p.cid)}">비고 저장</button></div>${p.note&&p.note_by?`<p class="lead" style="margin:2px 0">작성: ${esc(p.note_by)}</p>`:''}`:`<p class="lead" style="margin:2px 0">${p.note?esc(p.note):'(비고 없음)'}</p>`}
+    <h4 style="margin:10px 0 4px">메모${(p.memos||[]).length?` (${p.memos.length})`:''}</h4>${memoList(p.memos,p.cid)||'<p class="lead" style="margin:2px 0">메모 없음</p>'}${memoAdd(p.cid)}
     ${p.warns.length?`<h4 style="margin:10px 0 4px">경고·우수 기록</h4>${p.warns.map(w=>`<div class="lead" style="margin:2px 0;${w.kind==='우수'?'color:#1f7a5a':''}">• [${esc(w.kind)}] ${esc(w.reason||'')} — ${esc(w.by_name||'')} ${esc(String(w.at||'').slice(0,10))}${P.edit?` <button class="btn" data-wc="${w.id}">삭제</button>`:''}</div>`).join('')}`:''}
     ${P.edit?`<div class="filters" style="margin-top:10px"><select data-side="${esc(p.cid)}" style="${IN}"><option value="">구분 변경…</option><option value="아군">아군</option><option value="적">적</option><option value="중립">중립</option></select><input data-wr="${esc(p.cid)}" placeholder="경고·우수 사유" size="18" style="${IN}"><button class="btn" data-wa="${esc(p.cid)}" data-wk="경고" data-n="${esc(p.nick)}">경고 기록</button><button class="btn" data-wa="${esc(p.cid)}" data-wk="우수" data-n="${esc(p.nick)}">우수 기록</button><button class="btn" data-ba="${esc(p.cid)}" data-n="${esc(p.nick)}">블랙리스트 등록(공유)</button>${p.bl&&p.bl.mine?`<button class="btn" data-bd="${esc(p.cid)}">블랙리스트 해제</button>`:''}
     ${p.pending?`<input data-mg="${esc(p.cid)}" placeholder="실제 CID(숫자)" size="12" inputmode="numeric" style="${IN}"><button class="btn" data-mgb="${esc(p.cid)}">CID로 병합</button>`:''}</div>`:''}</div>`;
@@ -837,6 +841,7 @@ function tabPeople(){
     <div class="filters"><select id="xs" style="${IN}"><option>적</option><option>중립</option><option>아군</option></select><input id="xc" placeholder="CID(선택)" size="12" inputmode="numeric" style="${IN}"><input id="xn" placeholder="닉네임" size="14" maxlength="25" style="${IN}"><input id="xj" placeholder="직업(선택)" size="8" maxlength="10" style="${IN}"><button class="btn" id="xadd" style="${BT}">추가</button></div>
     <h4 style="margin:14px 0 4px">여러 명 붙여넣기</h4><textarea id="xt" rows="6" placeholder="한 줄에 한 명: &#10;12345678 홍길동&#10;12345679&#9;김철수&#9;천공&#10;닉네임만도 가능" style="width:100%;${IN}"></textarea><div class="filters" style="margin-top:6px"><button class="btn" id="xpaste" style="${BT}">붙여넣은 목록 반영</button></div>`:'<p class="lead">외부 인원 등록 권한(/외부인원)이 없습니다.</p>';
   else if(PTAB==='r')body=PRU===null?'<p class="lead">불러오는 중…</p>':(PRU.length?`<div class="tw"><table><thead><tr><th>시즌</th><th>아군</th><th>적</th><th>중립</th><th>합류</th><th>이탈</th><th>닉변</th><th>적·중립→아군 / 아군→적</th></tr></thead><tbody>${PRU.slice().reverse().map(x=>`<tr><td>${x.season}</td><td>${x.ally}</td><td>${x.enemy}</td><td>${x.neutral}</td><td>${x.joined??'-'}</td><td>${x.left??'-'}</td><td>${x.renamed??'-'}</td><td>${(x.to_ally||[]).map(a=>esc(a.nick||a.cid)).join(', ')||'-'} / ${(x.to_enemy||[]).map(a=>esc(a.nick||a.cid)).join(', ')||'-'}</td></tr>`).join('')}</tbody></table></div><p class="lead">시즌 기록은 현재 명단 반영·시즌 시작·/사람백필 때 쌓입니다.</p>`:'<p class="lead">아직 시즌 기록이 없습니다. 디스코드에서 /사람백필 을 한 번 실행해 주세요.</p>');
+  else if(PTAB==='m')body=PMM===null?'<p class="lead">불러오는 중…</p>':`<p class="lead">인원과 관계없이 인사 담당자끼리 남기는 공용 메모장입니다(인수인계·공지 초안 등). 이 서버에서만 보입니다. 특정 인원 메모는 유저검색 결과 카드에서 남겨 주세요.</p>${memoAdd('')}<div style="margin-top:8px">${memoList(PMM,'')||'<p class="lead">메모가 없습니다.</p>'}</div>`;
   else body=PBL===null?'<p class="lead">불러오는 중…</p>':`<p class="lead">공유로 등록된 CID는 다른 서버의 인증·등록에서도 차단됩니다. 이 서버에서 볼 수 있는 항목 ${PBL.length}건.</p>${P.edit?`<div class="filters"><input id="bc" placeholder="CID(숫자)" size="12" inputmode="numeric" style="${IN}"><input id="bn" placeholder="닉네임" size="12" maxlength="25" style="${IN}"><input id="br" placeholder="사유" size="22" maxlength="150" style="${IN}"><label class="lead" style="margin:0"><input type="checkbox" id="bs" checked> 모든 서버에 공유</label><button class="btn" id="badd" style="${BT}">등록</button></div>`:''}
     <div class="tw"><table><thead><tr><th>닉네임</th><th>CID</th><th>사유</th><th>범위</th><th></th></tr></thead><tbody>${PBL.map(b=>`<tr><td>${esc(b.nick||'')}</td><td>${esc(b.cid)}</td><td>${esc(b.reason||'')}</td><td>${b.shared?'공유':'이 서버만'}${b.mine?'':' · 타 서버 등록'}</td><td>${P.edit&&b.mine?`<button class="btn" data-br="${esc(b.cid)}">해제</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
   $('t9').innerHTML=`<section class="blk"><h2>유저검색</h2><div class="filters" role="tablist">${tabs.map(([k,l])=>`<button class="btn" data-pt="${k}" style="${PTAB===k?BT:''}">${l}</button>`).join('')}</div>${body}<div class="lead" id="pmsg" style="white-space:pre-wrap;margin-top:12px">${esc(PMSG)}</div></section>`;
@@ -845,9 +850,13 @@ function tabPeople(){
   const research=async()=>{if(PQ){try{PR=(await pApi({op:'search',q:PQ})).results}catch(e){}}};
   document.querySelectorAll('#t9 [data-pt]').forEach(b=>b.onclick=async()=>{PTAB=b.dataset.pt;PMSG='';
     if(PTAB==='r'){PRU=null;tabPeople();try{PRU=(await pApi({op:'rollup'})).rollup}catch(e){PRU=[];PMSG='❌ '+e.message}}
+    if(PTAB==='m'){PMM=null;tabPeople();try{PMM=(await pApi({op:'memo_list',cid:''})).memos}catch(e){PMM=[];PMSG='❌ '+e.message}}
     if(PTAB==='b'){PBL=null;tabPeople();try{PBL=(await pApi({op:'bl_list'})).bl}catch(e){PBL=[];PMSG='❌ '+e.message}}tabPeople()});
   const go=async()=>{PQ=$('pq').value.trim();if(!PQ){PR=null;return tabPeople()}say('검색 중…');try{PR=(await pApi({op:'search',q:PQ})).results;PMSG=''}catch(e){PMSG='❌ '+e.message}tabPeople()};
   if($('pgo')){$('pgo').onclick=go;$('pq').onkeydown=e=>{if(e.key==='Enter')go()}}
+  const reMemo=async()=>{await research();if(PTAB==='m'){try{PMM=(await pApi({op:'memo_list',cid:''})).memos}catch(e){}}};
+  document.querySelectorAll('#t9 [data-ma]').forEach(b=>{const inp=b.parentNode.querySelector('[data-mi]'),go=()=>run({op:'memo_add',cid:b.dataset.ma,body:inp.value},reMemo);b.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()}});
+  document.querySelectorAll('#t9 [data-md]').forEach(b=>b.onclick=()=>run({op:'memo_del',id:b.dataset.md},reMemo));
   document.querySelectorAll('#t9 [data-nts]').forEach(b=>b.onclick=()=>run({op:'note_set',cid:b.dataset.nts,note:b.closest('.blk').querySelector('[data-nt]').value},research));
   document.querySelectorAll('#t9 [data-wc]').forEach(b=>b.onclick=()=>run({op:'warn_clear',id:b.dataset.wc},research));
   document.querySelectorAll('#t9 [data-wa]').forEach(b=>b.onclick=()=>{const r=b.closest('.blk').querySelector('[data-wr]').value;run({op:'warn_add',cid:b.dataset.wa,kind:b.dataset.wk||'경고',nick:b.dataset.n,reason:r},research)});
