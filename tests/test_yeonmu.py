@@ -205,3 +205,9 @@ def test_jungchul_web_siege_deducts_bot_stock():
 def test_jungchul_web_snap_syncs_bot_stock():
     b = (ROOT / "bot.py").read_text("utf-8")
     assert 'st["snapt"]' in b and 'base < want <= now' in b
+
+
+def test_jungchul_hides_occupied_shrines():
+    j = (ROOT / "jungchul_template.html").read_text("utf-8")
+    assert "const isOwned=" in j and "filter(x=>!isOwned(al,x[2],x[1]))" in j
+    assert "이미 점령한 성지예요" in j
