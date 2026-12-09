@@ -113,6 +113,9 @@ def test_jungchul_shared_state():
     oc = ns["jcsim_merge"](old, [{**old[0], "occ": [{"r": "하락", "n": "낙양"}, {"r": "하락", "n": "낙양"}, {"r": "<b>", "n": ""}]}, old[1]], False, True)   # 점령 성지: /정철관리 권한, 중복·빈 값 제거
     assert oc[0]["occ"] == [{"r": "하락", "n": "낙양"}] or oc[0]["occ"][0]["r"] == "하락" and len(oc[0]["occ"]) == 2
     assert ns["jcsim_merge"](oc, [{**oc[0], "occ": []}, oc[1]], True, False)[0]["occ"] == oc[0]["occ"]    # 권한 없으면 점령 성지 유지
+    fh = ns["jcsim_clean"]({"id": "us", "rows": [{"r": "농우", "n": "무도", "t": "2026-12-10T02:00", "fl": 1}],      # 실패 표시(fl)와 지난 공성 기록(hist)은 보존
+                            "hist": [{"r": "농우", "n": "음평", "t": "2026-12-09T22:00", "fl": True}, {"r": "농우", "n": "하변", "t": "2026-12-09T17:00"}]}, set())
+    assert fh["rows"][0].get("fl") is True and [h["n"] for h in fh["hist"]] == ["음평", "하변"] and fh["hist"][0]["fl"] is True and "fl" not in fh["hist"][1]
     bad = ns["jcsim_clean"]({"name": '<img src=x onerror="a()">', "s0": 10 ** 9, "rows": "x", "rate": "abc"}, set())
     assert "<" not in bad["name"] and '"' not in bad["name"] and bad["s0"] == 100000 and bad["rows"] == [] and bad["rate"] == 160
     assert 'add_post("/api/jungchul", web_jungchul_api)' in b and '"conflict": True' in b
