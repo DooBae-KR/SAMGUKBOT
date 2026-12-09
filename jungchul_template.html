@@ -167,7 +167,7 @@ body[data-v="one"][data-t="plan"] #als>.card>h2{display:none!important}
     .dayb{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:14px;border:1px solid var(--ln);margin:14px 0 10px;background:linear-gradient(100deg,rgba(16,185,129,.16),rgba(14,21,20,.85) 55%)}
     .dayb:first-child{margin-top:4px}.dayb .dm{width:46px;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px 12px 20px 20px;background:linear-gradient(160deg,#0f2b25,#0a1613);border:1px solid rgba(16,185,129,.5);flex:none}
     .dayb .dm i{font-style:normal;font-size:10px;color:#6ee7b7;letter-spacing:.1em;line-height:1}.dayb .dm b{font-size:20px;color:#fff;line-height:1;margin-top:2px}
-    .tl-now{display:flex;align-items:center;gap:10px;margin:0 0 10px;position:relative;z-index:2}.tl-now span{width:52px;flex:none;text-align:center;font-size:10.5px;font-weight:900;color:#fff;background:#f43f5e;border-radius:999px;padding:3px 0;box-shadow:0 0 0 3px rgba(244,63,94,.25);animation:nodePulse 2s ease-out infinite}
+    .tl-now{display:flex;align-items:center;gap:10px;margin:0 0 10px;position:relative;z-index:2}.tl-now span{width:52px;flex:none;text-align:center;font-size:11px;letter-spacing:.06em;font-weight:900;color:#fff;background:#f43f5e;border-radius:999px;padding:3px 0;box-shadow:0 0 0 3px rgba(244,63,94,.25);animation:nodePulse 2s ease-out infinite}
     .tl-now i{flex:1;height:2px;background:linear-gradient(90deg,#f43f5e,rgba(244,63,94,0))}
     .mini{flex:1;min-width:0;padding:9px 12px;border-radius:12px;border:1px solid var(--ln);border-left:3px solid var(--ac);background:linear-gradient(135deg,rgba(19,32,30,.85),rgba(15,22,21,.85))}
     .mini .mh{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px}.mini .mh .mn{font-size:11px;color:var(--mu)}.mini .mh .ms{margin-left:auto;font-size:12px;font-weight:800}
@@ -208,7 +208,7 @@ const toL=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth(
 const fromL=v=>v?new Date(v).getTime()/1000:null;
 const NOSG=t=>{const h=t?+String(t).slice(11,13):NaN;return h>=1&&h<10};      // 공성 불가 시간: 01:00~09:59
 const NOSG_MSG='공성은 새벽 1시~오전 10시에는 진행할 수 없어요. 오전 10시 이후(또는 자정~1시 전)로 정해 주세요.';
-const nowRow=()=>{const d=new Date();return `<div class="tl-now"><span>지금 ${pad(d.getHours())}:${pad(d.getMinutes())}</span><i></i></div>`};
+const nowRow=()=>{const d=new Date();return `<div class="tl-now" title="현재 ${pad(d.getHours())}:${pad(d.getMinutes())}"><span>NOW</span><i></i></div>`};
 const withNow=(k,L,g,fn)=>{const H=L.map(fn);if(k===toL(Date.now()).slice(0,10)){const n=Date.now()/1000,ix=L.findIndex(o=>g(o)!=null&&g(o)>n);H.splice(ix<0?H.length:ix,0,nowRow())}return H.join('')};
 const fT=t=>{const d=new Date(t*1000);return `${d.getMonth()+1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const COL=['var(--ac)','var(--ac2)','#7aa7ff','#e58bd0','#9bd45c','#ff8f6b','#b79cff','#5fd3e8'],MAXAL=8;
