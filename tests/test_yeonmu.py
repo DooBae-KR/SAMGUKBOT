@@ -211,3 +211,8 @@ def test_jungchul_hides_occupied_shrines():
     j = (ROOT / "jungchul_template.html").read_text("utf-8")
     assert "const isOwned=" in j and "filter(x=>!isOwned(al,x[2],x[1]))" in j
     assert "이미 점령한 성지예요" in j
+
+
+def test_jungchul_gates_always_in_search():
+    j = (ROOT / "jungchul_template.html").read_text("utf-8")
+    assert "g.includes(x[2])||isGate(x[2],x[1])" in j and "!isGate(q.r,q.n))askYN(" in j
