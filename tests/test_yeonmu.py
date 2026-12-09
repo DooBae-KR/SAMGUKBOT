@@ -136,3 +136,9 @@ def test_tier_dex_only_heroes_and_skills():
     """도감에는 장수·전법만: 나라·전법 유형이 없는 행(성지 등)은 제외."""
     h = (ROOT / "tier_template.html").read_text("utf-8")
     assert "HERO_OK(n)" in h and "SK_OK(n)" in h and "['촉','위','오','군']" in h
+
+
+def test_dashboard_total_gap_low_rule():
+    """저조: 총 무훈·총 공헌이 모두 상위 50% 컷보다 tgap(기본 5만) 이상 낮을 때."""
+    t = (ROOT / "dashboard_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
+    assert "RV.tgap" in t and "CUT.cc50" in t and '"tgap": (50000' in b and '"tc": x.get("total_contribution")' in b
