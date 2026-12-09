@@ -183,3 +183,9 @@ def test_jungchul_timeline_unify_now_marker_and_no_siege_hours():
     s = (Path(__file__).parent.parent / "jungchul_template.html").read_text("utf-8")
     assert "tl-now" in s and "withNow" in s and "NOSG" in s and "class=\"mini" in s
     assert "<table><tr><th>#</th><th class=\"l\">성지</th>" not in s
+
+
+def test_jungchul_pending_bot_queue_in_init_and_simulate():
+    s = (Path(__file__).parent.parent / "jungchul_template.html").read_text("utf-8")
+    b = (Path(__file__).parent.parent / "bot.py").read_text("utf-8")
+    assert "INIT.pend" in s and "pend:true" in s and '"pend": [' in b

@@ -318,7 +318,7 @@ function renderAls(){
 const stOf=x=>{if(x.fl)return 'fail';const g=fromL(x.t);return g!=null&&g<=Date.now()/1000?'done':'plan'};
 const bdHtml=x=>{const k=stOf(x);return k==='fail'?'<b class="bad">✖ 실패 · 차감 안 함</b>':k==='done'?'<b class="ok">✅ 공성 성공 (자동)</b>':'<span style="color:var(--mu)">⏳ 예정</span>'};
 function updBadges(){document.querySelectorAll('#als [data-bd]').forEach(el=>{const A=S.al[+el.dataset.a];if(!A)return;const x=(el.dataset.loc?LR(A):A.rows)[+el.dataset.i];if(x)el.innerHTML=bdHtml(x)})}
-const noTxt=(loc,i)=>loc===2?'기'+(i+1):loc?'나'+(i+1):i+1;
+const noTxt=(loc,i)=>loc===3?'봇'+(i+1):loc===2?'기'+(i+1):loc?'나'+(i+1):i+1;
 const LEAD=7200;      // 공성시간은 건축 시각보다 2시간 늦게 시작 → 정철은 공성시간 2시간 전에 소모된다
 function simulate(al,tq){
  const cap=Math.max(1,+S.cap||10000),rate=+al.rate||0;
@@ -334,6 +334,11 @@ function simulate(al,tq){
   snapTo(to);t=to};
  const RS=al.rows.map((x,i)=>({x,i,loc:0})).concat((al.hist||[]).map((x,i)=>({x,i,loc:2}))).concat(SRV&&S.useLoc!==false?LR(al).map((x,i)=>({x,i,loc:1})):[]);
  RS.sort((p,q)=>(fromL(p.x.t)??1e15)-(fromL(q.x.t)??1e15));      // 일정·내 시뮬레이션·기록을 시간순으로 합쳐 계산
+ if(SRV&&al.id==='us'&&INIT&&Array.isArray(INIT.pend))INIT.pend.forEach((p,k)=>{      // 디스코드 /공성등록·/공성예약으로 등록돼 정철이 모이기를 기다리는 건: 순서대로 정철이 모이면 차감한다
+  const c=+p.c||0;if(!c)return;const xx={r:'봇 등록',n:((p.tg||'')+(p.nm||'')).trim()||'정철 대기'},lv=+p.lv||0;
+  if(c>cap||!(rate>0)){ev.push({i:k,loc:3,x:xx,lv,c,want:t,gong:t,at:t,before:stock,have0:stock,after:stock,late:0,ready:null,adj:false,fail:true,pend:true,note:c>cap?'필요량이 최대 보유량보다 큼':'생산량이 0이라 모이지 않음'});return}
+  const had=stock>=c;let g=0;while(stock<c&&g++<400000)stepTo(ANCH+(n+1)*STEP);const b=stock;stock-=c;used+=c;
+  ev.push({i:k,loc:3,x:xx,lv,c,want:t,gong:t,at:t,before:b,have0:b,after:stock,late:0,ready:null,adj:false,pend:true,note:had?'봇 등록 건 — 지금 차감':'봇 등록 대기 건 — 정철이 모이는 시점에 차감'})});
  RS.forEach(({x,i,loc})=>{
   const sh=(data()[x.r]||[]).find(y=>y[1]===x.n),gong=fromL(x.t),want=gong==null?null:gong-LEAD;if(!sh||want==null){skip.push({i,loc});return}
   const lv=sh[0],c=need(lv,x.un,x.en);
@@ -354,11 +359,11 @@ function simulate(al,tq){
 function render(){
  const tq=fromL(S.tq),R=S.al.map(al=>simulate(al,tq));updBadges();renderHist();
  $('#sum').innerHTML=tq?S.al.map((al,a)=>{const Q=R[a].q;if(!Q)return '';const full=Q.stock>=(+S.cap||10000)-0.5,sn=(al.snaps||[]).some(x=>{const t=fromL(x.t);return t!=null&&t<=tq});return `<div class="big" data-al="${a}" style="border-top:3px solid ${COL[a%COL.length]}"><span style="color:${COL[a%COL.length]};font-weight:700">${al.name}</span><b>${fmt(Q.stock)}</b><span>${fT(tq)} 정철${full?' (최대)':''} · 소모 ${fmt(Q.used)}${Q.total>Q.done?` · 남은 공성 ${Q.total-Q.done}건`:''}${sn?' · 기록 반영':''}</span></div>`}).join(''):'<p class="note">시각을 입력하면 동맹별 정철 수가 나옵니다.</p>';
- $('#tbs').innerHTML=S.al.map((al,a)=>{const ac=colOf(a);let lastD='';const rows=R[a].ev.map(e=>{const nt=[];if(e.fail&&e.ready==null)nt.push(`<span class="bad">${e.note}</span>`);if(e.past)nt.push(`<span class="wn">${e.note}</span>`);if(e.pre||e.fl)nt.push(`<span class="${e.fl?'bad':'wn'}">${e.note}</span>`);if(e.ready!=null)nt.push(`<span class="wn">정철 부족${e.fail?'(차감 안 함)':''} — ${fT(e.ready)}에 건축 가능, 공성은 ${fT(e.ready+LEAD)} 이후</span>`);if(e.adj)nt.push('<span class="wn">앞 순서보다 빨라 순서대로 조정</span>');
+ $('#tbs').innerHTML=S.al.map((al,a)=>{const ac=colOf(a);let lastD='';const evs=R[a].ev.slice().sort((p,q)=>p.gong-q.gong),rows=evs.map(e=>{const nt=[];if(e.fail&&e.ready==null)nt.push(`<span class="bad">${e.note}</span>`);if(e.pend)nt.push(`<span class="wn">${e.note}</span>`);if(e.past)nt.push(`<span class="wn">${e.note}</span>`);if(e.pre||e.fl)nt.push(`<span class="${e.fl?'bad':'wn'}">${e.note}</span>`);if(e.ready!=null)nt.push(`<span class="wn">정철 부족${e.fail?'(차감 안 함)':''} — ${fT(e.ready)}에 건축 가능, 공성은 ${fT(e.ready+LEAD)} 이후</span>`);if(e.adj)nt.push('<span class="wn">앞 순서보다 빨라 순서대로 조정</span>');
    const d=new Date(e.gong*1000),dk=`${d.getMonth()+1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`,dh=dk!==lastD?`<div class="mday">${dk}</div>`:'';lastD=dk;
    const st=e.fl?'<span class="bad">실패</span>':e.pre?'<span class="wn">반영됨</span>':e.fail?'<span class="bad">불가</span>':'<span class="ok">차감</span>';
    return {dh,h:`<div class="tl-row" style="--ac:${ac}"><div class="tl-time"><div>${pad(d.getHours())}:${pad(d.getMinutes())}</div><div class="tl-node"></div></div><div class="mini${e.fail||e.fl?' is-bad':''}${e.pre?' is-dim':''}"><div class="mh"><b>${e.x.r} ${e.x.n}</b><span class="sc-rg">Lv${e.lv}</span><span class="mn">#${noTxt(e.loc,e.i)}</span><span class="ms">${st}</span></div><div class="mg"><span>필요 <b>${fmt(e.c)}</b></span><span>공성 전 <b>${fmt(e.before)}</b></span><span>공성 후 <b class="${e.fail?'bad':'ok'}">${e.fail?'—':e.pre?'(반영됨)':fmt(e.after)}</b></span></div>${nt.length?`<div class="mt">${nt.join(' · ')}</div>`:''}</div></div>`}});
-  const tdk=toL(Date.now()).slice(0,10),nsec=Date.now()/1000,evs=R[a].ev,ix=evs.findIndex(e=>e.gong>nsec),hasT=evs.some(e=>toL(e.gong*1000).slice(0,10)===tdk),outH=[];
+  const tdk=toL(Date.now()).slice(0,10),nsec=Date.now()/1000,ix=evs.findIndex(e=>e.gong>nsec),hasT=evs.some(e=>toL(e.gong*1000).slice(0,10)===tdk),outH=[];
   rows.forEach((o,k)=>{const isT=toL(evs[k].gong*1000).slice(0,10)===tdk;if(k===ix&&hasT&&!isT)outH.push(nowRow());outH.push(o.dh);if(k===ix&&hasT&&isT)outH.push(nowRow());outH.push(o.h)});if(hasT&&ix<0)outH.push(nowRow());
   const sk=R[a].skip.map(k=>`<div class="mini is-dim" style="margin-bottom:8px"><span class="wn">#${noTxt(k.loc,k.i)} 지역·성지·일시를 모두 고르면 계산에 들어갑니다.</span></div>`).join('');
   return `<div data-al="${a}"><div style="font-weight:800;color:${COL[a%COL.length]};margin:12px 0 6px">${al.name}</div>${sk}${rows.length?`<div class="tl-wrap">${outH.join('')}</div>`:'<div class="note" style="margin:0">공성이 없습니다.</div>'}</div>`}).join('');

@@ -4402,7 +4402,7 @@ async def web_jungchul(request):
     st = await asyncio.to_thread(jc_load); now = time.time()
     can = await asyncio.to_thread(staff_ok_uid, gid, did, "/공성등록")                 # 공성 추가·수정 버튼은 /공성등록 권한자에게만
     can_sn = await asyncio.to_thread(staff_ok_uid, gid, did, "/정철관리")             # 동맹별 정철량 기록은 /정철관리 권한자에게만
-    init = {"s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "season": int(season_get().get("no") or 1), "seasonStart": str(season_get().get("start") or ""), "ally": _jc_safe((store_get("alliance", ALLY_PATH, {}) or {}).get("name"), 16), "can": bool(can), "canSn": bool(can_sn), "t": request.query.get("t") or ""}
+    init = {"pend": [{"c": int(e.get("cost", 0)), "lv": int(e.get("level", 0)), "tg": str(e.get("tags", ""))[:20], "nm": str(e.get("name", ""))[:20]} for e in st.get("sieges", [])[:30]], "s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "season": int(season_get().get("no") or 1), "seasonStart": str(season_get().get("start") or ""), "ally": _jc_safe((store_get("alliance", ALLY_PATH, {}) or {}).get("name"), 16), "can": bool(can), "canSn": bool(can_sn), "t": request.query.get("t") or ""}
     sd = await asyncio.to_thread(jcsim_load); init["v"] = sd["v"]; init["state"] = sd["al"]            # 간부끼리 공유하는 동맹별 상태
     if not _JC_TPL: _JC_TPL.append((Path(__file__).parent / "jungchul_template.html").read_text("utf-8"))
     ij = json.dumps(init, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
