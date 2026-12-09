@@ -35,15 +35,8 @@
 
   <div class="flex-1 max-w-[1440px] w-full mx-auto flex flex-col lg:flex-row">
     <!-- 좌측 동맹 사이드바 -->
-    <aside class="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-borderSubtle bg-bgPanel/60 backdrop-blur-sm p-4 flex flex-col justify-between gap-4">
+    <aside class="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-borderSubtle bg-bgPanel/60 backdrop-blur-sm p-4 flex flex-col gap-4">
       <div id="side" class="space-y-4" aria-label="동맹 선택"></div>
-      <div class="p-3.5 rounded-xl bg-bgInput border border-borderSubtle text-[11px] text-slate-400 space-y-1.5 leading-relaxed">
-        <div class="font-semibold text-slate-300 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>정철 소모 계산 기준</div>
-        <p>• <span class="text-slate-200 font-medium">연결 안 됨</span>: Lv.8 이하 <span class="text-amber-300">+500</span>, Lv.12 이하 <span class="text-amber-300">+1,500</span>, 초과 <span class="text-amber-300">+3,000</span></p>
-        <p>• <span class="text-slate-200 font-medium">타 진영 시작</span>: 총 소모량 <span class="text-rose-300">+50%</span> 할증</p>
-        <p>• 동맹 최대 보유 상한: <span class="text-emerald-300">10,000 정철</span></p>
-        <p>• 공성은 <span class="text-slate-200 font-medium">01:00~10:00</span>에는 진행할 수 없어요</p>
-      </div>
     </aside>
 
     <!-- 우측 메인 대시보드 -->
@@ -111,6 +104,13 @@
       </section>
 
       <div class="text-[11px] text-slate-500 leading-relaxed">동맹 정보·공유 일정은 서버에 저장되어 간부끼리 같은 값을 보고, ‘내 시뮬레이션’은 이 브라우저에만 저장됩니다. 우리 동맹의 현재량은 봇의 정철 계산값(/정철설정 기준)입니다. 필요 정철은 레벨별 기본 소모량 기준이며, 시즌2 성지 246곳 데이터가 들어 있습니다.</div>
+      <div id="rules" class="p-4 rounded-2xl bg-bgInput border border-borderSubtle text-[11px] text-slate-400 space-y-1.5 leading-relaxed">
+        <div class="font-semibold text-slate-300 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>정철 소모 계산 기준</div>
+        <p>• <span class="text-slate-200 font-medium">연결 안 됨</span>: Lv.8 이하 <span class="text-amber-300">+500</span>, Lv.12 이하 <span class="text-amber-300">+1,500</span>, 초과 <span class="text-amber-300">+3,000</span></p>
+        <p>• <span class="text-slate-200 font-medium">타 진영 시작</span>: 총 소모량 <span class="text-rose-300">+50%</span> 할증</p>
+        <p>• 동맹 최대 보유 상한: <span class="text-emerald-300">10,000 정철</span></p>
+        <p>• 공성은 <span class="text-slate-200 font-medium">01:00~10:00</span>에는 진행할 수 없어요</p>
+      </div>
     </main>
   </div>
 </div>
