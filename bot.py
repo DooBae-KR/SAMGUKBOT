@@ -8049,7 +8049,15 @@ ALERT_STEPS = sorted({int(x) for x in os.environ.get("ALERT_STEPS", "10,1").spli
 ALERT_MIN = ALERT_STEPS[0]
 ALERT_TXT = "·".join(f"{m}분" for m in ALERT_STEPS)
 # 성지(관문) 레벨별 기본 소모량. 12레벨은 관문 기준
-COST = {4: 500, 6: 750, 8: 1000, 9: 1000, 10: 1500, 11: 1500, 12: 500, 13: 2000, 14: 2000, 15: 2500, 16: 2500, 18: 3000, 20: 6000}
+COSTS = {1: {4: 500, 6: 750, 8: 1000, 9: 1000, 10: 1500, 11: 1500, 12: 500, 13: 2000, 14: 2000, 15: 2500, 16: 2500, 18: 3000, 20: 6000},      # 시즌별 성지 레벨당 정철 소모
+         2: {4: 500, 6: 750, 8: 1000, 9: 1000, 10: 1500, 11: 1500, 12: 1500, 13: 2000, 14: 2500, 15: 2500, 16: 3000, 18: 4500, 20: 6000}}
+COST = COSTS[2]      # 레벨 선택지용(레벨 종류는 시즌과 무관)
+
+
+def cost_tab():
+    try: no = int(season_get().get("no") or 1)
+    except Exception: no = 1
+    return COSTS.get(no) or COSTS[max(COSTS)]
 
 
 def extra_cost(level):             # 아군 성지/관문과 관로로 연결되지 않았을 때 추가 소모
@@ -8084,7 +8092,7 @@ def jc_eta(st, need):               # need 개 이상이 되는 정확한 시각
 
 
 def jc_need(level, unlinked=False, enemy=False):
-    base = COST[level] + (extra_cost(level) if unlinked else 0)
+    base = cost_tab()[level] + (extra_cost(level) if unlinked else 0)
     return int(base * 1.5) if enemy else base          # 타 진영 시작 지역은 총량의 50% 추가
 
 
@@ -8488,6 +8496,7 @@ def jc_web_settle(st, now):
     for k, (x, c, want) in sorted(seen.items(), key=lambda kv: kv[1][2]):
         if k in led:
             if x.get("fl"): put(led.pop(k)); changed = True                  # 나중에 실패로 바꾸면 정철을 돌려준다
+            elif led[k] != c: put(led[k] - c); led[k] = c; changed = True    # 소모량 표가 바뀌어 필요 정철이 달라지면 차액만큼 다시 맞춘다
         elif not x.get("fl") and base < want <= now:
             put(-c); led[k] = c; changed = True
     for k in [k for k in led if k not in seen]:                                # 삭제한 건: 최근 3일 안이면 돌려주고, 오래된 건 장부에서만 지운다
