@@ -139,3 +139,10 @@ def test_tier_dex_only_heroes_and_skills():
     """도감에는 장수·전법만: 나라·전법 유형이 없는 행(성지 등)은 제외."""
     h = (ROOT / "tier_template.html").read_text("utf-8")
     assert "HERO_OK(n)" in h and "SK_OK(n)" in h and "['촉','위','오','군']" in h
+
+
+def test_jungchul_video_background_assets():
+    """정철 시뮬레이션 배경 영상: 에셋 파일·라우트·템플릿 연결."""
+    b = (ROOT / "bot.py").read_text("utf-8"); t = (ROOT / "jungchul_template.html").read_text("utf-8")
+    assert (ROOT / "assets" / "jc-bg.mp4").is_file() and (ROOT / "assets" / "jc-bg.jpg").is_file()
+    assert "web_jcbg" in b and "/jc-bg.mp4" in t and 'id="side"' in t and "data-side" in t
