@@ -201,3 +201,8 @@ def test_jungchul_web_siege_deducts_bot_stock():
     b = (ROOT / "bot.py").read_text("utf-8"); j = (ROOT / "jungchul_template.html").read_text("utf-8")
     assert "def jc_web_settle" in b and "jc_web_settle(st, time.time())" in b and 'init["ded"]' in b and 'row["c"] = c' in b
     assert "const DED=" in j and "withC" in j and "DED.has(" in j
+
+
+def test_jungchul_web_snap_syncs_bot_stock():
+    b = (ROOT / "bot.py").read_text("utf-8")
+    assert 'st["snapt"]' in b and 'base < want <= now' in b
