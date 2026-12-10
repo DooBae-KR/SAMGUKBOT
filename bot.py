@@ -8464,16 +8464,16 @@ async def siege_notice(r, m):
     await officer_call(target.id, f"⚔️ **공성 {max(1, round(left / 60))}분 전!**\n• 시각: **{fmt_t(r['t'])}** (<t:{int(r['t'])}:R>)\n• 성지 레벨: **{jc_label(r['level'])}**\n• 성지명: **{r.get('sg') or '미정'}**\n모두 준비해 주세요.")
 
 
-JC_DECL = 3600      # 선전포고 1시간
+JC_DECL = 3600      # 선전포고 1시간(건설과 마찬가지로 NIGHT_START~NIGHT_END시에는 진행이 멈춤)
 
 
 def jc_gong_start(g):
-    """공성 시각 g → 정철이 소모되는(주둔지 건설을 시작하는) 시각. 건설(BUILD_SEC)은 NIGHT_START~NIGHT_END시에 멈췄다 재개되고, 건설 뒤 선전포고 1시간이 지나 공성이 열린다.
-    건설이 중지 시간 안에 끝나게 되는 공성 시각은 None(불가). 페이지(jungchul_template.html의 startOf)와 같은 계산."""
-    E = g - JC_DECL; d = datetime.datetime.fromtimestamp(E, KST)
+    """공성 시각 g → 정철이 소모되는(주둔지 건설을 시작하는) 시각. 건설(BUILD_SEC)과 그 뒤 선전포고(JC_DECL)는 모두 NIGHT_START~NIGHT_END시에 멈췄다 재개된다.
+    진행이 멈춘 시간(NIGHT_START시 초과~NIGHT_END시) 안에 끝나는 공성 시각은 None(불가). 페이지(jungchul_template.html의 startOf)와 같은 계산."""
+    E = g; d = datetime.datetime.fromtimestamp(E, KST)
     ns = d.replace(hour=NIGHT_START, minute=0, second=0, microsecond=0).timestamp(); ne = d.replace(hour=NIGHT_END, minute=0, second=0, microsecond=0).timestamp()
     if ns < E <= ne: return None
-    rem, t = float(BUILD_SEC), E
+    rem, t = float(BUILD_SEC + JC_DECL), E
     if t > ne:
         av = t - ne
         if av >= rem: return t - rem
