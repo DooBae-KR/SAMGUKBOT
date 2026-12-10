@@ -3484,33 +3484,34 @@ _RK_CACHE = {}
 _RK_DECKS = {}
 
 
-def _rank_decks(no=0):
-    """no(현재 시즌)가 2 이상이면 그 시즌 티어덱(S{no})만, 아니면 시즌1·2 티어덱 중 티어 숫자가 RANK_MAX_TIER 이하인 덱(같은 장수 조합은 하나로, 티어 높은 순). → [(티어, 이름, [슬롯별 대체 포함 장수 목록])]"""
-    key = no if no >= 2 else 0
-    if key not in _RK_DECKS:
+def _rank_decks(no=0, tv=None):
+    """no(현재 시즌)가 2 이상이면 그 시즌 티어덱(S{no})만, 아니면 시즌1·2 티어덱 중 티어 숫자가 RANK_MAX_TIER 이하인 덱(같은 장수 조합은 하나로, 티어 높은 순). → [(티어, 이름, [슬롯별 후보 장수], [칸별 허용 전법])]
+    tv: 티어 표기 → 숫자 함수(기본 _tier_num). /랭킹은 글자형 분류(선발덱 등)도 숫자로 보는 ranking.tier_value를 넘긴다."""
+    ck = ((no if no >= 2 else 0), tv is not None); tv = tv or _tier_num
+    if ck not in _RK_DECKS:
         td = tier_data(); seen = set(); L = []
-        for ki, k in enumerate((f"S{no}",) if key and td.get(f"S{no}") else ("S1", "S2")):
+        for ki, k in enumerate((f"S{no}",) if ck[0] and td.get(f"S{no}") else ("S1", "S2")):
             for oi, dk in enumerate(td.get(k) or []):
-                v = _tier_num(dk.get("tier"))
+                v = tv(dk.get("tier"))
                 if v is None or v > RANK_MAX_TIER: continue
                 slots = [[x for x in h.split("/") if x] for h in dk.get("heroes") or []]
                 skrow = next((r[1] for r in dk.get("rows") or [] if r and r[0] == "전법"), [])
                 sk = [[o.strip() for o in re.split(r"[/>]", cc) if o.strip()] for hs in skrow for c in hs for cc in c.split("+")]       # 장수당 전법 칸 → 칸별 허용 전법(대체 포함, '+'는 별개 칸)
-                key = tuple(sorted("/".join(sl) for sl in slots))
-                if len(slots) != 3 or key in seen: continue
-                seen.add(key); L.append((v, ki, oi, dk.get("tier"), dk.get("name") or "/".join(dk.get("heroes") or []), slots, sk))
-        _RK_DECKS[key] = [(t, n, sl, sk) for _v, _k, _o, t, n, sl, sk in sorted(L, key=lambda x: x[:3])]
-    return _RK_DECKS[key]
+                dkey = tuple(sorted("/".join(sl) for sl in slots))
+                if len(slots) != 3 or dkey in seen: continue
+                seen.add(dkey); L.append((v, ki, oi, dk.get("tier"), dk.get("name") or "/".join(dk.get("heroes") or []), slots, sk))
+        _RK_DECKS[ck] = [(t, n, sl, sk) for _v, _k, _o, t, n, sl, sk in sorted(L, key=lambda x: x[:3])]
+    return _RK_DECKS[ck]
 
 
-def _rank_units(own_h, own_s, units=5, strict=False, no=0):
+def _rank_units(own_h, own_s, units=5, strict=False, no=0, tv=None):
     """보유 장수로 장수가 겹치지 않는 0~2티어 완성 덱을 최대 units개까지 가장 많이 짠다(티어 높은 덱 우선). 전법은 부대당 6개(장수당 2개) 이상 보유해야 한다.
     strict=True(대장 판정): 덱 추천 전법(칸별 대체 포함)을 RANK_SK_RATIO 이상 보유한 덱만 세고, 한 전법은 한 부대에만 쓴다.
     → [{"t": 티어, "n": 덱 이름, "h": [배치된 장수 3명]}]"""
     nz = lambda x: str(x).replace(" ", "")                          # 덱 표기('허점공략')와 도감 이름('허점 공략')의 띄어쓰기 차이 흡수
-    own = set(own_h); osk = {nz(x) for x in own_s}; known = {nz(x) for x in reco_defs()[1]} if strict else set(); key = (tuple(sorted(own)), tuple(sorted(osk)) if strict else len(own_s) // 6, strict, no)
+    own = set(own_h); osk = {nz(x) for x in own_s}; known = {nz(x) for x in reco_defs()[1]} if strict else set(); key = (tuple(sorted(own)), tuple(sorted(osk)) if strict else len(own_s) // 6, strict, no, tv is not None)
     if key in _RK_CACHE: return _RK_CACHE[key]
-    cand = [d for d in _rank_decks(no) if all(any(a in own for a in sl) for sl in d[2])]
+    cand = [d for d in _rank_decks(no, tv) if all(any(a in own for a in sl) for sl in d[2])]
     cap = min(units if strict else min(units, len(own_s) // 6), len(own) // 3); best = []          # 부대마다 장수 3명이 겹치지 않아야 하므로 보유 장수/3이 상한
 
     def assign(sl, j, used, pick):
@@ -7904,23 +7905,15 @@ async def cmd_admin_page(it: discord.Interaction):
 RANKME_MIN = 5                                                      # 도감 비교 '상위 %'를 보여 줄 최소 집계 인원(그 아래는 '집계 중')
 
 
-def _deck_values(own_h, sno, hd):
-    """보유 장수로 만들 수 있는 시즌 덱들의 환산 티어(숫자가 낮을수록 강함 → 오름차순). 덱은 장수 3칸 모두 후보(a/b) 중 하나를 보유해야 한다."""
+def _deck_values(own_h, own_s, sno, hd, skd):
+    """장수도 전법도 겹치지 않게 짤 수 있는 덱(최대 5부대)의 환산 티어, 낮을수록 강함(오름차순).
+    대장 판정과 같은 탐색(_rank_units strict)을 쓰되, 선발덱 같은 글자형 분류도 숫자로 본다. 덱의 전법은 추천 전법의 80% 이상 보유해야 센다."""
     import ranking
-    own = {h for h in own_h if h in hd and (sno < 2 or hd[h].get("season", 1) <= sno)}
-    vals = []
-    for dk in tier_data().get(f"S{sno}") or []:
-        v = ranking.tier_value(dk.get("tier"))
-        if v is None: continue
-        slots = [[x for x in h.split("/") if x] for h in dk.get("heroes") or []]
-        if len(slots) != 3: continue
-        pick, ok = set(), True
-        for sl in slots:
-            a = next((x for x in sl if x in own and x not in pick), None)
-            if a is None: ok = False; break
-            pick.add(a)
-        if ok: vals.append(v)
-    return sorted(vals)
+    oh = [h for h in own_h or [] if h in hd and (sno < 2 or hd[h].get("season", 1) <= sno)]
+    os_ = [t for t in own_s or [] if t in skd and (sno < 2 or skd[t].get("season", 1) <= sno)]
+    if len(oh) < 3: return []
+    ds = _rank_units(oh, os_, units=5, strict=True, no=sno, tv=ranking.tier_value)
+    return sorted(v for v in (ranking.tier_value(d["t"]) for d in ds) if v is not None)
 
 
 def rankme_build(gid):
@@ -7942,7 +7935,7 @@ def rankme_build(gid):
                         "days": [{"m": x.get("m") or 0, "x": 1 if x.get("x") else 0} for x in days]}
     ms = ranking.merit_scores({c: v["m7"] for c, v in out.items() if v["has"]})
     allm = [x["m"] for v in out.values() for x in v["days"]]; heat = ranking.heat_quantiles(allm)
-    sno = int(season_get().get("no") or 1); hd, _skd = reco_defs()
+    sno = int(season_get().get("no") or 1); hd, skd = reco_defs()
     topv = [v for v in (ranking.tier_value(dk.get("tier")) for dk in tier_data().get(f"S{sno}") or []) if v is not None]; top = min(topv) if topv else None
     dexes = {}
     if SB_ON:
@@ -7950,7 +7943,7 @@ def rankme_build(gid):
             for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = r.get("data") or {}
         except Exception: log.exception("도감 일괄 조회 실패")
     for c, v in out.items():
-        vals = _deck_values((dexes.get(c) or {}).get("own") or [], sno, hd)
+        dx = dexes.get(c) or {}; vals = _deck_values(dx.get("own"), dx.get("ownsk"), sno, hd, skd)
         v["dv"] = vals; v["deck"] = ranking.deck_score(vals, top) if vals else 0.0
         v["ms"] = ms.get(c, (0.0, 0.0, 0.0)); v["tot"] = ranking.composite(v["deck"], v["ms"][0])
     # 등급: 인사 페이지와 같다 — 인사 점수(=활동 기본점+톡방점수) 순위로 상위 g_s%는 S, g_a%까지 A, g_b%까지 B, 나머지 C
@@ -7971,14 +7964,14 @@ def rankme_embed(R, cid):
     em.description = f"**종합 {rk[0]}위 / {rk[1]}명** (상위 {rk[2]}%) · 종합 점수 **{me['tot']}점**\n등급 **{me['gr']}**" + (f" (인사 점수 {me['sc']}점)" if me.get("sc") is not None else "") + f" · 톡방 {'✅ 참여' if me['talk'] else '❌ 미참여'}"
     em.add_field(name="⚔️ 무훈 · 공헌", value=f"최근 7일 무훈 **{fmt(me['m7'])}** · 공헌 **{fmt(me['c7'])}**\n누적 무훈 {fmt(me['tm'])} · 공헌 {fmt(me['tc'])}", inline=False)
     ds, ms_ = me["deck"], me["ms"][0]
-    bar = lambda v: "█" * int(round(v / 10)) + "░" * (10 - int(round(v / 10)))
+    bar = lambda v: "█" * int(v // 10) + "░" * (10 - int(v // 10))
     em.add_field(name="📊 점수 구성", value=f"덱 `{bar(ds)}` {ds}점 (40%)\n무훈 `{bar(ms_)}` {ms_}점 (60%)", inline=False)
     cs = {c: v["deck"] for c, v in A.items() if v["dv"]}; ncol = len(cs)
     if not me["dv"]: s = "도감에 장수를 등록하면 내 덱의 강함이 집계돼요. `/추천`에서 등록해 보세요."
-    elif ncol < RANKME_MIN: s = f"집계 중 (티어덱 가능 도감 등록자 {ncol}명 — {RANKME_MIN}명부터 순위 표시)\n완성 가능 티어덱 {len(me['dv'])}개"
+    elif ncol < RANKME_MIN: s = f"집계 중 (겹치지 않는 덱을 짤 수 있는 도감 등록자 {ncol}명 — {RANKME_MIN}명부터 순위 표시)\n장수·전법이 겹치지 않는 덱 {len(me['dv'])}부대"
     else:
-        r2 = ranking.rank_of(cs, cid); top3 = me["dv"][:3]
-        s = f"도감 기준 **상위 {r2[2]}%** (순위 {r2[0]}/{r2[1]}) · 집계 {ncol}/{len(A)}명\n완성 가능 티어덱 {len(me['dv'])}개 · 최고 T{me['dv'][0]:g} · 상위3 평균 T{sum(top3) / len(top3):.2f}"
+        r2 = ranking.rank_of(cs, cid)
+        s = f"도감 기준 **상위 {r2[2]}%** (순위 {r2[0]}/{r2[1]}) · 집계 {ncol}/{len(A)}명\n장수·전법이 겹치지 않는 덱 **{len(me['dv'])}부대** (최대 5) · 최고 T{me['dv'][0]:g} · 평균 T{sum(me['dv']) / len(me['dv']):.2f}"
     em.add_field(name="🛡️ 내 강함 (도감)", value=s, inline=False)
     q = R["heat"]; ds7 = R["dates"]; days = me["days"]
     cells = [(ds7[i] if i < len(ds7) else "", (ranking.heat_level(days[i]["m"], q) if i < len(days) else None)) for i in range(len(ds7))]
