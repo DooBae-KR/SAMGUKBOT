@@ -65,7 +65,7 @@ def test_jungchul_link_in_siege_command():
     assert "localOnly" in j and "if(!localOnly)srvSaveSoon()" in j
     assert 'class="card" hidden><h2>① 기본 설정' in j and "INIT.season" in j and "sortRows" in j and "data-up" not in j   # 시즌·최대량은 봇 데이터로 고정, 일시 순 자동 정렬
     assert 'id="seas"' in j and "seasonInfo" in j and '"seasonStart": str(season_get()' in b          # 제목 옆 시즌 번호·시작일·성지 수
-    assert "const LEAD=7200" in j and "에 건축 가능, 공성은" in j          # 건축은 공성시간 2시간 전, 정철이 모자라면 건축 가능 시각을 알려 줌
+    assert "function startOf(g)" in j and "function gongOf(s)" in j and "에 건축 가능, 공성은" in j          # 건축은 공성시간 2시간 전, 정철이 모자라면 건축 가능 시각을 알려 줌
     assert "OCC_MAX=84" in j and "const GATES=" in j and "occCnt" in j and "점령 성지로 등록할 수 없어요" not in j   # 점령 성지 최대 84개, 관문은 점령 가능하지만 개수에서 제외
     assert 'INIT.ally' in j and 'data-al="${a}"' in j and '"ally": _jc_safe(' in b          # 우리 동맹 이름 = /동맹등록 동맹명
     assert '"season": int(season_get().get("no") or 1)' in b
@@ -224,3 +224,9 @@ def test_jungchul_season_cost_tables():
     assert "costTab()" in j and "COST[" not in j
     assert "12: 1500, 13: 2000, 14: 2500, 15: 2500, 16: 3000, 18: 4500, 20: 6000}" in b and "cost_tab()[level]" in b
     assert "elif led[k] != c" in b
+
+
+def test_jungchul_build_pause_model():
+    j = (ROOT / "jungchul_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
+    assert "function startOf(g)" in j and "function gongOf(s)" in j and "want=gong==null?null:startOf(gong)" in j and "NOSG_WIN" in j
+    assert "def jc_gong_start" in b and "jc_gong_start(datetime" in b and 'NIGHT_END", "9"' in b and '"ns": NIGHT_START' in b
