@@ -7905,7 +7905,7 @@ RANKME_MIN = 5                                                      # 도감 비
 
 
 def _deck_values(own_h, sno, hd):
-    """보유 장수로 만들 수 있는 시즌 덱들의 환산 티어(내림차순). 덱은 장수 3칸 모두 후보(a/b) 중 하나를 보유해야 한다."""
+    """보유 장수로 만들 수 있는 시즌 덱들의 환산 티어(숫자가 낮을수록 강함 → 오름차순). 덱은 장수 3칸 모두 후보(a/b) 중 하나를 보유해야 한다."""
     import ranking
     own = {h for h in own_h if h in hd and (sno < 2 or hd[h].get("season", 1) <= sno)}
     vals = []
@@ -7920,7 +7920,7 @@ def _deck_values(own_h, sno, hd):
             if a is None: ok = False; break
             pick.add(a)
         if ok: vals.append(v)
-    return sorted(vals, reverse=True)
+    return sorted(vals)
 
 
 def rankme_build(gid):
@@ -7938,12 +7938,12 @@ def rankme_build(gid):
     for d, r in zip(D, rows):
         days = ((r or {}).get("days") or [])[-7:]
         out[d["_c"]] = {"n": d["n"], "talk": d["t"], "tm": d.get("tm"), "tc": d.get("tc"), "wm": d.get("m") or 0, "wc": d.get("c") or 0,
-                        "m7": sum(x.get("m") or 0 for x in days), "c7": sum(x.get("c") or 0 for x in days), "sc": (r or {}).get("sc"), "has": r is not None,
+                        "m7": sum(x.get("m") or 0 for x in days), "c7": sum(x.get("c") or 0 for x in days), "sc": (round(((r or {}).get("b") + (RV["wt"] if d["t"] else 0)) * 10) / 10 if (r or {}).get("b") is not None else None), "has": r is not None,
                         "days": [{"m": x.get("m") or 0, "x": 1 if x.get("x") else 0} for x in days]}
     ms = ranking.merit_scores({c: v["m7"] for c, v in out.items() if v["has"]})
     allm = [x["m"] for v in out.values() for x in v["days"]]; heat = ranking.heat_quantiles(allm)
     sno = int(season_get().get("no") or 1); hd, _skd = reco_defs()
-    topv = [ranking.tier_value(dk.get("tier")) for dk in tier_data().get(f"S{sno}") or []]; top = max([v for v in topv if v] or [0])
+    topv = [v for v in (ranking.tier_value(dk.get("tier")) for dk in tier_data().get(f"S{sno}") or []) if v is not None]; top = min(topv) if topv else None
     dexes = {}
     if SB_ON:
         try:
@@ -7953,11 +7953,12 @@ def rankme_build(gid):
         vals = _deck_values((dexes.get(c) or {}).get("own") or [], sno, hd)
         v["dv"] = vals; v["deck"] = ranking.deck_score(vals, top) if vals else 0.0
         v["ms"] = ms.get(c, (0.0, 0.0, 0.0)); v["tot"] = ranking.composite(v["deck"], v["ms"][0])
-    # 등급: 누적 무훈(없으면 7일) 순위 상위 t10/t30/t50 %
-    key = lambda v: v["tm"] if v["tm"] is not None else v["m7"]
-    order = sorted(out, key=lambda c: -key(out[c])); n = max(1, len(order))
-    for i, c in enumerate(order):
-        pc = 100 * (i + 1) / n; out[c]["gr"] = "천하무쌍" if pc <= RV["t10"] else "액티브" if pc <= RV["t30"] else "쟁참여자" if pc <= RV["t50"] else "일반"
+    # 등급: 인사 페이지와 같다 — 인사 점수(=활동 기본점+톡방점수) 순위로 상위 g_s%는 S, g_a%까지 A, g_b%까지 B, 나머지 C
+    sc = sorted(v["sc"] for v in out.values() if v["sc"] is not None)
+    qv = lambda p: sc[int((len(sc) - 1) * p)] if sc else None
+    cut = [qv(1 - RV["g_s"] / 100), qv(1 - RV["g_a"] / 100), qv(1 - RV["g_b"] / 100)]
+    for v in out.values():
+        s_ = v["sc"]; v["gr"] = "집계 중" if s_ is None else "S" if s_ >= cut[0] else "A" if s_ >= cut[1] else "B" if s_ >= cut[2] else "C"
     return {"cid": out, "heat": heat, "dates": dates, "top": top, "sno": sno}
 
 
@@ -7967,7 +7968,7 @@ def rankme_embed(R, cid):
     A = R["cid"]; me = A[cid]; fmt = lambda x: f"{int(x):,}" if x is not None else "—"
     tot = {c: v["tot"] for c, v in A.items()}; rk = ranking.rank_of(tot, cid)
     em = discord.Embed(title=f"🏆 {me['n']} 님의 랭킹", color=0xE0B65A)
-    em.description = f"**종합 {rk[0]}위 / {rk[1]}명** (상위 {rk[2]}%) · 종합 점수 **{me['tot']}점**\n등급 **{me['gr']}** · 톡방 {'✅ 참여' if me['talk'] else '❌ 미참여'}" + (f" · 인사 점수 {me['sc']}점" if me.get("sc") is not None else "")
+    em.description = f"**종합 {rk[0]}위 / {rk[1]}명** (상위 {rk[2]}%) · 종합 점수 **{me['tot']}점**\n등급 **{me['gr']}**" + (f" (인사 점수 {me['sc']}점)" if me.get("sc") is not None else "") + f" · 톡방 {'✅ 참여' if me['talk'] else '❌ 미참여'}"
     em.add_field(name="⚔️ 무훈 · 공헌", value=f"최근 7일 무훈 **{fmt(me['m7'])}** · 공헌 **{fmt(me['c7'])}**\n누적 무훈 {fmt(me['tm'])} · 공헌 {fmt(me['tc'])}", inline=False)
     ds, ms_ = me["deck"], me["ms"][0]
     bar = lambda v: "█" * int(round(v / 10)) + "░" * (10 - int(round(v / 10)))
