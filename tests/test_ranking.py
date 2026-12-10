@@ -39,3 +39,8 @@ def test_heatmap_png():
 def test_command_registered():
     b = open("bot.py", encoding="utf-8").read()
     assert 'name="랭킹"' in b and '("/랭킹"' in b
+
+
+def test_talk_ocr_reads_hanja():
+    h = open("dashboard_template.html", encoding="utf-8").read()
+    assert "createWorker('kor+eng+chi_tra')" in h and "createWorker('kor+eng')" in h      # 한자 닉네임: 한자 인식 + 실패 시 예전 방식
