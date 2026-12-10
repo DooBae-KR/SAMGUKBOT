@@ -4405,7 +4405,7 @@ async def web_jungchul(request):
     if jc_web_settle(st, now): await asyncio.to_thread(jc_save, st)
     can = await asyncio.to_thread(staff_ok_uid, gid, did, "/공성등록")                 # 공성 추가·수정 버튼은 /공성등록 권한자에게만
     can_sn = await asyncio.to_thread(staff_ok_uid, gid, did, "/정철관리")             # 동맹별 정철량 기록은 /정철관리 권한자에게만
-    init = {"pend": [{"c": int(e.get("cost", 0)), "lv": int(e.get("level", 0)), "tg": str(e.get("tags", ""))[:20], "nm": str(e.get("name", ""))[:20]} for e in st.get("sieges", [])[:30]], "s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "season": int(season_get().get("no") or 1), "seasonStart": str(season_get().get("start") or ""), "ally": _jc_safe((store_get("alliance", ALLY_PATH, {}) or {}).get("name"), 16), "can": bool(can), "canSn": bool(can_sn), "t": request.query.get("t") or ""}
+    init = {"ns": NIGHT_START, "ne": NIGHT_END, "bs": BUILD_SEC, "pend": [{"c": int(e.get("cost", 0)), "lv": int(e.get("level", 0)), "tg": str(e.get("tags", ""))[:20], "nm": str(e.get("name", ""))[:20]} for e in st.get("sieges", [])[:30]], "s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "season": int(season_get().get("no") or 1), "seasonStart": str(season_get().get("start") or ""), "ally": _jc_safe((store_get("alliance", ALLY_PATH, {}) or {}).get("name"), 16), "can": bool(can), "canSn": bool(can_sn), "t": request.query.get("t") or ""}
     sd = await asyncio.to_thread(jcsim_load); init["v"] = sd["v"]; init["state"] = sd["al"]; init["ded"] = sorted(st.get("webded", {}))[:300]            # 간부끼리 공유하는 동맹별 상태
     if not _JC_TPL: _JC_TPL.append((Path(__file__).parent / "jungchul_template.html").read_text("utf-8"))
     ij = json.dumps(init, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
@@ -8210,7 +8210,7 @@ def siege_name(e): return f"{e['tags']}{jc_label(e['level'])}"
 KST = datetime.timezone(datetime.timedelta(hours=9))
 BUILD_SEC = int(os.environ.get("BUILD_MIN", "60")) * 60            # 주둔지 건축 소요 시간(분)
 NIGHT_START = int(os.environ.get("NIGHT_START", "1"))              # 이 시각(시)부터
-NIGHT_END = int(os.environ.get("NIGHT_END", "8"))                  # 이 시각(시)까지는 건축이 멈춤
+NIGHT_END = int(os.environ.get("NIGHT_END", "9"))                  # 이 시각(시)까지는 건축이 멈춤(01~09시)
 
 
 def build_end(start, dur=BUILD_SEC):
@@ -8257,9 +8257,9 @@ async def siege_add(it: discord.Interaction, 레벨: app_commands.Choice[int], �
         if e is mine or (e["reg"], e["user"]) == (mine["reg"], mine["user"]):
             return await it.response.send_message(
                 f"🏗️ {siege_name(e)} 등록 — 정철이 충분해 **{cost:,}**개를 바로 차감하고 건축을 시작했습니다. (남은 정철 약 {int(left):,}개)\n"
-                f"주둔지 건설 완료 예상 **{fmt_t(end)}** (<t:{int(end)}:R>)" + (" · 01~08시 건축 중지 반영" if end - time.time() > BUILD_SEC + 60 else "") + "\n전체 일정은 `/공성`으로 확인하세요.")
+                f"주둔지 건설 완료 예상 **{fmt_t(end)}** (<t:{int(end)}:R>)" + (f" · {NIGHT_START:02d}~{NIGHT_END:02d}시 건축 중지 반영" if end - time.time() > BUILD_SEC + 60 else "") + "\n전체 일정은 `/공성`으로 확인하세요.")
     n = len(st["sieges"]); e, eta, left = jc_plan(st)[-1]; fund = max(eta, time.time()); end = build_end(fund)
-    night = " (야간 01~08시 건축 중지 반영)" if build_end(fund, BUILD_SEC) - fund > BUILD_SEC + 1 else ""
+    night = f" (야간 {NIGHT_START:02d}~{NIGHT_END:02d}시 건축 중지 반영)" if build_end(fund, BUILD_SEC) - fund > BUILD_SEC + 1 else ""
     await it.response.send_message(
         f"📌 **{n}번** {siege_name(e)} 등록 — 필요 정철 **{cost:,}**개\n"
         f"정철 도달 예상 <t:{int(fund)}:f> (<t:{int(fund)}:R>) · 도달하면 보유 정철에서 {cost:,}개를 자동 차감하고 건축을 시작합니다.\n"
@@ -8373,7 +8373,7 @@ async def siege_reserve(it: discord.Interaction, 레벨: app_commands.Choice[int
     st = jc_load(); lv = 레벨.value; cost = jc_need(lv, 연결안됨, 타진영)
     tags = ("연결 안 됨 " if 연결안됨 else "") + ("타 진영 " if 타진영 else "")
     eta, fund, end, earliest = siege_check(st, cost, now)
-    tl = (f"정철 {cost:,}개 도달 <t:{int(fund)}:f> → 건축 완료 **{fmt_t(end)}** (건축 {BUILD_SEC // 60}분, 01~08시 중지 반영) → "
+    tl = (f"정철 {cost:,}개 도달 <t:{int(fund)}:f> → 건축 완료 **{fmt_t(end)}** (건축 {BUILD_SEC // 60}분, {NIGHT_START:02d}~{NIGHT_END:02d}시 중지 반영) → "
           f"선전포고 후 최소 {DECLARE_SEC // 60}분 → **{fmt_t(earliest)}** 공성 가능")
     if T < earliest:
         wait = earliest - now; late = earliest - T
@@ -8464,7 +8464,22 @@ async def siege_notice(r, m):
     await officer_call(target.id, f"⚔️ **공성 {max(1, round(left / 60))}분 전!**\n• 시각: **{fmt_t(r['t'])}** (<t:{int(r['t'])}:R>)\n• 성지 레벨: **{jc_label(r['level'])}**\n• 성지명: **{r.get('sg') or '미정'}**\n모두 준비해 주세요.")
 
 
-JC_LEAD = 7200      # 정철은 공성 시각 2시간 전에 소모
+JC_DECL = 3600      # 선전포고 1시간(건설과 마찬가지로 NIGHT_START~NIGHT_END시에는 진행이 멈춤)
+
+
+def jc_gong_start(g):
+    """공성 시각 g → 정철이 소모되는(주둔지 건설을 시작하는) 시각. 건설(BUILD_SEC)과 그 뒤 선전포고(JC_DECL)는 모두 NIGHT_START~NIGHT_END시에 멈췄다 재개된다.
+    진행이 멈춘 시간(NIGHT_START시 초과~NIGHT_END시) 안에 끝나는 공성 시각은 None(불가). 페이지(jungchul_template.html의 startOf)와 같은 계산."""
+    E = g; d = datetime.datetime.fromtimestamp(E, KST)
+    ns = d.replace(hour=NIGHT_START, minute=0, second=0, microsecond=0).timestamp(); ne = d.replace(hour=NIGHT_END, minute=0, second=0, microsecond=0).timestamp()
+    if ns < E <= ne: return None
+    rem, t = float(BUILD_SEC + JC_DECL), E
+    if t > ne:
+        av = t - ne
+        if av >= rem: return t - rem
+        rem -= av; t = ns
+    av = t - (ne - 86400)
+    return t - rem if av >= rem else t - rem - (ne - ns)
 JC_CAP = 10000
 
 
@@ -8488,8 +8503,9 @@ def jc_web_settle(st, now):
     for x in list(al.get("rows") or []) + list(al.get("hist") or []):
         c = int(x.get("c") or 0)
         if not c or not x.get("t"): continue
-        try: want = datetime.datetime.strptime(x["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp() - JC_LEAD
+        try: want = jc_gong_start(datetime.datetime.strptime(x["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp())
         except Exception: continue
+        if want is None: continue
         seen[jc_web_key(x)] = (x, c, want)
     def put(delta):
         cur = jc_stock_now(st, now); st["stock"] = min(JC_CAP, max(0, cur + delta)); st["at"] = now
@@ -8501,7 +8517,7 @@ def jc_web_settle(st, now):
             put(-c); led[k] = c; changed = True
     for k in [k for k in led if k not in seen]:                                # 삭제한 건: 최근 3일 안이면 돌려주고, 오래된 건 장부에서만 지운다
         t = k.rsplit("|", 1)[-1]
-        try: want = datetime.datetime.strptime(t, "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp() - JC_LEAD
+        try: want = jc_gong_start(datetime.datetime.strptime(t, "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp()) or 0
         except Exception: want = 0
         if now - want < 3 * 86400: put(led[k])
         del led[k]; changed = True
