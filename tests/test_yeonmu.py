@@ -238,3 +238,8 @@ def test_jungchul_extra_costs_ng_and_camp():
     assert "NG_COST=500,CAMP_COST=300" in j and "data-ng=" in j and "난공불락을 활성화하시겠습니까?" in j and "data-addcp" in j and "data-delxs" in j
     assert "x:{...x,r:'xs',n:x.id,xs:1}" in j and "const X=!!x.xs" in j
     assert 'xs.append({"id": xid' in b and 'seen[f"xs|{x.get(\'id\', \'\')}|' in b and 'k.startswith("xs|")' in b
+
+
+def test_jungchul_export_image_button():
+    j = (ROOT / "jungchul_template.html").read_text("utf-8")
+    assert 'data-img="1"' in j and "function exportImg()" in j and "toBlob" in j and "공성일정_" in j and "e.gong>=d0" in j
