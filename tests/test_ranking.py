@@ -49,3 +49,8 @@ def test_talk_ocr_reads_hanja():
 def test_talk_ocr_hanja_misread_prefix_tolerated():
     h = open("dashboard_template.html", encoding="utf-8").read()
     assert "for(const cut of [1,2])" in h and "out.fuzzy.push({k:name,n:hit})" in h      # '攻흙노'가 '24흙노'로 읽혀도 '흙노'와 연결
+
+
+def test_talk_ocr_hanja_as_digits_and_separator():
+    h = open("dashboard_template.html", encoding="utf-8").read()
+    assert "const kpre=" in h and "knorm(kpre(name))" in h          # '攻로마'가 '24/로마'로 읽혀도 '/' 앞만 쓰는 knorm에 잘리지 않게 먼저 뗀다
