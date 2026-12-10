@@ -544,7 +544,9 @@ function ngOff(A,o){if(!o||!o.ng)return false;if(!confirm(`${o.r} ${o.n}\n난공
  A.xs=(A.xs||[]).filter(x=>!(x.k==='ng'&&x.sr===o.r&&x.nm===o.n));delete o.ng;return true}
 const occDate=(A,o)=>{if(o.t)return o.t;let best='';[...(A.rows||[]),...(A.hist||[]),...(SRV&&S.useLoc!==false?LR(A):[])].forEach(x=>{if(x.r===o.r&&x.n===o.n&&!x.fl&&x.t&&x.t>best)best=x.t});return best};
 function renderOcc(){const el=$('#occb');if(!el)return;
- el.innerHTML=S.al.map((al,a)=>{const occ=(al.occ||[]).map((o,k)=>({o,k,lv:((data()[o.r]||[]).find(y=>y[1]===o.n)||[])[0]||0,d:occDate(al,o)}));
+ const chip=(k,t,on)=>`<button data-occsel="${k}" class="px-3 py-1 rounded-full border text-xs font-semibold transition ${on?'bg-emerald-500 text-slate-950 border-emerald-500':'bg-bgCard text-slate-300 border-borderSubtle hover:border-emerald-500/60'}">${t}</button>`;
+ const bar=`<div class="flex flex-wrap items-center gap-1.5">${chip('all','전체',ACT==='all')}${S.al.map((al,a)=>chip(a,`${al.name} <span class="opacity-70">${occCnt(al)}</span>`,String(ACT)===String(a))).join('')}</div>`;
+ el.innerHTML=bar+S.al.map((al,a)=>{const occ=(al.occ||[]).map((o,k)=>({o,k,lv:((data()[o.r]||[]).find(y=>y[1]===o.n)||[])[0]||0,d:occDate(al,o)}));
   const regs=[...new Set(occ.map(x=>x.o.r))].sort((p,q)=>Object.keys(data()).indexOf(p)-Object.keys(data()).indexOf(q)),col=(CS(a)||{}).hex||'#34d399',ngN=occ.filter(x=>x.o.ng).length;
   const cards=regs.map(r=>{const L=occ.filter(x=>x.o.r===r).sort((p,q)=>q.lv-p.lv||(p.o.n>q.o.n?1:-1));
    return `<div class="rounded-2xl border border-borderSubtle bg-bgInput/60 p-3.5"><div class="flex items-center justify-between mb-2"><b class="text-sm text-slate-100">${r}</b><span class="text-[11px] text-slate-400">${L.length}곳 · 난공불락 ${L.filter(x=>x.o.ng).length}</span></div>
@@ -553,6 +555,7 @@ function renderOcc(){const el=$('#occb');if(!el)return;
      <span class="text-slate-400 w-32 text-right">${d&&fromL(d)?fT(fromL(d)):'공성일자 -'}</span>
      <label class="flex items-center gap-1.5 cursor-pointer select-none ${o.ng?'text-emerald-300':'text-slate-400'}" title="${o.ng?'켜짐 '+fT(fromL(o.ng)||0):'난공불락 켜기 (정철 '+NG_COST+'개)'}"><input type="checkbox" style="width:auto" data-ngc="${a}:${k}" ${o.ng?'checked':''} ${CAN?'':'disabled'}>🛡 난공불락${o.ng?' 켜짐':''}</label></div>`).join('')}</div></div>`}).join('');
   return `<div data-al="${a}"><div class="flex items-center justify-between mb-2"><div style="font-weight:800;color:${col}">${al.name}</div><span class="text-[11px] text-slate-400">점령 ${occCnt(al)}/${OCC_MAX} · 난공불락 ${ngN}</span></div>${cards?`<div class="grid grid-cols-1 xl:grid-cols-2 gap-3">${cards}</div>`:'<div class="note" style="margin:0">등록된 점령 성지가 없습니다. 정철·생산량 설정에서 추가하거나, 공성 시간이 지나면 자동으로 들어와요.</div>'}</div>`}).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-occsel]');if(b)setAct(b.dataset.occsel)});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.ngc===undefined)return;const [a,k]=t.dataset.ngc.split(':'),A=S.al[+a],o=A&&(A.occ||[])[+k];
  const ok=t.checked?ngOn(A,o):ngOff(A,o);if(ok)all();else renderOcc()});
 function setAct(v){ACT=v;try{localStorage.setItem('jc_act',v)}catch(e){}applyAct()}

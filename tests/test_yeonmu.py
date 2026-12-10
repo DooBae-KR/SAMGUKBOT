@@ -253,5 +253,5 @@ def test_jungchul_sim_season_reset_and_expiry():
 
 def test_jungchul_occ_tab():
     j = (ROOT / "jungchul_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
-    assert 'data-tab="occ"' in j and 'id="view-occ"' in j and "function renderOcc()" in j and "data-ngc=" in j and "function ngOn(" in j and "function ngOff(" in j
+    assert 'data-tab="occ"' in j and 'id="view-occ"' in j and "function renderOcc()" in j and "data-ngc=" in j and "function ngOn(" in j and "function ngOff(" in j and "data-occsel" in j
     assert "A.occ.push({r:x.r,n:x.n,t:x.t})" in j and 'o["t"] = _jc_dt(x.get("t"))' in b
