@@ -293,16 +293,17 @@ const gk=c=>/[가-힣]/.test(c)?0:/[A-Za-z0-9]/.test(c)?1:2;
 const kcmp=(a,b)=>{const x=gk(a[0]||''),y=gk(b[0]||'');return x!==y?x-y:a.localeCompare(b,'ko')};
 const knorm=s=>String(s||'').replace(/[（(][^)）]*[)）]?/g,'').split('/')[0].replace(/^[一-鿿]\s*[|ㅣ]?\s*/,'').replace(/[^가-힣A-Za-z0-9]/g,'').toLowerCase();
 function klev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const kpre=s=>String(s||'').replace(/^[0-9A-Za-z]{1,2}\s*[\/|ㅣ!{\[<(]+\s*(?=\S)/,'');   // 앞 한자(攻·改)가 '24/'·'24{'·'x|' 처럼 숫자+기호로 읽힌 것을 뗀다(knorm은 '/' 앞만 쓰므로 먼저 떼야 한다)
 function kmap(lines){
   const idx=new Map();D.forEach(d=>{const k=knorm(d.n);if(k&&!idx.has(k))idx.set(k,d.n)});
   const seen=new Set(),out={exact:[],fuzzy:[],none:[]};
-  for(const raw of lines){const name=raw.trim();if(!name||seen.has(name))continue;seen.add(name);const n=knorm(name);if(!n)continue;
+  for(const raw of lines){const name=raw.trim();if(!name||seen.has(name))continue;seen.add(name);const n=knorm(kpre(name));if(!n)continue;
     const al=(CFG.talkAlias||{})[name]||KALIAS[name];if(al&&D.some(d=>d.n===al)){out.exact.push({k:name,n:al,via:'저장된 연결'});continue}
     if(idx.has(n)){out.exact.push({k:name,n:idx.get(n),via:n===name.toLowerCase()?'':'이름 정리 후 일치'});continue}
     {let hit=null;                                                        // 한자(攻·改)가 이름 앞에서 '24'·'x' 같은 숫자·영문 1~2글자로 잘못 읽힌 경우: 앞 글자를 떼면 명단 이름과 같으면 같은 사람으로 본다(확인 목록에 올림)
      for(const cut of [1,2]){const head=n.slice(0,cut),rest=n.slice(cut);if(head.length<cut||!/^[0-9a-z]+$/.test(head)||rest.length<2)break;if(idx.has(rest)){hit=idx.get(rest);break}}
      if(hit){out.fuzzy.push({k:name,n:hit});continue}}
-    let best=null,bd=9,tie=false;const lim=n.length>=6?2:n.length>=3?1:0;
+    let best=null,bd=9,tie=false;const lim=n.length>=6?2:n.length>=2?1:0;                       // 두 글자 이름도 한 글자 틀림까지(흙노→휴노) — 유사 일치 확인 목록에만 오르고 동점이면 제외
     for(const [k,v] of idx){const d=klev(n,k);if(d<=lim){if(d<bd){bd=d;best=v;tie=false}else if(d===bd&&v!==best)tie=true}}
     if(best&&!tie)out.fuzzy.push({k:name,n:best});else out.none.push({k:name})}
   return out}
