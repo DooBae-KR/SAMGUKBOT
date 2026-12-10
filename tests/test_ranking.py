@@ -1,0 +1,39 @@
+import ranking
+
+
+def test_tier_value():
+    assert ranking.tier_value("T1.2") == 1.2
+    assert ranking.tier_value("T1+") == 1.1 and ranking.tier_value("T1-") == 0.9
+    assert ranking.tier_value("T0.8") == 0.8
+    assert ranking.tier_value("돌파 단계 선발덱") == 0.3 and ranking.tier_value("고성급 고승품 선발덱") == 0.3
+    assert ranking.tier_value("sp 제갈량 계열") == 0.5 and ranking.tier_value("상성 대응 변칙덱") == 0.8
+    assert ranking.tier_value("두번째 연의 덱") == 0.8
+    assert ranking.tier_value("???") is None
+
+
+def test_deck_score():
+    assert ranking.deck_score([], 1.2) == 0
+    assert ranking.deck_score([1.2, 1.2, 1.2], 1.2) == 100
+    assert ranking.deck_score([1.2], 1.2) == round(100 * (0.7 + 0.3 / 3), 1)
+
+
+def test_merit_scores_rank_and_log():
+    ms = ranking.merit_scores({"a": 50000, "b": 100000, "c": 300000, "d": 0})
+    assert ms["c"][0] > ms["b"][0] > ms["a"][0] > ms["d"][0]
+    assert ms["c"][2] == 100 and ms["d"][2] == 0
+
+
+def test_rank_and_composite():
+    assert ranking.composite(100, 50) == 70
+    assert ranking.rank_of({"a": 3, "b": 3, "c": 1}, "c") == (3, 3, 100)
+    assert ranking.rank_of({"a": 3, "b": 3, "c": 1}, "a")[0] == 1
+
+
+def test_heatmap_png():
+    png = ranking.render_heatmap([("12-01", 0), ("12-02", 4), ("12-03", None)] * 2 + [("12-07", 2)])
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_command_registered():
+    b = open("bot.py", encoding="utf-8").read()
+    assert 'name="랭킹"' in b and '("/랭킹"' in b
