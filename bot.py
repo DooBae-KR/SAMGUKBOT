@@ -4288,6 +4288,8 @@ _JC_TPL = []
 
 # ---------- 정철 시뮬레이션: 간부끼리 공유하는 동맹별 상태 ----------
 JCSIM_PATH = Path(os.environ.get("JCSIM_PATH", "jcsim.json"))
+JCSIMH_PATH = Path(os.environ.get("JCSIMH_PATH", "jcsim_hist.json"))      # 지난 시즌 정철 시뮬레이션 보관(시즌시작 때 쌓임)
+JC_SIM_DAYS = 90                                                         # 시즌 시작 후 이 기간 안에 종료하지 않았거나 이 기간 동안 쓰지 않으면 동맹 데이터를 지운다
 _jcsim_lock = threading.RLock()
 _JC_DT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
 JC_MAXAL, JC_MAXROWS, JC_MAXSNAP, JC_MAXOCC, JC_MAXXS = 8, 60, 100, 120, 200
@@ -4355,6 +4357,50 @@ def jcsim_load():
     used = set(); al = [jcsim_clean(a, used) for a in d["al"][:JC_MAXAL]]
     if al[0]["id"] != "us": al[0]["id"] = "us"
     return {"v": int(d.get("v") or 0), "al": al}
+
+
+def _jc_sim_has(al): return any(a.get("rows") or a.get("hist") or a.get("occ") or a.get("snaps") or a.get("xs") for a in al)
+
+
+def _jc_ledger_reset():
+    st = jc_load(); st["webded"] = {}; st.pop("snapt", None); st["webfrom"] = time.time(); jc_save(st)
+
+
+def jc_sim_archive(gid, prev_no, today):
+    """/시즌시작: 지난 시즌 동맹별 정철 시뮬레이션(일정·기록·점령 성지·정철량 기록)을 history(jcsim_hist)에 남기고 새 시즌용으로 비운다.
+    동맹 목록·이름·생산량은 유지. → 보관한 동맹 수(없으면 0). 보관에 실패하면 예외를 내서 비우지 않는다."""
+    set_gid(gid)
+    with _jcsim_lock:
+        d = store_get("jcsim", JCSIM_PATH, None)
+        if not isinstance(d, dict) or not isinstance(d.get("al"), list) or not d["al"]: return 0
+        al = jcsim_load()["al"]
+        if not _jc_sim_has(al): return 0
+        h = store_get("jcsim_hist", JCSIMH_PATH, [])
+        h = [x for x in (h if isinstance(h, list) else []) if x.get("no") != prev_no] + [{"no": prev_no, "at": today, "al": al}]
+        store_set("jcsim_hist", JCSIMH_PATH, h[-SEASON_KEEP:])
+        fresh = [dict(a, rows=[], hist=[], snaps=[], occ=[], xs=[], s0=0, at="") for a in al]      # xs: 난공불락·동맹주둔지 기록도 함께 비움
+        store_set("jcsim", JCSIM_PATH, {"v": int(d.get("v") or 0) + 1, "al": fresh, "at": int(time.time())})
+    _jc_ledger_reset()
+    return len(al)
+
+
+def jc_sim_expire(gid, now=None):
+    """시즌 시작 후 90일이 지나도 시즌을 종료하지 않았거나, 90일 넘게 저장·사용이 없으면 이 서버의 정철 시뮬레이션 동맹 데이터를 지운다(보관 없음). → 지웠으면 True"""
+    set_gid(gid); now = now or time.time(); lim = JC_SIM_DAYS * 86400
+    with _jcsim_lock:
+        d = store_get("jcsim", JCSIM_PATH, None)
+        if not isinstance(d, dict) or not isinstance(d.get("al"), list) or not _jc_sim_has(jcsim_load()["al"]): return False
+        st = season_get(); old = False
+        if st.get("start") and not st.get("ended"):
+            try: old = now - datetime.datetime.strptime(st["start"], "%Y-%m-%d").replace(tzinfo=KST).timestamp() > lim
+            except Exception: pass
+        last = d.get("at")
+        if isinstance(last, (int, float)) and last and now - last > lim: old = True
+        if not old: return False
+        fresh = jcsim_default(); fresh["v"] = int(d.get("v") or 0) + 1
+        store_set("jcsim", JCSIM_PATH, fresh)
+    _jc_ledger_reset()
+    return True
 
 
 def jcsim_merge(old, inc, can, can_sn):
@@ -5736,6 +5782,10 @@ def season_start_work(gid, rows, kind):
     st = season_get(); st["no"] = prev_no + 1; st["start"] = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d"); st["ended"] = None
     st["check"] = {"at": st["start"], "kept": kept, "alts": check, "dropped": [{"cid": a["alt_cid"], "name": a.get("alt_name") or prev_names.get(a["alt_cid"], ""), "main": prev_names.get(a["main_cid"], a["main_cid"])} for a in gone_rows]}
     season_set(st)
+    try:
+        nj = jc_sim_archive(gid, prev_no, (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d"))
+        if nj: note.append(f"시즌 {prev_no} 정철 시뮬레이션({nj}개 동맹)을 history에 보관하고 새 시즌용으로 비웠습니다.")
+    except Exception: log.exception("정철 시뮬레이션 보관 실패 %s", gid); note.append("⚠ 정철 시뮬레이션 보관에 실패해 이전 데이터를 그대로 두었습니다.")
     people_sync(gid, int(st["no"]))                       # 새 시즌 소속 기록(이전 시즌 기록은 그대로 남는다)
     roster_load_db(gid)
     note.append(f"부캐 연결 {kept}건을 CID로 이어받음 · 닉네임이 다른 것 {len(check)}건 확인 필요")
@@ -8544,6 +8594,11 @@ async def purge_loop():
         n = await asyncio.to_thread(purge_logs)
         if n: log.info("보관 기간(%d일)이 지난 인증 로그·이력 %d건 삭제", LOG_KEEP_DAYS, n)
     except Exception: log.exception("로그 정리 실패")
+    for gid in [GUILD_ID] + sorted(LICENSED - {GUILD_ID}):
+        try:
+            if await asyncio.to_thread(jc_sim_expire, gid): log.info("정철 시뮬레이션: %d일 넘게 종료·사용이 없어 동맹 데이터 삭제 %s", JC_SIM_DAYS, gid)
+        except Exception: log.exception("정철 시뮬레이션 만료 점검 실패 %s", gid)
+    set_gid(GUILD_ID)
 
 
 @tasks.loop(seconds=30)
