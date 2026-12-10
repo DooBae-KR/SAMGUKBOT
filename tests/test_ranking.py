@@ -44,3 +44,8 @@ def test_command_registered():
 def test_talk_ocr_reads_hanja():
     h = open("dashboard_template.html", encoding="utf-8").read()
     assert "createWorker('kor+eng+chi_tra')" in h and "createWorker('kor+eng')" in h      # 한자 닉네임: 한자 인식 + 실패 시 예전 방식
+
+
+def test_talk_ocr_hanja_misread_prefix_tolerated():
+    h = open("dashboard_template.html", encoding="utf-8").read()
+    assert "for(const cut of [1,2])" in h and "out.fuzzy.push({k:name,n:hit})" in h      # '攻흙노'가 '24흙노'로 읽혀도 '흙노'와 연결
