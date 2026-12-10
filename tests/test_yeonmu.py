@@ -71,7 +71,7 @@ def test_jungchul_link_in_siege_command():
     assert '"season": int(season_get().get("no") or 1)' in b
     assert "data-addocc" in j and "ownRegs" in j and "저희 주가 아닙니다" in j and 'id="ynyes"' in j   # 점령 성지 등록 + 점령 주 밖 확인창(예/아니오)                   # 내 시뮬레이션 편집은 서버로 보내지 않는다
     assert "P.sort((a,b)=>a.t-b.t)" in j and "x.t>=t0" not in j                  # 기록이 기준 시각보다 이르더라도 버리지 않는다                                    # 동맹별 정철량 기록(실제 보유량 재설정)
-    assert '"/정철관리")' in b and '"canSn": bool(can_sn)' in b and 'name="정철관리"' in b    # 정철량 기록 권한
+    assert '"/정철관리")' in b and '"canSn": bool(can_sn)' in b    # 정철량 기록 권한(명령어는 없애고 웹 권한으로만 둠)
     assert "const CANSN=" in j and j.count("CANSN?") >= 3
     assert any(c == "/정철관리" for c, _ in __import__("re").findall(r'\("(/[^"]+)", "([^"]*)"\)', b))
 
@@ -255,3 +255,11 @@ def test_jungchul_occ_tab():
     j = (ROOT / "jungchul_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
     assert 'data-tab="occ"' in j and 'id="view-occ"' in j and "function renderOcc()" in j and "data-ngc=" in j and "function ngOn(" in j and "function ngOff(" in j and "data-occsel" in j
     assert "A.occ.push({r:x.r,n:x.n,t:x.t})" in j and 'o["t"] = _jc_dt(x.get("t"))' in b
+
+
+def test_pruned_commands_removed():
+    b = (ROOT / "bot.py").read_text("utf-8")
+    for n in ("봇초대", "후원", "공성등록", "공성취소", "공성예약", "공성예약취소", "정철관리", "정철설정", "예비", "외부인원", "명단새로고침", "사람백필", "업적부여", "부캐"):
+        assert f'tree.command(name="{n}"' not in b, n
+    assert 'tree.command(name="공성"' in b and 'tree.command(name="후원안내설정"' in b
+    assert "관리자만 동맹을 등록할 수 있습니다" in b
