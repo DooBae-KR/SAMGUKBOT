@@ -56,6 +56,7 @@
           <div id="tabbar" class="flex items-center gap-1.5 bg-bgInput p-1 rounded-xl border border-borderSubtle w-full sm:w-auto"></div>
           <div id="dailyControls" class="flex items-center gap-2 flex-wrap">
             <label id="locline" style="display:none;align-items:center;gap:6px;color:#cbd5e1;font-size:12px"><input type="checkbox" id="useloc" style="width:auto"> 내 시뮬레이션(나만 보기) 포함 <span id="loccnt" class="text-slate-500"></span></label>
+            <button data-img="1" class="px-3 py-1.5 rounded-xl bg-bgCard hover:bg-slate-800 border border-borderSubtle text-slate-200 text-xs font-semibold transition flex items-center gap-1.5"><span class="pointer-events-none">📷 일정 이미지로 저장</span></button>
             <button data-go="rq" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition flex items-center gap-1.5"><span class="pointer-events-none">+ 하단에서 공성 바로 등록</span></button>
           </div>
         </div>
@@ -501,6 +502,39 @@ function renderTabs(){const el=$('#tabbar');if(!el)return;if(!['daily','history'
  el.innerHTML=`<button class="${ACT_T==='daily'?on:off}" data-tab="daily">일자별 공성 리스트 <span class="pointer-events-none ml-1 opacity-80">${dn}</span></button><button class="${ACT_T==='history'?on:off}" data-tab="history">완료/기록 <span class="pointer-events-none ml-1 opacity-75">${hn}</span></button><button class="${ACT_T==='settings'?on:off}" data-tab="settings">정철·생산량 설정</button>`;
  ['daily','history','settings'].forEach(k=>{const v=$('#view-'+k);if(v)v.classList.toggle('hidden',k!==ACT_T)});const dc=$('#dailyControls');if(dc)dc.classList.toggle('hidden',ACT_T!=='daily')}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tab]');if(!b)return;ACT_T=b.dataset.tab;try{localStorage.setItem('jc_tab',ACT_T)}catch(x){}renderTabs();if(ACT_T==='history')renderHist()});
+
+// ---- 공성 일정 이미지(PNG) 저장: 오늘 0시 이후 일정을 정철 계산 결과와 함께 한 장으로 ----
+function exportImg(){
+ const tq=fromL(S.tq),d00=new Date();d00.setHours(0,0,0,0);const d0=d00.getTime()/1000,G=[];
+ S.al.forEach((al,a)=>{if(ACT!=='all'&&String(a)!==String(ACT))return;let R;try{R=simulate(al,tq)}catch(e){return}
+  const L=R.ev.filter(e=>!e.fl&&e.gong>=d0).sort((p,q)=>p.gong-q.gong);if(L.length)G.push({al,a,L})});
+ if(!G.length){msg('저장할 공성 일정이 없어요.',true);return}
+ const W=860,P=26,RH=50,DH=32,AH=46,HEAD=84;let H=HEAD+P;G.forEach(g=>{H+=AH;let ld='';g.L.forEach(e=>{const k=dKey(e.gong);if(k!==ld){H+=DH;ld=k}H+=RH});H+=16});
+ const sc=2,cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;const c=cv.getContext('2d');c.scale(sc,sc);
+ const F=(w,z)=>`${w} ${z}px "Pretendard","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+ const rr=(x,y,w,h,r,fill,stroke)=>{c.beginPath();c.roundRect(x,y,w,h,r);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=1;c.stroke()}};
+ const tx=(t,x,y,o={})=>{c.font=F(o.w||'400',o.z||14);c.fillStyle=o.c||'#e2e8f0';c.textAlign=o.a||'left';c.textBaseline='middle';
+  let s=String(t);if(o.m){while(s.length>1&&c.measureText(s).width>o.m)s=s.slice(0,-1);if(s!==String(t))s=s.slice(0,-1)+'…'}c.fillText(s,x,y)};
+ c.fillStyle='#0b1220';c.fillRect(0,0,W,H);
+ tx('정철 공성 일정',P,34,{w:'800',z:24,c:'#f8fafc'});
+ const now=new Date(),sn=INIT&&INIT.season?`시즌 ${INIT.season}`:`시즌 ${S.season||''}`;
+ tx(`${now.getMonth()+1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())} 기준 · ${sn}${tq?` · 기준일시 ${fT(tq)}`:''}`,P,62,{z:13,c:'#94a3b8'});
+ let y=HEAD;
+ G.forEach(g=>{const col=(CS(g.a)||{}).hex||'#34d399';rr(P,y,W-P*2,AH-8,10,'#111c30',col);rr(P,y,6,AH-8,3,col);
+  tx(g.al.name,P+18,y+(AH-8)/2,{w:'800',z:17,c:col});tx(`+${fmt(+g.al.rate||0)}/h · 일정 ${g.L.length}건`,W-P-14,y+(AH-8)/2,{a:'right',z:12,c:'#94a3b8'});y+=AH;
+  let ld='';g.L.forEach(e=>{const k=dKey(e.gong);if(k!==ld){tx(k,P+4,y+DH/2-2,{w:'700',z:13,c:'#cbd5e1'});c.fillStyle='#1e293b';c.fillRect(P+84,y+DH/2-2,W-P*2-84,1);y+=DH;ld=k}
+   const d=new Date(e.gong*1000),bad=e.fail,xs=e.x.xs;rr(P,y,W-P*2,RH-6,10,'#0f172a','#1e293b');
+   tx(`${pad(d.getHours())}:${pad(d.getMinutes())}`,P+14,y+(RH-6)/2,{w:'800',z:17,c:'#f8fafc'});
+   const nm=xs?`${e.x.k==='ng'?'🛡 난공불락':'⛺ 동맹주둔지'} ${e.x.nm||''}`:`${e.x.r} ${e.x.n}`;
+   tx(nm,P+84,y+14,{w:'700',z:15,m:360});
+   const sub=xs?`정철 소모 ${fT(e.want)}`:`Lv${e.lv} · 정철 소모 ${fT(e.want)}${e.x.un?' · 연결 안 됨':''}${e.x.en?' · 타 진영':''}`;
+   tx(sub,P+84,y+34,{z:12,c:'#94a3b8',m:400});
+   tx(`-${fmt(e.c)}`,W-P-210,y+14,{a:'right',w:'800',z:16,c:bad?'#f87171':'#fbbf24'});tx('필요 정철',W-P-210,y+34,{a:'right',z:11,c:'#64748b'});
+   tx(bad?'불가':`${fmt(e.before)} → ${fmt(e.after)}`,W-P-14,y+14,{a:'right',w:'700',z:15,c:bad?'#f87171':'#34d399'});tx(bad?(e.note||''):'소모 전 → 후',W-P-14,y+34,{a:'right',z:11,c:'#64748b',m:200});
+   y+=RH});y+=16});
+ cv.toBlob(b=>{if(!b){msg('이미지를 만들지 못했어요.',true);return}const u=URL.createObjectURL(b),a=document.createElement('a'),n=new Date();
+  a.href=u;a.download=`공성일정_${n.getFullYear()}${pad(n.getMonth()+1)}${pad(n.getDate())}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg('공성 일정 이미지를 저장했어요')},'image/png')}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-img]');if(b){e.preventDefault();exportImg()}});
 function setAct(v){ACT=v;try{localStorage.setItem('jc_act',v)}catch(e){}applyAct()}
 function applyAct(){if(ACT!=='all'&&!S.al[+ACT])ACT='all';document.body.dataset.v=ACT==='all'?'all':'one';
  let st=$('#actcss');if(!st){st=document.createElement('style');st.id='actcss';document.head.appendChild(st)}
