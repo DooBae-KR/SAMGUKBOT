@@ -247,4 +247,5 @@ def test_jungchul_export_image_button():
 def test_jungchul_sim_season_reset_and_expiry():
     b = (ROOT / "bot.py").read_text("utf-8")
     assert "def jc_sim_archive" in b and 'store_set("jcsim_hist"' in b and "jc_sim_archive(gid, prev_no" in b
+    assert "occ=[], xs=[], s0=0" in b
     assert "def jc_sim_expire" in b and "JC_SIM_DAYS = 90" in b and "jc_sim_expire, gid" in b

@@ -4360,7 +4360,7 @@ def jcsim_load():
     return {"v": int(d.get("v") or 0), "al": al}
 
 
-def _jc_sim_has(al): return any(a.get("rows") or a.get("hist") or a.get("occ") or a.get("snaps") for a in al)
+def _jc_sim_has(al): return any(a.get("rows") or a.get("hist") or a.get("occ") or a.get("snaps") or a.get("xs") for a in al)
 
 
 def _jc_ledger_reset():
@@ -4379,7 +4379,7 @@ def jc_sim_archive(gid, prev_no, today):
         h = store_get("jcsim_hist", JCSIMH_PATH, [])
         h = [x for x in (h if isinstance(h, list) else []) if x.get("no") != prev_no] + [{"no": prev_no, "at": today, "al": al}]
         store_set("jcsim_hist", JCSIMH_PATH, h[-SEASON_KEEP:])
-        fresh = [dict(a, rows=[], hist=[], snaps=[], occ=[], s0=0, at="") for a in al]
+        fresh = [dict(a, rows=[], hist=[], snaps=[], occ=[], xs=[], s0=0, at="") for a in al]      # xs: 난공불락·동맹주둔지 기록도 함께 비움
         store_set("jcsim", JCSIM_PATH, {"v": int(d.get("v") or 0) + 1, "al": fresh, "at": int(time.time())})
     _jc_ledger_reset()
     return len(al)
