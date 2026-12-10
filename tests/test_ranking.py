@@ -55,3 +55,16 @@ def test_talk_ocr_hanja_misread_prefix_tolerated():
 def test_talk_ocr_hanja_as_digits_and_separator():
     h = open("dashboard_template.html", encoding="utf-8").read()
     assert "const kpre=" in h and "knorm(kpre(name))" in h          # '攻로마'가 '24/로마'로 읽혀도 '/' 앞만 쓰는 knorm에 잘리지 않게 먼저 뗀다
+
+
+def test_rank_from_reco_engine():
+    import os
+    os.environ.setdefault("DISCORD_TOKEN", "x"); os.environ.setdefault("GUILD_ID", "1")
+    import bot
+    td = bot.tier_data(); hd, skd = bot.reco_defs(); decks = td["S2"]
+    own = [h for h in sorted({h.split("/")[0] for d in decks[:6] for h in d["heroes"]}) if h in hd]; sk = [x for x in skd]
+    cl, ds, ng = bot.rank_from_reco(own, sk, 2, hd, skd)
+    assert cl == "대장" and ng >= 3 and all(d["f"] for d in ds)                 # 장수·전법이 충분하면 대장
+    cl2, ds2, ng2 = bot.rank_from_reco(own, [], 2, hd, skd)
+    assert cl2 == "소대장" and ng2 == 0 and len(ds2) >= 1                       # 전법이 없으면 완성 부대만 있는 소대장
+    assert bot.rank_from_reco(own[:2], sk, 2, hd, skd)[0] == "일반"             # 장수 3명 미만은 일반
