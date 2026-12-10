@@ -11,10 +11,12 @@ def test_tier_value():
     assert ranking.tier_value("???") is None
 
 
-def test_deck_score():
-    assert ranking.deck_score([], 1.2) == 0
-    assert ranking.deck_score([1.2, 1.2, 1.2], 1.2) == 100
-    assert ranking.deck_score([1.2], 1.2) == round(100 * (0.7 + 0.3 / 3), 1)
+def test_deck_score_lower_tier_is_stronger():
+    assert ranking.deck_score([], 0.3) == 0
+    assert ranking.deck_score([0.3, 0.3, 0.3], 0.3) == 100                       # 시즌 최고 티어 3개 = 만점
+    assert ranking.deck_score([0.3], 0.3) == round(100 * (0.7 + 0.3 / 3), 1)
+    assert ranking.deck_score([0.3] * 3, 0.3) > ranking.deck_score([0.8] * 3, 0.3) > ranking.deck_score([1.2] * 3, 0.3) > 0
+    assert ranking.deck_score([2.0], 0.3) == 0
 
 
 def test_merit_scores_rank_and_log():

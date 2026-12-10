@@ -7905,7 +7905,7 @@ RANKME_MIN = 5                                                      # 도감 비
 
 
 def _deck_values(own_h, sno, hd):
-    """보유 장수로 만들 수 있는 시즌 덱들의 환산 티어(내림차순). 덱은 장수 3칸 모두 후보(a/b) 중 하나를 보유해야 한다."""
+    """보유 장수로 만들 수 있는 시즌 덱들의 환산 티어(숫자가 낮을수록 강함 → 오름차순). 덱은 장수 3칸 모두 후보(a/b) 중 하나를 보유해야 한다."""
     import ranking
     own = {h for h in own_h if h in hd and (sno < 2 or hd[h].get("season", 1) <= sno)}
     vals = []
@@ -7920,7 +7920,7 @@ def _deck_values(own_h, sno, hd):
             if a is None: ok = False; break
             pick.add(a)
         if ok: vals.append(v)
-    return sorted(vals, reverse=True)
+    return sorted(vals)
 
 
 def rankme_build(gid):
@@ -7943,7 +7943,7 @@ def rankme_build(gid):
     ms = ranking.merit_scores({c: v["m7"] for c, v in out.items() if v["has"]})
     allm = [x["m"] for v in out.values() for x in v["days"]]; heat = ranking.heat_quantiles(allm)
     sno = int(season_get().get("no") or 1); hd, _skd = reco_defs()
-    topv = [ranking.tier_value(dk.get("tier")) for dk in tier_data().get(f"S{sno}") or []]; top = max([v for v in topv if v] or [0])
+    topv = [v for v in (ranking.tier_value(dk.get("tier")) for dk in tier_data().get(f"S{sno}") or []) if v is not None]; top = min(topv) if topv else None
     dexes = {}
     if SB_ON:
         try:
