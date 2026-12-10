@@ -4335,6 +4335,7 @@ def jcsim_clean(a, used):
         if isinstance(x, dict) and _jc_safe(x.get("r"), 12) and _jc_safe(x.get("n"), 12) and not any(o["r"] == _jc_safe(x.get("r"), 12) and o["n"] == _jc_safe(x.get("n"), 12) for o in occ):
             o = {"r": _jc_safe(x.get("r"), 12), "n": _jc_safe(x.get("n"), 12)}
             if _jc_dt(x.get("ng")): o["ng"] = _jc_dt(x.get("ng"))        # 난공불락 활성화 시각
+            if _jc_dt(x.get("t")): o["t"] = _jc_dt(x.get("t"))           # 점령(공성) 일시
             occ.append(o)
     xs = []                                                              # 난공불락(500)·동맹주둔지 건설(300): 공성과 별개로 정해진 시각에 정철을 소모
     for x in (a.get("xs") if isinstance(a.get("xs"), list) else [])[:JC_MAXXS]:

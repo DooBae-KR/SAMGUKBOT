@@ -62,6 +62,7 @@
         </div>
         <div id="view-daily"><div id="allbb" class="space-y-5"></div></div>
         <div id="view-history" class="hidden space-y-3"><div id="histb" class="space-y-3"></div><p class="text-[11px] text-slate-500 pt-1">공성시간이 지나면 자동으로 성공 처리되어 정철이 소모량으로 세어집니다. 실패 처리한 곳은 정철이 차감되지 않고, 나중에 지워도 정철은 변하지 않습니다.</p></div>
+        <div id="view-occ" class="hidden space-y-4"><div id="occb" class="space-y-5"></div><p class="text-[11px] text-slate-500">점령 성지는 주별로 묶여 보여요. 공성일자는 완료된 공성 기록에서 가져오고, 난공불락은 체크하면 팝업 확인 후 정철 500개가 소모돼요.</p></div>
         <div id="view-settings" class="hidden space-y-4"><div class="text-xs text-slate-400">각 동맹의 현재 보유 정철량, 시간당 생산량, 정철량 기록, 점령 성지를 수정하면 모든 예측 수치가 즉시 다시 계산됩니다.</div><div id="als"></div><div id="addalw" style="display:none"><button class="lg p" id="addal">+ 상대 동맹 추가</button></div></div>
       </section>
 
@@ -497,11 +498,11 @@ function renderDash(){const el=$('#dash');if(!el)return;const tq=fromL(S.tq),cap
     <div class="flex items-center gap-1.5"><span class="px-2 py-1 rounded-lg bg-bgBase/90 border border-borderSubtle text-slate-300">예정 <strong class="text-emerald-300">${st.plan}</strong></span><span class="px-2 py-1 rounded-lg bg-bgBase/90 border border-borderSubtle text-slate-300">점령 <strong class="text-amber-300">${st.occ}/${OCC_MAX}</strong></span></div></div></div>`}).join('')}
 function renderHero(){}
 let ACT_T='daily';try{ACT_T=localStorage.getItem('jc_tab')||'daily'}catch(e){}
-function renderTabs(){const el=$('#tabbar');if(!el)return;if(!['daily','history','settings'].includes(ACT_T))ACT_T='daily';
- const dn=viewItems().filter(o=>stOf(o.x)==='plan').length,hn=histItems().length,on='flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-emerald-500 text-slate-950 shadow',off='flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white';
- el.innerHTML=`<button class="${ACT_T==='daily'?on:off}" data-tab="daily">일자별 공성 리스트 <span class="pointer-events-none ml-1 opacity-80">${dn}</span></button><button class="${ACT_T==='history'?on:off}" data-tab="history">완료/기록 <span class="pointer-events-none ml-1 opacity-75">${hn}</span></button><button class="${ACT_T==='settings'?on:off}" data-tab="settings">정철·생산량 설정</button>`;
- ['daily','history','settings'].forEach(k=>{const v=$('#view-'+k);if(v)v.classList.toggle('hidden',k!==ACT_T)});const dc=$('#dailyControls');if(dc)dc.classList.toggle('hidden',ACT_T!=='daily')}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tab]');if(!b)return;ACT_T=b.dataset.tab;try{localStorage.setItem('jc_tab',ACT_T)}catch(x){}renderTabs();if(ACT_T==='history')renderHist()});
+function renderTabs(){const el=$('#tabbar');if(!el)return;if(!['daily','history','occ','settings'].includes(ACT_T))ACT_T='daily';
+ const dn=viewItems().filter(o=>stOf(o.x)==='plan').length,hn=histItems().length,occN=S.al.reduce((k,al,a)=>(ACT==='all'||String(a)===String(ACT))?k+occCnt(al):k,0),on='flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-emerald-500 text-slate-950 shadow',off='flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white';
+ el.innerHTML=`<button class="${ACT_T==='daily'?on:off}" data-tab="daily">일자별 공성 리스트 <span class="pointer-events-none ml-1 opacity-80">${dn}</span></button><button class="${ACT_T==='history'?on:off}" data-tab="history">완료/기록 <span class="pointer-events-none ml-1 opacity-75">${hn}</span></button><button class="${ACT_T==='occ'?on:off}" data-tab="occ">점령 성지 <span class="pointer-events-none ml-1 opacity-75">${occN}</span></button><button class="${ACT_T==='settings'?on:off}" data-tab="settings">정철·생산량 설정</button>`;
+ ['daily','history','occ','settings'].forEach(k=>{const v=$('#view-'+k);if(v)v.classList.toggle('hidden',k!==ACT_T)});const dc=$('#dailyControls');if(dc)dc.classList.toggle('hidden',ACT_T!=='daily')}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tab]');if(!b)return;ACT_T=b.dataset.tab;try{localStorage.setItem('jc_tab',ACT_T)}catch(x){}renderTabs();if(ACT_T==='history')renderHist();if(ACT_T==='occ')renderOcc()});
 
 // ---- 공성 일정 이미지(PNG) 저장: 오늘 0시 이후 일정을 정철 계산 결과와 함께 한 장으로 ----
 function exportImg(){
@@ -535,10 +536,32 @@ function exportImg(){
  cv.toBlob(b=>{if(!b){msg('이미지를 만들지 못했어요.',true);return}const u=URL.createObjectURL(b),a=document.createElement('a'),n=new Date();
   a.href=u;a.download=`공성일정_${n.getFullYear()}${pad(n.getMonth()+1)}${pad(n.getDate())}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg('공성 일정 이미지를 저장했어요')},'image/png')}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-img]');if(b){e.preventDefault();exportImg()}});
+
+// ---- 난공불락 켜기/끄기 (점령 성지 칩·점령 성지 탭 공용) ----
+function ngOn(A,o){if(!o||o.ng)return false;if(!confirm(`${o.r} ${o.n}\n난공불락을 활성화하시겠습니까?\n지금 정철 ${NG_COST}개가 소모돼요.`))return false;
+ const tn=toL(Date.now());o.ng=tn;A.xs=(A.xs||[]).concat({id:uid(),k:'ng',t:tn,c:NG_COST,nm:o.n,sr:o.r});return true}
+function ngOff(A,o){if(!o||!o.ng)return false;if(!confirm(`${o.r} ${o.n}\n난공불락을 해제하고 기록을 삭제할까요?\n소모했던 정철 ${NG_COST}개가 다시 계산에 반영돼요.`))return false;
+ A.xs=(A.xs||[]).filter(x=>!(x.k==='ng'&&x.sr===o.r&&x.nm===o.n));delete o.ng;return true}
+const occDate=(A,o)=>{if(o.t)return o.t;let best='';[...(A.rows||[]),...(A.hist||[]),...(SRV&&S.useLoc!==false?LR(A):[])].forEach(x=>{if(x.r===o.r&&x.n===o.n&&!x.fl&&x.t&&x.t>best)best=x.t});return best};
+function renderOcc(){const el=$('#occb');if(!el)return;
+ const chip=(k,t,on)=>`<button data-occsel="${k}" class="px-3 py-1 rounded-full border text-xs font-semibold transition ${on?'bg-emerald-500 text-slate-950 border-emerald-500':'bg-bgCard text-slate-300 border-borderSubtle hover:border-emerald-500/60'}">${t}</button>`;
+ const bar=`<div class="flex flex-wrap items-center gap-1.5">${chip('all','전체',ACT==='all')}${S.al.map((al,a)=>chip(a,`${al.name} <span class="opacity-70">${occCnt(al)}</span>`,String(ACT)===String(a))).join('')}</div>`;
+ el.innerHTML=bar+S.al.map((al,a)=>{const occ=(al.occ||[]).map((o,k)=>({o,k,lv:((data()[o.r]||[]).find(y=>y[1]===o.n)||[])[0]||0,d:occDate(al,o)}));
+  const regs=[...new Set(occ.map(x=>x.o.r))].sort((p,q)=>Object.keys(data()).indexOf(p)-Object.keys(data()).indexOf(q)),col=(CS(a)||{}).hex||'#34d399',ngN=occ.filter(x=>x.o.ng).length;
+  const cards=regs.map(r=>{const L=occ.filter(x=>x.o.r===r).sort((p,q)=>q.lv-p.lv||(p.o.n>q.o.n?1:-1));
+   return `<div class="rounded-2xl border border-borderSubtle bg-bgInput/60 p-3.5"><div class="flex items-center justify-between mb-2"><b class="text-sm text-slate-100">${r}</b><span class="text-[11px] text-slate-400">${L.length}곳 · 난공불락 ${L.filter(x=>x.o.ng).length}</span></div>
+    <div class="space-y-1.5">${L.map(({o,k,lv,d})=>`<div class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-bgBase/70 border border-borderSubtle text-xs">
+     <span class="w-9 text-center font-bold text-amber-300">Lv${lv||'-'}</span><b class="text-slate-100 flex-1 min-w-0 truncate">${o.n}${isGate(o.r,o.n)?' <span class="text-slate-400 font-normal">· 관문</span>':''}</b>
+     <span class="text-slate-400 w-32 text-right">${d&&fromL(d)?fT(fromL(d)):'공성일자 -'}</span>
+     <label class="flex items-center gap-1.5 cursor-pointer select-none ${o.ng?'text-emerald-300':'text-slate-400'}" title="${o.ng?'켜짐 '+fT(fromL(o.ng)||0):'난공불락 켜기 (정철 '+NG_COST+'개)'}"><input type="checkbox" style="width:auto" data-ngc="${a}:${k}" ${o.ng?'checked':''} ${CAN?'':'disabled'}>🛡 난공불락${o.ng?' 켜짐':''}</label></div>`).join('')}</div></div>`}).join('');
+  return `<div data-al="${a}"><div class="flex items-center justify-between mb-2"><div style="font-weight:800;color:${col}">${al.name}</div><span class="text-[11px] text-slate-400">점령 ${occCnt(al)}/${OCC_MAX} · 난공불락 ${ngN}</span></div>${cards?`<div class="grid grid-cols-1 xl:grid-cols-2 gap-3">${cards}</div>`:'<div class="note" style="margin:0">등록된 점령 성지가 없습니다. 정철·생산량 설정에서 추가하거나, 공성 시간이 지나면 자동으로 들어와요.</div>'}</div>`}).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-occsel]');if(b)setAct(b.dataset.occsel)});
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.ngc===undefined)return;const [a,k]=t.dataset.ngc.split(':'),A=S.al[+a],o=A&&(A.occ||[])[+k];
+ const ok=t.checked?ngOn(A,o):ngOff(A,o);if(ok)all();else renderOcc()});
 function setAct(v){ACT=v;try{localStorage.setItem('jc_act',v)}catch(e){}applyAct()}
 function applyAct(){if(ACT!=='all'&&!S.al[+ACT])ACT='all';document.body.dataset.v=ACT==='all'?'all':'one';
  let st=$('#actcss');if(!st){st=document.createElement('style');st.id='actcss';document.head.appendChild(st)}
- st.textContent=ACT==='all'?'':`[data-al]:not([data-al="${ACT}"]){display:none!important}`;renderSide();renderDash();renderHero();renderAllBoard();renderHist();renderTabs();fillRq();
+ st.textContent=ACT==='all'?'':`[data-al]:not([data-al="${ACT}"]){display:none!important}`;renderSide();renderDash();renderHero();renderAllBoard();renderHist();renderOcc();renderTabs();fillRq();
  const t=ACT==='all'?'':S.al[+ACT].name;document.title=t?`정철 · ${t}`:'정철 예상 시뮬레이션'}
 function renderSide(){const el=$('#side');if(!el)return;const cap=+S.cap||10000,now=Date.now()/1000;let tot=0;
  const tqs=fromL(S.tq),fut=tqs!=null&&tqs>Math.floor(now/60)*60;
@@ -608,9 +631,7 @@ document.addEventListener('click',e=>{const t=e.target;
   if(A.occ.some(o=>o.r===q.r&&o.n===q.n)){msg('이미 등록된 성지예요.',true);return}
   if(!isGate(q.r,q.n)&&occCnt(A)>=OCC_MAX){msg('점령 성지는 최대 '+OCC_MAX+'개까지 등록할 수 있어요.',true);return}
   A.occ.push({r:q.r,n:q.n});return all()}
- if(t.dataset.ng!==undefined){e.preventDefault();const o=(A.occ||[])[+t.dataset.ng];if(!o||o.ng)return;
-  if(!confirm(`${o.r} ${o.n}\n난공불락을 활성화하시겠습니까?\n지금 정철 ${NG_COST}개가 소모돼요.`))return;
-  const tn=toL(Date.now());o.ng=tn;A.xs=(A.xs||[]).concat({id:uid(),k:'ng',t:tn,c:NG_COST,nm:o.n,sr:o.r});return all()}
+ if(t.dataset.ng!==undefined){e.preventDefault();if(ngOn(A,(A.occ||[])[+t.dataset.ng]))return all();return}
  if(t.dataset.addcp){const tv=$('#cpt'+t.dataset.a).value;if(!tv){msg('동맹주둔지 건설 일시를 골라 주세요.',true);return}
   A.xs=(A.xs||[]).concat({id:uid(),k:'camp',t:tv,c:CAMP_COST,nm:($('#cpn'+t.dataset.a).value||'').trim().slice(0,20)});return all()}
  if(t.dataset.delxs!==undefined){const x=(A.xs||[])[+t.dataset.delxs];if(!x)return;
@@ -631,7 +652,7 @@ document.addEventListener('click',e=>{const t=e.target;
   if(t.dataset.rm!==undefined){arr.splice(+t.dataset.rm,1);done()}});
 function promoteDone(){if(SRV&&!(CAN&&CANSN))return 0;const now=Date.now()/1000;let n=0;
  S.al.forEach(A=>{A.occ=A.occ||[];const keep=[];A.rows.forEach(x=>{const tt=fromL(x.t);
-  if(x.r&&x.n&&tt!=null&&tt<=now){if(!x.fl&&!A.occ.some(o=>o.r===x.r&&o.n===x.n)){if(!isGate(x.r,x.n)&&occCnt(A)>=OCC_MAX){keep.push(x);return}A.occ.push({r:x.r,n:x.n})}
+  if(x.r&&x.n&&tt!=null&&tt<=now){if(!x.fl&&!A.occ.some(o=>o.r===x.r&&o.n===x.n)){if(!isGate(x.r,x.n)&&occCnt(A)>=OCC_MAX){keep.push(x);return}A.occ.push({r:x.r,n:x.n,t:x.t})}
    (A.hist=A.hist||[]).push({r:x.r,n:x.n,t:x.t,un:!!x.un,en:!!x.en,...(x.fl?{fl:true}:{})});n++}else keep.push(x)});A.rows=keep;if(A.hist)A.hist.sort(byT)});   // 실패 표시한 곳은 점령 처리·정철 차감 없이 기록만 남긴다
  return n}            // 예상 공성 시간이 지난 공유 일정 → 점령 성지로 옮기고 일정에서 삭제
 {const n=promoteDone();all();if(n)msg(n+'건을 점령한 성지로 옮겼어요');setInterval(()=>{if(document.hidden||srvBusy)return;const n=promoteDone();if(n){all();msg(n+'건을 점령한 성지로 옮겼어요')}},60000)}

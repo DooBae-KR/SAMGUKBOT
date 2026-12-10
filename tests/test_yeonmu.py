@@ -249,3 +249,9 @@ def test_jungchul_sim_season_reset_and_expiry():
     assert "def jc_sim_archive" in b and 'store_set("jcsim_hist"' in b and "jc_sim_archive(gid, prev_no" in b
     assert "occ=[], xs=[], s0=0" in b
     assert "def jc_sim_expire" in b and "JC_SIM_DAYS = 90" in b and "jc_sim_expire, gid" in b
+
+
+def test_jungchul_occ_tab():
+    j = (ROOT / "jungchul_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
+    assert 'data-tab="occ"' in j and 'id="view-occ"' in j and "function renderOcc()" in j and "data-ngc=" in j and "function ngOn(" in j and "function ngOff(" in j and "data-occsel" in j
+    assert "A.occ.push({r:x.r,n:x.n,t:x.t})" in j and 'o["t"] = _jc_dt(x.get("t"))' in b
