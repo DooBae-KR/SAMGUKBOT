@@ -739,7 +739,7 @@ function tabRank(){
   const short=d=>{const n=d.bk.d.map(u=>u.n);return n.length?n.slice(0,3).join(' · ')+(n.length>3?` +${n.length-3}`:''):(d.bk.x?'완성 부대 없음':'도감 없음')};
   const us=d=>d.bk.d.map(u=>`${u.n}(${u.h.join('·')})`);
   const row=d=>`<div class="rl"><div class="h"><div class="a" style="background:${cols[[...d.n].reduce((s,c)=>s+c.charCodeAt(0),0)%cols.length]}">${esc([...d.n][0])}</div><div class="nm"><b>${esc(d.n)}</b><span>${short(d)}</span></div><span class="cv">⌄</span></div>${d.bk.d.map((u,i)=>`<div class="u"><b>${i+1}부대</b><span><b style="color:inherit;width:auto">${u.t} ${u.n}</b> <em>${u.h.join(' · ')}</em></span></div>`).join('')}</div>`;
-  $('t5').innerHTML=`<h2 class="sec">전투 등급</h2><p class="lead">도감의 보유 장수로 <b>장수가 겹치지 않는 0~2티어 덱을 최대 5부대</b> 짰을 때 완성되는 부대 수입니다. 대장은 <b>전법도 부대 추천 전법의 80% 이상</b> 보유한 덱만 셉니다(3개 이상). 소대장은 장수만 맞으면 되며 전법은 부대당 6개 이상, 1~2개, 1~2개 소대장, 그 외 일반입니다. 도감 미입력 ${noDex}명은 일반입니다. 이름을 누르면 부대 편성이 펼쳐집니다.</p>
+  $('t5').innerHTML=`<h2 class="sec">전투 등급</h2><p class="lead"><b>/추천이 보여 주는 5부대(추천 엔진 결과)</b>를 기준으로 합니다. 추천 부대 중 <b>티어덱 그대로(장수 3명 모두 그 덱의 장수) 완성된 0~2티어 부대</b>를 셉니다. <b>대장</b>은 그중 장수마다 전법 2개씩 채워진 부대가 3개 이상, <b>소대장</b>은 완성 부대가 1개 이상(전법은 달라도 됨), 그 외는 일반입니다. 도감 미입력 ${noDex}명은 일반입니다. 이름을 누르면 부대 편성이 펼쳐집니다.</p>
   <div class="rseg">${G.map(g=>`<button data-g="${g}" class="${g===RKG?'on':''}">${g} ${by(g).length}</button>`).join('')}</div>
   <p style="margin:0 0 10px"><button class="btn" id="rkcsv">⬇ 리스트 CSV</button></p><div id="rklist">${by(RKG).map(row).join('')||'<p class="lead">해당 인원이 없습니다.</p>'}</div>`;
   document.querySelectorAll('#t5 .rseg button').forEach(b=>b.onclick=()=>{RKG=b.dataset.g;tabRank()});

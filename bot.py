@@ -3555,9 +3555,26 @@ def _rank_units(own_h, own_s, units=5, strict=False, no=0, tv=None):
     return best
 
 
+def rank_from_reco(oh, os_, sno, hd, skd, votes=None):
+    """/추천이 보여 주는 5부대(추천 엔진 결과)로 전투 등급을 가른다. → (등급, 완성 부대 목록, 전법까지 채운 완성 부대 수)
+    완성 부대 = 티어덱 이름이 붙은 0~2티어 덱을 그 덱의 장수 3명으로 그대로 짠 부대(다른 장수로 채운 부대·자유 편성은 제외).
+    대장 = 완성 부대 중 장수 3명 모두 전법 2개씩(6개) 받은 부대가 RANK_GENERAL개 이상 · 소대장 = 완성 부대가 RANK_PLT개 이상 · 그 외 일반."""
+    import ranking
+    if len(oh) < 3: return "일반", [], 0
+    res = recommend_decks(oh, os_, sno, hd, skd, votes=votes or {})
+    ds, full = [], 0
+    for deck, unit, _ss in res:
+        v = ranking.tier_value((deck or {}).get("tier"))                  # 시즌3의 글자형 분류(선발덱 등)도 /랭킹과 같은 환산 티어로
+        if not deck or v is None or v > RANK_MAX_TIER or not all(h.get("n") and not h.get("src") for h, _t in unit): continue
+        ok = all(len(tac) >= 2 for _h, tac in unit); full += ok
+        ds.append({"t": deck["tier"], "n": deck["name"], "h": [h["n"] for h, _t in unit], "f": 1 if ok else 0})
+    if full >= RANK_GENERAL: return "대장", [d for d in ds if d["f"]], full
+    return ("소대장" if len(ds) >= RANK_PLT else "일반"), ds, full
+
+
 def member_rank_data(gid, cids):
     """동맹원별로 장수가 겹치지 않는 0~2티어 완성 부대 수와 편성 → {cid: {"n", "d": [부대], "cl": 대장/소대장/일반, "dex": 도감 입력 여부}}. 스레드에서 호출."""
-    hd, skd = reco_defs(); dexes = {}; bulk_ok = False
+    hd, skd = reco_defs(); dexes = {}; bulk_ok = False; votes = reco_scores(int(season_get().get("no") or 1))
     sno = int(season_get().get("no") or 1)                           # 시즌을 시작해 시즌2가 되면 시즌2 덱·시즌2까지의 장수·전법 기준으로 판정
     if SB_ON:
         try:
@@ -3570,11 +3587,8 @@ def member_rank_data(gid, cids):
         if dx is None:                                                  # 일괄 조회에 없는 사람 = 도감 입력 없음 → 사람마다 DB를 또 묻지 않는다(예전 파일 방식 도감이 남아 있을 때만 개별 조회)
             dx = {} if bulk_ok and not os.path.exists(str(dex_path(c))) else (store_get(f"dex_{c}", dex_path(c), {}) or {})
         oh = [h for h in dx.get("own") or [] if h in hd and (sno < 2 or hd[h].get("season", 1) <= sno)]; os_ = [t for t in dx.get("ownsk") or [] if t in skd and (sno < 2 or skd[t].get("season", 1) <= sno)]
-        ds = _rank_units(oh, os_, no=sno) if len(oh) >= 3 else []
-        dg = _rank_units(oh, os_, strict=True, no=sno) if len(oh) >= 3 and len(os_) >= 5 else []          # 전법 80% 이상 맞춘 덱
-        if len(dg) >= RANK_GENERAL: cl, ds = "대장", dg
-        else: cl = "소대장" if len(ds) >= RANK_PLT else "일반"
-        out[c] = {"n": len(ds), "d": ds, "cl": cl, "dex": bool(oh or os_), "ns": len(dg)}
+        cl, ds, ng = rank_from_reco(oh, os_, sno, hd, skd, votes)
+        out[c] = {"n": len(ds), "d": ds, "cl": cl, "dex": bool(oh or os_), "ns": ng}
     return out
 
 
@@ -4266,7 +4280,7 @@ def jcsim_clean(a, used):
             if _jc_dt(x.get("ng")): o["ng"] = _jc_dt(x.get("ng"))        # 난공불락 활성화 시각
             if _jc_dt(x.get("t")): o["t"] = _jc_dt(x.get("t"))           # 점령(공성) 일시
             occ.append(o)
-    xs = []                                                              # 난공불락(500)·동맹주둔지 건설(300): 공성과 별개로 정해진 시각에 정철을 소모
+    xs = []                                                              # 난공불락(200)·동맹주둔지 건설(300): 공성과 별개로 정해진 시각에 정철을 소모
     for x in (a.get("xs") if isinstance(a.get("xs"), list) else [])[:JC_MAXXS]:
         if not isinstance(x, dict) or not _jc_dt(x.get("t")): continue
         c = int(_jc_num(x.get("c"), 0, 10000))

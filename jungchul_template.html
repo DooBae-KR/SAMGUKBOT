@@ -62,7 +62,7 @@
         </div>
         <div id="view-daily"><div id="allbb" class="space-y-5"></div></div>
         <div id="view-history" class="hidden space-y-3"><div id="histb" class="space-y-3"></div><p class="text-[11px] text-slate-500 pt-1">공성시간이 지나면 자동으로 성공 처리되어 정철이 소모량으로 세어집니다. 실패 처리한 곳은 정철이 차감되지 않고, 나중에 지워도 정철은 변하지 않습니다.</p></div>
-        <div id="view-occ" class="hidden space-y-4"><div id="occb" class="space-y-5"></div><p class="text-[11px] text-slate-500">점령 성지는 주별로 묶여 보여요. 공성일자는 완료된 공성 기록에서 가져오고, 난공불락은 체크하면 팝업 확인 후 정철 500개가 소모돼요.</p></div>
+        <div id="view-occ" class="hidden space-y-4"><div id="occb" class="space-y-5"></div><p class="text-[11px] text-slate-500">점령 성지는 주별로 묶여 보여요. 공성일자는 완료된 공성 기록에서 가져오고, 난공불락은 체크하면 팝업 확인 후 정철 200개가 소모돼요.</p></div>
         <div id="view-settings" class="hidden space-y-4"><div class="text-xs text-slate-400">각 동맹의 현재 보유 정철량, 시간당 생산량, 정철량 기록, 점령 성지를 수정하면 모든 예측 수치가 즉시 다시 계산됩니다.</div><div id="als"></div><div id="addalw" style="display:none"><button class="lg p" id="addal">+ 상대 동맹 추가</button></div></div>
       </section>
 
@@ -384,7 +384,7 @@ function renderAls(){
 const stOf=x=>{if(x.fl)return 'fail';const g=fromL(x.t);return g!=null&&g<=Date.now()/1000?'done':'plan'};
 const bdHtml=x=>{const k=stOf(x);return k==='fail'?'<b class="bad">✖ 실패 · 차감 안 함</b>':k==='done'?'<b class="ok">✅ 공성 성공 (자동)</b>':'<span style="color:var(--mu)">⏳ 예정</span>'};
 function updBadges(){document.querySelectorAll('#jc2 [data-bd]').forEach(el=>{const A=S.al[+el.dataset.a];if(!A)return;const x=(el.dataset.loc?LR(A):A.rows)[+el.dataset.i];if(x)el.innerHTML=bdHtml(x)})}
-const NG_COST=500,CAMP_COST=300,uid=()=>Math.random().toString(36).slice(2,10);      // 난공불락 활성화 500 · 동맹주둔지 건설 300
+const NG_COST=200,CAMP_COST=300,uid=()=>Math.random().toString(36).slice(2,10);      // 난공불락 활성화 200 · 동맹주둔지 건설 300
 const noTxt=(loc,i)=>loc===4?'추'+(i+1):loc===3?'봇'+(i+1):loc===2?'기'+(i+1):loc?'나'+(i+1):i+1;
 function simulate(al,tq){
  const cap=Math.max(1,+S.cap||10000),rate=+al.rate||0;
