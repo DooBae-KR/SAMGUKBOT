@@ -13,9 +13,10 @@ def test_tier_value():
 
 def test_deck_score_lower_tier_is_stronger():
     assert ranking.deck_score([], 0.3) == 0
-    assert ranking.deck_score([0.3, 0.3, 0.3], 0.3) == 100                       # 시즌 최고 티어 3개 = 만점
-    assert ranking.deck_score([0.3], 0.3) == round(100 * (0.7 + 0.3 / 3), 1)
-    assert ranking.deck_score([0.3] * 3, 0.3) > ranking.deck_score([0.8] * 3, 0.3) > ranking.deck_score([1.2] * 3, 0.3) > 0
+    assert ranking.deck_score([0.3] * 5, 0.3) == 100                             # 시즌 최고 티어 5부대 = 만점
+    assert ranking.deck_score([0.3], 0.3) == round(100 * (0.7 + 0.3 / 5), 1)
+    assert ranking.deck_score([0.3] * 5, 0.3) > ranking.deck_score([0.8] * 5, 0.3) > ranking.deck_score([1.2] * 5, 0.3) > 0
+    assert ranking.deck_score([0.8] * 5, 0.3) > ranking.deck_score([0.8] * 2, 0.3)       # 겹치지 않는 부대가 많을수록 높다
     assert ranking.deck_score([2.0], 0.3) == 0
 
 

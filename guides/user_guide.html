@@ -8,7 +8,7 @@ table{width:100%;border-collapse:collapse;margin-top:4px}td,th{border:1px solid 
 th{background:#f3f8f6;font-size:10.5pt}code{background:#eef3f1;padding:1px 6px;border-radius:4px;font-family:inherit;font-weight:700;color:#0f4c43}
 .note{background:#fff7e0;border:1px solid #ecd58a;border-radius:6px;padding:7px 10px;margin-top:8px;font-size:10.5pt}
 </style></head><body>
-<h1>이용자 가이드</h1><div class="sub">삼국지 천하결전 동맹 봇 · 동맹원용 (1분 요약)</div>
+<h1>이용자 가이드</h1><div class="sub">삼국지 천하결전 동맹 봇 · 동맹원용 (간단 안내)</div>
 
 <h2>1. 처음 한 번 — 인증하기</h2>
 <ol>
@@ -23,7 +23,8 @@ th{background:#f3f8f6;font-size:10.5pt}code{background:#eef3f1;padding:1px 6px;b
 <table>
 <tr><th style="width:24%">명령어</th><th>하는 일</th></tr>
 <tr><td><code>/인증</code></td><td>CID 인증 창 열기</td></tr>
-<tr><td><code>/추천</code></td><td>내 보유 장수·전법으로 <b>PvP 추천 / 개척 추천 5부대</b>를 편성하고, <b>HTML 페이지 링크</b>로 보여 줍니다. 장수·전법·돌 관리와 도감, 상성 차트·상성표·부족한 것 메우기·상황 가이드도 이 페이지에 있습니다.</td></tr>
+<tr><td><code>/추천</code></td><td>내 보유 장수·전법으로 <b>PvP 추천 / 개척 추천 5부대</b>를 편성하고, <b>HTML 페이지 링크</b>로 보여 줍니다. 장수·전법·돌 관리와 도감, 상성 차트·상성표·부족한 것 메우기·상황 가이드도 이 페이지에 있습니다. 시즌은 한 번 고르면 기억하고, 바꿀 때만 <code>/추천 시즌:3</code>처럼 입력합니다.</td></tr>
+<tr><td><code>/랭킹</code></td><td>내 <b>종합 순위·무훈·공헌·등급·최근 7일 활동·도감 기준 내 강함</b>을 나에게만 보이는 메시지로 보여 줍니다. (CID 인증 후 사용)</td></tr>
 <tr><td><code>/명령어</code></td><td>내 역할로 쓸 수 있는 명령어 목록</td></tr>
 </table>
 
@@ -38,11 +39,24 @@ th{background:#f3f8f6;font-size:10.5pt}code{background:#eef3f1;padding:1px 6px;b
 <li>보유 장수·전법·돌 단계는 추천덱 페이지의 <b>내 장수·전법</b> 탭에서 바로 바꿉니다(자동 저장). 스탯 조율은 <b>장수 도감</b> 탭에서 합니다.</li>
 </ul>
 
-<h2>4. 문제가 생기면</h2>
+<h2>4. 랭킹 보는 법 — <code>/랭킹</code></h2>
+<ul>
+<li>다른 사람의 순위·덱은 보이지 않고 <b>내 정보만</b> 나옵니다. 게임 엑셀은 매일 <b>오전 8시</b>에 반영되므로 순위도 그 뒤에 바뀝니다.</li>
+<li><b>종합 점수</b> = 덱 점수 40% + 무훈 점수 60%</li>
+<li><b>무훈 점수</b>: 최근 7일 무훈으로 계산합니다. 순위 70% + 쌓은 양 30%라서, 한 번에 많이 쌓은 사람도 반영됩니다.</li>
+<li><b>덱 점수</b>: 도감에 등록한 장수·전법으로 <b>겹치지 않게 짤 수 있는 덱 최대 5부대</b> 기준입니다. 티어는 낮을수록(T0이 최상위) 높은 점수이고, 도감이 비어 있으면 0점입니다. <code>/추천</code> 페이지의 <b>내 장수·전법</b>에서 등록하세요.</li>
+<li><b>등급</b>: 인사 점수 순위로 정합니다. 상위 10% <b>S</b> · 30% <b>A</b> · 70% <b>B</b> · 나머지 <b>C</b></li>
+<li><b>내 강함</b>: 도감을 등록한 우리 서버 동맹원 중 내 덱이 상위 몇 %인지 보여 줍니다. 등록자가 5명 미만이면 "집계 중"으로 나옵니다.</li>
+<li><b>활동 히트맵</b>: 최근 7일 하루 무훈 증가량을 5단계 초록색으로 보여 줍니다. 점선 칸은 자료가 없는 날입니다.</li>
+</ul>
+
+<h2>5. 문제가 생기면</h2>
 <table>
 <tr><td style="width:34%">"권한이 없습니다."</td><td>간부/관리자 전용 명령어입니다. 필요하면 간부에게 요청하세요.</td></tr>
 <tr><td>사용 중 불편·오류·건의</td><td><b>#문의함</b> 채널의 <b>[문의하기]</b> 버튼으로 남기세요. 자주 묻는 질문은 AI 도우미가 바로 답하고, 그 외는 관리자가 확인합니다.</td></tr>
 <tr><td>인증이 잠김</td><td>관리자에게 초기화를 요청하세요.</td></tr>
+<tr><td>"CID 인증 후에 볼 수 있어요"</td><td><code>/인증</code>으로 먼저 인증하세요.</td></tr>
+<tr><td>"동맹 명단에서 내 정보를 찾지 못했어요"</td><td>부계정이거나 아직 명단에 반영되지 않은 경우입니다. 간부에게 문의하세요.</td></tr>
 <tr><td>도감 링크가 열리지 않음</td><td><code>/추천</code>을 다시 입력해 새 링크를 받으세요.</td></tr>
 </table>
 </body></html>
