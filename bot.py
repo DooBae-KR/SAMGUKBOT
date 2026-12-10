@@ -1267,7 +1267,7 @@ async def _guide_channel_run(g, name, public, prefix, topic, text, force=False, 
 async def guide_post(g, force=False):
     """#관리자가이드(관리자·봇만)와 #이용자가이드(모두 읽기 전용)를 만들고 가이드 이미지를 올린다. → 관리자가이드 채널"""
     ach = await _guide_channel(g, GUIDE_CH, False, "admin_guide", "관리자 가이드 (서버 관리자만 볼 수 있습니다)", "📘 **관리자 가이드** — 관리 페이지(`/관리`), 권한, 채널, 문제 해결을 정리했습니다. 내용이 바뀌면 제작자가 `/메뉴얼업데이트`로 새 버전으로 교체합니다.", force)
-    uch = await _guide_channel(g, USER_GUIDE_CH, True, "user_guide", "동맹원용 이용 가이드", "📗 **이용자 가이드** — 인증하기, 자주 쓰는 명령어, 추천덱 보는 법을 1장으로 정리했습니다. 내용이 바뀌면 제작자가 `/메뉴얼업데이트`로 새 버전으로 교체합니다.", force)
+    uch = await _guide_channel(g, USER_GUIDE_CH, True, "user_guide", "동맹원용 이용 가이드", "📗 **이용자 가이드** — 인증하기, 자주 쓰는 명령어, 추천덱·랭킹 보는 법을 정리했습니다. 내용이 바뀌면 제작자가 `/메뉴얼업데이트`로 새 버전으로 교체합니다.", force)
     return ach, uch
 
 
@@ -7926,15 +7926,24 @@ def rankme_build(gid):
     except Exception: log.exception("부계정 목록 조회 실패")
     D = [d for d in D if d.get("_c") and d["_c"] not in alts]
     act = activity_calc(gid, D, tset, set(alts)) or {}
-    dates = (act.get("dates") or [])[-7:]; rows = act.get("rows") or [None] * len(D)
+    rows = act.get("rows") or [None] * len(D); alld = act.get("dates") or []
+    cal = []                                                         # 최근 7일을 달력 날짜로(가장 최근 자료일 기준, 자료가 없는 날도 한 칸)
+    if alld:
+        today = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date(); mm, dd = (int(x) for x in alld[-1].split("-"))
+        end = datetime.date(today.year, mm, dd)
+        if end > today: end = datetime.date(today.year - 1, mm, dd)
+        cal = [(end - datetime.timedelta(days=6 - i)).strftime("%m-%d") for i in range(7)]
+    dates = cal
     RV = rules_get(); out = {}
     for d, r in zip(D, rows):
-        days = ((r or {}).get("days") or [])[-7:]
+        byd = {x.get("d"): x for x in ((r or {}).get("days") or [])}
+        days = [byd.get(c) for c in cal]                              # 자료가 없는 날은 None(점선 칸)
+        have = [x for x in days if x]
         out[d["_c"]] = {"n": d["n"], "talk": d["t"], "tm": d.get("tm"), "tc": d.get("tc"), "wm": d.get("m") or 0, "wc": d.get("c") or 0,
-                        "m7": sum(x.get("m") or 0 for x in days), "c7": sum(x.get("c") or 0 for x in days), "sc": (round(((r or {}).get("b") + (RV["wt"] if d["t"] else 0)) * 10) / 10 if (r or {}).get("b") is not None else None), "has": r is not None,
-                        "days": [{"m": x.get("m") or 0, "x": 1 if x.get("x") else 0} for x in days]}
+                        "m7": sum(x.get("m") or 0 for x in have), "c7": sum(x.get("c") or 0 for x in have), "sc": (round(((r or {}).get("b") + (RV["wt"] if d["t"] else 0)) * 10) / 10 if (r or {}).get("b") is not None else None), "has": r is not None,
+                        "days": [({"m": x.get("m") or 0, "x": 1 if x.get("x") else 0} if x else None) for x in days]}
     ms = ranking.merit_scores({c: v["m7"] for c, v in out.items() if v["has"]})
-    allm = [x["m"] for v in out.values() for x in v["days"]]; heat = ranking.heat_quantiles(allm)
+    allm = [x["m"] for v in out.values() for x in v["days"] if x]; heat = ranking.heat_quantiles(allm)
     sno = int(season_get().get("no") or 1); hd, skd = reco_defs()
     topv = [v for v in (ranking.tier_value(dk.get("tier")) for dk in tier_data().get(f"S{sno}") or []) if v is not None]; top = min(topv) if topv else None
     dexes = {}
@@ -7974,7 +7983,7 @@ def rankme_embed(R, cid):
         s = f"도감 기준 **상위 {r2[2]}%** (순위 {r2[0]}/{r2[1]}) · 집계 {ncol}/{len(A)}명\n장수·전법이 겹치지 않는 덱 **{len(me['dv'])}부대** (최대 5) · 최고 T{me['dv'][0]:g} · 평균 T{sum(me['dv']) / len(me['dv']):.2f}"
     em.add_field(name="🛡️ 내 강함 (도감)", value=s, inline=False)
     q = R["heat"]; ds7 = R["dates"]; days = me["days"]
-    cells = [(ds7[i] if i < len(ds7) else "", (ranking.heat_level(days[i]["m"], q) if i < len(days) else None)) for i in range(len(ds7))]
+    cells = [(ds7[i] if i < len(ds7) else "", (ranking.heat_level(days[i]["m"], q) if i < len(days) and days[i] else None)) for i in range(len(ds7))]
     png = ranking.render_heatmap(cells) if cells else None
     if png: em.set_image(url="attachment://heat.png")
     em.set_footer(text="게임 엑셀 반영 기준 (매일 오전 8시) · 나에게만 보이는 메시지")
