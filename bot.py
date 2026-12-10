@@ -1866,52 +1866,6 @@ async def sync_loop():
 admin = app_commands.default_permissions(manage_roles=True)
 
 
-@bot.tree.command(name="예비", description="[간부] 예비 동맹원(정규 소속 전) 등록·해제·목록 — 서비스는 이용하고 메모로 관리")
-@app_commands.describe(동작="등록 / 해제 / 목록", 유저="등록할 디스코드 유저(등록 시)", cid="CID(등록·해제 시)", 닉네임="게임 닉네임(등록 시)", 메모="메모(예: 3주차 합류 예정, 어느 동맹에서 옴)")
-@app_commands.choices(동작=[app_commands.Choice(name="등록", value="add"), app_commands.Choice(name="해제", value="del"), app_commands.Choice(name="목록", value="list")])
-async def cmd_reserve(it: discord.Interaction, 동작: app_commands.Choice[str], 유저: Optional[discord.Member] = None, cid: str = "", 닉네임: str = "", 메모: str = ""):
-    if not staff_ok(it, "/예비"): return await it.response.send_message(noperm_text(it, "간부 이상만 사용할 수 있습니다."), ephemeral=True)
-    db = db_load(); res = db.setdefault("res", {}); act = 동작.value
-    if act == "list":
-        if not res: return await it.response.send_message("등록된 예비 인원이 없습니다.", ephemeral=True)
-        rows = [f"- **{d['name']}** · CID `{c}` · <@{d.get('did')}> · {d.get('t','')}" + (f" · {d['memo']}" if d.get("memo") else "") for c, d in res.items()]
-        return await it.response.send_message(f"**예비 인원 {len(res)}명**\n" + "\n".join(rows)[:1800], ephemeral=True)
-    uid = Roster.user_uid(cid) if hasattr(Roster, "user_uid") else Roster.norm_uid(cid)
-    if not uid: return await it.response.send_message("❌ CID(숫자)를 입력해 주세요.", ephemeral=True)
-    role = discord.utils.get(it.guild.roles, name=RESERVE_ROLE) if it.guild else None
-    if role is None: return await it.response.send_message(f"❌ 서버에 '{RESERVE_ROLE}' 역할이 없습니다. 만들어 주세요(역할 이름 `{RESERVE_ROLE}`).", ephemeral=True)
-    await it.response.defer(ephemeral=True)
-    if act == "del":
-        d = res.pop(uid, None)
-        if d is None: return await it.followup.send("예비로 등록된 CID가 아닙니다.", ephemeral=True)
-        did = db["uid"].pop(uid, None); db.get("nick", {}).pop(uid, None); db_save(db)
-        m = it.guild.get_member(int(did)) if did else None; note = ""
-        if m:
-            try:
-                if role in m.roles: await m.remove_roles(role, reason=f"예비 해제({it.user.display_name})")
-                await m.edit(nick=None, reason="예비 해제")
-            except discord.Forbidden: note = " (역할/별명 변경 권한 부족 — 직접 정리해 주세요)"
-        await hr_notify(it.guild, f"📤 **예비 해제** — **{d['name']}** · CID `{uid}` · 처리: {discord.utils.escape_markdown(it.user.display_name)}")
-        return await it.followup.send(f"**{d['name']}** 예비 등록을 해제했습니다.{note}", ephemeral=True)
-    name = 닉네임.strip()
-    if not (유저 and name): return await it.followup.send("❌ 등록하려면 유저, CID, 닉네임을 모두 입력해 주세요.", ephemeral=True)
-    err = None
-    if bl_get(uid, db): err = "블랙리스트에 등록된 CID입니다."
-    elif roster.by_uid.get(uid) and uid not in res: err = "이미 인사 명단에 있는 CID입니다. 정규 인증(인증하기)을 이용해 주세요."
-    elif uid in db["uid"] and db["uid"][uid] != str(유저.id): err = "이미 다른 계정으로 등록된 CID입니다."
-    elif str(유저.id) in db["uid"].values() and db["uid"].get(uid) != str(유저.id): err = "이 유저는 이미 다른 CID로 인증되어 있습니다."
-    if err: return await it.followup.send(f"❌ {err}", ephemeral=True)
-    notes = []
-    try: await 유저.edit(nick=f"[예비] {name}"[:32], reason="예비 등록")
-    except discord.Forbidden: notes.append("별명 변경 권한이 없습니다.")
-    try: await 유저.add_roles(role, reason=f"예비 등록({it.user.display_name})")
-    except discord.Forbidden: return await it.followup.send("❌ 역할을 부여할 권한이 없습니다(봇 역할을 '예비'보다 위로).", ephemeral=True)
-    stamp = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
-    db["uid"][uid] = str(유저.id); db.setdefault("nick", {})[uid] = name
-    res[uid] = {"name": name, "did": str(유저.id), "memo": 메모.strip()[:100], "t": stamp, "by": str(it.user.id)}; db_save(db)
-    await hr_notify(it.guild, f"📥 **예비 등록** — **{name}** · CID `{uid}` · {유저.mention}" + (f" · 메모: {메모.strip()[:100]}" if 메모.strip() else "") + f" · 처리: {discord.utils.escape_markdown(it.user.display_name)}")
-    await it.followup.send(f"✅ {유저.mention} 예비 등록 완료 — **{name}** · CID `{uid}`" + (f" · 메모: {메모.strip()}" if 메모.strip() else "") + "\n도감·추천덱 등 서비스를 이용할 수 있습니다. 정규 편입은 `/예비 해제` 후 인증하기로 진행하세요." + ("\n" + "\n".join(notes) if notes else ""), ephemeral=True)
-
 
 @bot.tree.command(name="외교관패널", description="외교관 등록 버튼 패널을 이 채널에 게시합니다")
 @admin
@@ -2491,15 +2445,6 @@ def donate_put(d):
     finally: _CTX.reset(tok)
 
 
-@bot.tree.command(name="후원", description="제작자 커피 후원 안내(QR)를 봅니다")
-async def cmd_donate(it: discord.Interaction):
-    await it.response.defer(ephemeral=True)
-    d = await asyncio.to_thread(donate_get); text = d.get("text") or DONATE_TEXT
-    if d.get("img"):
-        f = discord.File(io.BytesIO(base64.b64decode(d["img"])), filename="donate" + d.get("ext", ".png"))
-        return await it.followup.send(text, file=f, ephemeral=True)
-    await it.followup.send(text + "\n\n(QR 이미지를 준비 중입니다.)", ephemeral=True)
-
 
 @bot.tree.command(name="후원안내설정", description="[제작자] 후원 QR 이미지와 안내 문구를 설정합니다")
 @app_commands.describe(이미지="후원 QR 이미지(png/jpg)", 문구="안내 문구(비우면 기본 문구)")
@@ -3022,38 +2967,20 @@ async def cmd_title(it: discord.Interaction):
     await it.followup.send(ach_text(db, it.user, own), view=TitleView(it.user.id, own), ephemeral=True)
 
 
-@bot.tree.command(name="업적부여", description="[관리자] 후원자 등 수동 업적을 부여하거나 회수합니다")
-@app_commands.describe(유저="대상 유저", 업적="부여할 업적", 동작="부여 / 회수")
-@app_commands.choices(업적=[app_commands.Choice(name="☕ 후원자", value="d_1"), app_commands.Choice(name="💎 큰손 후원자", value="d_2")],
-                      동작=[app_commands.Choice(name="부여", value="add"), app_commands.Choice(name="회수", value="del")])
-async def cmd_ach_grant(it: discord.Interaction, 유저: discord.Member, 업적: app_commands.Choice[str], 동작: app_commands.Choice[str]):
-    if not is_admin(it): return await it.response.send_message("관리자만 사용할 수 있습니다.", ephemeral=True)
-    await it.response.defer(ephemeral=True)
-    db = db_load(); a = _ach_ent(db, 유저.id); g = set(a["grant"].get(str(유저.id), []))
-    if 동작.value == "add": g.add(업적.value)
-    else:
-        g.discard(업적.value)
-        if a["sel"].get(str(유저.id)) == 업적.value: a["sel"].pop(str(유저.id), None); await ach_apply(유저, "")
-    a["grant"][str(유저.id)] = sorted(g); db_save(db)
-    await hr_notify(it.guild, f"🏆 **업적 {동작.name}** — {유저.mention} · {ACHD[업적.value][1]} {ACHD[업적.value][2]} · 처리: {discord.utils.escape_markdown(it.user.display_name)}")
-    await it.followup.send(f"✅ {유저.mention}에게 {ACHD[업적.value][1]} **{ACHD[업적.value][2]}** 업적을 {동작.name}했습니다." + (" `/칭호`에서 고를 수 있습니다." if 동작.value == "add" else ""), ephemeral=True)
-
 
 CMD_HELP = {
-    "동맹원": [("/동맹등록", "서버 번호·동맹명을 등록(서버 관리자, 바로 이용 가능)"),
+    "동맹원": [("/동맹등록", "서버 번호·동맹명을 등록(관리자, 바로 이용 가능)"),
              ("/인증", "CID 인증 창 열기(나에게만 보임)"),
              ("/추천", "내 장수·전법으로 PvP·개척 5부대 편성 + 도감·상성 차트 등(개인 링크)"),
-             ("/후원", "제작자 커피 후원 안내(QR)"),
              ("/칭호", "업적 달성 목록 보기 · 닉네임 뒤에 달 칭호(이모지) 고르기"),
              ("/명령어", "내 역할로 쓸 수 있는 명령어 보기")],
     "간부": [("/인사", "인사데이터(상황판) 링크"),
-           ("/공성등록", "공성 주둔지 등록"), ("/공성", "정철 개수·공성 예상 일정"), ("/공성취소", "등록한 공성 취소"),
-           ("/공성예약", "공성 시각 예약(30분 전 간부 호출)"), ("/공성예약취소", "공성 예약 취소"),
-           ("/정철설정", "정철 보유량 맞추기"), ("/정철관리", "정철 시뮬레이션에서 동맹별 정철량 기록 등록·삭제"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
+           ("/공성", "정철 개수·공성 예상 일정 + 정철 시뮬레이션 페이지 링크"),
+           ("/공성등록", "[웹 권한] 정철 페이지에서 공성 일정·난공불락·동맹주둔지 등록"), ("/정철관리", "[웹 권한] 정철 페이지에서 동맹별 정철량 기록 등록·삭제"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
            ("/동맹원추가", "게임 엑셀(오전 8시 반영)에 아직 없는 동맹원을 직접 추가"),
-           ("/부캐대리", "다른 사람의 부계정을 대신 등록(/인사 페이지 등록 탭)"),
-           ("/외부인원", "적·중립 인원을 명단 엑셀 또는 CID·닉네임으로 등록 (/인사 페이지 유저검색 탭에서도 가능)")],
-    "관리자": [("/업적부여", "후원자(☕·💎) 업적 부여·회수"), ("/시즌종료", "이번 시즌 결산 통계(애니메이션 페이지) 만들기"), ("/카테고리정리", "중복 카테고리(관리·봇·시작하기)를 합치고 빈 '공략' 카테고리를 삭제"), ("/시즌결산삭제", "보관된 지난 시즌 결산 하나 삭제"), ("/시즌시작", "새 시즌 시작: 동맹원 명단(CID·닉네임 엑셀 또는 MemberWeek)으로 처음부터 집계"), ("/관리", "관리 페이지: 톡방 참여자·동맹원 추가·관리자 권한 부여(DB 실시간 연동)")],
+           ("/부캐대리", "[웹 권한] /인사 페이지 등록 탭에서 다른 사람의 부계정을 대신 등록"),
+           ("/외부인원", "[웹 권한] /인사 페이지 유저검색 탭에서 적·중립 인원 등록")],
+    "관리자": [("/시즌종료", "이번 시즌 결산 통계(애니메이션 페이지) 만들기"), ("/카테고리정리", "중복 카테고리(관리·봇·시작하기)를 합치고 빈 '공략' 카테고리를 삭제"), ("/시즌결산삭제", "보관된 지난 시즌 결산 하나 삭제"), ("/시즌시작", "새 시즌 시작: 동맹원 명단(CID·닉네임 엑셀 또는 MemberWeek)으로 처음부터 집계"), ("/관리", "관리 페이지: 톡방 참여자·동맹원 추가·관리자 권한 부여(DB 실시간 연동)")],
 }
 
 
@@ -3067,7 +2994,7 @@ async def cmd_help(it: discord.Interaction, 역할: app_commands.Choice[str] = N
     lines = [f"📖 **{role}이(가) 사용할 수 있는 명령어**" + (" (제작자 조회)" if role != mine or (역할 and it.user.id == owner.id) else ""), "\n**[공통]**"]
     lines += [f"`{c}` — {d}" for c, d in CMD_HELP["동맹원"]]
     if role == "간부":
-        lines.append("\n**[간부 전용]**"); lines += [f"`{c}` — {d}" for c, d in CMD_HELP["간부"] if it.user.id == owner.id or staff_ok(it, c)]
+        lines.append("\n**[간부 전용]**"); lines += [(f"{c[1:]} — {d}" if d.startswith("[웹 권한]") else f"`{c}` — {d}") for c, d in CMD_HELP["간부"] if it.user.id == owner.id or staff_ok(it, c)]
         if is_admin(it) or it.user.id == owner.id: lines.append("\n**[관리자 전용]**"); lines += [f"`{c}` — {d}" for c, d in CMD_HELP["관리자"]]
     await it.response.send_message("\n".join(lines), ephemeral=True)
 
@@ -3961,7 +3888,7 @@ async def web_hrpeople(request):
             if op == "ext_add": ents, bad = [{"cid": str(body.get("cid", "")).strip(), "nick": body.get("nick", ""), "job": str(body.get("job", ""))[:10]}], []
             else: ents, bad = people.parse_paste(str(body.get("text", ""))[:60000])
             if not ents: raise ValueError("입력된 인원이 없습니다. 한 줄에 `CID 닉네임` 또는 `닉네임`만 적어 주세요.")
-            if len(ents) > 300: raise ValueError("한 번에 300명까지 넣을 수 있습니다. 더 많으면 디스코드 /외부인원 에 엑셀을 올려 주세요.")
+            if len(ents) > 300: raise ValueError("한 번에 300명까지 넣을 수 있습니다. 더 많으면 나누어 등록해 주세요.")
             n, m, notes = await asyncio.to_thread(people.add_external, _sb_req, _sb_rows, gid, no, side, ents)
             msg = f"✅ {people.SIDES.get(people.SIDE_IN.get(side, 'enemy'), side)} {n}명 반영" + (f" · 임시 항목 {m}건을 CID로 병합" if m else "") + (f"\n⚠️ 건너뜀: {', '.join((notes + bad)[:6])}" if (notes or bad) else "")
         elif op == "merge":
@@ -4560,7 +4487,7 @@ def adm_state(gid):
     rsv, did_of = {}, {u: d for u, d in (db.get("uid") or {}).items()}
     for c, v in (roster_for(gid).by_uid or {}).items():                       # 게임 명단 직위가 '예비'인 사람
         if (v.get("title") or "").replace(" ", "") in RESERVE_TITLES and c not in (db.get("res") or {}): rsv[c] = {"c": c, "n": v.get("name") or "", "j": v.get("job") or "", "src": "명단", "memo": "", "t": "", "d": did_of.get(c, "")}
-    for c, v in (db.get("res") or {}).items():                                # 관리 페이지·/예비 명령으로 등록한 사람
+    for c, v in (db.get("res") or {}).items():                                # 관리 페이지에서 등록한 사람
         rsv[c] = {"c": c, "n": v.get("name", ""), "j": v.get("job", ""), "src": "등록", "memo": v.get("memo", ""), "t": v.get("t", ""), "d": did_of.get(c, v.get("did", ""))}
     for r in rsv.values():
         m = gg.get_member(int(r["d"])) if gg and str(r["d"]).isdigit() else None
@@ -5303,9 +5230,10 @@ async def start_web():
     log.info("상황판: http://localhost:%d/%s", WEB_PORT, f"?key={WEB_KEY}" if WEB_KEY else "")
 
 
-@bot.tree.command(name="동맹등록", description="[서버 관리자] 서버 번호(숫자)와 동맹명을 등록하면 바로 이용할 수 있습니다")
+@bot.tree.command(name="동맹등록", description="[관리자] 서버 번호(숫자)와 동맹명을 등록하면 바로 이용할 수 있습니다")
 async def cmd_ally(it: discord.Interaction):
     if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
+    if not is_admin(it): return await it.response.send_message("관리자만 동맹을 등록할 수 있습니다.", ephemeral=True)
     if licensed(it.guild_id):                              # 이미 등록된 서버는 한 번만 등록 가능 → 수정은 /동맹수정
         return await it.response.send_message("이미 등록된 동맹입니다. 정보 변경은 간부가 `/동맹수정`으로 해 주세요.", ephemeral=True)
     await it.response.send_modal(AllyApplyModal())         # 서버 관리자가 등록하면 즉시 사용
@@ -6124,53 +6052,6 @@ def ents_from_rows(rows):
     return out
 
 
-@bot.tree.command(name="외부인원", description="[간부] 적·중립 인원을 등록합니다 (명단 엑셀을 올리거나 CID·닉네임을 직접 입력)")
-@app_commands.describe(구분="적 / 중립 / 아군", 시즌="지난 시즌 명단이면 그 시즌 번호 (비우면 이번 시즌)", 시트링크="구글 시트 링크(공유: 링크가 있는 모든 사용자 보기). 링크에 #gid=가 있으면 그 탭을 읽습니다", 파일="명단 엑셀(.xlsx) — 명단업데이트와 같은 양식(CID·닉네임, 게임 MemberWeek도 가능)", 목록="직접 입력: 한 줄에 `CID 닉네임` 또는 `닉네임`만 (줄바꿈·쉼표 구분, CID 없이 닉네임만 넣으면 나중에 CID로 병합)")
-@app_commands.choices(구분=[app_commands.Choice(name="적", value="적"), app_commands.Choice(name="중립", value="중립"), app_commands.Choice(name="아군", value="아군")])
-async def cmd_external(it: discord.Interaction, 구분: app_commands.Choice[str], 파일: discord.Attachment = None, 목록: str = "", 시즌: app_commands.Range[int, 1, 99] = None, 시트링크: str = ""):
-    await it.response.defer(ephemeral=True)
-    if not it.guild: return await it.followup.send("서버 안에서 사용해 주세요.", ephemeral=True)
-    if not staff_ok(it, "/외부인원"): return await it.followup.send(noperm_text(it), ephemeral=True)
-    if not SB_ON: return await it.followup.send("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
-    gid = cur_gid(); ents, bad = [], []
-    try:
-        if 파일 is not None:
-            if not 파일.filename.lower().endswith(".xlsx"): return await it.followup.send("❌ .xlsx 파일만 올릴 수 있습니다.", ephemeral=True)
-            tmp = Path(tempfile.gettempdir()) / f"ext_{gid}.xlsx"
-            try:
-                await 파일.save(tmp); kind, rows = await asyncio.to_thread(roster_rows_from_xlsx, tmp)
-            finally: tmp.unlink(missing_ok=True)
-            ents += ents_from_rows(rows)
-        if 시트링크.strip():
-            ents += ents_from_rows(await asyncio.to_thread(gsheet_rows, 시트링크))
-        if 목록.strip():
-            e2, bad = people.parse_paste(목록); ents += e2
-        if not ents: return await it.followup.send("❌ 입력된 인원이 없습니다. 엑셀·구글 시트 링크를 넣거나 `목록`에 `CID 닉네임`을 적어 주세요.", ephemeral=True)
-        if len(ents) > 3000: return await it.followup.send("❌ 한 번에 3000명까지 넣을 수 있습니다.", ephemeral=True)
-        cur_no = int((await asyncio.to_thread(season_get)).get("no") or 1); no = int(시즌 or cur_no)
-        if no > cur_no: return await it.followup.send(f"❌ 아직 시즌 {no}은(는) 시작되지 않았습니다. (이번 시즌: {cur_no})", ephemeral=True)
-        n, m, notes = await asyncio.to_thread(lambda: (set_gid(gid), people.add_external(_sb_req, _sb_rows, gid, no, 구분.value, ents, source="upload" if 파일 is not None else "manual"))[1])
-    except ValueError as e: return await it.followup.send(f"❌ {e}", ephemeral=True)
-    except Exception as e:
-        log.exception("외부 인원 등록 실패")
-        return await it.followup.send("❌ 실패: " + ("DB에 사람 표가 없습니다. Supabase에서 migrations/002_people.sql 을 먼저 실행해 주세요." if "PGRST205" in str(e) or "42P01" in str(e) else str(e)[:200]), ephemeral=True)
-    await it.followup.send(f"✅ **{구분.value}** {n}명을 시즌 {no}에 반영했습니다." + (f"\n임시 항목 {m}건을 CID로 병합했습니다." if m else "") + (f"\n⚠️ 건너뜀: {', '.join((notes + bad)[:6])}" if (notes or bad) else "")
-                           + "\n`/인사` 페이지 **유저검색** 탭에서 확인할 수 있습니다.", ephemeral=True)
-
-
-@bot.tree.command(name="사람백필", description="[관리자] 현재 명단과 지난 시즌 보관 기록으로 사람(CID)·닉네임 이력·시즌별 소속을 채웁니다")
-@admin_only
-async def cmd_people_backfill(it: discord.Interaction):
-    if not is_admin(it): return await it.response.send_message("관리자만 사용할 수 있습니다.", ephemeral=True)
-    if not SB_ON: return await it.response.send_message("DB가 연결되지 않았습니다.", ephemeral=True)
-    await it.response.defer(ephemeral=True); gid = cur_gid()
-    def work():
-        set_gid(gid); a = people.backfill_history(_sb_req, _sb_rows, gid); no = int(season_get().get("no") or 1); b = people.sync_allies(_sb_req, _sb_rows, gid, no); c = people.sync_left(_sb_req, _sb_rows, gid, no); d = people.sync_archive(_sb_req, _sb_rows, gid, season_get().get("archive")); e = people.sync_verified(_sb_req, _sb_rows, gid, (db_load() or {}).get("nick")); return a, b, c, d, e
-    try: a, b, c, d, e = await asyncio.to_thread(work)
-    except Exception as e:
-        log.exception("사람 백필 실패")
-        return await it.followup.send("❌ 실패: " + ("DB에 사람 표가 없습니다. Supabase에서 migrations/002_people.sql 을 먼저 실행해 주세요." if "PGRST205" in str(e) or "42P01" in str(e) else str(e)[:200]), ephemeral=True)
-    await it.followup.send(f"✅ 지난 시즌 기록에서 {a}건, 현재 명단 {b}명, 이번 시즌 이탈자·기록만 남은 사람 {c}명, 지난 시즌 결산에 남은 이름 {d}건, 인증했던 사람 {e}명을 사람 표에 반영했습니다. 여러 번 실행해도 안전합니다.", ephemeral=True)
 
 
 @bot.tree.command(name="db이관", description="[제작자] 구글 시트의 인사 명단 또는 장수 스탯(무장 탭)을 DB로 이관합니다")
@@ -6261,17 +6142,6 @@ async def update_roster(it: discord.Interaction, 파일: discord.Attachment = No
     extra += f"\n역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명, 회수 {sy['removed']}명" + (f", 실패 {sy['fail']}명" if sy['fail'] else "")
     await it.followup.send(f"✅ {src}로 명단을 반영했습니다. 전체 {len(now)}명 · 신규 {len(now - before)}명 · 제외 {len(before - now)}명\n직업: {', '.join(roster.jobs) or '-'}{extra}", ephemeral=True)
 
-
-@bot.tree.command(name="명단새로고침", description="[관리자] 엑셀 명단을 다시 읽습니다")
-@admin_only
-async def reload(it: discord.Interaction):
-    if not is_admin(it): return await it.response.send_message("관리자만 사용할 수 있습니다.", ephemeral=True)
-    if cur_gid() != GUILD_ID:
-        try: n = await asyncio.to_thread(roster_load_db, cur_gid()); return await it.response.send_message(f"명단 {n}명 로드", ephemeral=True)
-        except Exception as e: return await it.response.send_message(f"실패: {e}", ephemeral=True)
-    roster.mtime = 0
-    try: roster.load(); await it.response.send_message(f"명단 {len(roster.by_uid)}명 로드, 직업: {', '.join(roster.jobs) or '-'}", ephemeral=True)
-    except Exception as e: await it.response.send_message(f"실패: {e}", ephemeral=True)
 
 
 # ---------- 추천덱 ----------
@@ -7965,10 +7835,6 @@ async def cmd_reco(it: discord.Interaction, 시즌: app_commands.Choice[int] = N
         await it.followup.send("⚠️ 서버가 바빠 링크를 만들지 못했습니다. 1~2분 뒤 다시 `/추천`을 눌러 주세요.", ephemeral=True)
 
 
-@bot.tree.command(name="봇초대", description="이 봇을 다른 서버에 초대하는 링크를 봅니다")
-async def cmd_invite(it: discord.Interaction):
-    await it.response.send_message(f"🔗 **봇 초대 링크**\n{invite_url()}\n\n(바로가기: {PUBLIC_URL}/invite)\n초대 후 서버 관리자가 `/동맹등록`으로 등록하면 바로 사용할 수 있습니다. 봇 역할은 동맹원·간부·외교관·지략가 역할보다 위에 두어야 합니다.", ephemeral=True)
-
 
 @bot.tree.command(name="메뉴얼업데이트", description="[제작자] 관리자·이용자 가이드(이미지)를 승인된 모든 서버의 가이드 채널에 올리거나 갱신합니다")
 @app_commands.describe(강제="내용이 같아도 다시 올립니다")
@@ -8270,30 +8136,6 @@ def siege_rows(st, now=None):
     return sorted(rows, key=lambda r: r[2])
 
 
-@bot.tree.command(name="공성등록", description="[간부] 공성 주둔지를 등록합니다. 정철이 모이면 자동으로 차감하고 알려 줍니다")
-@app_commands.describe(레벨="건설할 성지(관문) 레벨", 연결안됨="아군 성지/관문과 관로로 연결되지 않음(추가 소모)", 타진영="타 진영 시작 지역 성지(총량 +50%)")
-@app_commands.choices(레벨=[app_commands.Choice(name=jc_label(k), value=k) for k in sorted(COST)])
-async def siege_add(it: discord.Interaction, 레벨: app_commands.Choice[int], 연결안됨: bool = False, 타진영: bool = False):
-    if not staff_ok(it, "/공성등록"): return await it.response.send_message(noperm_text(it), ephemeral=True)
-    st = jc_load(); lv = 레벨.value; cost = jc_need(lv, 연결안됨, 타진영)
-    tags = ("연결 안 됨 " if 연결안됨 else "") + ("타 진영 " if 타진영 else "")
-    st.setdefault("sieges", []).append({"user": it.user.id, "name": it.user.display_name, "channel": it.channel_id, "level": lv, "cost": cost, "tags": tags, "soon": False, "reg": time.time()})
-    st.pop("timers", None); mine = st["sieges"][-1]
-    started = jc_settle(st, time.time()); jc_save(st)                     # 정철이 충분하면 즉시 차감하고 건축 시작
-    for e, end, left in started:
-        if e is mine or (e["reg"], e["user"]) == (mine["reg"], mine["user"]):
-            return await it.response.send_message(
-                f"🏗️ {siege_name(e)} 등록 — 정철이 충분해 **{cost:,}**개를 바로 차감하고 건축을 시작했습니다. (남은 정철 약 {int(left):,}개)\n"
-                f"주둔지 건설 완료 예상 **{fmt_t(end)}** (<t:{int(end)}:R>)" + (f" · {NIGHT_START:02d}~{NIGHT_END:02d}시 건축 중지 반영" if end - time.time() > BUILD_SEC + 60 else "") + "\n전체 일정은 `/공성`으로 확인하세요.")
-    n = len(st["sieges"]); e, eta, left = jc_plan(st)[-1]; fund = max(eta, time.time()); end = build_end(fund)
-    night = f" (야간 {NIGHT_START:02d}~{NIGHT_END:02d}시 건축 중지 반영)" if build_end(fund, BUILD_SEC) - fund > BUILD_SEC + 1 else ""
-    await it.response.send_message(
-        f"📌 **{n}번** {siege_name(e)} 등록 — 필요 정철 **{cost:,}**개\n"
-        f"정철 도달 예상 <t:{int(fund)}:f> (<t:{int(fund)}:R>) · 도달하면 보유 정철에서 {cost:,}개를 자동 차감하고 건축을 시작합니다.\n"
-        f"(봇 계산 보유 정철 약 {int(jc_stock_now(st)):,}개. 게임 내 실제 수량과 다르면 `/정철설정`으로 맞춰야 예상 시각이 정확합니다.)\n"
-        f"주둔지 건설 완료 예상 **{fmt_t(end)}**{night}\n"
-        f"건설 가능(정철 도달) {ALERT_TXT} 전, 도달·건축 시작, 주둔지 건설 완료 때 알려 드립니다. 전체 일정은 `/공성`으로 확인하세요.")
-
 
 @bot.tree.command(name="공성", description="[간부] 현재 정철 개수와 진행 중인 공성 예상 일정을 봅니다(대외비)")
 async def siege_view(it: discord.Interaction):
@@ -8305,35 +8147,13 @@ async def siege_view(it: discord.Interaction):
     head = f"🪙 현재 정철 약 **{int(cur):,}**개 · 5분마다 13·13·14개 지급(시간당 160개) · 다음 지급 <t:{int(nxt)}:R>"
     rows = siege_rows(st, now); rs = sorted(st.get("reserve", []), key=lambda r: r["t"])
     rsv = ("\n**📅 공성 예약**\n```\n" + "\n".join(f"{i}. {fmt_t(r['t'])} | {siege_name(r)} | {r.get('name', '-')}" for i, r in enumerate(rs, 1)) + "\n```") if rs else ""
-    if not rows: return await it.response.send_message(head + rsv + "\n등록된 공성이 없습니다. `/공성등록`으로 주둔지를 등록하세요.", view=view, ephemeral=True)
+    if not rows: return await it.response.send_message(head + rsv + "\n등록된 공성이 없습니다. 아래 정철 페이지 버튼에서 공성을 등록하세요.", view=view, ephemeral=True)
     names = [r[0] or "-" for r in rows]; w = max(_w("등록자"), *(_w(n) for n in names))
     lines = [f"{_pad('등록자', w)} | 성지레벨 | 주둔지 건설 완료시간"]
     for n, (_, lv, end, kind) in zip(names, rows):
         lines.append(f"{_pad(n, w)} | {_pad(str(lv) + ('관문' if lv == 12 else ''), 8)} | {fmt_t(end)}{' *' if kind == '대기' else ''}")
     await it.response.send_message(head + "\n```\n" + "\n".join(lines) + "\n```\n`*` 정철이 아직 모이지 않은 대기 건(정철 도달 후 건축 시작). 01~08시에는 건축이 멈추고 08시에 재개됩니다." + rsv, view=view, ephemeral=True)
 
-
-@bot.tree.command(name="정철관리", description="[간부] 정철 시뮬레이션 페이지를 엽니다(동맹별 정철량 기록은 이 권한이 있어야 등록할 수 있음)")
-async def jc_manage(it: discord.Interaction):
-    if not staff_ok(it, "/정철관리"): return await it.response.send_message(noperm_text(it), ephemeral=True)
-    cid = await asyncio.to_thread(_my_cid, it.user.id)
-    if not cid: return await it.response.send_message("먼저 `/인증`으로 CID 인증을 해 주세요.", ephemeral=True)
-    view = discord.ui.View(); view.add_item(discord.ui.Button(label="🪙 정철 예상 시뮬레이션", style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/jungchul?t={tier_token(cid, cur_gid())}"))
-    await it.response.send_message("🪙 **정철 관리** 링크입니다. 다른 사람에게 공유하지 마세요. 동맹별 정철량 기록을 등록·삭제할 수 있습니다.", view=view, ephemeral=True)
-
-
-@bot.tree.command(name="공성취소", description="[간부] 등록한 공성을 취소합니다(번호 생략 시 마지막 등록)")
-@app_commands.describe(번호="/공성 목록의 번호", 전체="모두 취소")
-async def siege_cancel(it: discord.Interaction, 번호: int = 0, 전체: bool = False):
-    if not staff_ok(it, "/공성취소"): return await it.response.send_message(noperm_text(it), ephemeral=True)
-    st = jc_load(); sg = st.setdefault("sieges", [])
-    if 전체: n = len(sg); sg.clear(); st["reserve"] = []; msg = f"공성 {n}건을 모두 취소했습니다."
-    elif not sg: return await it.response.send_message("취소할 공성이 없습니다.", ephemeral=True)
-    else:
-        i = (번호 or len(sg)) - 1
-        if not 0 <= i < len(sg): return await it.response.send_message(f"1~{len(sg)} 사이의 번호를 입력하세요.", ephemeral=True)
-        e = sg.pop(i); st["reserve"] = [r for r in st.get("reserve", []) if r.get("reg") != e.get("reg")]; msg = f"{i + 1}번 {siege_name(e)} 공성을 취소했습니다."
-    jc_save(st); await it.response.send_message(msg)
 
 
 # ---------- 공성 예약(공성 시각 지정) ----------
@@ -8353,9 +8173,9 @@ async def siege_info_channel(g):
     try: ch = await g.create_text_channel(SIEGEINFO_CH, overwrites=verified_overwrites(g), topic="공성 예약 알림(공성 30분 전·10분 전)", category=await named_cat(g, MGMT_CAT), reason="공성 예약 알림 채널")
     except Exception as e:
         _log_fail[(g.id, SIEGEINFO_CH)] = time.time(); log.warning("공성정보 채널 생성 실패 서버=%s: %r", g.id, e); return None
-    try: await ch.send("⚔️ **공성정보**\n공성 예약 알림이 올라오는 채널입니다.\n\n• 간부가 `/공성예약`으로 시각을 예약하면 **공성 30분 전·10분 전**에 이곳으로 알림이 갑니다.\n"
-                       "• 알림에는 **시각 · 성지 레벨 · 성지명**이 표시됩니다. (정철 정보는 올리지 않습니다)\n• `/공성예약` 입력 시 `성지명`을 적어 주세요. 비우면 \"미정\"으로 나옵니다.\n\n"
-                       "📌 간부 명령어: `/공성예약` `/공성예약취소` `/공성등록` `/공성` `/공성취소` `/정철설정`\n📖 명령어 전체는 `/명령어`로 확인하세요.")
+    try: await ch.send("⚔️ **공성정보**\n공성 예약 알림이 올라오는 채널입니다.\n\n• 공성 30분 전·10분 전 알림이 이곳으로 옵니다.\n"
+                       "• 알림에는 **시각 · 성지 레벨 · 성지명**이 표시됩니다. (정철 정보는 올리지 않습니다)\n• 공성 일정은 `/공성`의 정철 페이지 버튼에서 등록·관리합니다.\n\n"
+                       "📌 간부 명령어: `/공성`\n📖 명령어 전체는 `/명령어`로 확인하세요.")
     except Exception: log.warning("공성정보 안내 글 실패 %s", g.id, exc_info=True)
     return ch
 
@@ -8389,58 +8209,7 @@ def siege_check(st, cost, now=None):
     return eta, fund, end, end + DECLARE_SEC
 
 
-@bot.tree.command(name="공성예약", description="[간부] 공성 시각을 정하면 그 시각에 주둔지 건설이 가능한지 알려 주고, 가능하면 예약합니다(30분·10분 전 #공성정보 알림)")
-@app_commands.describe(레벨="건설할 성지(관문) 레벨", 시각="공성하고 싶은 시각 예) 21:00 / 내일 21시 30분 / 10.29 21:00", 연결안됨="아군 성지/관문과 관로로 연결되지 않음(추가 소모)", 타진영="타 진영 시작 지역 성지(총량 +50%)", 확인만="예약하지 않고 가능 여부만 확인", 성지명="공격할 성지 이름(알림에 표시, 선택)")
-@app_commands.choices(레벨=[app_commands.Choice(name=jc_label(k), value=k) for k in sorted(COST)])
-async def siege_reserve(it: discord.Interaction, 레벨: app_commands.Choice[int], 시각: str, 연결안됨: bool = False, 타진영: bool = False, 확인만: bool = False, 성지명: str = ""):
-    if not staff_ok(it, "/공성예약"): return await it.response.send_message(noperm_text(it), ephemeral=True)
-    now = time.time(); T = parse_when(시각, now)
-    if T is None: return await it.response.send_message("시각을 읽지 못했습니다. 예) `21:00`, `내일 21시 30분`, `10.29 21:00`", ephemeral=True)
-    if T <= now: return await it.response.send_message("이미 지난 시각입니다.", ephemeral=True)
-    st = jc_load(); lv = 레벨.value; cost = jc_need(lv, 연결안됨, 타진영)
-    tags = ("연결 안 됨 " if 연결안됨 else "") + ("타 진영 " if 타진영 else "")
-    eta, fund, end, earliest = siege_check(st, cost, now)
-    tl = (f"정철 {cost:,}개 도달 <t:{int(fund)}:f> → 건축 완료 **{fmt_t(end)}** (건축 {BUILD_SEC // 60}분, {NIGHT_START:02d}~{NIGHT_END:02d}시 중지 반영) → "
-          f"선전포고 후 최소 {DECLARE_SEC // 60}분 → **{fmt_t(earliest)}** 공성 가능")
-    if T < earliest:
-        wait = earliest - now; late = earliest - T
-        return await it.response.send_message(
-            f"❌ **{fmt_t(T)}** 공성은 어렵습니다. {siege_name({'tags': tags, 'level': lv})} 기준 요청 시각보다 **{fmt_dur(late / 3600)}** 부족합니다.\n"
-            f"가장 빠른 공성 가능 시각은 **{fmt_t(earliest)}** (지금부터 **{fmt_dur(wait / 3600)}** 뒤) 입니다.\n{tl}", ephemeral=True)
-    slack = T - earliest
-    if 확인만:
-        return await it.response.send_message(f"✅ **{fmt_t(T)}** 공성 가능합니다 (여유 {fmt_dur(slack / 3600)}).\n{tl}\n예약하려면 `확인만` 없이 다시 입력하세요.", ephemeral=True)
-    ent = {"user": it.user.id, "name": it.user.display_name, "channel": it.channel_id, "level": lv, "cost": cost, "tags": tags, "soon": False, "reg": now}
-    st.setdefault("sieges", []).append(ent); st.pop("timers", None)
-    st.setdefault("reserve", []).append({"user": it.user.id, "name": it.user.display_name, "channel": it.channel_id, "level": lv, "tags": tags, "t": T, "alerted": False, "al": [], "sg": re.sub(r"\s+", " ", 성지명).strip()[:20], "reg": now})
-    started = jc_settle(st, now); jc_save(st)
-    extra = "정철이 충분해 바로 차감하고 건축을 시작했습니다." if started else "정철이 모이면 자동으로 차감하고 건축을 시작합니다."
-    await it.response.send_message(
-        f"✅ **{fmt_t(T)}** 공성 예약 완료 — {siege_name(ent)} (여유 {fmt_dur(slack / 3600)})\n{tl}\n{extra}\n"
-        f"공성 **{"·".join(f"{m}분" for m in SIEGE_STEPS)} 전**에 `#{SIEGEINFO_CH}` 채널로 시각·성지 레벨·성지명을 알리고 `{OFFICER_ROLE}` 역할을 호출합니다(정철 정보는 올리지 않습니다). 전체 일정은 `/공성`으로 확인하세요.", ephemeral=True)
 
-
-@bot.tree.command(name="공성예약취소", description="[간부] 공성 예약을 취소합니다(번호 생략 시 마지막 예약)")
-@app_commands.describe(번호="/공성 의 예약 번호")
-async def siege_reserve_cancel(it: discord.Interaction, 번호: int = 0):
-    if not staff_ok(it, "/공성예약취소"): return await it.response.send_message(noperm_text(it), ephemeral=True)
-    st = jc_load(); rs = sorted(st.setdefault("reserve", []), key=lambda r: r["t"])
-    if not rs: return await it.response.send_message("취소할 예약이 없습니다.", ephemeral=True)
-    i = (번호 or len(rs)) - 1
-    if not 0 <= i < len(rs): return await it.response.send_message(f"1~{len(rs)} 사이의 번호를 입력하세요.", ephemeral=True)
-    r = rs[i]; st["reserve"] = [x for x in st["reserve"] if x is not r and x.get("reg") != r.get("reg")]
-    st["sieges"] = [e for e in st.get("sieges", []) if e.get("reg") != r.get("reg")]       # 같이 등록된 정철 대기 건도 취소(이미 건축 시작한 건은 유지)
-    jc_save(st); await it.response.send_message(f"{i + 1}번 예약({fmt_t(r['t'])} · {siege_name(r)})을 취소했습니다.", ephemeral=True)
-
-
-@bot.tree.command(name="정철설정", description="[간부] 현재 정철 보유량을 맞춥니다")
-@app_commands.describe(보유량="지금 동맹 정철 보유량")
-async def jc_set(it: discord.Interaction, 보유량: int):
-    if not staff_ok(it, "/정철설정"): return await it.response.send_message(noperm_text(it), ephemeral=True)
-    if 보유량 < 0: return await it.response.send_message("0 이상의 숫자를 입력하세요.", ephemeral=True)
-    st = jc_load(); st["stock"] = 보유량; st["at"] = time.time()
-    jc_save(st)
-    await it.response.send_message(f"정철 보유량을 **{보유량:,}**개로 설정했습니다.")
 
 
 async def _say(ch_id, text):
