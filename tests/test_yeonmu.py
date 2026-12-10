@@ -228,6 +228,13 @@ def test_jungchul_season_cost_tables():
 
 def test_jungchul_build_pause_model():
     j = (ROOT / "jungchul_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
-    assert "function startOf(g)" in j and "function gongOf(s)" in j and "want=gong==null?null:startOf(gong)" in j and "NOSG_WIN" in j
+    assert "function startOf(g)" in j and "function gongOf(s)" in j and "(X?gong:startOf(gong))" in j and "NOSG_WIN" in j
     assert "const WSEC=BSEC+DECL" in j and "NOSG_WIN=`${p2(NS)}:01~${p2(NE)}:00`" in j and "rem, t = float(BUILD_SEC + JC_DECL), E" in b
     assert "def jc_gong_start" in b and "jc_gong_start(datetime" in b and 'NIGHT_END", "9"' in b and '"ns": NIGHT_START' in b
+
+
+def test_jungchul_extra_costs_ng_and_camp():
+    j = (ROOT / "jungchul_template.html").read_text("utf-8"); b = (ROOT / "bot.py").read_text("utf-8")
+    assert "NG_COST=500,CAMP_COST=300" in j and "data-ng=" in j and "난공불락을 활성화하시겠습니까?" in j and "data-addcp" in j and "data-delxs" in j
+    assert "x:{...x,r:'xs',n:x.id,xs:1}" in j and "const X=!!x.xs" in j
+    assert 'xs.append({"id": xid' in b and 'seen[f"xs|{x.get(\'id\', \'\')}|' in b and 'k.startswith("xs|")' in b

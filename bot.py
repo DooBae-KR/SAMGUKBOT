@@ -4291,7 +4291,7 @@ _JC_TPL = []
 JCSIM_PATH = Path(os.environ.get("JCSIM_PATH", "jcsim.json"))
 _jcsim_lock = threading.RLock()
 _JC_DT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
-JC_MAXAL, JC_MAXROWS, JC_MAXSNAP, JC_MAXOCC = 8, 60, 100, 120
+JC_MAXAL, JC_MAXROWS, JC_MAXSNAP, JC_MAXOCC, JC_MAXXS = 8, 60, 100, 120, 200
 
 
 def _jc_num(v, lo, hi, d=0):
@@ -4332,9 +4332,18 @@ def jcsim_clean(a, used):
     occ = []
     for x in (a.get("occ") if isinstance(a.get("occ"), list) else [])[:JC_MAXOCC]:
         if isinstance(x, dict) and _jc_safe(x.get("r"), 12) and _jc_safe(x.get("n"), 12) and not any(o["r"] == _jc_safe(x.get("r"), 12) and o["n"] == _jc_safe(x.get("n"), 12) for o in occ):
-            occ.append({"r": _jc_safe(x.get("r"), 12), "n": _jc_safe(x.get("n"), 12)})
+            o = {"r": _jc_safe(x.get("r"), 12), "n": _jc_safe(x.get("n"), 12)}
+            if _jc_dt(x.get("ng")): o["ng"] = _jc_dt(x.get("ng"))        # 난공불락 활성화 시각
+            occ.append(o)
+    xs = []                                                              # 난공불락(500)·동맹주둔지 건설(300): 공성과 별개로 정해진 시각에 정철을 소모
+    for x in (a.get("xs") if isinstance(a.get("xs"), list) else [])[:JC_MAXXS]:
+        if not isinstance(x, dict) or not _jc_dt(x.get("t")): continue
+        c = int(_jc_num(x.get("c"), 0, 10000))
+        if not c: continue
+        xid = re.sub(r"[^0-9A-Za-z]", "", str(x.get("id") or ""))[:12] or uuid.uuid4().hex[:8]
+        xs.append({"id": xid, "k": "ng" if x.get("k") == "ng" else "camp", "t": _jc_dt(x.get("t")), "c": c, "nm": _jc_safe(x.get("nm"), 20), "sr": _jc_safe(x.get("sr"), 12)})
     return {"id": i, "name": _jc_safe(a.get("name"), 16) or "동맹", "s0": _jc_num(a.get("s0"), 0, 100000), "at": _jc_dt(a.get("at")),
-            "rate": _jc_num(a.get("rate"), 0, 5000, 160), "wait": bool(a.get("wait", True)), "rows": rows, "snaps": snaps, "occ": occ, "hist": hist}
+            "rate": _jc_num(a.get("rate"), 0, 5000, 160), "wait": bool(a.get("wait", True)), "rows": rows, "snaps": snaps, "occ": occ, "xs": xs, "hist": hist}
 
 
 def jcsim_default():
@@ -8507,6 +8516,9 @@ def jc_web_settle(st, now):
         except Exception: continue
         if want is None: continue
         seen[jc_web_key(x)] = (x, c, want)
+    for x in al.get("xs") or []:                                         # 난공불락·동맹주둔지: 정해진 시각 그대로 차감(공성 시각 변환 없음)
+        c = int(x.get("c") or 0); w = _ts(x.get("t"))
+        if c and w: seen[f"xs|{x.get('id', '')}|{x.get('t', '')}"] = ({"t": x.get("t")}, c, w)
     def put(delta):
         cur = jc_stock_now(st, now); st["stock"] = min(JC_CAP, max(0, cur + delta)); st["at"] = now
     for k, (x, c, want) in sorted(seen.items(), key=lambda kv: kv[1][2]):
@@ -8517,7 +8529,9 @@ def jc_web_settle(st, now):
             put(-c); led[k] = c; changed = True
     for k in [k for k in led if k not in seen]:                                # 삭제한 건: 최근 3일 안이면 돌려주고, 오래된 건 장부에서만 지운다
         t = k.rsplit("|", 1)[-1]
-        try: want = jc_gong_start(datetime.datetime.strptime(t, "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp()) or 0
+        try:
+            ts_ = datetime.datetime.strptime(t, "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp()
+            want = ts_ if k.startswith("xs|") else (jc_gong_start(ts_) or 0)
         except Exception: want = 0
         if now - want < 3 * 86400: put(led[k])
         del led[k]; changed = True
