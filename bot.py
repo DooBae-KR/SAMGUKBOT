@@ -3042,7 +3042,6 @@ async def cmd_ach_grant(it: discord.Interaction, 유저: discord.Member, 업적:
 CMD_HELP = {
     "동맹원": [("/동맹등록", "서버 번호·동맹명을 등록(서버 관리자, 바로 이용 가능)"),
              ("/인증", "CID 인증 창 열기(나에게만 보임)"),
-             ("/부캐", "내 부계정을 닉네임으로 연결(닉네임1,닉네임2 …)"),
              ("/추천", "내 장수·전법으로 PvP·개척 5부대 편성 + 도감·상성 차트 등(개인 링크)"),
              ("/후원", "제작자 커피 후원 안내(QR)"),
              ("/칭호", "업적 달성 목록 보기 · 닉네임 뒤에 달 칭호(이모지) 고르기"),
@@ -3052,7 +3051,7 @@ CMD_HELP = {
            ("/공성예약", "공성 시각 예약(30분 전 간부 호출)"), ("/공성예약취소", "공성 예약 취소"),
            ("/정철설정", "정철 보유량 맞추기"), ("/정철관리", "정철 시뮬레이션에서 동맹별 정철량 기록 등록·삭제"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
            ("/동맹원추가", "게임 엑셀(오전 8시 반영)에 아직 없는 동맹원을 직접 추가"),
-           ("/부캐대리", "다른 사람의 부계정을 대신 등록(/부캐 본캐 지정, /인사 페이지 등록 탭)"),
+           ("/부캐대리", "다른 사람의 부계정을 대신 등록(/인사 페이지 등록 탭)"),
            ("/외부인원", "적·중립 인원을 명단 엑셀 또는 CID·닉네임으로 등록 (/인사 페이지 유저검색 탭에서도 가능)")],
     "관리자": [("/업적부여", "후원자(☕·💎) 업적 부여·회수"), ("/시즌종료", "이번 시즌 결산 통계(애니메이션 페이지) 만들기"), ("/카테고리정리", "중복 카테고리(관리·봇·시작하기)를 합치고 빈 '공략' 카테고리를 삭제"), ("/시즌결산삭제", "보관된 지난 시즌 결산 하나 삭제"), ("/시즌시작", "새 시즌 시작: 동맹원 명단(CID·닉네임 엑셀 또는 MemberWeek)으로 처음부터 집계"), ("/관리", "관리 페이지: 톡방 참여자·동맹원 추가·관리자 권한 부여(DB 실시간 연동)")],
 }
@@ -4055,7 +4054,7 @@ async def web_hrreg(request):
                 links = {r["alt_cid"]: r["main_cid"] for r in (_sb_req("GET", f"sam_emp_alt?guild_id=eq.{gid}&select=alt_cid,main_cid&limit=100000") or [])}
                 cs = [c for c, v in by.items() if v.get("name") == nm and c in links]
                 if not cs: raise ValueError(f"연결된 부계정이 아닙니다: {nm}")
-                if len(cs) > 1: raise ValueError(f"같은 닉네임의 부계정이 {len(cs)}명이라 디스코드 /부캐 로 해제해 주세요.")
+                if len(cs) > 1: raise ValueError(f"같은 닉네임의 부계정이 {len(cs)}명이라 여기서는 해제할 수 없어요. 닉네임이 겹치지 않게 정리한 뒤 다시 시도해 주세요.")
                 _sb_req("DELETE", f"sam_emp_alt?guild_id=eq.{gid}&alt_cid=eq.{cs[0]}", prefer="return=minimal")
                 return (by.get(links[cs[0]]) or {}).get("name") or links[cs[0]]
             mn = await asyncio.to_thread(rm); msg = f"✅ 부계정 해제: {nm} (본계 {mn}). 페이지를 새로 고치면 반영됩니다."
@@ -6172,38 +6171,6 @@ def alt_link(gid, main_cid, raw, replace=False):
     if replace: _sb_req("DELETE", f"sam_emp_alt?guild_id=eq.{gid}&main_cid=eq.{main_cid}", prefer="return=minimal")
     if ok: _sb_rows("sam_emp_alt", [{"guild_id": gid, "alt_cid": c, "alt_name": n, "main_cid": main_cid} for n, c in ok], conflict="guild_id,alt_cid")
     return ok, bad
-
-
-@bot.tree.command(name="부캐", description="부계정을 닉네임으로 연결합니다. 예) 닉네임1,닉네임2 (비우면 목록). 관리자는 본캐를 지정해 대신 연결")
-@app_commands.describe(닉네임="부계정 닉네임을 쉼표로 구분해 입력", 본캐="[관리자] 본캐 닉네임(비우면 나의 본캐)", 방식="추가(기본): 기존에 더함 / 교체: 입력한 목록으로 바꿈")
-@app_commands.choices(방식=[app_commands.Choice(name="추가", value="add"), app_commands.Choice(name="교체", value="replace")])
-async def cmd_alt(it: discord.Interaction, 닉네임: str = "", 본캐: str = "", 방식: app_commands.Choice[str] = None):
-    if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
-    if not SB_ON: return await it.response.send_message("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
-    gid = cur_gid(); did = str(it.user.id); target = ""
-    if 본캐.strip():                                                         # 관리자: 다른 사람의 본캐를 지정
-        if not staff_ok(it, "/부캐대리"): return await it.response.send_message(noperm_text(it, "본캐를 지정하는 기능은 권한이 있는 간부·관리자만 사용할 수 있습니다."), ephemeral=True)
-        nm = re.sub(r"\s+", " ", 본캐).strip()
-        cs = [c for c, v in roster_for(gid).by_uid.items() if v.get("name") == nm]
-        if not cs: return await it.response.send_message(f"❌ 명단에 없는 본캐 닉네임입니다: {nm}", ephemeral=True)
-        if len(cs) > 1: return await it.response.send_message(f"❌ 같은 닉네임이 {len(cs)}명이라 구분할 수 없습니다 (CID {', '.join(cs)}).", ephemeral=True)
-        main, target = cs[0], nm
-    else:
-        main = next((c for c, d in db_load()["uid"].items() if str(d) == did), None)
-        if not main: return await it.response.send_message("먼저 `/인증`으로 본캐 CID 인증을 해 주세요.", ephemeral=True)
-    await it.response.defer(ephemeral=True)
-    who = f"**{target}**" if target else "내"
-    try:
-        if not 닉네임.strip():
-            rows = await asyncio.to_thread(lambda: _sb_req("GET", f"sam_emp_alt?guild_id=eq.{gid}&main_cid=eq.{main}&select=alt_name,alt_cid&order=created_at") or [])
-            return await it.followup.send(f"{who} 부계정\n" + ("\n".join(f"• {r['alt_name']} ({r['alt_cid']})" for r in rows) if rows else "연결된 부계정이 없습니다. `/부캐 닉네임1,닉네임2` 로 연결하세요."), ephemeral=True)
-        ok, bad = await asyncio.to_thread(alt_link, gid, main, 닉네임, bool(방식 and 방식.value == "replace"))
-    except Exception as e:
-        log.exception("부캐 연결 실패"); return await it.followup.send(f"❌ 실패: {str(e)[:200]}", ephemeral=True)
-    lines = [f"**{target or '내'} 부계정 연결 결과** — 연결 {len(ok)}명 · 제외 {len(bad)}명"]
-    if ok: lines += ["", "✅ 연결됨"] + [f"• {n} ({c})" for n, c in ok]
-    if bad: lines += ["", "❌ 제외됨 (닉네임을 확인해 다시 입력해 주세요)"] + [f"• {n} — {why}" for n, why in bad]
-    await it.followup.send("\n".join(lines)[:1900], ephemeral=True)
 
 
 @bot.tree.command(name="명단업데이트", description="[관리자] 게임 명단 엑셀(.xlsx)을 올려 명단을 새로 반영합니다")
