@@ -251,7 +251,7 @@ const nowRow=()=>{const d=new Date();return `<div class="tl-now" title="현재 $
 const withNow=(k,L,g,fn)=>{const H=L.map(fn);if(k===toL(Date.now()).slice(0,10)){const n=Date.now()/1000,ix=L.findIndex(o=>g(o)!=null&&g(o)>n);H.splice(ix<0?H.length:ix,0,nowRow())}return H.join('')};
 const fT=t=>{const d=new Date(t*1000);return `${d.getMonth()+1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const COL=['var(--ac)','var(--ac2)','#7aa7ff','#e58bd0','#9bd45c','#ff8f6b','#b79cff','#5fd3e8'],MAXAL=8;
-const newAl=(n,s0)=>({id:Math.random().toString(36).slice(2,10),name:n,s0:s0,at:'',rate:160,wait:true,rows:[],snaps:[],occ:[]});
+const newAl=(n,s0)=>({id:Math.random().toString(36).slice(2,10),name:n,s0:s0,at:'',rate:160,wait:true,rows:[],snaps:[],occ:[],xs:[]});
 let S=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}})();
 if(!S||!S.al){const n=Math.floor(Date.now()/60000)*60000;S={season:'2',t0:toL(n),cap:10000,tq:toL(n+86400000),al:[newAl('우리 동맹',0),newAl('상대 동맹 1',0)]}}
 if(S.t0)S.al.forEach(a=>{if(!a.at)a.at=S.t0});   // 예전 저장값: 동맹별 입력 시각으로 옮김
@@ -270,7 +270,7 @@ function startOf(g){const E=g,d=new Date(E*1000),ns=new Date(d).setHours(NS,0,0,
 const p2=n=>String(n).padStart(2,'0'),NOSG_WIN=`${p2(NS)}:01~${p2(NE)}:00`;
 const NOSG_MSG=`공성 시각은 ${NOSG_WIN}로 정할 수 없어요. (건설·선전포고가 ${p2(NS)}~${p2(NE)}시에 멈춰서 이 시간에는 공성이 열릴 수 없어요)`;
 const SRV=!!(INIT&&INIT.state);let SV=SRV?INIT.v:0,srvT=0,srvBusy=false,srvPend=false,noSrv=false;   // 봇이 주는 공유 상태가 있으면 간부끼리 같은 값을 본다
-if(SRV)S.al=INIT.state.map(a=>({...a,rows:a.rows||[],snaps:a.snaps||[],occ:a.occ||[],hist:a.hist||[]}));
+if(SRV)S.al=INIT.state.map(a=>({...a,rows:a.rows||[],snaps:a.snaps||[],occ:a.occ||[],xs:a.xs||[],hist:a.hist||[]}));
 S.loc=S.loc||{};
 if(INIT&&INIT.ally)S.al[0].name=INIT.ally;                                  // 우리 동맹 이름은 /동맹등록 때 입력한 동맹명
 if(INIT&&INIT.s0!=null){S.al[0].at=toL(INIT.t0*1000);S.al[0].s0=INIT.s0;S.al[0].rate=INIT.rate||160;if(INIT.cap&&!S.capSet)S.cap=INIT.cap}
@@ -370,8 +370,11 @@ function renderAls(){
  ${(al.snaps||[]).map((x,k)=>({x,k})).sort((p,q)=>(fromL(p.x.t)||0)-(fromL(q.x.t)||0)).map(({x,k})=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span>${fromL(x.t)?fT(fromL(x.t)):'-'}</span><b>${fmt(x.v)}개</b>${CANSN?`<button class="s" data-a="${a}" data-delsn="${k}">삭제</button>`:''}</div>`).join('')||`<div class="note" style="margin:0 0 6px">등록된 기록이 없습니다.${CANSN?'':' (기록 등록은 /정철관리 권한이 있는 간부만 할 수 있어요.)'}</div>`}
  ${CANSN?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-top:6px"><div style="flex:1;min-width:170px"><label>일시</label><input type="datetime-local" id="snt${a}"></div><div style="width:120px"><label>정철량</label><input type="number" min="0" step="1" id="snv${a}"></div><button class="p" data-a="${a}" data-addsn="1">기록 추가</button></div>`:''}</div>
  <div style="margin:4px 0 8px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">점령한 성지 <span style="color:var(--ac)">${occCnt(al)}/${OCC_MAX}</span>${(al.occ||[]).length>occCnt(al)?` <span style="font-weight:400;color:var(--mu)">(+관문 ${(al.occ||[]).length-occCnt(al)})</span>`:''}</div>
- <div style="display:flex;gap:6px;flex-wrap:wrap">${(al.occ||[]).map((o,k)=>`<span class="chip">${o.n} <i>${o.r}${isGate(o.r,o.n)?' · 관문':''}</i>${CANSN?` <a href="#" data-a="${a}" data-delocc="${k}">✕</a>`:''}</span>`).join('')||'<span class="note" style="margin:0">등록된 점령 성지가 없습니다. 없으면 모든 주가 보여요.</span>'}</div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap">${(al.occ||[]).map((o,k)=>`<span class="chip">${o.n} <i>${o.r}${isGate(o.r,o.n)?' · 관문':''}</i>${o.ng?' <i title="난공불락 활성화됨">🛡난공불락</i>':CAN?` <a href="#" data-a="${a}" data-ng="${k}" title="난공불락 켜기 (정철 ${NG_COST}개)">🛡켜기</a>`:''}${CANSN?` <a href="#" data-a="${a}" data-delocc="${k}">✕</a>`:''}</span>`).join('')||'<span class="note" style="margin:0">등록된 점령 성지가 없습니다. 없으면 모든 주가 보여요.</span>'}</div>
  ${CANSN?`<div style="display:flex;gap:6px;margin-top:8px"><input list="shl" id="occq${a}" placeholder="점령한 성지 검색 (예: 낙양)" autocomplete="off" style="flex:1"><button class="p" data-a="${a}" data-addocc="1">추가</button></div>`:''}</div>
+ <div style="margin:4px 0 8px;padding:10px;border:1px dashed var(--ln);border-radius:10px"><div style="font-size:13px;font-weight:700;margin-bottom:6px">동맹주둔지 건설 · 난공불락 소모 <span style="font-weight:400;color:var(--mu)">(주둔지 ${CAMP_COST} · 난공불락 ${NG_COST} 정철)</span></div>
+ ${(al.xs||[]).map((x,k)=>({x,k})).sort((p,q)=>(fromL(p.x.t)||0)-(fromL(q.x.t)||0)).map(({x,k})=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span>${fromL(x.t)?fT(fromL(x.t)):'-'}</span><b>${x.k==='ng'?'🛡 난공불락':'⛺ 동맹주둔지'}</b><span style="color:var(--mu)">${x.nm||''}</span><b>${fmt(x.c)}개</b>${CAN?`<button class="s" data-a="${a}" data-delxs="${k}">삭제</button>`:''}</div>`).join('')||'<div class="note" style="margin:0 0 6px">등록된 기록이 없습니다. 난공불락은 점령한 성지의 ‘🛡켜기’로 켜고, 동맹주둔지 건설은 아래에서 일정으로 등록해요.</div>'}
+ ${CAN?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-top:6px"><div style="flex:1;min-width:170px"><label>동맹주둔지 건설 일시</label><input type="datetime-local" id="cpt${a}"></div><div style="width:150px"><label>메모(선택)</label><input type="text" maxlength="20" id="cpn${a}" placeholder="예: 낙양 근처"></div><button class="p" data-a="${a}" data-addcp="1">추가 (-${CAMP_COST})</button></div>`:''}</div>
  </div>`).join('')+'</div><p class="text-[11px] text-slate-500 pt-2">‘연결 안 됨’은 관로로 이어지지 않아 추가 소모가 드는 경우(레벨 8 이하 +500, 12 이하 +1,500, 그 위 +3,000), ‘타 진영 시작’은 총량 +50%입니다.</p>'}
 // ---- 시뮬레이션 (동맹 하나) ----
 
@@ -379,7 +382,8 @@ function renderAls(){
 const stOf=x=>{if(x.fl)return 'fail';const g=fromL(x.t);return g!=null&&g<=Date.now()/1000?'done':'plan'};
 const bdHtml=x=>{const k=stOf(x);return k==='fail'?'<b class="bad">✖ 실패 · 차감 안 함</b>':k==='done'?'<b class="ok">✅ 공성 성공 (자동)</b>':'<span style="color:var(--mu)">⏳ 예정</span>'};
 function updBadges(){document.querySelectorAll('#jc2 [data-bd]').forEach(el=>{const A=S.al[+el.dataset.a];if(!A)return;const x=(el.dataset.loc?LR(A):A.rows)[+el.dataset.i];if(x)el.innerHTML=bdHtml(x)})}
-const noTxt=(loc,i)=>loc===3?'봇'+(i+1):loc===2?'기'+(i+1):loc?'나'+(i+1):i+1;
+const NG_COST=500,CAMP_COST=300,uid=()=>Math.random().toString(36).slice(2,10);      // 난공불락 활성화 500 · 동맹주둔지 건설 300
+const noTxt=(loc,i)=>loc===4?'추'+(i+1):loc===3?'봇'+(i+1):loc===2?'기'+(i+1):loc?'나'+(i+1):i+1;
 function simulate(al,tq){
  const cap=Math.max(1,+S.cap||10000),rate=+al.rate||0;
  // 기준점 = 입력한 현재 정철량(입력 시각) + 등록한 정철량 기록. 가장 이른 점에서 시작해 이후 점을 만나면 그 값으로 다시 맞춘다
@@ -392,7 +396,7 @@ function simulate(al,tq){
  const stepTo=to=>{while(true){const nt=ANCH+(n+1)*STEP;if(nt>to)break;snapTo(nt-1e-6);
    if(tq!=null&&q===null&&nt>tq)q={stock,used,wasted};n++;const a=amt(n,rate),add=Math.min(a,cap-stock);wasted+=a-add;stock+=add;t=nt}
   snapTo(to);t=to};
- const RS=al.rows.map((x,i)=>({x,i,loc:0})).concat((al.hist||[]).map((x,i)=>({x,i,loc:2}))).concat(SRV&&S.useLoc!==false?LR(al).map((x,i)=>({x,i,loc:1})):[]);
+ const RS=al.rows.map((x,i)=>({x,i,loc:0})).concat((al.hist||[]).map((x,i)=>({x,i,loc:2}))).concat(SRV&&S.useLoc!==false?LR(al).map((x,i)=>({x,i,loc:1})):[]).concat((al.xs||[]).map((x,i)=>({x:{...x,r:'xs',n:x.id,xs:1},i,loc:4})));      // 난공불락·동맹주둔지는 공성과 별개로 정해진 시각에 정철만 소모
  RS.sort((p,q)=>(fromL(p.x.t)??1e15)-(fromL(q.x.t)??1e15));      // 일정·내 시뮬레이션·기록을 시간순으로 합쳐 계산
  if(SRV&&al.id==='us'&&INIT&&Array.isArray(INIT.pend))INIT.pend.forEach((p,k)=>{      // 디스코드 /공성등록·/공성예약으로 등록돼 정철이 모이기를 기다리는 건: 순서대로 정철이 모이면 차감한다
   const c=+p.c||0;if(!c)return;const xx={r:'봇 등록',n:((p.tg||'')+(p.nm||'')).trim()||'정철 대기'},lv=+p.lv||0;
@@ -400,8 +404,8 @@ function simulate(al,tq){
   const had=stock>=c;let g=0;while(stock<c&&g++<400000)stepTo(ANCH+(n+1)*STEP);const b=stock;stock-=c;used+=c;
   ev.push({i:k,loc:3,x:xx,lv,c,want:t,gong:t,at:t,before:b,have0:b,after:stock,late:0,ready:null,adj:false,pend:true,note:had?'봇 등록 건 — 지금 차감':'봇 등록 대기 건 — 정철이 모이는 시점에 차감'})});
  RS.forEach(({x,i,loc})=>{
-  const sh=(data()[x.r]||[]).find(y=>y[1]===x.n),gong=fromL(x.t),want=gong==null?null:startOf(gong);if(!sh||want==null){skip.push({i,loc});return}
-  const lv=sh[0],c=need(lv,x.un,x.en);
+  const X=!!x.xs,sh=X?1:(data()[x.r]||[]).find(y=>y[1]===x.n),gong=fromL(x.t),want=gong==null?null:(X?gong:startOf(gong));if(!sh||want==null){skip.push({i,loc});return}
+  const lv=X?0:sh[0],c=X?(+x.c||0):need(lv,x.un,x.en);
   if(x.fl){ev.push({i,loc,x,lv,c,want,gong,at:t,before:stock,after:stock,late:0,ready:null,adj:false,fl:true,fail:true,note:'실패 처리 — 정철 차감 안 함'});return}      // 실패한 곳은 정철을 빼지 않는다(나중에 지워도 변화 없음)
   const botAl=SRV&&al.id==='us',tRec=botAl?Math.max(-1,...(al.snaps||[]).map(y=>fromL(y.t)).filter(v=>v!=null)):t0;      // 봇 보유량에는 웹에서 등록한 공성이 안 들어 있으니, 기록한 정철량(snaps)보다 앞선 공성만 '이미 반영'으로 본다
   if(want<tRec||(botAl&&DED.has(x.r+'|'+x.n+'|'+x.t))){ev.push({i,loc,x,lv,c,want,gong,at:t,before:stock,after:stock,late:0,ready:null,adj:false,pre:true,note:'봇 재고에서 이미 차감됨 — 입력한 정철량에 반영됨'});return}
@@ -422,7 +426,7 @@ function render(){
  $('#tbs').innerHTML=S.al.map((al,a)=>{const ac=colOf(a);let lastD='';const evs=R[a].ev.slice().sort((p,q)=>p.gong-q.gong),rows=evs.map(e=>{const nt=[];if(e.fail&&e.ready==null)nt.push(`<span class="bad">${e.note}</span>`);if(e.pend)nt.push(`<span class="wn">${e.note}</span>`);if(e.past)nt.push(`<span class="wn">${e.note}</span>`);if(e.pre||e.fl)nt.push(`<span class="${e.fl?'bad':'wn'}">${e.note}</span>`);if(e.ready!=null)nt.push(`<span class="wn">정철 부족${e.fail?'(차감 안 함)':''} — ${fT(e.ready)}에 건축 가능, 공성은 ${fT(gongOf(e.ready))} 이후</span>`);if(e.adj)nt.push('<span class="wn">앞 순서보다 빨라 순서대로 조정</span>');
    const d=new Date(e.gong*1000),dk=`${d.getMonth()+1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`,dh=dk!==lastD?`<div class="mday">${dk}</div>`:'';lastD=dk;
    const st=e.fl?'<span class="bad">실패</span>':e.pre?'<span class="wn">반영됨</span>':e.fail?'<span class="bad">불가</span>':'<span class="ok">차감</span>';
-   return {dh,h:`<div class="tl-row" style="--ac:${ac}"><div class="tl-time"><div>${pad(d.getHours())}:${pad(d.getMinutes())}</div><div class="tl-node"></div></div><div class="mini${e.fail||e.fl?' is-bad':''}${e.pre?' is-dim':''}"><div class="mh"><b>${e.x.r} ${e.x.n}</b><span class="sc-rg">Lv${e.lv}</span><span class="mn">#${noTxt(e.loc,e.i)}</span><span class="ms">${st}</span></div><div class="mg"><span>필요 <b>${fmt(e.c)}</b></span><span>공성 전 <b>${fmt(e.before)}</b></span><span>공성 후 <b class="${e.fail?'bad':'ok'}">${e.fail?'—':e.pre?'(반영됨)':fmt(e.after)}</b></span></div>${nt.length?`<div class="mt">${nt.join(' · ')}</div>`:''}</div></div>`}});
+   return {dh,h:`<div class="tl-row" style="--ac:${ac}"><div class="tl-time"><div>${pad(d.getHours())}:${pad(d.getMinutes())}</div><div class="tl-node"></div></div><div class="mini${e.fail||e.fl?' is-bad':''}${e.pre?' is-dim':''}"><div class="mh">${e.x.xs?`<b>${e.x.k==='ng'?'🛡 난공불락':'⛺ 동맹주둔지'} ${e.x.nm||''}</b>`:`<b>${e.x.r} ${e.x.n}</b><span class="sc-rg">Lv${e.lv}</span>`}<span class="mn">#${noTxt(e.loc,e.i)}</span><span class="ms">${st}</span></div><div class="mg"><span>필요 <b>${fmt(e.c)}</b></span><span>공성 전 <b>${fmt(e.before)}</b></span><span>공성 후 <b class="${e.fail?'bad':'ok'}">${e.fail?'—':e.pre?'(반영됨)':fmt(e.after)}</b></span></div>${nt.length?`<div class="mt">${nt.join(' · ')}</div>`:''}</div></div>`}});
   const tdk=toL(Date.now()).slice(0,10),nsec=Date.now()/1000,ix=evs.findIndex(e=>e.gong>nsec),hasT=evs.some(e=>toL(e.gong*1000).slice(0,10)===tdk),outH=[];
   rows.forEach((o,k)=>{const isT=toL(evs[k].gong*1000).slice(0,10)===tdk;if(k===ix&&hasT&&!isT)outH.push(nowRow());outH.push(o.dh);if(k===ix&&hasT&&isT)outH.push(nowRow());outH.push(o.h)});if(hasT&&ix<0)outH.push(nowRow());
   const sk=R[a].skip.map(k=>`<div class="mini is-dim" style="margin-bottom:8px"><span class="wn">#${noTxt(k.loc,k.i)} 지역·성지·일시를 모두 고르면 계산에 들어갑니다.</span></div>`).join('');
@@ -532,7 +536,7 @@ async function srvSave(){if(srvBusy){srvSaveSoon();return}srvBusy=true;srvPend=f
  try{const r=await fetch('/api/jungchul',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'save',t:INIT.t,v:SV,al:S.al.map(a=>({...a,rows:(a.rows||[]).map(withC),hist:(a.hist||[]).map(withC)}))})}).then(r=>r.json());
   if(r.ok){SV=r.v;msg('저장됨 · 간부 모두에게 공유돼요')}else if(r.conflict){adopt(r);msg('다른 간부가 먼저 수정해서 최신 내용으로 바꿨어요',1)}else msg(r.err||'저장하지 못했어요',1)}
  catch(e){msg('저장하지 못했어요 — 네트워크를 확인하세요',1)}finally{srvBusy=false}}
-function adopt(r){SV=r.v;const u=S.al[0];S.al=r.al.map(a=>({...a,rows:a.rows||[],snaps:a.snaps||[],occ:a.occ||[],hist:a.hist||[]}));S.al.forEach(a=>a.rows.sort(byT));if(INIT&&INIT.ally)S.al[0].name=INIT.ally;const n=S.al[0];n.at=u.at;n.s0=u.s0;n.rate=u.rate;noSrv=true;all();noSrv=false}
+function adopt(r){SV=r.v;const u=S.al[0];S.al=r.al.map(a=>({...a,rows:a.rows||[],snaps:a.snaps||[],occ:a.occ||[],xs:a.xs||[],hist:a.hist||[]}));S.al.forEach(a=>a.rows.sort(byT));if(INIT&&INIT.ally)S.al[0].name=INIT.ally;const n=S.al[0];n.at=u.at;n.s0=u.s0;n.rate=u.rate;noSrv=true;all();noSrv=false}
 document.addEventListener('visibilitychange',async()=>{if(!SRV||document.hidden||srvBusy||srvPend)return;
  try{const r=await fetch('/api/jungchul',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'get',t:INIT.t})}).then(r=>r.json());if(r.ok&&r.v!==SV&&!srvPend){adopt(r);msg('최신 내용으로 바꿨어요')}}catch(e){}});
 function lockUI(){if(!SRV)return;document.querySelectorAll('#als [data-k],#view-daily [data-k]').forEach(el=>{el.disabled=el.dataset.i!==undefined?(el.dataset.loc?false:!CAN):!CANSN});
@@ -541,7 +545,7 @@ function lockUI(){if(!SRV)return;document.querySelectorAll('#als [data-k],#view-
  document.querySelectorAll('[data-delal]').forEach(b=>b.style.display=CANSN?'':'none');$('#addal').style.display=CANSN?'':'none'}
 function all(){sync();fillShl();renderAls();lockUI();render();save();applyAct()}
 document.addEventListener('input',e=>{const t=e.target;if(t.id&&t.id.indexOf('rq-')===0){if(t.id==='rq-al')rqList();rqPrev();return}const A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
- if(t.id==='season'){S.season=t.value;S.al.forEach(a=>{a.rows.forEach(r=>{r.r='';r.n=''});a.occ=[];LR(a).length=0});return all()}
+ if(t.id==='season'){S.season=t.value;S.al.forEach(a=>{a.rows.forEach(r=>{r.r='';r.n=''});a.occ=[];a.xs=[];LR(a).length=0});return all()}
  if(t.id==='useloc'){S.useLoc=t.checked;sync();render();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
  if(t.id==='tq'){S[t.id]=t.value;render();save();applyAct();return}
  if(t.id==='cap'){S.cap=+t.value||0;S.capSet=1;$('#capv').textContent=fmt(S.cap);render();save();applyAct();return}
@@ -570,6 +574,14 @@ document.addEventListener('click',e=>{const t=e.target;
   if(A.occ.some(o=>o.r===q.r&&o.n===q.n)){msg('이미 등록된 성지예요.',true);return}
   if(!isGate(q.r,q.n)&&occCnt(A)>=OCC_MAX){msg('점령 성지는 최대 '+OCC_MAX+'개까지 등록할 수 있어요.',true);return}
   A.occ.push({r:q.r,n:q.n});return all()}
+ if(t.dataset.ng!==undefined){e.preventDefault();const o=(A.occ||[])[+t.dataset.ng];if(!o||o.ng)return;
+  if(!confirm(`${o.r} ${o.n}\n난공불락을 활성화하시겠습니까?\n지금 정철 ${NG_COST}개가 소모돼요.`))return;
+  const tn=toL(Date.now());o.ng=tn;A.xs=(A.xs||[]).concat({id:uid(),k:'ng',t:tn,c:NG_COST,nm:o.n,sr:o.r});return all()}
+ if(t.dataset.addcp){const tv=$('#cpt'+t.dataset.a).value;if(!tv){msg('동맹주둔지 건설 일시를 골라 주세요.',true);return}
+  A.xs=(A.xs||[]).concat({id:uid(),k:'camp',t:tv,c:CAMP_COST,nm:($('#cpn'+t.dataset.a).value||'').trim().slice(0,20)});return all()}
+ if(t.dataset.delxs!==undefined){const x=(A.xs||[])[+t.dataset.delxs];if(!x)return;
+  if(!confirm(`${x.k==='ng'?'난공불락':'동맹주둔지 건설'} 기록을 삭제할까요? (정철 ${fmt(x.c)}개가 다시 계산에 반영돼요)`))return;
+  if(x.k==='ng'){const o=(A.occ||[]).find(o=>o.r===x.sr&&o.n===x.nm);if(o)delete o.ng}A.xs.splice(+t.dataset.delxs,1);return all()}
  if(t.dataset.delocc!==undefined){e.preventDefault();A.occ.splice(+t.dataset.delocc,1);return all()}
  if(t.dataset.delsn!==undefined){A.snaps.splice(+t.dataset.delsn,1);return all()}
  const nowL=()=>toL(Date.now());
