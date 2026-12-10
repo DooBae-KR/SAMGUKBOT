@@ -2972,6 +2972,7 @@ CMD_HELP = {
     "동맹원": [("/동맹등록", "서버 번호·동맹명을 등록(관리자, 바로 이용 가능)"),
              ("/인증", "CID 인증 창 열기(나에게만 보임)"),
              ("/추천", "내 장수·전법으로 PvP·개척 5부대 편성 + 도감·상성 차트 등(개인 링크)"),
+             ("/랭킹", "내 종합 순위·무훈·공헌·등급·최근 7일 활동·도감 기준 내 강함(나에게만 보임)"),
              ("/칭호", "업적 달성 목록 보기 · 닉네임 뒤에 달 칭호(이모지) 고르기"),
              ("/명령어", "내 역할로 쓸 수 있는 명령어 보기")],
     "간부": [("/인사", "인사데이터(상황판) 링크"),
@@ -7898,6 +7899,114 @@ async def cmd_admin_page(it: discord.Interaction):
     if not SB_ON: return await it.response.send_message("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
     exp = int(time.time()) + ADM_HOURS * 3600
     await it.response.send_message(f"🛠️ 관리 페이지 (본인 전용 · {ADM_HOURS}시간 유효 · 외부 공유 금지)\n{PUBLIC_URL}/admin?t={adm_token(it.user.id, exp, it.guild_id)}", ephemeral=True)
+
+
+RANKME_MIN = 5                                                      # 도감 비교 '상위 %'를 보여 줄 최소 집계 인원(그 아래는 '집계 중')
+
+
+def _deck_values(own_h, sno, hd):
+    """보유 장수로 만들 수 있는 시즌 덱들의 환산 티어(내림차순). 덱은 장수 3칸 모두 후보(a/b) 중 하나를 보유해야 한다."""
+    import ranking
+    own = {h for h in own_h if h in hd and (sno < 2 or hd[h].get("season", 1) <= sno)}
+    vals = []
+    for dk in tier_data().get(f"S{sno}") or []:
+        v = ranking.tier_value(dk.get("tier"))
+        if v is None: continue
+        slots = [[x for x in h.split("/") if x] for h in dk.get("heroes") or []]
+        if len(slots) != 3: continue
+        pick, ok = set(), True
+        for sl in slots:
+            a = next((x for x in sl if x in own and x not in pick), None)
+            if a is None: ok = False; break
+            pick.add(a)
+        if ok: vals.append(v)
+    return sorted(vals, reverse=True)
+
+
+def rankme_build(gid):
+    """/랭킹용 동맹 전체 집계(캐시 대상). → {"cid": {...}, "heat": 분위, "dates": [...], "top": 시즌 최고 티어, "ndex": 집계 인원, "sno": 시즌}"""
+    import ranking
+    names, _td, _m = talk_get(); tset = set(names)
+    D = [{**d, "t": 1 if d["n"] in tset else 0} for d in roster.members]
+    alts = {}
+    try: alts = {r["alt_cid"]: r["main_cid"] for r in (_sb_req("GET", f"sam_emp_alt?guild_id=eq.{gid}&select=alt_cid,main_cid&limit=100000", cache=SB_CACHE_SEC) or [])}
+    except Exception: log.exception("부계정 목록 조회 실패")
+    D = [d for d in D if d.get("_c") and d["_c"] not in alts]
+    act = activity_calc(gid, D, tset, set(alts)) or {}
+    dates = (act.get("dates") or [])[-7:]; rows = act.get("rows") or [None] * len(D)
+    RV = rules_get(); out = {}
+    for d, r in zip(D, rows):
+        days = ((r or {}).get("days") or [])[-7:]
+        out[d["_c"]] = {"n": d["n"], "talk": d["t"], "tm": d.get("tm"), "tc": d.get("tc"), "wm": d.get("m") or 0, "wc": d.get("c") or 0,
+                        "m7": sum(x.get("m") or 0 for x in days), "c7": sum(x.get("c") or 0 for x in days), "sc": (r or {}).get("sc"), "has": r is not None,
+                        "days": [{"m": x.get("m") or 0, "x": 1 if x.get("x") else 0} for x in days]}
+    ms = ranking.merit_scores({c: v["m7"] for c, v in out.items() if v["has"]})
+    allm = [x["m"] for v in out.values() for x in v["days"]]; heat = ranking.heat_quantiles(allm)
+    sno = int(season_get().get("no") or 1); hd, _skd = reco_defs()
+    topv = [ranking.tier_value(dk.get("tier")) for dk in tier_data().get(f"S{sno}") or []]; top = max([v for v in topv if v] or [0])
+    dexes = {}
+    if SB_ON:
+        try:
+            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = r.get("data") or {}
+        except Exception: log.exception("도감 일괄 조회 실패")
+    for c, v in out.items():
+        vals = _deck_values((dexes.get(c) or {}).get("own") or [], sno, hd)
+        v["dv"] = vals; v["deck"] = ranking.deck_score(vals, top) if vals else 0.0
+        v["ms"] = ms.get(c, (0.0, 0.0, 0.0)); v["tot"] = ranking.composite(v["deck"], v["ms"][0])
+    # 등급: 누적 무훈(없으면 7일) 순위 상위 t10/t30/t50 %
+    key = lambda v: v["tm"] if v["tm"] is not None else v["m7"]
+    order = sorted(out, key=lambda c: -key(out[c])); n = max(1, len(order))
+    for i, c in enumerate(order):
+        pc = 100 * (i + 1) / n; out[c]["gr"] = "천하무쌍" if pc <= RV["t10"] else "액티브" if pc <= RV["t30"] else "쟁참여자" if pc <= RV["t50"] else "일반"
+    return {"cid": out, "heat": heat, "dates": dates, "top": top, "sno": sno}
+
+
+def rankme_embed(R, cid):
+    """집계 R에서 한 사람의 /랭킹 화면 → (embed, png bytes). 본인 자료만 담는다."""
+    import ranking
+    A = R["cid"]; me = A[cid]; fmt = lambda x: f"{int(x):,}" if x is not None else "—"
+    tot = {c: v["tot"] for c, v in A.items()}; rk = ranking.rank_of(tot, cid)
+    em = discord.Embed(title=f"🏆 {me['n']} 님의 랭킹", color=0xE0B65A)
+    em.description = f"**종합 {rk[0]}위 / {rk[1]}명** (상위 {rk[2]}%) · 종합 점수 **{me['tot']}점**\n등급 **{me['gr']}** · 톡방 {'✅ 참여' if me['talk'] else '❌ 미참여'}" + (f" · 인사 점수 {me['sc']}점" if me.get("sc") is not None else "")
+    em.add_field(name="⚔️ 무훈 · 공헌", value=f"최근 7일 무훈 **{fmt(me['m7'])}** · 공헌 **{fmt(me['c7'])}**\n누적 무훈 {fmt(me['tm'])} · 공헌 {fmt(me['tc'])}", inline=False)
+    ds, ms_ = me["deck"], me["ms"][0]
+    bar = lambda v: "█" * int(round(v / 10)) + "░" * (10 - int(round(v / 10)))
+    em.add_field(name="📊 점수 구성", value=f"덱 `{bar(ds)}` {ds}점 (40%)\n무훈 `{bar(ms_)}` {ms_}점 (60%)", inline=False)
+    cs = {c: v["deck"] for c, v in A.items() if v["dv"]}; ncol = len(cs)
+    if not me["dv"]: s = "도감에 장수를 등록하면 내 덱의 강함이 집계돼요. `/추천`에서 등록해 보세요."
+    elif ncol < RANKME_MIN: s = f"집계 중 (티어덱 가능 도감 등록자 {ncol}명 — {RANKME_MIN}명부터 순위 표시)\n완성 가능 티어덱 {len(me['dv'])}개"
+    else:
+        r2 = ranking.rank_of(cs, cid); top3 = me["dv"][:3]
+        s = f"도감 기준 **상위 {r2[2]}%** (순위 {r2[0]}/{r2[1]}) · 집계 {ncol}/{len(A)}명\n완성 가능 티어덱 {len(me['dv'])}개 · 최고 T{me['dv'][0]:g} · 상위3 평균 T{sum(top3) / len(top3):.2f}"
+    em.add_field(name="🛡️ 내 강함 (도감)", value=s, inline=False)
+    q = R["heat"]; ds7 = R["dates"]; days = me["days"]
+    cells = [(ds7[i] if i < len(ds7) else "", (ranking.heat_level(days[i]["m"], q) if i < len(days) else None)) for i in range(len(ds7))]
+    png = ranking.render_heatmap(cells) if cells else None
+    if png: em.set_image(url="attachment://heat.png")
+    em.set_footer(text="게임 엑셀 반영 기준 (매일 오전 8시) · 나에게만 보이는 메시지")
+    return em, png
+
+
+@bot.tree.command(name="랭킹", description="내 종합 순위·무훈·공헌·등급·최근 7일 활동과 도감 기준 내 강함을 나에게만 보여 줍니다")
+async def cmd_rankme(it: discord.Interaction):
+    if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
+    await it.response.defer(ephemeral=True)
+    gid = cur_gid(); did = str(it.user.id)
+    def work():
+        cid = next((c for c, v in (db_load().get("uid") or {}).items() if str(v) == did), None)
+        if not cid: return None, "CID 인증 후에 볼 수 있어요. `/인증`으로 먼저 인증해 주세요."
+        if not roster.members: return None, "명단 데이터를 아직 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
+        today = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+        R = _hr_stat_cached(("rankme", gid, today, _SB_GEN[0], _DATA_VER[0]), lambda: rankme_build(gid))
+        if not R or cid not in R["cid"]: return None, "동맹 명단에서 내 정보를 찾지 못했어요. 부계정이거나 아직 명단에 반영되지 않았을 수 있어요."
+        return rankme_embed(R, cid), None
+    try: res, err = await asyncio.wait_for(asyncio.to_thread(work), timeout=40)
+    except asyncio.TimeoutError: return await it.followup.send("⚠️ 서버가 바빠 순위를 계산하지 못했어요. 1~2분 뒤 다시 시도해 주세요.", ephemeral=True)
+    except Exception: log.exception("/랭킹 실패"); return await it.followup.send("⚠️ 순위를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", ephemeral=True)
+    if err: return await it.followup.send(err, ephemeral=True)
+    em, png = res
+    if png: await it.followup.send(embed=em, file=discord.File(io.BytesIO(png), filename="heat.png"), ephemeral=True)
+    else: await it.followup.send(embed=em, ephemeral=True)
 
 
 @bot.tree.command(name="인사", description="[간부] 인사데이터(상황판) 링크를 받습니다 (기준일을 넣으면 그날 데이터)")
