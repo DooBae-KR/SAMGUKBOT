@@ -730,16 +730,16 @@ function ruleForm(){
   document.getElementById('rlCancel').onclick=()=>{box.innerHTML=''};
   box.scrollIntoView({block:'nearest'});
 }
-// ---------- 전투 등급(대장·소대장·일반) ----------
+// ---------- 전투 등급(대장·중대장·소대장·일반) ----------
 let RKG='대장';
 function tabRank(){
-  const L=D.filter(d=>d.bk),G=['대장','소대장','일반'],cols=['#2e7d32','#b7791f','#2f7aa3','#7b5ea7','#c0562a','#00796b'];
+  const L=D.filter(d=>d.bk),G=['대장','중대장','소대장','일반'],cols=['#2e7d32','#b7791f','#2f7aa3','#7b5ea7','#c0562a','#00796b'];
   if(!L.length){$('t5').innerHTML='<h2 class="sec">전투 등급</h2><p class="lead">보유 장수·전법(도감) 정보가 아직 없습니다.</p>';return}
   const by=g=>L.filter(d=>d.bk.c===g).sort((a,b)=>b.bk.n-a.bk.n||String(a.n).localeCompare(String(b.n),'ko')),noDex=L.filter(d=>!d.bk.x).length;
   const short=d=>{const n=d.bk.d.map(u=>u.n);return n.length?n.slice(0,3).join(' · ')+(n.length>3?` +${n.length-3}`:''):(d.bk.x?'완성 부대 없음':'도감 없음')};
   const us=d=>d.bk.d.map(u=>`${u.n}(${u.h.join('·')})`);
-  const row=d=>`<div class="rl"><div class="h"><div class="a" style="background:${cols[[...d.n].reduce((s,c)=>s+c.charCodeAt(0),0)%cols.length]}">${esc([...d.n][0])}</div><div class="nm"><b>${esc(d.n)}</b><span>${short(d)}</span></div><span class="cv">⌄</span></div>${d.bk.d.map((u,i)=>`<div class="u"><b>${i+1}부대</b><span><b style="color:inherit;width:auto">${u.t} ${u.n}</b> <em>${u.h.join(' · ')}</em></span></div>`).join('')}</div>`;
-  $('t5').innerHTML=`<h2 class="sec">전투 등급</h2><p class="lead">도감의 보유 장수로 <b>장수가 겹치지 않는 0~2티어 덱을 최대 5부대</b> 짰을 때 완성되는 부대 수입니다. 대장은 <b>전법도 부대 추천 전법의 80% 이상</b> 보유한 덱만 셉니다(3개 이상). 소대장은 장수만 맞으면 되며 전법은 부대당 6개 이상, 1~2개, 1~2개 소대장, 그 외 일반입니다. 도감 미입력 ${noDex}명은 일반입니다. 이름을 누르면 부대 편성이 펼쳐집니다.</p>
+  const row=d=>`<div class="rl"><div class="h"><div class="a" style="background:${cols[[...d.n].reduce((s,c)=>s+c.charCodeAt(0),0)%cols.length]}">${esc([...d.n][0])}</div><div class="nm"><b>${esc(d.n)}</b><span>${short(d)}</span></div><span class="cv">⌄</span></div>${d.bk.d.map((u,i)=>`<div class="u"><b>${i+1}부대</b><span><b style="color:inherit;width:auto">${u.t} ${u.n}</b> <em>${u.h.join(' · ')}</em>${u.r!=null?` <small>평균 ${u.r}돌</small>`:''}</span></div>`).join('')}</div>`;
+  $('t5').innerHTML=`<h2 class="sec">전투 등급</h2><p class="lead">도감의 보유 장수로 <b>장수가 겹치지 않는 0~2티어 덱을 최대 5부대</b> 짰을 때 완성되는 부대 수입니다. 대장은 <b>전법도 부대 추천 전법의 80% 이상</b> 보유한 덱만 셉니다(3개 이상). <b>중대장</b>은 이번 시즌 <b>T0.5 이하(T0.5 포함) 덱을 장수가 겹치지 않게 3개 이상</b> 짤 수 있고 각 덱 장수의 <b>평균 돌파가 3.5돌 이상</b>인 경우입니다(대장 조건을 채우면 대장). 소대장은 장수만 맞으면 되며 전법은 부대당 6개 이상, 1~2개 완성되면 소대장, 그 외 일반입니다. 도감 미입력 ${noDex}명은 일반입니다. 이름을 누르면 부대 편성이 펼쳐집니다.</p>
   <div class="rseg">${G.map(g=>`<button data-g="${g}" class="${g===RKG?'on':''}">${g} ${by(g).length}</button>`).join('')}</div>
   <p style="margin:0 0 10px"><button class="btn" id="rkcsv">⬇ 리스트 CSV</button></p><div id="rklist">${by(RKG).map(row).join('')||'<p class="lead">해당 인원이 없습니다.</p>'}</div>`;
   document.querySelectorAll('#t5 .rseg button').forEach(b=>b.onclick=()=>{RKG=b.dataset.g;tabRank()});

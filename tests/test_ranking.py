@@ -55,3 +55,21 @@ def test_talk_ocr_hanja_misread_prefix_tolerated():
 def test_talk_ocr_hanja_as_digits_and_separator():
     h = open("dashboard_template.html", encoding="utf-8").read()
     assert "const kpre=" in h and "knorm(kpre(name))" in h          # '攻로마'가 '24/로마'로 읽혀도 '/' 앞만 쓰는 knorm에 잘리지 않게 먼저 뗀다
+
+
+def test_company_commander_rule():
+    import os
+    os.environ.setdefault("DISCORD_TOKEN", "x"); os.environ.setdefault("GUILD_ID", "1")
+    import bot
+    td = bot.tier_data(); hd, skd = bot.reco_defs()
+    decks = [d for d in td["S2"] if (ranking.tier_value(d["tier"]) or 9) <= 0.5]; pick, used = [], set()
+    for d in decks:
+        hs = [h.split("/")[0] for h in d["heroes"]]
+        if len(hs) == 3 and not (set(hs) & used): pick.append(d); used |= set(hs)
+        if len(pick) == 3: break
+    own, sk = sorted(used), list(skd)[:40]
+    run = lambda n: bot._rank_units(own, sk, units=3, no=2, tv=ranking.tier_value, maxt=0.5, trm={h: n for h in own}, mintr=3.5)
+    assert len(run(4)) == 3 and len(run(3)) == 0                      # 평균 3.5돌 이상이어야 중대장 덱으로 센다
+    assert all(ranking.tier_value(u["t"]) <= 0.5 for u in run(5))     # T0.5 이하 덱만
+    b = open("bot.py", encoding="utf-8").read(); h = open("dashboard_template.html", encoding="utf-8").read()
+    assert 'cl, ds = "중대장", dc' in b and "'중대장'" in h
