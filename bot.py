@@ -4280,7 +4280,7 @@ def jcsim_clean(a, used):
             if _jc_dt(x.get("ng")): o["ng"] = _jc_dt(x.get("ng"))        # 난공불락 활성화 시각
             if _jc_dt(x.get("t")): o["t"] = _jc_dt(x.get("t"))           # 점령(공성) 일시
             occ.append(o)
-    xs = []                                                              # 난공불락(500)·동맹주둔지 건설(300): 공성과 별개로 정해진 시각에 정철을 소모
+    xs = []                                                              # 난공불락(200)·동맹주둔지 건설(300): 공성과 별개로 정해진 시각에 정철을 소모
     for x in (a.get("xs") if isinstance(a.get("xs"), list) else [])[:JC_MAXXS]:
         if not isinstance(x, dict) or not _jc_dt(x.get("t")): continue
         c = int(_jc_num(x.get("c"), 0, 10000))
