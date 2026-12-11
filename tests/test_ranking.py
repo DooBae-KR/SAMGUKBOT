@@ -83,3 +83,23 @@ def test_reco_scoring_removed(tmp_path, monkeypatch):
     bot.reco_scoring_reset()
     assert not (bot.store_get("reco_vote", bot.RECO_VOTE_PATH, {}) or {})
     assert bot.store_get("pref", bot.PREF_PATH, {}) == {"1": {"keep": 5}}
+
+
+def test_nick_change(monkeypatch):
+    import os, types
+    os.environ.setdefault("DISCORD_TOKEN", "x"); os.environ.setdefault("GUILD_ID", "1")
+    import bot
+    by = {"1001": {"name": "옛닉"}, "1002": {"name": "다른닉"}}
+    calls = []
+    monkeypatch.setattr(bot, "roster_for", lambda gid: types.SimpleNamespace(by_uid=by))
+    monkeypatch.setattr(bot, "_sb_req", lambda *a, **k: calls.append(("req", a)) or [])
+    monkeypatch.setattr(bot, "log_rows", lambda t, rows: calls.append(("log", rows)))
+    monkeypatch.setattr(bot, "roster_load_db", lambda gid: None)
+    monkeypatch.setattr(bot.people, "sync_allies", lambda *a, **k: 1)
+    assert bot.nick_change(7, "옛닉", "새닉", "관리자") == ("1001", "옛닉")
+    ev = [c for c in calls if c[0] == "log"][0][1][0]
+    assert ev["kind"] == "rename" and ev["detail"]["from"] == "옛닉" and ev["detail"]["to"] == "새닉" and ev["detail"]["manual"]
+    for key, new in (("옛닉", "옛닉"), ("옛닉", "다른닉"), ("없는닉", "x"), ("1001", "")):
+        try: bot.nick_change(7, key, new)
+        except ValueError: pass
+        else: raise AssertionError((key, new))

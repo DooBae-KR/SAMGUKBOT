@@ -2981,7 +2981,7 @@ CMD_HELP = {
            ("/공성", "정철 개수·공성 예상 일정 + 정철 시뮬레이션 페이지 링크"),
            ("/공성등록", "[웹 권한] 정철 페이지에서 공성 일정·난공불락·동맹주둔지 등록"), ("/정철관리", "[웹 권한] 정철 페이지에서 동맹별 정철량 기록 등록·삭제"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
            ("/동맹원추가", "게임 엑셀(오전 8시 반영)에 아직 없는 동맹원을 직접 추가"),
-           ("/부캐대리", "[웹 권한] /인사 페이지 등록 탭에서 다른 사람의 부계정을 대신 등록"),
+           ("/부캐대리", "[웹 권한] /인사 페이지 등록 탭에서 부계정 대리 등록 · 유저검색에서 닉네임 변경 등록"),
            ("/외부인원", "[웹 권한] /인사 페이지 유저검색 탭에서 적·중립 인원 등록")],
     "관리자": [("/시즌종료", "이번 시즌 결산 통계(애니메이션 페이지) 만들기"), ("/카테고리정리", "중복 카테고리(관리·봇·시작하기)를 합치고 빈 '공략' 카테고리를 삭제"), ("/시즌결산삭제", "보관된 지난 시즌 결산 하나 삭제"), ("/시즌시작", "새 시즌 시작: 동맹원 명단(CID·닉네임 엑셀 또는 MemberWeek)으로 처음부터 집계"), ("/관리", "관리 페이지: 톡방 참여자·동맹원 추가·관리자 권한 부여(DB 실시간 연동)")],
 }
@@ -3414,7 +3414,7 @@ def risk_calc(gid, D, act, tset, alts, snap=None):
     weeks = sorted(wk)[-2:]
     wmed = {w: _med(list(wk[w].values())) for w in weeks}
     # 인증 이상 · 가입/이탈 이력(30일)
-    lim = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=LOG_KEEP_DAYS)).isoformat(); flag, ev = set(), {}
+    lim = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=LOG_KEEP_DAYS)).isoformat(); flag, ev, rn = set(), {}, {}
     try:
         per = {}
         for r in _sb_req("GET", f"sam_auth_log?guild_id=eq.{gid}&at=gte.{urllib.parse.quote(lim)}&select=discord_id,cid,ok,reason&limit=20000", cache=SB_CACHE_SEC) or []:
@@ -3422,8 +3422,10 @@ def risk_calc(gid, D, act, tset, alts, snap=None):
             if not r.get("ok"): q["f"] += 1
             if r.get("reason") == "blacklist": q["bl"] += 1
         flag = {d for d, q in per.items() if q["f"] >= 3 or len(q["c"]) >= 3 or q["bl"]}
-        for r in _sb_req("GET", f"sam_emp_event?guild_id=eq.{gid}&at=gte.{urllib.parse.quote(lim)}&select=cid,kind&limit=20000", cache=SB_CACHE_SEC) or []:
+        for r in _sb_req("GET", f"sam_emp_event?guild_id=eq.{gid}&at=gte.{urllib.parse.quote(lim)}&select=cid,kind,at,detail&order=at&limit=20000", cache=SB_CACHE_SEC) or []:
             ev.setdefault(r["cid"], []).append(r["kind"])
+            if r["kind"] == "rename" and isinstance(r.get("detail"), dict):
+                rn.setdefault(r["cid"], []).append({"f": r["detail"].get("from", ""), "t": r["detail"].get("to", ""), "d": str(r.get("at") or "")[:10], "m": bool(r["detail"].get("manual"))})
     except Exception: log.exception("로그 조회 실패")
     did_of = (db_load().get("uid") or {})
     ps = sorted(m.get("p") or 0 for m in D); pr = lambda v: sum(1 for x in ps if x <= v) / max(1, len(ps)) * 100
@@ -3469,6 +3471,7 @@ def risk_calc(gid, D, act, tset, alts, snap=None):
             if S2.get("hist"): why2.append("가입·이탈 반복 또는 닉네임 변경")
             sc = round(100 * sum(W2[k] * S2[k] for k in W2) / sum(W2.values()))
             res["sp"] = {"s": sc, "n": n, "rs": why2, "lv": 3 if (sc >= SPY_MIN and n >= SPY_NEED) else 2 if sc >= 50 else 1 if sc >= 30 else 0}
+        if rn.get(cid): res["nk"] = rn[cid][-3:]                       # 최근 30일 닉네임 변경(최신 3건)
         out.append(res)
     return out
 
@@ -3758,7 +3761,7 @@ def render_html(tok=None, snap=None):
     try:
         vu = int(str(tok).split(".")[0]) if tok else 0
         if vu: cfg["reg"] = {"add": staff_ok_uid(gid, vu, "/동맹원추가"), "alt": staff_ok_uid(gid, vu, "/부캐대리")}
-        if vu: cfg["people"] = {"edit": staff_ok_uid(gid, vu, "/외부인원"), "sb": bool(SB_ON), "allies": sorted({c["name"] for c in (people.code_list(_sb_req, gid) if SB_ON else []) if c.get("grp") == "alliance"})}
+        if vu: cfg["people"] = {"edit": staff_ok_uid(gid, vu, "/외부인원"), "nick": staff_ok_uid(gid, vu, "/부캐대리"), "sb": bool(SB_ON), "allies": sorted({c["name"] for c in (people.code_list(_sb_req, gid) if SB_ON else []) if c.get("grp") == "alliance"})}
         if vu: cfg["rules"]["can"] = rules_ok_uid(gid, vu)
     except Exception: log.exception("등록 권한 계산 실패")
     body = tpl.replace("__D__", json.dumps(D, ensure_ascii=False)).replace("__CFG__", json.dumps(cfg, ensure_ascii=False))
@@ -3872,6 +3875,27 @@ async def web_hr(request):
     return resp
 
 
+def nick_change(gid, key, new, who="", no=1):
+    """명단(sam_emp)의 닉네임을 직접 바꾼다(게임 엑셀은 오전 8시에 반영되므로 그 전에 먼저 반영). key = CID 또는 현재 닉네임. → (CID, 이전 닉네임)"""
+    new = re.sub(r"\s+", " ", str(new or "")).strip()
+    if not new or len(new) > 20: raise ValueError("새 닉네임을 1~20자로 입력해 주세요.")
+    key = re.sub(r"\s+", " ", str(key or "")).strip()
+    by = roster_for(gid).by_uid
+    cs = [key] if key in by else [c for c, v in by.items() if v.get("name") == key]
+    if not cs: raise ValueError(f"명단에 없는 인원입니다: {key}")
+    if len(cs) > 1: raise ValueError(f"같은 닉네임이 {len(cs)}명이라 CID로 입력해 주세요: {', '.join(cs)}")
+    cid = cs[0]; old = by[cid].get("name") or ""
+    if old == new: raise ValueError("현재 닉네임과 같습니다.")
+    dup = [c for c, v in by.items() if v.get("name") == new and c != cid]
+    if dup: raise ValueError(f"이미 같은 닉네임을 쓰는 인원이 있습니다: {new} (CID {', '.join(dup[:3])})")
+    _sb_req("PATCH", f"sam_emp?guild_id=eq.{gid}&cid=eq.{urllib.parse.quote(cid, safe='')}", {"name": new, "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}, prefer="return=minimal")
+    log_rows("sam_emp_event", [{"guild_id": gid, "cid": cid, "kind": "rename", "detail": {"from": old, "to": new, "manual": True, "by": who}}])
+    roster_load_db(gid)
+    try: people.sync_allies(_sb_req, _sb_rows, gid, no)
+    except Exception: log.warning("닉네임 이력 반영 실패", exc_info=True)
+    return cid, old
+
+
 async def web_hrpeople(request):
     """/인사 페이지 '유저검색' 탭 API: 검색·외부 인원·병합·경고·블랙리스트·시즌 롤업. 인사 링크 토큰 + /인사 권한이 필요하다."""
     t = request.query.get("t"); gid = hr_parse(t); set_gid(gid)
@@ -3897,6 +3921,13 @@ async def web_hrpeople(request):
             rows = [{"cid": b["cid"], "nick": b.get("nick") or "", "reason": b.get("reason") or "", "shared": bool(b.get("shared")), "mine": b.get("guild_id") == gid} for b in bl]
             rows += [{"cid": c, "nick": v.get("name") or "", "reason": v.get("memo") or "", "shared": False, "mine": True} for c, v in leg.items() if c not in {r["cid"] for r in rows if r["mine"]}]
             return web.json_response({"bl": rows, "season": no})
+        if op == "nick_change":
+            if not await asyncio.to_thread(lambda: (set_gid(gid), can("/부캐대리"))[1]): return web.json_response({"error": "닉네임 변경 등록 권한이 없습니다(/부캐대리 권한). 디스코드 관리자에게 문의하세요."}, status=403)
+            try: cid, old = await asyncio.to_thread(lambda: (set_gid(gid), nick_change(gid, body.get("key", ""), body.get("to", ""), who, no))[1])
+            except ValueError as e: return web.json_response({"error": str(e)}, status=400)
+            nn = re.sub(r"\s+", " ", str(body.get("to", ""))).strip()
+            if g: await hr_notify(g, f"✏️ **닉네임 변경 등록** — **{old}** → **{nn}** · CID `{cid}` · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+            return web.json_response({"msg": f"✅ 닉네임을 바꿨습니다: {old} → {nn}. 페이지를 새로 고치면 명단에 반영됩니다. (게임 엑셀의 닉네임이 다르면 다음 반영 때 엑셀 값으로 갱신됩니다)", "season": no})
         if op == "memo_list": return web.json_response({"memos": await asyncio.to_thread(people.memo_list, _sb_req, gid, str(body.get("cid", ""))[:60]), "season": no})
         if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del"):
             if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
