@@ -265,11 +265,12 @@ function chooseRecommendations(ranked){
   }
   return out;
 }
+const RECO_OPP=8;   // 승률을 겨루는 상대 티어덱 수(티어 순 상위 유효 덱)
 async function rankRecommendations(candidates,progress=()=>{}){
   if(!candidates.length)return [];
   const opponents=(D.rank.decks||[]).slice().sort((a,b)=>tierNum(a.tier)-tierNum(b.tier)||a.idx-b.idx)
     .map(d=>({name:d.name,form:normForm(d.form),team:recommendationTeam(d.cards)}))
-    .filter(d=>recommendationValid(d.team)).slice(0,5);
+    .filter(d=>recommendationValid(d.team)).slice(0,RECO_OPP);
   if(!opponents.length)throw new Error('시뮬레이션에 필요한 티어덱 능력치·전법 데이터가 없습니다.');
   const ranked=[];
   const osig=simHash(SIMVER+JSON.stringify(SIM)+opponents.map(o=>o.name+'|'+o.form+'|'+simSig(o.team)).join('~'));
