@@ -68,3 +68,18 @@ def test_rank_from_reco_engine():
     cl2, ds2, ng2 = bot.rank_from_reco(own, [], 2, hd, skd)
     assert cl2 == "소대장" and ng2 == 0 and len(ds2) >= 1                       # 전법이 없으면 완성 부대만 있는 소대장
     assert bot.rank_from_reco(own[:2], sk, 2, hd, skd)[0] == "일반"             # 장수 3명 미만은 일반
+
+
+def test_reco_scoring_removed(tmp_path, monkeypatch):
+    """덱·전법 평가 점수는 추천에 영향을 주지 않고, 초기화는 투표/개인 전법 평가를 비운다."""
+    import os
+    os.environ.setdefault("DISCORD_TOKEN", "x"); os.environ.setdefault("GUILD_ID", "1")
+    import bot
+    assert bot.reco_scores(2) == {} and bot.reco_banned(1, 2) == set() and bot.reco_tpref(1) == {} and bot.reco_tpen(1, 2) == {}
+    monkeypatch.setattr(bot, "RECO_VOTE_PATH", tmp_path / "v.json"); monkeypatch.setattr(bot, "PREF_PATH", tmp_path / "p.json")
+    monkeypatch.setenv("RESET_FLAG_PATH", str(tmp_path / "f.flag"))
+    bot.store_set("reco_vote", bot.RECO_VOTE_PATH, {"S2|x": {"u": ["1"], "d": []}})
+    bot.store_set("pref", bot.PREF_PATH, {"1": {"tp": {"a": 1}, "keep": 5}})
+    bot.reco_scoring_reset()
+    assert not (bot.store_get("reco_vote", bot.RECO_VOTE_PATH, {}) or {})
+    assert bot.store_get("pref", bot.PREF_PATH, {}) == {"1": {"keep": 5}}
