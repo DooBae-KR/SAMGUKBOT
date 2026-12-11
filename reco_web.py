@@ -173,7 +173,7 @@ let TP={};
 async function tpref(n,v){const cur=TP[n]||0;const nv=cur===v?0:v;
   try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,op:'tpref',name:n,v:nv})});const j=await r.json();
     if(!j.ok){alert(j.error||'실패');return}TP=j.tp||{};RECOMMEND.pvp={};RECOMMEND.dev={};loadRecommendation(MODE,true);draw()}catch(e){alert('네트워크 오류')}}
-const tpb=n=>{const q=String(n).replace(/\\/g,'\\\\').replace(/'/g,"\\'"),v=TP[n]||0;return `<span class="tpg"><button class="tpb ${v>0?'on u':''}" title="이 전법 좋아요 — 더 자주 추천" onclick="event.stopPropagation();tpref('${q}',1)">👍</button><button class="tpb ${v<0?'on d':''}" title="이 전법 별로예요 — 점수를 낮춰 다른 전법을 추천" onclick="event.stopPropagation();tpref('${q}',-1)">👎</button></span>`};
+const tpb=n=>'';
 function tcell(t){return `<div class="tac" data-tip="${esc(tipHtml(t.n))}">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t">${esc(t.n)}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc(t.type)}·${esc(t.trait)}</span></div></div></div>`}
 function hero(h){
   if(!h.n)return `<div class="h"><div class="empty">${esc(h.src||'보유 장수 부족')}</div></div>`;
@@ -190,7 +190,7 @@ function unit(u,i){
   const lines=[`<div><b>전투 시작</b><span>지휘 ${esc(s['지휘'].join(' · ')||'-')} → 패시브 ${esc(s['패시브'].join(' · ')||'-')}</span></div>`].concat(fl.turn.map((t,k)=>`<div><b>턴 ${k+1}번째</b><span>${esc(t[0])}${t[1]!=null?`(${t[1]})`:''} 액티브 ${esc(t[2].join(' · ')||'-')} → 평타${t[3].length?` → 추격 ${esc(t[3].join(' · '))}`:''}</span></div>`));
   if(u.status.g.length)lines.push(`<div><b>이상상태</b><span class="m">부여 ${esc(u.status.g.join(', '))}${u.status.miss.length?` · 부족 ${esc(u.status.miss.join(', '))}`:''}</span></div>`);
   return `<div class="unit reco-detail"><div class="uh"><span class="badge">${u.i}부대</span>${u.name?`<span class="m">${esc(u.tier)}</span><span class="nm">${esc(u.name)}</span><span class="tr" title="${esc(u.fw||'')}">${fm(u.form)}</span>`:`<span class="nm">자유 편성</span><span class="tr" title="${esc(u.fw||'')}">${fm(u.form)}</span>`}
-  ${u.name?`<div class="votes">${vg('장수 조합',u.hv,i,'h')}${u.tset.length?vg('전법 조합',u.tv,i,'t'):''}</div>`:''}</div>
+  </div>
   <div class="hs reco-heroes">${u.heroes.map(h=>`<div class="reco-hero-card">${hero(h)}${h.n?[0,1].map(k=>`<div class="tc">${h.tac[k]?tcell(h.tac[k]):'<span class="m">전법 부족</span>'}</div>`).join(''):''}</div>`).join('')}</div>${tinfo(u)}<details class="tinfo"><summary>행동 순서와 이상상태</summary><div class="flow">${lines.join('')}</div></details>${wrBox(i)}</div>`}
 const trMerge=(tr,sp)=>{const s=(sp||[]).join('/');return (tr||[]).map(t=>{const sw=/전환/.test(t),b=t.replace(/\s*-\s*전환|으로 전환/g,'');return s?`${b}-${s}${sw?'(전환)':''}`:t})};
 const TILB={'병종':'병종','병종 특화':'병종 특화','스탯':'스탯 투자','병법':'병법','장비':'장비 스탯','장비 속성':'장비 속성','장비 특기':'장비 특기','장비 특성':'장비 특성','탈것 특기':'탈것 특기'};
@@ -376,18 +376,18 @@ function rank(){const R=D.rank;
     ${h.tac.length<2?'<div class="empty">추천 전법 정보 없음</div>':''}</div></div>`;
   const dinfo=d=>{const I=Object.assign({},d.info||{});if(I['병종']){I['병종']=I['병종'].map((c,i)=>trMerge(c,(I['병종 특화']||[])[i]));delete I['병종 특화']}const KS=Object.keys(TILB).filter(k=>(I[k]||[]).some(c=>(c||[]).length));if(!KS.length)return'';
     return `<details class="tinfo" open><summary>📋 티어덱 정보 — ${KS.map(k=>TILB[k]).join('·')}</summary>`+KS.map(k=>`<div style="margin:8px 0 3px;font-weight:800;color:#8a5a00">▸ ${TILB[k]}</div><div class="hs trow">${d.cards.map((c,i)=>`<div class="tc"><span class="m"><b>${esc(c.n)}</b> ${esc(((I[k]||[])[i]||[]).join(' · ')||'-')}</span></div>`).join('')}</div>`).join('')+`</details>`};
-  const detail=d=>{const cb=R.tacs.filter(t=>t.deck===d.name);const rated=cb.length?`<div class="flow"><div><b>평가된 전법 조합</b><span>${cb.map(t=>`${t.tset.map(x=>`<span class="chip">${esc(x)}</span>`).join('')} <span class="m">👍 ${t.u} 👎 ${t.d}</span>`).join('<br>')}</span></div></div>`:'';
+  const detail=d=>{const cb=R.tacs.filter(t=>t.deck===d.name);const rated=false?`<div class="flow"><div><b>평가된 전법 조합</b><span>${cb.map(t=>`${t.tset.map(x=>`<span class="chip">${esc(x)}</span>`).join('')} <span class="m">👍 ${t.u} 👎 ${t.d}</span>`).join('<br>')}</span></div></div>`:'';
     return `<div class="m" style="margin-bottom:6px">${fm(d.form)}${d.note?' · '+esc(d.note):''} · <span style="color:#2e9f5f;font-weight:700">✓</span> = 내가 보유한 전법 · 장수마다 추천 전법 2개</div><div class="hs">${d.cards.map(rhero).join('')}</div>${dinfo(d)}`};
   const sorted=R.decks.map((d,k)=>({d,k})).sort((a,b)=>tierNum(a.d.tier)-tierNum(b.d.tier)||a.d.idx-b.d.idx);let lastT=null;
   const stt=d=>{const st=deckStat(d);const miss=[...st.mh.map(m=>`<div>🔸 장수 <b>${esc(m.want)}</b> 없음 → 대체 후보 ${m.sub.length?m.sub.map(esc).join(', '):'없음'}</div>`),...st.mt.map(m=>`<div>🔹 ${esc(m.hero)}의 전법 <b>${esc(m.want)}</b> 없음 → 대체 후보 ${m.sub.length?m.sub.map(esc).join(', '):'없음'}</div>`)].join('');return{st,miss}};
-  const dk=`<table><tr><th>티어</th><th>덱 (눌러서 전법·부족한 것 보기)</th><th>내 상황</th><th>👍</th><th>👎</th><th>내 추천</th></tr>${sorted.map(({d,k})=>{const{st,miss}=stt(d);const g=d.tier!==lastT;lastT=d.tier;
+  const dk=`<table><tr><th>티어</th><th>덱 (눌러서 전법·부족한 것 보기)</th><th>내 상황</th><th>내 추천</th></tr>${sorted.map(({d,k})=>{const{st,miss}=stt(d);const g=d.tier!==lastT;lastT=d.tier;
     const badge=st.full?'<span class="ownt"><b>✓ 바로 편성 가능</b></span>':`<span class="m">장수 ${st.hh}/${st.th} · 전법 ${st.ht}/${st.tt}</span>`;
-    return `<tr class="rw" onclick="tg(${k})"><td><b>${g?esc(d.tier):''}</b></td><td><b>${esc(d.name)}</b> <span class="m" id="ar${k}">▸</span><div class="m">${esc(d.heroes.join(' · '))}</div></td><td>${badge}</td><td>${d.u}</td><td>${d.d}</td><td><button class="pin ${d.pin?'on':''}" onclick="event.stopPropagation();pin('${esc(d.name).replace(/'/g,"\\'")}',${!d.pin})">${d.pin?'📌 적용 중':'적용'}</button></td></tr><tr class="dt" id="dt${k}" style="display:none"><td></td><td colspan="5">${miss?`<div class="flow"><div><b>부족한 것 메우기</b><span>${miss}</span></div></div>`:''}${detail(d)}</td></tr>`}).join('')}</table>`;
-  const tc=R.tacs.length?`<table><tr><th>덱</th><th>전법 조합</th><th>👍</th><th>👎</th></tr>${R.tacs.map(t=>`<tr><td>${esc(t.deck)}</td><td>${t.tset.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</td><td>${t.u}</td><td>${t.d}</td></tr>`).join('')}</table>`:'<div class="m">아직 평가된 전법 조합이 없습니다.</div>';
+    return `<tr class="rw" onclick="tg(${k})"><td><b>${g?esc(d.tier):''}</b></td><td><b>${esc(d.name)}</b> <span class="m" id="ar${k}">▸</span><div class="m">${esc(d.heroes.join(' · '))}</div></td><td>${badge}</td><td><button class="pin ${d.pin?'on':''}" onclick="event.stopPropagation();pin('${esc(d.name).replace(/'/g,"\\'")}',${!d.pin})">${d.pin?'📌 적용 중':'적용'}</button></td></tr><tr class="dt" id="dt${k}" style="display:none"><td></td><td colspan="3">${miss?`<div class="flow"><div><b>부족한 것 메우기</b><span>${miss}</span></div></div>`:''}${detail(d)}</td></tr>`}).join('')}</table>`;
+  const tc='';
   const KN={ht:'장수↔전법',tt:'전법↔전법',hh:'장수↔장수'};
-  const sy=R.syn.length?`<table><tr><th>종류</th><th>궁합</th><th>점수</th><th>메모</th></tr>${R.syn.map(s=>`<tr><td>${KN[s.kind]||s.kind}</td><td><b>${esc(s.a)}</b> ↔ <b>${esc(s.b)}</b></td><td>${s.score>0?'+':''}${s.score}</td><td class="m">${esc(s.note)}${s.src==='vote'?' (평가로 학습)':''}</td></tr>`).join('')}</table>`:'<div class="m">저장된 시너지가 없습니다.</div>';
+  const sy=R.syn.length?`<table><tr><th>종류</th><th>궁합</th><th>점수</th><th>메모</th></tr>${R.syn.map(s=>`<tr><td>${KN[s.kind]||s.kind}</td><td><b>${esc(s.a)}</b> ↔ <b>${esc(s.b)}</b></td><td>${s.score>0?'+':''}${s.score}</td><td class="m">${esc(s.note)}</td></tr>`).join('')}</table>`:'<div class="m">저장된 시너지가 없습니다.</div>';
   return `<h2>티어덱 — 티어 순서 · 내 보유 기준 부족한 것</h2><div class="m" style="margin-bottom:6px">티어별로 묶었고, <b>내 상황</b>은 내가 가진 장수·전법으로 이 덱을 얼마나 채울 수 있는지입니다. 덱을 누르면 부족한 장수·전법과 <b>대체 후보</b>가 나옵니다. 5부대를 한 번에 짜려면 <b>편성기</b>의 <b>✨ 내 상황 맞춤 자동 편성</b>을 쓰세요.</div>${dk}
-  <h2>전법 조합 랭킹</h2>${tc}`}
+  `}
 function ownList(){TRS=TRS||Object.assign({},D.own.tr||{});OWNS=OWNS||{h:new Set(D.own.h),s:new Set(D.own.s)};const q=OQ.replace(/\s/g,'');
   const keep=(n,o,ss,kwx)=>(ss||1)<=D.season&&(!q||n.replace(/\s/g,'').includes(q)||(kwx||'').replace(/\s/g,'').includes(q))&&(OF==='all'||(OF==='own')===o);
   const ko=(a,b)=>a.n.localeCompare(b.n,'ko');

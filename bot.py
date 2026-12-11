@@ -1736,6 +1736,8 @@ class Bot(discord.Client):
         if not daily_report_loop.is_running():
             daily_report_loop.start()
             if 7 <= datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).hour < 12: asyncio.create_task(daily_report_send())      # 7시를 넘겨 켜졌으면 한 번 보정
+        try: await asyncio.to_thread(reco_scoring_reset)
+        except Exception: log.exception("평가 점수 초기화 실패")
         try: await asyncio.to_thread(reco_servers_load); asyncio.create_task(reco_servers_setup())
         except Exception: log.exception("추천 전용 서버 목록 로드 실패")
         hg = self.get_guild(GUILD_ID)
@@ -6259,6 +6261,7 @@ def synergy_rows():
         try:
             rows = _sb_req("GET", "sam_synergy?select=kind,a,b,score,note,src&limit=5000") or []
             m = {}
+            rows = [r for r in rows if r.get("src") != "vote"]              # 좋아요·싫어요로 학습된 궁합은 쓰지 않는다
             for r in rows:
                 s = float(r["score"]); m[(r["kind"], r["a"], r["b"])] = s
                 if r["kind"] in ("tt", "hh"): m[(r["kind"], r["b"], r["a"])] = s
@@ -6282,6 +6285,28 @@ def synergy_add(kind, a, b, delta, note="", src="vote", cap=12.0):
     new = max(-cap, min(cap, cur + delta))
     _sb_rows("sam_synergy", [{"kind": kind, "a": a, "b": b, "score": round(new, 2), "note": note, "src": src, "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}], conflict="kind,a,b")
     _SY["at"] = 0.0
+
+
+def reco_scoring_reset():
+    """덱·전법 평가(좋아요/싫어요) 점수 데이터를 한 번 초기화한다: 전체 투표 기록, 개인 전법 평가(tp), 투표로 학습된 궁합(src='vote')."""
+    done = Path(os.environ.get("RESET_FLAG_PATH", "reco_scoring_reset.flag"))
+    tok = _CTX.set(GUILD_ID)
+    try:
+        if store_get("reco_reset_v1", done, None): return
+        n_votes = len(store_get("reco_vote", RECO_VOTE_PATH, {}) or {})
+        store_set("reco_vote", RECO_VOTE_PATH, {})
+        pf = dict(store_get("pref", PREF_PATH, {}) or {}); n_tp = 0
+        for k, v in list(pf.items()):
+            if isinstance(v, dict) and "tp" in v: pf[k] = {x: y for x, y in v.items() if x != "tp"}; n_tp += 1
+        if n_tp: store_set("pref", PREF_PATH, pf)
+        if SB_ON:
+            try: _sb_req("DELETE", "sam_synergy?src=eq.vote")
+            except Exception: log.exception("투표 학습 궁합 삭제 실패")
+            _SY["at"] = 0.0
+        _RECO_C.clear()
+        store_set("reco_reset_v1", done, {"at": time.time()})
+        log.warning("덱·전법 평가 점수 초기화: 투표 %d건, 개인 전법 평가 %d명", n_votes, n_tp)
+    finally: _CTX.reset(tok)
 
 
 NOT_USED = {s.strip() for s in os.environ.get("NOT_USED", "화웅,안량,감녕").split(",") if s.strip()}   # 추천(빈자리 채우기 포함)에서 제외할 장수 — 실전에서 쓰지 않음
@@ -6641,15 +6666,13 @@ def reco_votes(): return _gv()
 
 
 def reco_scores(season):
-    """덱 이름 → (좋아요 수 - 싫어요 수). 모든 디스코드 서버의 투표를 합산."""
-    pre = f"S{season}|"
-    return {k[len(pre):]: len(v.get("u", [])) - len(v.get("d", [])) for k, v in _gv().items() if k.startswith(pre)}
+    """(종료) 덱 좋아요·싫어요 점수는 더는 추천에 반영하지 않는다 — 항상 비어 있다."""
+    return {}
 
 
 def reco_banned(did, season):
-    """내가 싫어요를 누른 덱은 나에게는 다시 추천하지 않는다."""
-    pre = f"S{season}|"
-    return {k[len(pre):] for k, v in _gv().items() if k.startswith(pre) and str(did) in v.get("d", [])}
+    """(종료) 싫어요한 덱 제외 기능은 없앴다 — 항상 비어 있다."""
+    return set()
 
 
 def reco_vote_key(did, key, kind):
@@ -6676,22 +6699,13 @@ def tvote_key(season, name, tset): return f"T{season}|{name}|" + ",".join(sorted
 
 
 def reco_tpref(did):
-    """내가 표시한 전법 평가 {전법 이름: 1(좋아요) / -1(별로예요)}."""
-    d = pref_get(did).get("tp") or {}
-    return {str(k): (1 if v > 0 else -1) for k, v in d.items() if isinstance(v, (int, float)) and v}
+    """(종료) 전법 좋아요/별로예요는 없앴다 — 항상 비어 있다."""
+    return {}
 
 
 def reco_tpen(did, season):
-    """전법 조합 평가 → {덱 이름: {전법(공백 제거): 점수 보정}}. 내가 싫어요한 조합의 전법은 -4, 모든 서버의 좋아요-싫어요 합은 ±0.5/표."""
-    pre = f"T{season}|"; out = {}; mine = str(did); nm = {}
-    for k, v in _gv().items():
-        if not k.startswith(pre): continue
-        name, _, ts = k[len(pre):].partition("|")
-        net = len(v.get("u", [])) - len(v.get("d", []))
-        for t in filter(None, ts.split(",")):
-            o = out.setdefault(name, {}); o[t] = o.get(t, 0) + 0.5 * net
-            if mine in v.get("d", []): o[t] -= 4
-    return out
+    """(종료) 전법 조합 평가 보정은 없앴다 — 항상 비어 있다."""
+    return {}
 
 
 class RecoVote(CtxView):
@@ -7647,7 +7661,8 @@ async def web_reco_api(request):
         _RECO_C[key] = (time.time(), payload)
         while len(_RECO_C) > RECO_CAP: _RECO_C.pop(next(iter(_RECO_C)))
         return web.json_response(payload)
-    if op == "tpref":                                                                   # 전법 하나에 좋아요(1) / 별로예요(-1) / 해제(0)
+    if op in ("tpref", "vote"): return web.json_response({"ok": False, "error": "덱·전법 평가(좋아요/싫어요) 기능은 종료되었습니다."}, status=410)
+    if False and op == "tpref":
         name = str(b.get("name", ""))[:30]
         try: v = int(b.get("v", 0))
         except Exception: v = 99
@@ -7660,7 +7675,7 @@ async def web_reco_api(request):
         await asyncio.to_thread(sv2)
         for k in [k for k in _RECO_C if len(k) > 2 and k[0] == "recommend" and k[2] == did]: _RECO_C.pop(k, None)
         return web.json_response({"ok": True, "tp": reco_tpref(did)})
-    if op == "vote":
+    if False and op == "vote":
         key, kind = str(b.get("key", ""))[:300], b.get("kind")
         if kind not in ("u", "d") or not (key.startswith(f"S{season}|") or key.startswith(f"T{season}|")): return web.json_response({"ok": False, "error": "잘못된 요청"}, status=400)
         def vv():
