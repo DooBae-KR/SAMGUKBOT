@@ -428,12 +428,12 @@ function tabSummary(){
   const S=(b,l,a)=>`<div class="stat" data-w="${a?W_(a):''}" data-t="${l}"><b>${b}</b><span>${l}</span></div>`;
   const jobs=[...new Set(D.map(d=>d.j))].map(j=>[j,D.filter(d=>d.j===j)]).sort((a,b)=>b[1].length-a[1].length),mxj=jobs[0][1].length;
   const risk=D.filter(d=>d.rk&&d.rk.r!=null&&d.rk.r>=RV.r_high),imm=D.filter(d=>d.g==='미편성'&&d.c>=10000),gen=D.filter(d=>d.bk&&d.bk.c==='대장');
-  const TD=(ic,bg,ti,sub,cnt,go)=>`<button class="td" data-go="${go}"><span class="ic" style="background:${bg}">${ic}</span><span class="tx"><b>${ti}</b><span>${sub}</span></span><span class="n">${cnt}</span><span class="cv">›</span></button>`;
+  const TD=(ic,bg,ti,sub,cnt,go)=>Number(cnt)===0?'':`<button class="td" data-go="${go}"><span class="ic" style="background:${bg}">${ic}</span><span class="tx"><b>${ti}</b><span>${sub}</span></span><span class="n">${cnt}</span><span class="cv">›</span></button>`;
   document.getElementById('t0').innerHTML=`
   <h2 class="sec">오늘 확인할 일</h2><div class="tdc">${CFG.act?.warObserved?TD('🚨','#fde7e4','쟁 미참여 · 주의',`전쟁 판정일 무훈이 낮은 인원`,cn('쟁 미참여').length+cn('주의').length,2):''}${risk.length?TD('📉','#fff1d6','이탈 위험 높음','무훈·공헌이 모두 낮아요',risk.length,2):''}${TD('🧩','#e3f3e5','즉시 편성 대상','미편성 · 공헌 1만 이상',imm.length,2)}${D.some(d=>d.bk)?TD('🎖️','#fff4cf','전투 등급 대장','도감 기준 5부대 편성',gen.length,5):''}</div>
   ${flowHTML()}
   <h2 class="sec">한눈에 보기</h2>
-  <div class="strip">${S(n,'전체 인원',D)}<div class="stat altc" data-go="7" role="button" tabindex="0" style="cursor:pointer;background:#fff7e0!important" title="눌러서 부계정 목록 보기"><b>${altRows().length}</b><span>부계정 · 전체 인원에 불포함</span></div>${S(cn('액티브').length,'액티브',cn('액티브'))}${S(cn('저조').length,'저조',cn('저조'))}${S(cn('주의').length,'주의',cn('주의'))}${S(cn('쟁 미참여').length,'쟁 미참여',cn('쟁 미참여'))}${S(tk.length,'톡방 참여',tk)}${S(D.filter(d=>d.tok).length,'토돼지',D.filter(d=>d.tok))}${S(f(CUT.c10),'무훈 상위 '+RV.t10+'% 기준 · 천하무쌍 '+CUT.n10+'명',D.filter(d=>d.tw))}${S(f(CUT.c30),'무훈 상위 '+RV.t30+'% 기준 · 액티브 '+CUT.n30+'명',D.filter(d=>d.tz))}${S(f(CUT.c50),'무훈 상위 '+RV.t50+'% 기준 · 쟁참여자 '+CUT.n50+'명',D.filter(d=>d.tj))}${S(un.length,'미편성',un)}</div>
+  <div class="strip">${S(n,'전체 인원',D)}${altRows().length?`<div class="stat altc" data-go="7" role="button" tabindex="0" style="cursor:pointer;background:#fff7e0!important" title="눌러서 부계정 목록 보기"><b>${altRows().length}</b><span>부계정 · 전체 인원에 불포함</span></div>`:''}${S(cn('액티브').length,'액티브',cn('액티브'))}${S(cn('저조').length,'저조',cn('저조'))}${S(cn('주의').length,'주의',cn('주의'))}${S(cn('쟁 미참여').length,'쟁 미참여',cn('쟁 미참여'))}${S(tk.length,'톡방 참여',tk)}${S(D.filter(d=>d.tok).length,'토돼지',D.filter(d=>d.tok))}${S(f(CUT.c10),'무훈 상위 '+RV.t10+'% 기준 · 천하무쌍 '+CUT.n10+'명',D.filter(d=>d.tw))}${S(f(CUT.c30),'무훈 상위 '+RV.t30+'% 기준 · 액티브 '+CUT.n30+'명',D.filter(d=>d.tz))}${S(f(CUT.c50),'무훈 상위 '+RV.t50+'% 기준 · 쟁참여자 '+CUT.n50+'명',D.filter(d=>d.tj))}${S(un.length,'미편성',un)}</div>
   <section class="blk"><h2>진영도</h2><p class="lead">네모 하나가 연맹원 한 명입니다. 묶는 기준을 바꿔 보고, 칸에 마우스를 올리면 누구인지 나옵니다. 각 묶음 안에서는 점수가 높은 사람이 앞에 옵니다.</p>
    <div class="seg" id="gseg">${Object.keys(groupers).map(k=>`<button data-g="${k}">${k}</button>`).join('')}</div><div class="waffle" id="wf"></div></section>
   <section><h2>직업</h2><p class="lead">직업별 인원입니다.</p>${jobs.map(([j,a],i)=>bar(j,a.length,mxj,PAL[i%PAL.length],W_(a))).join('')}</section>`;
@@ -602,6 +602,7 @@ function tabIssues(){
    ['즉시 편성 대상','미편성이면서 공헌 1만 이상입니다.',D.filter(d=>d.g==='미편성'&&d.c>=10000)],
    ['편성 여부 확인','미편성이면서 이번 주 무훈이 없습니다. 톡방 참여자는 뺐습니다.',D.filter(d=>d.g==='미편성'&&d.m===0&&!d.t)],
    ['재기 중이지만 활동 있음','지역이 없지만 무훈이 있습니다. 이주를 안내할 대상입니다.',D.filter(d=>d.jaegi&&d.m>0)]];
+  for(let k=I.length-1;k>=0;k--)if(!I[k][2].length)I.splice(k,1);   // 해당 인원이 없는 이슈는 버튼·항목을 숨기고, 생기면 다시 보인다
   const CH=d=>`<span class="chip" tabindex="0" data-w="${d.i}" style="--c:${cv(ACC[d.ac]||'--ash')}">${d.n}</span>`,LIM=14;
   document.getElementById('t2').innerHTML=`<h2 class="sec">인사 이슈</h2><p class="lead" style="margin-bottom:10px">이름에 마우스를 올리거나 눌러 상세를 보세요. 칩 색은 액티브 판정입니다.</p>
   <div class="fchips"><button class="fc on" data-k="">전체 ${I.length}</button>${I.map(([ti,,rows])=>`<button class="fc" data-k="${ti}">${ti} ${rows.length}</button>`).join('')}</div>`+
