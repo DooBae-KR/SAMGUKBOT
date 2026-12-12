@@ -19,6 +19,8 @@
   python deck_optimizer.py                          # 시즌 2, 시즌 장수·전법을 모두 보유했다고 보고 분석
   python deck_optimizer.py --owned my.json          # 내 보유 목록으로 분석
   python deck_optimizer.py --owned my.json --out result   # result.json, result.md 저장
+  python deck_optimizer.py --season all --out seasons     # 시즌 1·2·3을 각각 조건 걸어 분석하고 한 문서로
+시즌 조건: 선택한 시즌 이하에 나온 장수·전법만 쓰고(봇 /추천과 같은 규칙), 상대는 그 시즌 티어덱 상위 덱이다.
 보유 목록 JSON: {"heroes": [...], "tactics": [...], "add": {"장수": [무력, 지력, 통솔, 선공]}}
   (추천 페이지 데이터의 {"h": [...], "s": [...], "tra": {...}} 형식도 받는다)
 Node.js가 필요하다.
@@ -96,9 +98,13 @@ class Analyzer:
         ss = list(self.skd) if ss is None else ss
         # 보유했지만 쓸 수 없는 장수(데이터에 없음·능력치 없음·실전 미사용). 선택 시즌보다 늦게 나온 장수는 조용히 뺀다.
         self.skipped = sorted({h for h in hs if h not in self.hd or self.hd[h].get("season", 1) <= season and (not self.valid_hero(h) or h in NOT_USED)})
+        self.not_used = sorted(h for h in self.skipped if h in NOT_USED)
+        self.no_stats = sorted(h for h in self.skipped if h in self.hd and h not in NOT_USED)       # 시즌 조건에는 맞지만 능력치 데이터가 없어 겨룰 수 없음
+        self.later = sorted({h for h in hs if h in self.hd and self.hd[h].get("season", 1) > season})  # 시즌 조건으로 뺀 장수
         self.heroes = sorted({h for h in hs if h in self.hd and self.valid_hero(h) and h not in NOT_USED})
         tac = {self.skn.get(_nk(s)) for s in ss}
         self.tactics = sorted(t for t in tac if t and (self.skd[t].get("season", 1) <= season))
+        self.later_tactics = sorted(t for t in tac if t and self.skd[t].get("season", 1) > season)
         self.add = {h: [int(float(v or 0)) for v in (a or [])[:4]] + [0] * (4 - len((a or [])[:4])) for h, a in add.items() if h in self.hd}
         self.forms = [n for n, v in formations.FORMS.items() if v["s"] <= season]
         self.opponents = self.build_opponents(opponents)
@@ -127,7 +133,8 @@ class Analyzer:
                 and all(s in self.skd and self.skd[s].get("season", 1) <= self.season for x in team for s in x["sk"])
             if ok: out.append({"name": d["name"], "tier": d.get("tier", ""), "idx": i, "form": norm_form(d.get("form", "")), "team": team})
         out.sort(key=lambda o: (tier_num(o["tier"]), o["idx"]))
-        if not out: raise RuntimeError("시뮬레이션에 쓸 티어덱(상대) 데이터가 없습니다.")
+        if not out: raise RuntimeError(f"시즌 {self.season}: 시뮬레이션에 쓸 티어덱(상대) 데이터가 없습니다.")
+        self.opponents_wanted = n
         return out[:n]
 
     # ---------- 시뮬레이션 ----------
@@ -352,7 +359,10 @@ class Analyzer:
         return out
 
     def report_data(self, plan, stages, hscore, baseline, final, secs):
-        return {"season": self.season, "owned": {"heroes": len(self.heroes), "tactics": len(self.tactics), "skipped": self.skipped},
+        return {"season": self.season, "owned": {"heroes": len(self.heroes), "tactics": len(self.tactics), "skipped": self.skipped,
+                                                 "not_used": self.not_used, "no_stats": self.no_stats,
+                                                 "later_heroes": len(self.later), "later_tactics": len(self.later_tactics)},
+                "opponents_wanted": self.opponents_wanted,
                 "opponents": [{"name": o["name"], "tier": o["tier"], "form": o["form"], "team": [{"n": x["n"], "sk": x["sk"]} for x in o["team"]]} for o in self.opponents],
                 "units": sorted(({**self.unit_json(u, final), "pick": i} for i, u in enumerate(plan, 1)), key=lambda x: -x["rate"]), "stages": stages,
                 "hero_rank": sorted(({"n": h, "rate": r} for h, r in hscore.items()), key=lambda x: -x["rate"]),
@@ -360,15 +370,23 @@ class Analyzer:
                 "battles": self.battles, "seconds": round(secs, 1), "final_runs": final * 2 * len(self.opponents)}
 
 
-def render_md(d):
+def render_md(d, level=1):
     pct = lambda x: f"{x * 100:.1f}%"
-    L = [f"# 보유 장수·전법 전수 분석 — 추천 5부대 (시즌 {d['season']})", "",
-         f"- 보유: 장수 {d['owned']['heroes']}명 · 전법 {d['owned']['tactics']}개" + (f" (제외 {', '.join(d['owned']['skipped'])})" if d['owned']['skipped'] else ""),
-         f"- 상대: 시즌 티어 순 상위 {len(d['opponents'])}덱 — " + ", ".join(o["name"] for o in d["opponents"]),
+    o = d["owned"]
+    L = [f"{'#' * level} 보유 장수·전법 전수 분석 — 추천 5부대 (시즌 {d['season']})", "",
+         f"- 시즌 조건: 시즌 {d['season']} 이하에 나온 장수·전법만 쓰고, 상대는 시즌 {d['season']} 티어덱입니다" +
+         (f" (시즌 {d['season'] + 1} 이후라 뺀 보유 장수 {o.get('later_heroes', 0)}명·전법 {o.get('later_tactics', 0)}개)" if o.get('later_heroes') or o.get('later_tactics') else ""),
+         f"- 겨룬 보유: 장수 {o['heroes']}명 · 전법 {o['tactics']}개" + (f" (실전 미사용 제외: {', '.join(o.get('not_used', []))})" if o.get('not_used') else "")]
+    if o.get("no_stats"):
+        L.append(f"- ⚠ 능력치 데이터가 없어 겨루지 못한 장수 {len(o['no_stats'])}명: {', '.join(o['no_stats'])} (tier_template.html 장수 데이터에 무력·지력·통솔이 비어 있음)")
+    if len(d["opponents"]) < d.get("opponents_wanted", len(d["opponents"])):
+        L.append(f"- ⚠ 장수 능력치·전법 데이터가 갖춰진 상대 티어덱이 {len(d['opponents'])}개뿐이라(요청 {d['opponents_wanted']}개) 승률의 신뢰도가 낮습니다")
+    L += [
+         f"- 상대: 시즌 티어 순 상위 {len(d['opponents'])}덱 — " + ", ".join(x["name"] for x in d["opponents"]),
          f"- 부대 승률: 상대마다 {d['final_runs'] // len(d['opponents'])}회(좌우 절반씩), 고르는 데 쓰지 않은 새 전투로 다시 잰 값 · 무승부는 승리 아님",
          f"- 부대는 승률 순입니다. 한 부대가 쓴 장수·전법은 다른 부대에서 쓰지 않습니다 · 총 모의 전투 {d['battles']:,}회 · {d['seconds']:.0f}초", ""]
     for i, u in enumerate(d["units"], 1):
-        L.append(f"## {i}부대 — {' · '.join(h['n'] for h in u['heroes'])} ({u['form'] or '진형 없음'}) · 모의 승률 {pct(u['rate'])}")
+        L.append(f"{'#' * (level + 1)} {i}부대 — {' · '.join(h['n'] for h in u['heroes'])} ({u['form'] or '진형 없음'}) · 모의 승률 {pct(u['rate'])}")
         changed = u.get("changed")
         if "rule_rate" in u:
             if changed:
@@ -390,7 +408,7 @@ def render_md(d):
     b = d.get("baseline") or {}
     if b.get("units"):
         avg = lambda us: sum(u["rate"] for u in us) / len(us) if us else 0
-        L += ["## 기존 `/추천`과 비교 (같은 보유 목록·같은 평가)", "",
+        L += [f"{'#' * (level + 1)} 기존 `/추천`과 비교 (같은 보유 목록·같은 평가)", "",
               f"기존 방식(티어덱 후보 {b.get('candidates', 0)}개 중 선택) 5부대 평균 {pct(avg(b['units']))} → 전수 분석 평균 {pct(avg(d['units']))}", ""]
         for i, u in enumerate(b["units"], 1):
             L.append(f"- 기존 {i}부대 {u.get('deck', '')}: {' · '.join(h['n'] for h in u['heroes'])} — {pct(u['rate'])}")
@@ -398,16 +416,56 @@ def render_md(d):
     elif b.get("error"):
         L += [f"기존 `/추천` 비교 실패: {b['error']}", ""]
     if d.get("hero_rank"):
-        L += ["## 장수별 평균 모의 승률 (1단계 장수 비교, 상위 15명)", ""]
+        L += [f"{'#' * (level + 1)} 장수별 평균 모의 승률 (1단계 장수 비교, 상위 15명)", ""]
         L += [f"{i}. {h['n']} {pct(h['rate'])}" for i, h in enumerate(d["hero_rank"][:15], 1)] + [""]
-    L += ["> 브라우저 전투 엔진(BETA)의 근사 결과이며 실제 게임 승률을 보장하지 않습니다. 장비·병법 효과는 양쪽 모두 제외했습니다."]
+    if level == 1: L += [NOTE]
+    return "\n".join(L) + "\n"
+
+
+NOTE = "> 브라우저 전투 엔진(BETA)의 근사 결과이며 실제 게임 승률을 보장하지 않습니다. 장비·병법 효과는 양쪽 모두 제외했습니다."
+SEASONS = (1, 2, 3)
+
+
+def parse_seasons(text):
+    """'2' · '1,3' · 'all' → [시즌, …]"""
+    t = str(text).strip().lower()
+    if t in ("all", "전체", "*"): return list(SEASONS)
+    out = []
+    for x in re.split(r"[,\s]+", t):
+        if not x: continue
+        if not x.isdigit() or int(x) not in SEASONS: raise ValueError(f"시즌은 {', '.join(map(str, SEASONS))} 또는 all 입니다: {x}")
+        if int(x) not in out: out.append(int(x))
+    if not out: raise ValueError("시즌을 하나 이상 고르세요.")
+    return out
+
+
+def avg_rate(us): return sum(u["rate"] for u in us) / len(us) if us else 0.0
+
+
+def render_seasons(ds):
+    """시즌별 결과를 한 문서로: 요약표 + 시즌마다 상세."""
+    pct = lambda x: f"{x * 100:.1f}%"
+    L = ["# 보유 장수·전법 전수 분석 — 시즌별 추천 5부대", "",
+         "시즌마다 그 시즌 이하에 나온 장수·전법만 쓰고, 그 시즌 티어덱 상위 덱을 상대로 겨뤘습니다.", "",
+         "| 시즌 | 겨룬 장수·전법 | 상대 덱 | 전수 분석 5부대 평균 | 기존 /추천 평균 | 1위 부대 |", "|---|---|---|---|---|---|"]
+    for d in ds:
+        if d.get("error"):
+            L.append(f"| {d['season']} | - | - | 분석 못 함: {d['error']} | - | - |"); continue
+        b = (d.get("baseline") or {}).get("units") or []
+        top = d["units"][0] if d["units"] else None
+        L.append(f"| {d['season']} | {d['owned']['heroes']}명 · {d['owned']['tactics']}개 | {len(d['opponents'])}개 | {pct(avg_rate(d['units']))} | "
+                 f"{pct(avg_rate(b)) if b else '-'} | {(' · '.join(h['n'] for h in top['heroes']) + ' ' + pct(top['rate'])) if top else '-'} |")
+    L.append("")
+    for d in ds:
+        if not d.get("error"): L.append(render_md(d, level=2))
+    L.append(NOTE)
     return "\n".join(L) + "\n"
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="보유 장수·전법을 전부 비교해 최상의 5부대를 추천합니다.")
     p.add_argument("--owned", help="보유 목록 JSON (없으면 시즌 장수·전법을 모두 보유했다고 가정)")
-    p.add_argument("--season", type=int, default=2)
+    p.add_argument("--season", default="2", help="시즌 조건: 1 · 2 · 3 · 1,2 · all(시즌마다 따로 분석)")
     p.add_argument("--units", type=int, default=5)
     p.add_argument("--opponents", type=int, default=8, help="겨룰 상위 티어덱 수 (웹 추천과 같은 기본 8)")
     p.add_argument("--workers", type=int, default=None)
@@ -418,14 +476,23 @@ def main(argv=None):
     p.add_argument("--top", type=int, default=8, help="1부대에서 전법까지 최적화할 상위 조합 수")
     p.add_argument("--out", help="결과 파일 이름(확장자 제외). .json과 .md를 저장")
     a = p.parse_args(argv)
+    try: seasons = parse_seasons(a.season)
+    except ValueError as e: p.error(str(e))
     owned = json.loads(Path(a.owned).read_text("utf-8")) if a.owned else None
-    an = Analyzer(a.season, owned, a.opponents, a.workers)
-    print(f"보유 장수 {len(an.heroes)}명 · 전법 {len(an.tactics)}개 · 상대 {len(an.opponents)}덱 · 작업자 {an.workers}개", file=sys.stderr)
-    d = an.run(units=a.units, quick=a.quick, opt_battles=a.opt_battles, final=a.final, shortlist=a.shortlist,
-               top_first=a.top, top_next=max(2, a.top * 3 // 4))
-    md = render_md(d)
+    ds = []
+    for season in seasons:
+        try:
+            an = Analyzer(season, owned, a.opponents, a.workers)
+            print(f"[시즌 {season}] 보유 장수 {len(an.heroes)}명 · 전법 {len(an.tactics)}개 · 상대 {len(an.opponents)}덱 · 작업자 {an.workers}개", file=sys.stderr)
+            ds.append(an.run(units=a.units, quick=a.quick, opt_battles=a.opt_battles, final=a.final, shortlist=a.shortlist,
+                             top_first=a.top, top_next=max(2, a.top * 3 // 4)))
+        except RuntimeError as e:                    # 상대 데이터가 없는 시즌 등: 그 시즌만 건너뛰고 나머지는 계속
+            if len(seasons) == 1: raise
+            print(f"[시즌 {season}] 건너뜀: {e}", file=sys.stderr); ds.append({"season": season, "error": str(e)})
+    if len(seasons) == 1: data, md = ds[0], render_md(ds[0])
+    else: data, md = {"seasons": ds}, render_seasons(ds)
     if a.out:
-        Path(a.out + ".json").write_text(json.dumps(d, ensure_ascii=False, indent=1), "utf-8")
+        Path(a.out + ".json").write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
         Path(a.out + ".md").write_text(md, "utf-8")
     print(md)
 
