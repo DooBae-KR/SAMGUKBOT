@@ -514,8 +514,9 @@ function miniSk(d){
 function recHTML(){
   if(ACCT&&(!OWN.size||!OWNSK.size))return '<div class="sec">내 덱 추천</div><p class="note">부계의 장수 도감과 전법 도감을 둘 다 체크하면 이 부계 기준 추천 덱이 나옵니다.</p>';
   if(!OWN.size)return '<div class="sec">내 덱 추천</div><p class="note">위에서 가지고 있는 장수를 누르면 여기에 추천 덱이 나옵니다.</p>';
-  const seen=new Set(),rows=DECKS.map(d=>({d,s:stat(d)})).sort((a,b)=>b.s.tp-a.s.tp||(b.s.sp||0)-(a.s.sp||0)||(a.d.menu==='pvp'?-1:1)).filter(({d})=>{const k=key(d);if(seen.has(k))return false;seen.add(k);return true});
-  const top=rows.filter(r=>r.s.tp>0).slice(0,3);
+  const seen=new Set(),rows=DECKS.map(d=>({d,s:stat(d)})).sort((a,b)=>b.s.hp-a.s.hp||b.s.tp-a.s.tp||(b.s.sp||0)-(a.s.sp||0)||(a.d.menu==='pvp'?-1:1)).filter(({d})=>{const k=key(d);if(seen.has(k))return false;seen.add(k);return true});   // 보유 장수 비율이 먼저(전법만 많이 가진 덱이 위로 오지 않게)
+  const need=({d})=>Math.min(2,d.heroes.length);                                  // 추천은 덱 장수 중 2명 이상(2명 미만 덱은 전원)을 가진 덱부터, 없으면 1명 이상
+  let top=rows.filter(r=>r.s.own.length>=need(r)).slice(0,3);if(!top.length)top=rows.filter(r=>r.s.own.length>0).slice(0,3);
   const one=rows.filter(r=>r.s.miss.length===1&&r.s.hp>0&&r.s.tp<100);
   const card=({d,s},i)=>`<div class="rec ${s.tp===100?'full':''}"><div class="cph"><b>${i!=null?'추천 '+(i+1)+' · ':''}${d.name}</b><span class="big">${s.tp}%</span></div><div class="pbar"><i style="width:${s.tp}%"></i></div>
     <div class="hs">${d.heroes.map(h=>`<div class="h ${OWN.has(h.n)?'':'off'}"><img src="${IMG(h.n)}"><div class="nm">${h.n}</div></div>`).join('')}</div>
