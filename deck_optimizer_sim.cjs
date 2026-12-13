@@ -7,8 +7,8 @@
 // 같은 상대·같은 배치(좌/우)·같은 salt에는 항상 같은 난수 시드를 써서(공통 난수), 후보끼리 비교할 때 운의 차이를 줄인다.
 // salt를 바꾸면 독립된 전투를 다시 돌린다(고르는 데 쓴 전투와 보고하는 승률의 전투를 분리).
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 
 function loadEngine(HD, SKD) {
   const src = fs.readFileSync(path.join(__dirname, 'reco_web.py'), 'utf8');

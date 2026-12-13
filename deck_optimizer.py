@@ -475,6 +475,8 @@ def main(argv=None):
     p.add_argument("--shortlist", type=int, default=18, help="조합 전수 비교에 남길 상위 장수 수")
     p.add_argument("--top", type=int, default=8, help="1부대에서 전법까지 최적화할 상위 조합 수")
     p.add_argument("--out", help="결과 파일 이름(확장자 제외). .json과 .md를 저장")
+    p.add_argument("--pdf", help="과제·발표용 보고서 PDF도 만들기 (예: 보고서.pdf, deck_report.py 사용)")
+    p.add_argument("--author", help="보고서 표지에 넣을 이름·학번")
     a = p.parse_args(argv)
     try: seasons = parse_seasons(a.season)
     except ValueError as e: p.error(str(e))
@@ -495,6 +497,13 @@ def main(argv=None):
         Path(a.out + ".json").write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
         Path(a.out + ".md").write_text(md, "utf-8")
     print(md)
+    if a.pdf:
+        import deck_report
+        args = [a.out + ".json"] if a.out else None
+        if not args:
+            tmp = Path(a.pdf).with_suffix(".json"); tmp.write_text(json.dumps(data, ensure_ascii=False), "utf-8"); args = [str(tmp)]
+        rc = deck_report.main(args + ["--pdf", a.pdf] + (["--author", a.author] if a.author else []))
+        if rc: sys.exit(rc)
 
 
 if __name__ == "__main__":

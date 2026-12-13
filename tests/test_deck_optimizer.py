@@ -59,6 +59,16 @@ class DeckOptimizer(unittest.TestCase):
         self.assertIn('1부대', md)
         self.assertIn('모의 승률', md)
 
+    def test_report_html(self):
+        import deck_report as R
+        for data in (self.result, {'seasons': [self.result, {'season': 3, 'error': '상대 없음'}]}):
+            page = R.render_html(data, author='테스트')
+            self.assertIn('<svg', page)
+            self.assertIn('추천 5부대', page)
+            self.assertIn('상대별 모의 승률', page)
+            for u in self.result['units']:
+                for h in u['heroes']: self.assertIn(h['n'], page)
+
 
 
 class Seasons(unittest.TestCase):
