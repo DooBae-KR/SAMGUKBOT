@@ -287,7 +287,7 @@ const GATES=new Set('한중|미창도 형남|백제성 한중|양평관 관중|�
 const isGate=(r,n)=>GATES.has(r+'|'+n);
 const occCnt=al=>(al.occ||[]).filter(o=>!isGate(o.r,o.n)).length;       // 관문도 점령할 수 있지만 84개 세기에는 넣지 않는다
 const ownRegs=al=>[...new Set((al.occ||[]).map(o=>o.r))].filter(r=>data()[r]);          // 점령한 성지가 있는 주
-const isOwned=(al,r,n)=>(al.occ||[]).some(o=>o.r===r&&o.n===n);      // 이미 점령한 성지는 공성 등록 검색에서 뺀다
+const isOwned=(al,r,n)=>al.id==='us'&&(al.occ||[]).some(o=>o.r===r&&o.n===n);      // 우리 동맹이 이미 점령한 성지는 공성 등록 검색에서 뺀다 (상대 동맹이 점령한 성지는 다시 공성 등록할 수 있다)
 function fillShl(){const o=[];Object.entries(data()).forEach(([r,l])=>l.forEach(([lv,n])=>o.push([lv,n,r])));o.sort((p,q)=>q[0]-p[0]||p[1].localeCompare(q[1],'ko'));
  $('#shl').innerHTML=o.map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('');
  $('#shls').innerHTML=S.al.map((al,a)=>{const g=ownRegs(al);return `<datalist id="shl${a}">${(g.length?[...o.filter(x=>g.includes(x[2])),...o.filter(x=>!g.includes(x[2]))]:o).filter(x=>!isOwned(al,x[2],x[1])).map(([lv,n,r])=>`<option value="${n} (${r} Lv${lv})">`).join('')}</datalist>`}).join('')}
