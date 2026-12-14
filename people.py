@@ -631,7 +631,11 @@ def search(req, gid, q, limit=15):
     for r in _fetch_in(req, "sam_person_season", "cid", cids, "cid,season,nick,side,job,source", f"&guild_id=eq.{gid}&order=season"): seas.setdefault(r["cid"], []).append(r)
     for r in _fetch_in(req, "sam_warn", "cid", cids, "cid,id,kind,reason,by_name,at", f"&guild_id=eq.{gid}&cleared=eq.false&order=at.desc"): warns.setdefault(r["cid"], []).append(r)
     for r in _fetch_in(req, "sam_blacklist", "cid", cids, "*", f"&or=(shared.eq.true,guild_id.eq.{gid})"): bls.setdefault(r["cid"], []).append(r)
-    hist = season_history(req, gid, [c for c in cids if not str(c).startswith("N:")])
+    real = [c for c in cids if not str(c).startswith("N:")]
+    tms = {}                                                   # 사람마다 가장 최근 총 무훈(누적) — 검색 결과 수와 관계없이 모두 보여 준다
+    for r in _fetch_in(req, "sam_emp_stat", "cid", real, "cid,snap_date,total_merit", f"&guild_id=eq.{gid}&total_merit=not.is.null&order=snap_date.desc"):
+        if r["cid"] not in tms: tms[r["cid"]] = {"v": r["total_merit"], "at": r.get("snap_date")}
+    hist = season_history(req, gid, real)
     nts = notes_for(req, gid, cids)
     out = []
     for cid in cids:
@@ -643,7 +647,7 @@ def search(req, gid, q, limit=15):
             stat = (req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=snap_date,title,prosperity,war_merit,contribution,siege_count,total_merit,total_contribution&order=snap_date.desc&limit=1") or [None])[0]
         out.append({"cid": cid, "nick": p.get("nick") or (last or {}).get("nick") or "", "side": (last or {}).get("side") or "", "pending": str(cid).startswith("N:"), "first": p.get("first_seen"), "last": p.get("last_seen"),
                     "nicks": [{"nick": n["nick"], "first": n.get("first_seen"), "last": n.get("last_seen")} for n in nicks.get(cid, [])],
-                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid} if bl else None), "stat": stat, "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", "")})
+                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid, "merit": bl.get("merit")} if bl else None), "stat": stat, "tm": tms.get(cid), "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", "")})
     mm = memos_for(req, gid, cids)
     for o in out: o["memos"] = mm.get(o["cid"], [])
     return out
