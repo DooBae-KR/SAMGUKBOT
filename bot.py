@@ -3918,7 +3918,8 @@ async def web_hrpeople(request):
         if op == "bl_list":
             bl = await asyncio.to_thread(people.bl_visible, _sb_req, gid)
             leg = await asyncio.to_thread(lambda: (set_gid(gid), (db_load().get("bl") or {}))[1])
-            rows = [{"cid": b["cid"], "nick": b.get("nick") or "", "reason": b.get("reason") or "", "shared": bool(b.get("shared")), "mine": b.get("guild_id") == gid} for b in bl]
+            rows = [{"cid": b["cid"], "nick": b.get("nick") or "", "reason": b.get("reason") or "", "shared": bool(b.get("shared")), "mine": b.get("guild_id") == gid,
+                     **{k: b.get(k) for k in people.BL_INFO if b.get(k) not in (None, "")}} for b in bl]
             rows += [{"cid": c, "nick": v.get("name") or "", "reason": v.get("memo") or "", "shared": False, "mine": True} for c, v in leg.items() if c not in {r["cid"] for r in rows if r["mine"]}]
             return web.json_response({"bl": rows, "season": no})
         if op == "nick_change":
@@ -3929,7 +3930,7 @@ async def web_hrpeople(request):
             if g: await hr_notify(g, f"✏️ **닉네임 변경 등록** — **{old}** → **{nn}** · CID `{cid}` · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
             return web.json_response({"msg": f"✅ 닉네임을 바꿨습니다: {old} → {nn}. 페이지를 새로 고치면 명단에 반영됩니다. (게임 엑셀의 닉네임이 다르면 다음 반영 때 엑셀 값으로 갱신됩니다)", "season": no})
         if op == "memo_list": return web.json_response({"memos": await asyncio.to_thread(people.memo_list, _sb_req, gid, str(body.get("cid", ""))[:60]), "season": no})
-        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del"):
+        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_paste", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del"):
             if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
         msg = ""
         if op in ("ext_add", "ext_paste"):
@@ -3969,6 +3970,14 @@ async def web_hrpeople(request):
             act = await asyncio.to_thread(people.bl_add, _sb_req, _sb_rows, gid, cid, body.get("nick", ""), body.get("reason", ""), uid, shared)
             await asyncio.to_thread(bl_refresh); msg = f"✅ 블랙리스트 {act} ({'모든 서버 공유' if shared else '이 서버만'})"
             if g: await hr_notify(g, f"⛔ **블랙리스트 {act}** — CID `{cid}` · **{people.clean_nick(body.get('nick', '')) or '-'}** · {'공유' if shared else '이 서버만'} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+        elif op == "bl_paste":                                        # 명단(지역·직위·이름·cid·최고무훈·본계·비고)을 붙여넣어 한꺼번에 등록
+            rows, bad = people.parse_bl_paste(str(body.get("text", ""))[:60000]); shared = bool(body.get("shared", False))
+            if body.get("preview"):
+                return web.json_response({"rows": rows, "bad": bad[:20], "nbad": len(bad)})
+            new_n, upd_n = await asyncio.to_thread(people.bl_add_many, _sb_req, _sb_rows, gid, rows, body.get("reason", ""), uid, shared)
+            await asyncio.to_thread(bl_refresh)
+            msg = f"✅ 블랙리스트 {len(rows)}명 처리: 새로 {new_n}명 · 수정 {upd_n}명 ({'모든 서버 공유' if shared else '이 서버만'})" + (f"\n⚠️ CID를 읽지 못한 줄 {len(bad)}개는 건너뛰었습니다: " + ", ".join(bad[:5]) if bad else "")
+            if g: await hr_notify(g, f"⛔ **블랙리스트 명단 등록** — {len(rows)}명(새로 {new_n} · 수정 {upd_n}) · {'공유' if shared else '이 서버만'} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
         elif op == "bl_remove":
             cid = str(body.get("cid", "")).strip()
             def rmbl():

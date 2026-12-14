@@ -300,6 +300,66 @@ def bl_remove(req, gid, cid):
     req("DELETE", f"sam_blacklist?cid=eq.{_Q(cid)}&guild_id=eq.{gid}", prefer="return=minimal")
 
 
+# 붙여넣은 명단의 머리글 → 블랙리스트 칸 (지역·직위·이름·cid·최고무훈·본계·비고)
+BL_HEAD = {"지역": "region", "직위": "title", "이름": "nick", "닉네임": "nick", "cid": "cid", "캐릭터id": "cid", "캐릭터아이디": "cid",
+           "최고무훈": "merit", "무훈": "merit", "본계": "main_nick", "본캐": "main_nick", "비고": "note", "사유": "reason"}
+BL_INFO = ("region", "title", "merit", "main_nick", "note")
+
+
+def _merit(v):
+    v = re.sub(r"[,\s]", "", str(v or ""))
+    return int(v) if v.isdigit() else None
+
+
+def parse_bl_paste(text):
+    """블랙리스트용 명단 붙여넣기 → (rows, bad). 머리글 줄(지역·직위·이름·cid·최고무훈·본계·비고)이 있으면 칸 위치를 따르고,
+    없으면 숫자 칸은 CID, 나머지 첫 칸은 닉네임으로 본다. '총 106명' 같은 줄은 건너뛴다.
+    같은 CID가 두 번 나오면 한 줄로 합치고, 지역이 다르면 '고시/하음'처럼 잇는다."""
+    cols, out, bad = None, {}, []
+    for ln in str(text or "").splitlines():
+        if not ln.strip(): continue
+        cells = [c.strip() for c in (ln.split("\t") if "\t" in ln else re.split(r",|;", ln))]
+        if len(cells) == 1: cells = cells[0].split()                         # '12345678 홍길동'처럼 띄어쓰기로만 나눈 줄
+        low = [re.sub(r"\s+", "", c).lower() for c in cells]
+        if "cid" in low or "캐릭터id" in low or ("이름" in low and "지역" in low):
+            cols = {i: BL_HEAD[c] for i, c in enumerate(low) if c in BL_HEAD}; continue
+        if re.fullmatch(r"총\s*\d+\s*명", "".join(cells)): continue
+        if cols:
+            r = {k: cells[i] for i, k in cols.items() if i < len(cells) and cells[i]}
+        else:
+            cid = next((c for c in cells if c.isdigit() and 4 <= len(c) <= 14), "")
+            rest = [c for c in cells if c and c != cid]
+            r = {"cid": cid, "nick": rest[0] if rest else ""}
+        cid = str(r.get("cid") or "").strip()
+        if not valid_cid(cid): bad.append(ln.strip()[:60]); continue
+        row = {"cid": cid, "nick": clean_nick(r.get("nick")), "region": clean_nick(r.get("region"))[:20], "title": clean_nick(r.get("title"))[:20],
+               "merit": _merit(r.get("merit")), "main_nick": clean_nick(r.get("main_nick")), "note": str(r.get("note") or "").strip()[:100], "reason": str(r.get("reason") or "").strip()[:150]}
+        o = out.get(cid)
+        if o:
+            if row["region"] and row["region"] not in o["region"].split("/"): o["region"] = "/".join(x for x in (o["region"], row["region"]) if x)[:20]
+            for k in ("nick", "title", "main_nick", "note", "reason"): o[k] = o[k] or row[k]
+            o["merit"] = _max(o["merit"], row["merit"])
+        else: out[cid] = row
+    return list(out.values()), bad
+
+
+def bl_add_many(req, upsert, gid, rows, reason, by, shared=False):
+    """붙여넣은 명단을 한꺼번에 블랙리스트에 넣는다(이미 있으면 수정). rows: parse_bl_paste 결과. → (등록 수, 수정 수)"""
+    if not rows: raise ValueError("등록할 CID가 없습니다. 머리글(지역·직위·이름·cid·최고무훈·본계·비고)과 함께 붙여넣어 주세요.")
+    if len(rows) > 500: raise ValueError("한 번에 500명까지 등록할 수 있습니다.")
+    old = {r["cid"] for r in _fetch_in(req, "sam_blacklist", "cid", [r["cid"] for r in rows], "cid", f"&guild_id=eq.{gid}")}
+    base = str(reason or "").strip()[:150]
+    out = [{"cid": r["cid"], "guild_id": gid, "nick": r["nick"], "reason": r.get("reason") or base, "shared": bool(shared), "added_by": str(by)[:30],
+            **{k: r.get(k) or None for k in BL_INFO}} for r in rows]
+    try: upsert("sam_blacklist", out, "cid,guild_id")
+    except Exception as e:
+        if any(x in str(e) for x in ("42703", "PGRST204", "region", "main_nick")):
+            raise ValueError("블랙리스트에 지역·직위 등을 저장할 칸이 아직 없습니다. 저장소의 migrations/009_sam_blacklist_info.sql을 Supabase SQL Editor에서 실행해 주세요.")
+        raise
+    n_old = sum(1 for r in rows if r["cid"] in old)
+    return len(rows) - n_old, n_old
+
+
 # ---------- 경고 ----------
 def warn_add(req, gid, cid, nick, kind, reason, by):
     cid = str(cid or "").strip()
