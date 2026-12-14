@@ -679,6 +679,49 @@ async def bl_alert(guild, who, uid, where):
     await hr_notify(guild, f"⛔ **블랙리스트 CID 시도** — {who.mention} · CID `{uid}` · **{e.get('name') or '-'}** · {where}")
 
 
+def roster_bl_hits(rows, gid=None):
+    """올린 명단 행에서 블랙리스트(이 서버 등록 + 다른 서버 공유) CID를 찾는다 → [{cid, nick, name, memo}]. 스레드에서 호출."""
+    if gid: set_gid(gid)                                     # 스레드는 컨텍스트 사본이라 호출한 쪽에는 영향 없음
+    if SB_ON: bl_refresh()                                   # 방금 등록한 블랙리스트도 바로 잡히도록 새로 읽는다
+    uidc = COL_UID + ["캐릭터 ID", "캐릭터ID", "CID", "cid"]
+    hi = next((i for i, r in enumerate(rows or []) if Roster._find(r, uidc) is not None), None)
+    if hi is None: return []
+    H = [str(h).strip() for h in rows[hi]]; ic = Roster._find(H, uidc); ni = Roster._find(H, ["멤버", "닉네임", "이름", "name"])
+    db = db_load(); hits, seen = [], set()
+    for r in rows[hi + 1:]:
+        cid = Roster.norm_uid(r[ic]) if ic < len(r) else ""
+        if not cid or cid in seen: continue
+        e = bl_get(cid, db)
+        if not e: continue
+        seen.add(cid)
+        nick = str(r[ni]).strip() if ni is not None and ni < len(r) and r[ni] is not None else ""
+        hits.append({"cid": cid, "nick": nick, "name": e.get("name") or "", "memo": e.get("memo") or ""})
+    return hits
+
+
+def roster_bl_text(hits, who=None):
+    """명단에 블랙리스트가 섞였을 때 #인사관리에 보낼 확인 메시지."""
+    head = f"⛔ **명단에 블랙리스트 인원 {len(hits)}명이 있습니다** — 확인해 주세요." + (f" (명단 업로드: {who})" if who else "")
+    lines = []
+    for h in hits[:25]:
+        nm = h["nick"] or h["name"] or "-"
+        lines.append(f"• **{nm}** · CID `{h['cid']}`" + (f" · 블랙리스트 이름: {h['name']}" if h["name"] and h["name"] != nm else "") + (f" · 사유: {h['memo'][:80]}" if h["memo"] else ""))
+    if len(hits) > 25: lines.append(f"…외 {len(hits) - 25}명 (`/인사` › 유저검색 › 블랙리스트에서 확인)")
+    return head + "\n" + "\n".join(lines)
+
+
+async def roster_bl_check(g, rows, who=None):
+    """명단을 반영한 뒤 블랙리스트 인원이 있으면 #인사관리 채널로 알리고, 명령 응답에 붙일 한 줄을 돌려준다(없으면 빈 문자열). 실패해도 명단 반영에는 영향 없음."""
+    try:
+        hits = await asyncio.to_thread(roster_bl_hits, rows, g.id if g else None)
+        if not hits: return ""
+        await hr_notify(g, roster_bl_text(hits, who))
+        names = ", ".join((h["nick"] or h["name"] or h["cid"]) for h in hits[:5]) + (f" 외 {len(hits) - 5}명" if len(hits) > 5 else "")
+        return f"\n⛔ 명단에 블랙리스트 인원 {len(hits)}명: {names} — #{HR_CH} 채널에 확인 메시지를 보냈습니다."
+    except Exception:
+        log.warning("명단 블랙리스트 확인 실패", exc_info=True); return ""
+
+
 # ---------- 외교관 인증 ----------
 # ---------- 동맹 정보(서버 번호 + 동맹명) ----------
 ALLY_PATH = DB_PATH.with_name("alliance.json")
@@ -5237,8 +5280,9 @@ async def web_admin_api(request):
             set_gid(gid)
             nst, out, warn, note, nalt = await asyncio.to_thread(season_start_work, gid, rows, kind)
             g = bot.get_guild(gid)
-            if g: await sync_members(g); await hr_notify(g, f"🎌 **시즌 {nst['no']} 시작** — 동맹원 {len(rows) - 1}명 · 처리: 관리 페이지")
-            msg = f"🎌 시즌 {nst['no']}을(를) 시작했습니다. 동맹원 {len(rows) - 1}명 반영" + ("\n" + "\n".join(note) if note else "") + ("\n⚠️ " + " / ".join(warn) if warn else "")
+            blm = ""
+            if g: await sync_members(g); await hr_notify(g, f"🎌 **시즌 {nst['no']} 시작** — 동맹원 {len(rows) - 1}명 · 처리: 관리 페이지"); blm = await roster_bl_check(g, rows, "관리 페이지")
+            msg = f"🎌 시즌 {nst['no']}을(를) 시작했습니다. 동맹원 {len(rows) - 1}명 반영" + ("\n" + "\n".join(note) if note else "") + ("\n⚠️ " + " / ".join(warn) if warn else "") + blm
         elif op == "notice_save":
             title, text, nid = str(body.get("title", "")).strip(), str(body.get("body", "")).replace("\r\n", "\n").strip(), str(body.get("id", "")).strip()
             if not title or len(title) > NOTICE_TITLE_MAX: raise ValueError(f"상황(제목)을 1~{NOTICE_TITLE_MAX}자로 입력해 주세요.")
@@ -5968,11 +6012,11 @@ class SeasonStartView(CtxView):
             sy = await sync_members(it.guild)
         except Exception as e:
             log.exception("시즌 시작 실패"); return await it.edit_original_response(content=f"❌ 실패: {str(e)[:300]}")
-        n = len(self.rows) - 1
+        n = len(self.rows) - 1; blm = await roster_bl_check(it.guild, self.rows, it.user.mention)
         await it.edit_original_response(content=f"🎌 **시즌 {st['no']} 시작** — 동맹원 {n}명 반영\n" + "\n".join("• " + x for x in note + out)
                                         + (f"\n• 새 명단에 없는 부계정 연결 {nalt}건 정리" if nalt else "")+ (lambda ck: f"\n• 부캐 닉네임이 달라진 {len(ck['alts'])}건은 `/관리` 페이지 시즌·부캐 탭에서 확인하세요" if ck.get("alts") else "")(st.get("check") or {}) + f"\n• 역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명"
                                         + ("\n⚠️ " + "\n⚠️ ".join(warn) if warn else "")
-                                        + ("\n\n게임 인사 파일(MemberWeek)은 매일 올리던 방식 그대로 `/명단업데이트`로 올리면 이어서 집계됩니다." if self.kind == "simple" else ""))
+                                        + blm + ("\n\n게임 인사 파일(MemberWeek)은 매일 올리던 방식 그대로 `/명단업데이트`로 올리면 이어서 집계됩니다." if self.kind == "simple" else ""))
         try: await it.channel.send(f"🎌 **시즌 {st['no']}가 시작되었습니다!** 동맹원 {n}명 · 인사 기록을 새로 집계합니다. 이전 시즌 결산은 관리자가 `/시즌종료`로 다시 볼 수 있습니다.")
         except Exception: pass
 
@@ -6022,9 +6066,10 @@ async def update_roster_tenant(it, 파일):
         if (await asyncio.to_thread(season_get)).get("ended"):                    # 시즌 종료 뒤 처음 받는 명단 = 새 시즌 시작 데이터
             st, out, warn, note, nalt = await asyncio.to_thread(season_start_work, gid, rows, kind)
             sy = await sync_members(it.guild); n = len(rows) - 1
+            blm = await roster_bl_check(it.guild, rows, it.user.mention)
             await it.followup.send(f"🎌 **시즌 {st['no']} 시작** — 종료된 시즌 뒤에 받은 명단으로 새 시즌을 시작했습니다. 동맹원 {n}명 반영\n" + "\n".join("• " + x for x in note + out)
                                    + (f"\n• 새 명단에 없는 부계정 연결 {nalt}건 정리" if nalt else "") + f"\n• 역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명"
-                                   + ("\n⚠️ " + "\n⚠️ ".join(warn) if warn else ""), ephemeral=True)
+                                   + ("\n⚠️ " + "\n⚠️ ".join(warn) if warn else "") + blm, ephemeral=True)
             try: await it.channel.send(f"🎌 **시즌 {st['no']}가 시작되었습니다!** 동맹원 {n}명 · 인사 기록을 새로 집계합니다.")
             except Exception: pass
             return
@@ -6035,9 +6080,10 @@ async def update_roster_tenant(it, 파일):
         log.exception("명단 업로드 실패"); return await it.followup.send(f"❌ 실패: {str(e)[:300]}", ephemeral=True)
     finally: tmp.unlink(missing_ok=True)
     sy = await sync_members(it.guild)
+    blm = await roster_bl_check(it.guild, rows, it.user.mention)
     await it.followup.send("✅ 명단을 반영했습니다.\n" + "\n".join("• " + x for x in out)
                            + f"\n• 역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명"
-                           + ("\n⚠️ " + "\n⚠️ ".join(warn) if warn else ""), ephemeral=True)
+                           + ("\n⚠️ " + "\n⚠️ ".join(warn) if warn else "") + blm, ephemeral=True)
 
 
 class MemberAddModal(CtxModal, title="동맹원 추가"):
@@ -6197,6 +6243,7 @@ async def update_roster(it: discord.Interaction, 파일: discord.Attachment = No
     out = write_html()
     if out: extra += f"\n인사데이터 HTML 파일 갱신: {out.name}"
     sy = await sync_members(it.guild)
+    extra += await roster_bl_check(it.guild, [["캐릭터 ID", "멤버"]] + [[u, (v or {}).get("name", "")] for u, v in roster.by_uid.items()], it.user.mention)
     extra += f"\n역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명, 회수 {sy['removed']}명" + (f", 실패 {sy['fail']}명" if sy['fail'] else "")
     await it.followup.send(f"✅ {src}로 명단을 반영했습니다. 전체 {len(now)}명 · 신규 {len(now - before)}명 · 제외 {len(before - now)}명\n직업: {', '.join(roster.jobs) or '-'}{extra}", ephemeral=True)
 
