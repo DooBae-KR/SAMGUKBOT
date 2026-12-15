@@ -3019,6 +3019,7 @@ CMD_HELP = {
              ("/추천", "내 장수·전법으로 PvP·개척 5부대 편성 + 도감·상성 차트 등(개인 링크)"),
              ("/랭킹", "내 종합 순위·무훈·공헌·등급·최근 7일 활동·도감 기준 내 강함(나에게만 보임)"),
              ("/칭호", "업적 달성 목록 보기 · 닉네임 뒤에 달 칭호(이모지) 고르기"),
+             ("/개척", "시즌2·시즌3 개척 가이드 페이지 링크"),
              ("/명령어", "내 역할로 쓸 수 있는 명령어 보기")],
     "간부": [("/인사", "인사데이터(상황판) 링크"),
            ("/공성", "정철 개수·공성 예상 일정 + 정철 시뮬레이션 페이지 링크"),
@@ -5326,6 +5327,7 @@ async def start_web():
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)
+    app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", WEB_PORT).start()
@@ -7121,6 +7123,21 @@ async def web_img(request):
     return web.Response(body=bts, content_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
+GUIDE_W1_DIR = (Path(__file__).parent / "guide_w1").resolve()
+GAECHEOK_PAGES = {2: "gaecheok2/index.html", 3: "gaecheok/index.html"}     # /개척 이 여는 시즌별 개척 가이드 페이지
+
+
+async def web_guide_w1(request):
+    """천하의 패업 W1 시즌 공략 정적 페이지(guide_w1/) — 시즌 공략·시즌별 티어덱·시즌2·3 개척 가이드. /개척 링크가 여기를 연다."""
+    rel = request.match_info.get("path") or "index.html"
+    if rel.endswith("/"): rel += "index.html"
+    try: f = (GUIDE_W1_DIR / rel).resolve()
+    except Exception: return web.Response(status=404)
+    if GUIDE_W1_DIR not in f.parents or not f.is_file(): return web.Response(status=404)
+    cc = "no-cache" if f.suffix == ".html" else "public, max-age=86400"
+    return web.FileResponse(f, headers={"Cache-Control": cc, "X-Robots-Tag": "noindex"})
+
+
 async def web_jcbg(request):
     """정철 시뮬레이션 배경 영상·첫 화면 이미지(assets/jc-bg.*). FileResponse라 Range 요청(영상 탐색)도 된다."""
     nm = request.match_info["name"]
@@ -7976,6 +7993,18 @@ async def cmd_reco(it: discord.Interaction, 시즌: app_commands.Choice[int] = N
     except asyncio.TimeoutError:
         log.error("/추천 시간 초과 did=%s", did)
         await it.followup.send("⚠️ 서버가 바빠 링크를 만들지 못했습니다. 1~2분 뒤 다시 `/추천`을 눌러 주세요.", ephemeral=True)
+
+
+
+@bot.tree.command(name="개척", description="시즌별 개척 가이드 페이지 링크(시즌2·시즌3)")
+@app_commands.describe(시즌="시즌2 / 시즌3 (비우면 두 시즌 링크를 모두 보여 줍니다)")
+@app_commands.choices(시즌=[app_commands.Choice(name="시즌2", value=2), app_commands.Choice(name="시즌3", value=3)])
+async def cmd_gaecheok(it: discord.Interaction, 시즌: app_commands.Choice[int] = None):
+    keys = [시즌.value] if 시즌 else sorted(GAECHEOK_PAGES)
+    view = discord.ui.View()
+    for k in keys: view.add_item(discord.ui.Button(label=f"⛏️ 시즌{k} 개척 가이드", style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/w1/{GAECHEOK_PAGES[k]}"))
+    msg = "⛏️ **개척 가이드**\n시즌마다 개척 순서가 조금씩 달라요. 아래 버튼에서 시즌을 골라 여세요.\n페이지 위쪽 목록에서 시즌 공략·시즌별 티어덱으로도 옮겨 갈 수 있어요."
+    await it.response.send_message(msg, view=view, ephemeral=True)
 
 
 

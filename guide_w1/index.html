@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>천하의 패업 W1 시즌 공략 · 공성부대 작전 교본</title>
+<meta name="claude:search" content="천하의 패업 W1 시즌 공략을 공성부대 테마로 정리한 게임 가이드 페이지입니다. 충차 바퀴를 돌려 챕터를 고르며, 카드팩, 신규 지도, 진격 루트, 직업, 결산, 초반 개척, 추천 조합을 챕터별로 봅니다. 머리말 버튼으로 시즌별 티어덱과 시즌3 개척 페이지로 갑니다.">
+<link rel="stylesheet" href="css/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@500;700;900&display=swap" rel="stylesheet">
+</head>
+<body class="nojs">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="e-treb" viewBox="0 0 120 100">
+   <g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 80 H104"/>
+    <path d="M38 80 L58 34 L78 80"/>
+    <path d="M47 80 L58 56 L69 80" stroke-width="2"/>
+    <path d="M58 34 L18 12"/>
+    <path d="M58 34 L84 48"/>
+    <path d="M84 48 L84 54" stroke-width="2"/>
+    <path d="M18 12 Q10 28 20 40" stroke-width="1.6"/>
+   </g>
+   <rect x="76" y="54" width="16" height="15" rx="2" fill="currentColor"/>
+   <circle cx="58" cy="34" r="3.6" fill="currentColor"/>
+   <circle cx="21" cy="42" r="5" fill="currentColor"/>
+   <g fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="28" cy="86" r="8"/><circle cx="90" cy="86" r="8"/></g>
+   <g stroke="currentColor" stroke-width="1.6"><path d="M28 78 V94 M20 86 H36 M90 78 V94 M82 86 H98"/></g>
+  </symbol>
+  <symbol id="e-ram" viewBox="0 0 120 100">
+   <path d="M16 52 L50 22 L84 52 Z" fill="currentColor"/>
+   <g stroke="currentColor" stroke-width="1.4" opacity=".55" fill="none"><path d="M26 44 H74 M35 36 H65 M44 28 H56"/></g>
+   <rect x="22" y="52" width="56" height="22" fill="none" stroke="currentColor" stroke-width="3"/>
+   <g stroke="currentColor" stroke-width="1.8"><path d="M40 52 V62 M60 52 V62"/></g>
+   <rect x="14" y="61" width="88" height="7" rx="2" fill="currentColor"/>
+   <path d="M100 57 L114 60 L114 69 L100 72 Z" fill="currentColor"/>
+   <g fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="34" cy="82" r="9"/><circle cx="66" cy="82" r="9"/></g>
+   <g stroke="currentColor" stroke-width="1.6"><path d="M34 73 V91 M25 82 H43 M66 73 V91 M57 82 H75"/></g>
+  </symbol>
+  <symbol id="e-tower" viewBox="0 0 120 100">
+   <g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+    <path d="M34 86 L42 16 H78 L86 86 Z"/>
+    <path d="M40 36 H80 M38 56 H82 M36 72 H84"/>
+   </g>
+   <g stroke="currentColor" stroke-width="1.6"><path d="M41 36 L80 56 M80 36 L40 56 M38 56 L84 72 M82 56 L36 72"/></g>
+   <path d="M78 18 L102 6 L104 10 L80 24 Z" fill="currentColor"/>
+   <path d="M52 16 V2" stroke="currentColor" stroke-width="2"/>
+   <path d="M52 2 L66 6 L52 10 Z" fill="currentColor"/>
+   <rect x="40" y="10" width="40" height="6" fill="currentColor"/>
+   <g fill="currentColor"><circle cx="44" cy="90" r="6"/><circle cx="76" cy="90" r="6"/></g>
+  </symbol>
+  <symbol id="e-wall" viewBox="0 0 120 100">
+   <path d="M8 88 V40 H18 V32 H28 V40 H40 V32 H50 V40 H70 V32 H80 V40 H92 V32 H102 V40 H112 V88 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+   <path d="M46 88 V66 Q60 50 74 66 V88" fill="currentColor"/>
+   <path d="M38 40 V22 H82 V40" fill="none" stroke="currentColor" stroke-width="3"/>
+   <path d="M32 22 L60 8 L88 22 Z" fill="currentColor"/>
+   <g stroke="currentColor" stroke-width="1.4" opacity=".5"><path d="M8 56 H46 M74 56 H112 M8 72 H46 M74 72 H112"/></g>
+  </symbol>
+  <symbol id="e-ladder" viewBox="0 0 120 100">
+   <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+    <path d="M30 90 L72 10 M48 90 L90 10"/>
+    <path d="M34 82 H52 M42 66 H60 M50 50 H68 M58 34 H76 M66 18 H84" stroke-width="2.4"/>
+    <path d="M14 90 H106"/>
+   </g>
+   <g fill="currentColor"><circle cx="30" cy="92" r="5"/><circle cx="48" cy="92" r="5"/></g>
+  </symbol>
+ <symbol id="e-wheel" viewBox="-50 -50 100 100">
+   <circle r="44" fill="none" stroke="currentColor" stroke-width="7"/>
+   <circle r="35" fill="none" stroke="currentColor" stroke-width="4" stroke-opacity=".7"/>
+   <g stroke="currentColor" stroke-width="5" stroke-linecap="round"><line x1="0" y1="-11" x2="0" y2="-34" transform="rotate(0)"/><line x1="0" y1="-11" x2="0" y2="-34" transform="rotate(45)"/><line x1="0" y1="-11" x2="0" y2="-34" transform="rotate(90)"/><line x1="0" y1="-11" x2="0" y2="-34" transform="rotate(135)"/><line x1="0" y1="-11" x2="0" y2="-34" transform="rotate(180)"/><line x1="0" y1="-11" x2="0" y2="-34" transform="rotate(225)"/><line x1="0" y1="-11" x2="0" y2="-34" transform="rotate(270)"/><line x1="0" y1="-11" x2="0" y2="-34" transform="rotate(315)"/></g>
+   <circle r="12" fill="currentColor"/>
+  </symbol>
+ </defs>
+</svg>
+<div class="bgscene" aria-hidden="true"><div class="bgimg"></div></div>
+<canvas class="fxlayer" id="fxlayer" aria-hidden="true"></canvas>
+<header class="topbar">
+ <div class="prog" id="prog"></div>
+ <div class="row1">
+  <a class="logo" href="#top"><svg class="spinw"><use href="#e-wheel"/></svg><span><b>공성부대 작전 교본</b><small>W1 · 천하의 패업</small></span></a>
+  <nav class="tabs" id="tabs">
+   <a href="#s1">카드팩</a><a href="#s2">신규 지도</a><a href="#s3">신규 건물</a><a href="#s4">인덕 통치</a><a href="#s5">진격 루트</a><a href="#s6">직업</a><a href="#s7">패업 결산</a><a href="#s8">초반 개척</a><a href="#s9">추천 조합</a>
+  </nav>
+  <label class="seasons"><span class="sr">페이지 선택</span><select id="seasonSel" aria-label="페이지 선택"><option value="index.html" selected>시즌 공략</option><option value="s1/index.html">시즌1 티어덱</option><option value="s2/index.html">시즌2 티어덱</option><option value="s3/index.html">시즌3 티어덱</option><option value="gaecheok2/index.html">시즌2 개척</option><option value="gaecheok/index.html">시즌3 개척</option></select></label>
+ </div>
+ <div class="row2"><div class="chips" id="chips"></div></div>
+</header>
+<div class="hero" id="top">
+ <div class="hero-in">
+ <div class="dialbox" id="dialbox" aria-label="충차 바퀴 챕터 선택">
+  <div class="dial" id="dial" role="slider" tabindex="0" aria-label="충차 바퀴: 돌리거나 화살표 키로 챕터 고르기" aria-valuemin="1" aria-valuemax="9" aria-valuenow="1">
+   <svg class="face" viewBox="-162 -162 324 324" aria-hidden="true">
+    <defs>
+     <filter id="woodX" x="-5%" y="-30%" width="110%" height="160%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.42" numOctaves="3" seed="4" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 .2  0 0 0 0 .11  0 0 0 0 .04  1.6 0 0 0 -.62" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="g2"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g2"/></feMerge>
+     </filter>
+     <filter id="woodY" x="-30%" y="-5%" width="160%" height="110%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.42 0.012" numOctaves="3" seed="9" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 .2  0 0 0 0 .11  0 0 0 0 .04  1.6 0 0 0 -.62" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="g2"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g2"/></feMerge>
+     </filter>
+     <filter id="rust" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="2" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 .42  0 0 0 0 .2  0 0 0 0 .08  1.4 0 0 0 -.68" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="g2"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g2"/></feMerge>
+     </filter>
+     <radialGradient id="back" r="50%"><stop offset="0" stop-color="#140c06"/><stop offset="1" stop-color="#2b1c10"/></radialGradient>
+     <radialGradient id="fel" cx="0" cy="0" r="144" gradientUnits="userSpaceOnUse"><stop offset=".8" stop-color="#6a3f1c"/><stop offset=".86" stop-color="#b47c45"/><stop offset=".93" stop-color="#99653a"/><stop offset="1" stop-color="#5a3518"/></radialGradient>
+     <linearGradient id="spk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5e3819"/><stop offset=".35" stop-color="#b98249"/><stop offset=".55" stop-color="#c99358"/><stop offset="1" stop-color="#5a3518"/></linearGradient>
+     <radialGradient id="hub" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#c48d55"/><stop offset="1" stop-color="#5e3819"/></radialGradient>
+     <radialGradient id="ironp" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#8c8680"/><stop offset=".6" stop-color="#4b4642"/><stop offset="1" stop-color="#2a2725"/></radialGradient>
+     <radialGradient id="nail" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#e6e0d6"/><stop offset=".45" stop-color="#8e877f"/><stop offset="1" stop-color="#2e2a27"/></radialGradient>
+    </defs>
+    <circle r="150" fill="url(#back)"/>
+    <g transform="rotate(0)"><path d="M28 -11 C46 -9 56 -7.5 70 -7 C92 -6.4 108 -6 120 -6 L120 6 C108 6 92 6.4 70 7 C56 7.5 46 9 28 11 Z" fill="url(#spk)" filter="url(#woodX)" stroke="#2a170a" stroke-width="1"/><rect x="44" y="-9.2" width="5" height="18.4" rx="1.5" fill="#5a3518" opacity=".55"/></g><g transform="rotate(40)"><path d="M28 -11 C46 -9 56 -7.5 70 -7 C92 -6.4 108 -6 120 -6 L120 6 C108 6 92 6.4 70 7 C56 7.5 46 9 28 11 Z" fill="url(#spk)" filter="url(#woodX)" stroke="#2a170a" stroke-width="1"/><rect x="44" y="-9.2" width="5" height="18.4" rx="1.5" fill="#5a3518" opacity=".55"/></g><g transform="rotate(80)"><path d="M28 -11 C46 -9 56 -7.5 70 -7 C92 -6.4 108 -6 120 -6 L120 6 C108 6 92 6.4 70 7 C56 7.5 46 9 28 11 Z" fill="url(#spk)" filter="url(#woodX)" stroke="#2a170a" stroke-width="1"/><rect x="44" y="-9.2" width="5" height="18.4" rx="1.5" fill="#5a3518" opacity=".55"/></g><g transform="rotate(120)"><path d="M28 -11 C46 -9 56 -7.5 70 -7 C92 -6.4 108 -6 120 -6 L120 6 C108 6 92 6.4 70 7 C56 7.5 46 9 28 11 Z" fill="url(#spk)" filter="url(#woodX)" stroke="#2a170a" stroke-width="1"/><rect x="44" y="-9.2" width="5" height="18.4" rx="1.5" fill="#5a3518" opacity=".55"/></g><g transform="rotate(160)"><path d="M28 -11 C46 -9 56 -7.5 70 -7 C92 -6.4 108 -6 120 -6 L120 6 C108 6 92 6.4 70 7 C56 7.5 46 9 28 11 Z" fill="url(#spk)" filter="url(#woodX)" stroke="#2a170a" stroke-width="1"/><rect x="44" y="-9.2" width="5" height="18.4" rx="1.5" fill="#5a3518" opacity=".55"/></g><g transform="rotate(200)"><path d="M28 -11 C46 -9 56 -7.5 70 -7 C92 -6.4 108 -6 120 -6 L120 6 C108 6 92 6.4 70 7 C56 7.5 46 9 28 11 Z" fill="url(#spk)" filter="url(#woodX)" stroke="#2a170a" stroke-width="1"/><rect x="44" y="-9.2" width="5" height="18.4" rx="1.5" fill="#5a3518" opacity=".55"/></g><g transform="rotate(240)"><path d="M28 -11 C46 -9 56 -7.5 70 -7 C92 -6.4 108 -6 120 -6 L120 6 C108 6 92 6.4 70 7 C56 7.5 46 9 28 11 Z" fill="url(#spk)" filter="url(#woodX)" stroke="#2a170a" stroke-width="1"/><rect x="44" y="-9.2" width="5" height="18.4" rx="1.5" fill="#5a3518" opacity=".55"/></g><g transform="rotate(280)"><path d="M28 -11 C46 -9 56 -7.5 70 -7 C92 -6.4 108 -6 120 -6 L120 6 C108 6 92 6.4 70 7 C56 7.5 46 9 28 11 Z" fill="url(#spk)" filter="url(#woodX)" stroke="#2a170a" stroke-width="1"/><rect x="44" y="-9.2" width="5" height="18.4" rx="1.5" fill="#5a3518" opacity=".55"/></g><g transform="rotate(320)"><path d="M28 -11 C46 -9 56 -7.5 70 -7 C92 -6.4 108 -6 120 -6 L120 6 C108 6 92 6.4 70 7 C56 7.5 46 9 28 11 Z" fill="url(#spk)" filter="url(#woodX)" stroke="#2a170a" stroke-width="1"/><rect x="44" y="-9.2" width="5" height="18.4" rx="1.5" fill="#5a3518" opacity=".55"/></g>
+    <g transform="rotate(0)"><path d="M109.3 -38.9 L135.7 -48.3 A144 144 0 0 1 135.7 48.3 L109.3 38.9 A116 116 0 0 0 109.3 -38.9 Z" fill="url(#fel)" filter="url(#woodY)" stroke="#2a170a" stroke-width="1.2"/></g><g transform="rotate(40)"><path d="M109.3 -38.9 L135.7 -48.3 A144 144 0 0 1 135.7 48.3 L109.3 38.9 A116 116 0 0 0 109.3 -38.9 Z" fill="url(#fel)" filter="url(#woodY)" stroke="#2a170a" stroke-width="1.2"/></g><g transform="rotate(80)"><path d="M109.3 -38.9 L135.7 -48.3 A144 144 0 0 1 135.7 48.3 L109.3 38.9 A116 116 0 0 0 109.3 -38.9 Z" fill="url(#fel)" filter="url(#woodY)" stroke="#2a170a" stroke-width="1.2"/></g><g transform="rotate(120)"><path d="M109.3 -38.9 L135.7 -48.3 A144 144 0 0 1 135.7 48.3 L109.3 38.9 A116 116 0 0 0 109.3 -38.9 Z" fill="url(#fel)" filter="url(#woodY)" stroke="#2a170a" stroke-width="1.2"/></g><g transform="rotate(160)"><path d="M109.3 -38.9 L135.7 -48.3 A144 144 0 0 1 135.7 48.3 L109.3 38.9 A116 116 0 0 0 109.3 -38.9 Z" fill="url(#fel)" filter="url(#woodY)" stroke="#2a170a" stroke-width="1.2"/></g><g transform="rotate(200)"><path d="M109.3 -38.9 L135.7 -48.3 A144 144 0 0 1 135.7 48.3 L109.3 38.9 A116 116 0 0 0 109.3 -38.9 Z" fill="url(#fel)" filter="url(#woodY)" stroke="#2a170a" stroke-width="1.2"/></g><g transform="rotate(240)"><path d="M109.3 -38.9 L135.7 -48.3 A144 144 0 0 1 135.7 48.3 L109.3 38.9 A116 116 0 0 0 109.3 -38.9 Z" fill="url(#fel)" filter="url(#woodY)" stroke="#2a170a" stroke-width="1.2"/></g><g transform="rotate(280)"><path d="M109.3 -38.9 L135.7 -48.3 A144 144 0 0 1 135.7 48.3 L109.3 38.9 A116 116 0 0 0 109.3 -38.9 Z" fill="url(#fel)" filter="url(#woodY)" stroke="#2a170a" stroke-width="1.2"/></g><g transform="rotate(320)"><path d="M109.3 -38.9 L135.7 -48.3 A144 144 0 0 1 135.7 48.3 L109.3 38.9 A116 116 0 0 0 109.3 -38.9 Z" fill="url(#fel)" filter="url(#woodY)" stroke="#2a170a" stroke-width="1.2"/></g>
+    <g filter="url(#rust)">
+     <circle r="154.5" fill="none" stroke="#3b3734" stroke-width="13"/>
+     <circle r="160.5" fill="none" stroke="#8d867f" stroke-width="1.4" stroke-opacity=".8"/>
+     <circle r="148.3" fill="none" stroke="#141210" stroke-width="1.4"/>
+     <g transform="rotate(20)"><rect x="121" y="-8" width="20" height="16" rx="1.5" fill="url(#ironp)" stroke="#141210" stroke-width="1"/><circle cx="125" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="125" cy="4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="4" r="1.9" fill="url(#nail)"/></g><g transform="rotate(60)"><rect x="121" y="-8" width="20" height="16" rx="1.5" fill="url(#ironp)" stroke="#141210" stroke-width="1"/><circle cx="125" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="125" cy="4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="4" r="1.9" fill="url(#nail)"/></g><g transform="rotate(100)"><rect x="121" y="-8" width="20" height="16" rx="1.5" fill="url(#ironp)" stroke="#141210" stroke-width="1"/><circle cx="125" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="125" cy="4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="4" r="1.9" fill="url(#nail)"/></g><g transform="rotate(140)"><rect x="121" y="-8" width="20" height="16" rx="1.5" fill="url(#ironp)" stroke="#141210" stroke-width="1"/><circle cx="125" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="125" cy="4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="4" r="1.9" fill="url(#nail)"/></g><g transform="rotate(180)"><rect x="121" y="-8" width="20" height="16" rx="1.5" fill="url(#ironp)" stroke="#141210" stroke-width="1"/><circle cx="125" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="125" cy="4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="4" r="1.9" fill="url(#nail)"/></g><g transform="rotate(220)"><rect x="121" y="-8" width="20" height="16" rx="1.5" fill="url(#ironp)" stroke="#141210" stroke-width="1"/><circle cx="125" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="125" cy="4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="4" r="1.9" fill="url(#nail)"/></g><g transform="rotate(260)"><rect x="121" y="-8" width="20" height="16" rx="1.5" fill="url(#ironp)" stroke="#141210" stroke-width="1"/><circle cx="125" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="125" cy="4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="4" r="1.9" fill="url(#nail)"/></g><g transform="rotate(300)"><rect x="121" y="-8" width="20" height="16" rx="1.5" fill="url(#ironp)" stroke="#141210" stroke-width="1"/><circle cx="125" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="125" cy="4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="4" r="1.9" fill="url(#nail)"/></g><g transform="rotate(340)"><rect x="121" y="-8" width="20" height="16" rx="1.5" fill="url(#ironp)" stroke="#141210" stroke-width="1"/><circle cx="125" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="125" cy="4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="-4" r="1.9" fill="url(#nail)"/><circle cx="137" cy="4" r="1.9" fill="url(#nail)"/></g>
+    </g>
+    <circle cx="151.7" cy="26.7" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="133.4" cy="77.0" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="99.0" cy="118.0" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="52.7" cy="144.7" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="0.0" cy="154.0" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="-52.7" cy="144.7" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="-99.0" cy="118.0" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="-133.4" cy="77.0" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="-151.7" cy="26.7" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="-151.7" cy="-26.7" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="-133.4" cy="-77.0" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="-99.0" cy="-118.0" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="-52.7" cy="-144.7" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="-0.0" cy="-154.0" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="52.7" cy="-144.7" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="99.0" cy="-118.0" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="133.4" cy="-77.0" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/><circle cx="151.7" cy="-26.7" r="2.8" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/>
+    <circle r="38" fill="url(#hub)" filter="url(#woodY)" stroke="#2a170a" stroke-width="1.5"/>
+    <g filter="url(#rust)">
+     <circle r="35.5" fill="none" stroke="url(#ironp)" stroke-width="6"/>
+     <circle r="23" fill="none" stroke="url(#ironp)" stroke-width="5"/>
+     <circle r="15" fill="url(#ironp)" stroke="#141210" stroke-width="1.2"/>
+    </g>
+    <circle cx="26.8" cy="11.1" r="2.3" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".5"/><circle cx="11.1" cy="26.8" r="2.3" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".5"/><circle cx="-11.1" cy="26.8" r="2.3" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".5"/><circle cx="-26.8" cy="11.1" r="2.3" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".5"/><circle cx="-26.8" cy="-11.1" r="2.3" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".5"/><circle cx="-11.1" cy="-26.8" r="2.3" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".5"/><circle cx="11.1" cy="-26.8" r="2.3" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".5"/><circle cx="26.8" cy="-11.1" r="2.3" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".5"/>
+    <circle r="7" fill="#1a1715"/>
+    <rect x="-2.2" y="-13" width="4.4" height="26" rx="2" fill="url(#nail)" stroke="#0f0d0c" stroke-width=".6"/>
+    <g id="ticks" stroke-opacity="0"></g>
+   </svg>
+   <div class="nodes" id="dnodes"></div>
+   <span class="dial-hint" aria-hidden="true">바퀴를 돌려서 넘기기</span>
+  </div>
+  <div class="dread">
+   <button type="button" class="dbtn up" id="dup" aria-label="이전 챕터">▲</button>
+   <b class="dno" id="dno">01</b>
+   <span class="dname" id="dname"></span>
+   <a class="dgo" id="dgo" href="#s1">바로 가기 ›</a>
+   <button type="button" class="dbtn dn" id="ddn" aria-label="다음 챕터">▼</button>
+  </div>
+ </div>
+ <div class="txt">
+  <div class="chcard" id="chcard" aria-live="polite"></div>
+ </div>
+ </div>
+</div>
+<main>
+ <div class="brief">
+  <a href="#s1"><i>01</i><b>카드팩 소개</b></a>
+  <a href="#s2"><i>02</i><b>신규 지도</b></a>
+  <a href="#s3"><i>03</i><b>신규 건물</b></a>
+  <a href="#s4"><i>04</i><b>인덕 통치</b></a>
+  <a href="#s5"><i>05</i><b>진격 루트 추천</b></a>
+  <a href="#s6"><i>06</i><b>직업 콘텐츠</b></a>
+  <a href="#s7"><i>07</i><b>패업 결산</b></a>
+  <a href="#s8"><i>08</i><b>시즌 초반 개척</b></a>
+  <a href="#s9"><i>09</i><b>초기 추천 조합</b></a>
+ </div>
+<section class="sec" id="s1" data-chips="시즌 명장 1:s1a|시즌 명장 2:s1b">
+ <div class="battlement"></div>
+ <div class="sec-head">
+  <svg class="ico"><use href="#e-wall"/></svg>
+  <div class="no">CHAPTER 01</div>
+  <h2>카드팩 소개</h2>
+  <div class="orn"><span></span></div>
+ </div>
+ <div class="panel" id="s1a">
+  <h3><span class="tag">카드팩</span>시즌 명장 1</h3>
+  <div class="subhead">무장</div>
+  <div class="grid-cards"><div class="gcard" tabindex="0" data-tt="제갈량(SP)" data-tm="촉" data-ts="고유 전법 · 성운 대열 (지휘 · 보조 · 발동률 100%)" data-td="전체 아군이 받는 책략 피해가 5%→10% 감소한다(지력의 영향받음, 자신에게 효과 30% 증가). 전투 시작 전에 성운 대열을 부여해 진형 보너스를 35%→70% 증가시키고(지력의 영향 받음), 진형 유형에 따라 기국 버프를 획득한다."><img loading="lazy" src="img/g-041.jpg" width="204" height="316" alt="제갈량(SP)"><span>제갈량(SP)</span></div><div class="gcard" tabindex="0" data-tt="장춘화" data-tm="위" data-ts="고유 전법 · 고통의 심계 (지휘 · 보조 · 발동률 100%)" data-td="지력이 가장 높은 아군 단일 목표가 일반 공격 후, 목표에게 35%→70%의 책략 피해를 주며(추가로 심계 스택수의 영향 받음), 12.5%→25% 확률로(지력의 영향 받음) 1스택의 심계를 획득한다. 심계: 책략 피해가 1.5%→3% 증가하며, 최대 10 스택 중첩된다. 매 턴 지력이 가장 높은 단일 목표가 행동 후, 추가로 일반 공격을 1회 시전한다(심계 스택수가 6회 미만이면 추격 전법 발동 불가)."><img loading="lazy" src="img/g-042.jpg" width="204" height="316" alt="장춘화"><span>장춘화</span></div><div class="gcard" tabindex="0" data-tt="장소" data-tm="오" data-ts="고유 전법 · 소신발언 (액티브 · 치유 · 발동률 55%)" data-td="랜덤 아군 2명의 디버프 상태 2가지를 제거하며, 해당 아군의 병력을 회복시킨다(치유율: 90%→180%, 지력의 영향 받음). 2턴 동안 전체 적군이 주는 피해가 12%→24% 감소한다(지력의 영향 받음)."><img loading="lazy" src="img/g-043.jpg" width="204" height="316" alt="장소"><span>장소</span></div><div class="gcard" tabindex="0" data-tt="왕이" data-tm="위" data-ts="고유 전법 · 유인전 (패시브 · 책략 · 발동률 100%)" data-td="자신이 일반 공격을 가하거나 추격 전법 발동 후, 20%→40% 확률로(지력의 영향 받음) 랜덤 적군 2명에게 50%→100%의 책략 피해를 주며, 목표가 받는 피해를 2%→4% 증가시킨다(지력의 영향 받음). 4회 중첩될 수 있으며, 전투 종료까지 지속된다."><img loading="lazy" src="img/g-044.jpg" width="204" height="316" alt="왕이"><span>왕이</span></div><div class="gcard" tabindex="0" data-tt="원술" data-tm="군" data-ts="고유 전법 · 천자 참칭 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 후 4턴 동안 전체 아군의 통솔이 40→80포인트 증가하며(통솔의 영향 받음). 획득한 통솔은 매 턴 종료 시 15 포인트 감소하고, 4번째 턴 시작 시, 통솔이 가장 높은 우군이 옥새를 획득한다. 옥새: 피해가 7.5%→15% 증가하며(통솔의 영향 받음), 자신의 행동 종료 시, 전체 적군에게 80%→160%의 병기 피해를 준다(옥새 보유자의 통솔의 영향 받음)."><img loading="lazy" src="img/g-045.jpg" width="204" height="316" alt="원술"><span>원술</span></div><div class="gcard" tabindex="0" data-tt="마등" data-tm="군" data-ts="고유 전법 · 서량 웅거 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 후 3턴 동안 아군 우군 2명의 추격 전법 피해가 10%→20% 증가하며(통솔의 영향 받음), 매 턴 종료 시, 25%→50% 확률로(통솔의 영향 받음) 추가로 일반 공격을 1회 부여하고, 무장마다 개별적으로 판정된다."><img loading="lazy" src="img/g-046.jpg" width="204" height="316" alt="마등"><span>마등</span></div><div class="gcard" tabindex="0" data-tt="좌자" data-tm="군" data-ts="고유 전법 · 우천의 흑운 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 시, 자신이 10스택의 운신을 획득한다. 자신이 피해를 받으면 이번 피해가 10%→20% 감소하며(추가로 지력과 운신 스택수의 영향 받음), 우군 2명의 액티브 전법이 확률로 인해 발동하지 않으면 25%→50% 확률로(지력의 영향 받음) 운신을 1스택 소모해 이번 액티브 전법을 다시 판정한다."><img loading="lazy" src="img/g-047.jpg" width="204" height="316" alt="좌자"><span>좌자</span></div><div class="gcard" tabindex="0" data-tt="조순" data-tm="위" data-ts="고유 전법 · 천하의 정예 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 후, 아군 기병과 창병이 일반 공격 후 주는 피해가 2.5%→5% 증가하며(최고 속성의 영향을 받음), 6회 중첩할 수 있다. 2번째 턴부터 아군 기병과 창병이 행동 시, 랜덤 적군 단일 목표에게 추가로 70%→140%의 병기 피해를 준다."><img loading="lazy" src="img/g-048.jpg" width="204" height="316" alt="조순"><span>조순</span></div><div class="gcard" tabindex="0" data-tt="사마가" data-td="설명 자료가 없는 장수입니다."><img loading="lazy" src="img/g-049.jpg" width="204" height="316" alt="사마가"><span>사마가</span></div><div class="gcard" tabindex="0" data-tt="공융" data-td="설명 자료가 없는 장수입니다."><img loading="lazy" src="img/g-050.jpg" width="204" height="316" alt="공융"><span>공융</span></div><div class="gcard" tabindex="0" data-tt="노식" data-td="설명 자료가 없는 장수입니다."><img loading="lazy" src="img/g-051.jpg" width="204" height="316" alt="노식"><span>노식</span></div><div class="gcard" tabindex="0" data-tt="문빙" data-td="설명 자료가 없는 장수입니다."><img loading="lazy" src="img/g-052.jpg" width="204" height="316" alt="문빙"><span>문빙</span></div></div>
+  <div class="subhead">전법</div>
+  <div class="grid-cards"><div class="gcard" tabindex="0" data-tt="훗날의 교훈" data-tm="패시브 · 책략 · 발동률 100%" data-td="매 턴 시작 시, 적군 무작위 2명에게 45% → 50%의 책략 피해를 입힙니다(추가로 아군 전체의 누적 치료량의 영향을 받음). 매 턴 종료 시, 아군 전열의 병력을 회복합니다. 치료율: 25% → 27.7%(지력의 영향을 받음)"><img loading="lazy" src="img/t-064.jpg" width="204" height="316" alt="훗날의 교훈"><span>훗날의 교훈</span></div><div class="gcard" tabindex="0" data-tt="뛰어난 응변" data-tm="액티브 · 책략" data-td="첫 4턴에 발동할 경우, 아군 무작위 2명의 병력을 회복합니다. 치료율: 55% → 61.1%(지력의 영향을 받음) 후반 4턴에 발동할 경우, 적군 무작위 2명에게 80% → 88.8%의 책략 피해를 입힙니다."><img loading="lazy" src="img/t-065.jpg" width="204" height="316" alt="뛰어난 응변"><span>뛰어난 응변</span></div><div class="gcard" tabindex="0" data-tt="만군 멸시" data-tm="추격 · 병기" data-td="일반 공격 후, 적군 전체에게 70% → 77.7%의 병기 피해를 입힙니다. 짝수 턴에 발동할 경우, 추가로 적군 중 병력이 가장 낮은 단일 대상에게 50% → 55.5%의 병기 피해를 입힙니다. 만약 직전 턴에 이 전법이 발동하지 않았다면, 이번 전법의 피해가 50% 증가합니다."><img loading="lazy" src="img/t-066.jpg" width="204" height="316" alt="만군 멸시"><span>만군 멸시</span></div><div class="gcard" tabindex="0" data-tt="공성계" data-tm="지휘 · 보조 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 적군과 아군 전체의 액티브 전법 발동률이 7% → 7.7% 감소합니다(지력의 영향을 받음). 4턴 시작 시, 아군 중 지력이 가장 높은 단일 무장이 가하는 책략 피해가 8% → 8.8% 증가하고(지력의 영향을 받음), 아군 중 지력이 가장 낮은 단일 무장이 받는 책략 피해가 8% → 8.8% 감소합니다(지력의 영향을 받음)."><img loading="lazy" src="img/t-067.jpg" width="204" height="316" alt="공성계"><span>공성계</span></div><div class="gcard" tabindex="0" data-tt="보보위영" data-tm="패시브 · 방어 · 발동률 100%" data-td="매 턴 시작 시, 60% 확률로 자신과 무작위 아군 1명이 받는 피해가 12% → 13.3% 감소합니다(통솔의 영향을 받음). 지속시간은 1턴입니다. 이 효과의 발동 확률은 매 턴 5% → 5.5%씩 증가하며, 각 무장은 독립적으로 판정합니다."><img loading="lazy" src="img/t-068.jpg" width="204" height="316" alt="보보위영"><span>보보위영</span></div><div class="gcard" tabindex="0" data-tt="천군격파" data-tm="추격 · 책략" data-td="일반 공격 후, 적군 무작위 2명에게 90% → 100%의 책략 피해를 입힙니다. 또한 17.5% → 19.4% 확률(지력의 영향을 받음)로 해당 피해가 추가로 20% 증가합니다. 각 대상은 독립적으로 판정됩니다."><img loading="lazy" src="img/t-069.jpg" width="204" height="316" alt="천군 격파"><span>천군 격파</span></div><div class="gcard" tabindex="0" data-tt="천하의인재" data-tm="액티브 · 책략" data-td="1턴 준비 후, 적군 전체에게 130% → 144.4%의 책략 피해를 입힙니다. 또한 40% → 44.4% 확률로 대상에게 무작위 제어 상태 1종을 부여합니다. 지속시간은 2턴입니다."><img loading="lazy" src="img/t-070.jpg" width="204" height="316" alt="천하의 인재"><span>천하의 인재</span></div><div class="gcard" tabindex="0" data-tt="문무의 충신" data-tm="추격 · 문무" data-td="일반 공격 후, 적군 중 지력이 가장 낮은 단일 대상에게 80% → 88.8%의 책략 피해를 입히고, 적군 중 통솔이 가장 낮은 단일 대상에게 80% → 88.8%의 병기 피해를 입힙니다."><img loading="lazy" src="img/t-071.jpg" width="204" height="316" alt="문무의 충신"><span>문무의 충신</span></div><div class="gcard" tabindex="0" data-tt="전쟁 조달" data-tm="영웅 · 패시브 · 치유 · 발동률 100%" data-td="무력이 10→20포인트 증가하며, 일반 공격 후, 자신의 병력을 회복한다(치유율 55%→110%, 지력과 무력의 영향 받음)."><img loading="lazy" src="img/t-072.jpg" width="204" height="316" alt="전쟁 조달"><span>전쟁 조달</span></div><div class="gcard" tabindex="0" data-tt="비상한 전략" data-tm="영웅 · 지휘 · 책략 · 발동률 100%" data-td="턴 시작 시, 랜덤 적군 단일 목표에게 60%→120%의 책략 피해를 주며, 비상한 전략의 피해는 턴 수에 따라 매 턴 10% 증가한다."><img loading="lazy" src="img/t-073.jpg" width="204" height="316" alt="비상한 전략"><span>비상한 전략</span></div><div class="gcard" tabindex="0" data-tt="응전" data-tm="영웅 · 액티브 · 병기 · 발동률 50%" data-td="1턴 동안 준비 후 2턴 동안 자신의 관통이(가) 10%→20% 증가하며, 이후 적군 단일 목표에게 220%→440%의 병기 피해를 준다. 전열 목표를 우선적으로 선택한다."><img loading="lazy" src="img/t-074.jpg" width="204" height="316" alt="응전"><span>응전</span></div><div class="gcard" tabindex="0" data-tt="야습" data-tm="영웅 · 추격 · 병기 · 발동률 45%" data-td="일반 공격 후, 랜덤 적군 2명에게 60%→120%의 병기 피해를 주며, 자신의 선공이 목표보다 높으면 추가로 25%→50%의 병기 피해를 준다."><img loading="lazy" src="img/t-075.jpg" width="204" height="316" alt="야습"><span>야습</span></div></div>
+  <details class="raw"><summary>화면 보기</summary><div class="rawgrid"><figure class="shot"><img loading="lazy" src="img/shot-000.jpg" width="1200" height="669" alt="시즌 명장 1 · 무장"></figure><figure class="shot"><img loading="lazy" src="img/shot-001.jpg" width="1200" height="633" alt="시즌 명장 1 · 전법"></figure></div></details>
+ </div>
+ <div class="panel" id="s1b">
+  <h3><span class="tag">카드팩</span>시즌 명장 2</h3>
+  <div class="subhead">무장</div>
+  <div class="grid-cards"><div class="gcard" tabindex="0" data-tt="황보숭" data-tm="군" data-ts="고유 전법 · 신속 출병 (지휘 · 방어 · 발동률 100%)" data-td="자신이 받는 피해가 6%→12% 감소한다(통솔의 영향 받음). 매 턴 처음 피해를 받은 후, 군령을 1개 획득한다. 군령: 전체 아군의 통솔이 12.5→25포인트 증가하며 중첩될 수 있고, 최대 10개 보유할 수 있다. 자신의 통솔이 60포인트 증가할 때마다 추가로 군령을 1개 획득한다. 최초로 10스택의 군령을 보유하면 전체 적군에게 130%→260%의 병기 피해를 준다(추가로 통솔 차이의 영향 받음)."><img loading="lazy" src="img/g-053.jpg" width="204" height="316" alt="황보숭"><span>황보숭</span></div><div class="gcard" tabindex="0" data-tt="장녕" data-tm="군" data-ts="고유 전법 · 태평의 여운 (지휘 · 책략 · 발동률 100%)" data-td="전체 아군의 액티브 전법 발동 성공 후 80% 확률로 자신이 랜덤 적군 2명에게 70%→140%의 책략 피해를 준다. 발동 시마다 현재 턴의 발동률이 10% 감소한다. 적군이 요술 상태면 주는 피해의 40%(지력의 영향 받음)만큼 병력이 가장 낮은 아군 단일 목표의 병력을 회복시킨다."><img loading="lazy" src="img/g-054.jpg" width="204" height="316" alt="장녕"><span>장녕</span></div><div class="gcard" tabindex="0" data-tt="주준" data-tm="군" data-ts="고유 전법 · 포위의 허점 (액티브 · 책략 · 발동률 70%)" data-td="2턴 동안 랜덤 적군 2명의 통솔(지력의 영향 받음)을 13→26포인트 탈취하고, 자신과 통솔이 가장 높은 우군에게 균등히 부여한다. 이후 90%→180%의 책략 피해를 준다(통솔 차이의 영향을 추가로 받음)."><img loading="lazy" src="img/g-055.jpg" width="204" height="316" alt="주준"><span>주준</span></div><div class="gcard" tabindex="0" data-tt="강유" data-tm="촉" data-ts="고유 전법 · 중원 토벌 (지휘 · 문무 · 발동률 100%)" data-td="매 턴 종료 시, 1~3회 토벌한다: 랜덤 적군 2명에게 20%→40%의 병기와 책략 피해를 준다. 전체 아군이 피해를 준 후, 현재 턴에 토벌의 피해 계수가 2.5%→5% 증가하며, 9회까지 증가할 수 있다. 총 3회 토벌 후, 병력이 가장 낮은 적군 단일 목표가 탈주병을 생성하게 한다(지력과 무력의 영향 받음)"><img loading="lazy" src="img/g-056.jpg" width="204" height="316" alt="강유"><span>강유</span></div><div class="gcard" tabindex="0" data-tt="보연사" data-tm="오" data-ts="고유 전법 · 고상한 품격 (액티브 · 보조 · 발동률 55%)" data-td="우군 2명이 2턴 동안 위로 획득: 책략 피해가 10%→20% 증가하며(지력의 영향 받음), 매 턴 행동하기 전에 병력을 회복한다(치유율 150%→300%, 지력의 영향 받음)."><img loading="lazy" src="img/g-057.jpg" width="204" height="316" alt="보연사"><span>보연사</span></div><div class="gcard" tabindex="0" data-tt="순유" data-tm="위" data-ts="고유 전법 · 십이기책 (액티브 · 책략 · 발동률 60%)" data-td="랜덤 적군 2~3명에게 110%→220%의 책략 피해를 주며, 2턴 동안 지속되는 1가지 이상 상태를 랜덤으로 부여한다(보유하지 않은 상태 우선 부여)."><img loading="lazy" src="img/g-058.jpg" width="204" height="316" alt="순유"><span>순유</span></div><div class="gcard" tabindex="0" data-tt="관은병" data-tm="촉" data-ts="고유 전법 · 범의 포효 (패시브 · 병기 · 발동률 100%)" data-td="전투 중, 매 턴 액티브 전법이 첫 발동된 후, 20%→40% 확률(무력과 선공의 영향 받음)로 랜덤 적군 2명에게 130%→260%의 병기 피해를 주며, 해당 적군에게 1턴 동안 지속되는 허약 상태를 부여한다."><img loading="lazy" src="img/g-059.jpg" width="204" height="316" alt="관은병"><span>관은병</span></div><div class="gcard" tabindex="0" data-tt="우길" data-tm="군" data-ts="고유 전법 · 혼란의 폭우 (액티브 · 책략 · 발동률 55%)" data-td="전체 적군에게 60%→120%의 책략 피해를 주고, 2턴 동안 지속되는 홍수 상태를 부여한다. 또한, 자신과 랜덤 우군 1명(같은 열 우선)이 아래 효과 중 1~2개를 획득한다. 효과: 자신의 병력 회복(치유율 100%→200%, 지력의 영향 받음). 2턴 동안 침묵 상태 면역. 2턴 동안 액티브 전법 발동률 5%→10% 증가. 무장마다 개별적으로 판정된다."><img loading="lazy" src="img/g-060.jpg" width="204" height="316" alt="우길"><span>우길</span></div><div class="gcard" tabindex="0" data-tt="마량" data-td="설명 자료가 없는 장수입니다."><img loading="lazy" src="img/g-061.jpg" width="204" height="316" alt="마량"><span>마량</span></div><div class="gcard" tabindex="0" data-tt="양수" data-td="설명 자료가 없는 장수입니다."><img loading="lazy" src="img/g-062.jpg" width="204" height="316" alt="양수"><span>양수</span></div><div class="gcard" tabindex="0" data-tt="종요" data-td="설명 자료가 없는 장수입니다."><img loading="lazy" src="img/g-063.jpg" width="204" height="316" alt="종요"><span>종요</span></div><div class="gcard" tabindex="0" data-tt="사마가" data-td="설명 자료가 없는 장수입니다."><img loading="lazy" src="img/g-049.jpg" width="204" height="316" alt="사마가"><span>사마가</span></div></div>
+  <div class="subhead">전법</div>
+  <div class="grid-cards"><div class="gcard" tabindex="0" data-tt="용의주도" data-tm="추격 · 책략" data-td="일반 공격 후, 적군 전체에게 20% → 22.2%의 책략 피해를 입힙니다. 또한 50% 확률(지력의 영향을 받음)로 용의주도을 추가로 1회 발동합니다. 이 추가 발동은 다시 연쇄 발동되지 않습니다. 용의주도의 피해 계수는 매 턴 6% → 6.6%씩 증가합니다."><img loading="lazy" src="img/t-076.jpg" width="204" height="316" alt="용의주도"><span>용의주도</span></div><div class="gcard" tabindex="0" data-tt="황천의 선동" data-tm="액티브 · 책략" data-td="적군 전체에게 70% → 77.7%의 책략 피해를 입히고, 요술 상태를 부여합니다. 지속시간은 2턴입니다. 대상이 이미 요술 상태를 보유하고 있다면, 추가로 대상이 가하는 피해를 8% → 8.8% 감소시킵니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-077.jpg" width="204" height="316" alt="황천의 선동"><span>황천의 선동</span></div><div class="gcard" tabindex="0" data-tt="병기 파괴" data-tm="액티브 · 병기" data-td="적군 무작위 2명에게 110% → 122.2%의 병기 피해를 입히고, 37.5% → 41.6% 확률로 무장해제 상태를 부여합니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-078.jpg" width="204" height="316" alt="병기 파괴"><span>병기 파괴</span></div><div class="gcard" tabindex="0" data-tt="기선제압" data-tm="지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 적군 중 무력이 가장 높은 단일 대상이 가하는 병기 피해가 12.5% → 13.8% 감소합니다(통솔의 영향을 받음). 또한 적군 중 지력이 가장 높은 단일 대상이 가하는 책략 피해가 12.5% → 13.8% 감소합니다(통솔의 영향을 받음)."><img loading="lazy" src="img/t-079.jpg" width="204" height="316" alt="기선제압"><span>기선제압</span></div><div class="gcard" tabindex="0" data-tt="지략운용" data-tm="패시브 · 책략 · 발동률 100%" data-td="일반 공격 후, 책략 피해가 3.5% → 3.8% 증가합니다. 최대 5회 중첩됩니다. 책략 피해를 가한 후, 25% → 27.7% 확률로 적군 무작위 단일 대상에게 일반 공격을 1회 실시합니다. 이 효과는 매 턴 최대 1회 발동합니다."><img loading="lazy" src="img/t-080.jpg" width="204" height="316" alt="지략 운용"><span>지략 운용</span></div><div class="gcard" tabindex="0" data-tt="사방의매복" data-tm="액티브 · 병기" data-td="적군 전체에게 75% → 83.3%의 병기 피해를 입히고, 75% 확률로 군량 고갈 상태를 부여합니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-081.jpg" width="204" height="316" alt="사방의 매복"><span>사방의 매복</span></div><div class="gcard" tabindex="0" data-tt="신체개조" data-tm="패시브 · 방어 · 발동률 100%" data-td="매 턴 시작 시, 자신이 가하는 피해가 5% → 5.5% 증가합니다. 최대 3회 중첩되며, 전투 종료 시까지 지속됩니다. 매 턴 행동 시 55% 확률로 자신이 아래 효과를 획득합니다. 각 효과는 독립적으로 판정됩니다. 자신의 병력을 회복합니다. 치료율 100% → 111.1%(가장 높은 속성의 영향을 받음) 받는 피해가 10% → 11.1% 감소합니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-082.jpg" width="204" height="316" alt="신체 개조"><span>신체 개조</span></div><div class="gcard" tabindex="0" data-tt="침략방어" data-tm="지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 아군 무작위 2명이 받는 피해가 12% → 13.3% 감소합니다(지력의 영향을 받음). 또한 4턴 시작 시, 아군 전체의 병력을 회복합니다. 치료율: 180% → 200%(지력의 영향을 받음)"><img loading="lazy" src="img/t-083.jpg" width="204" height="316" alt="침략 방어"><span>침략 방어</span></div><div class="gcard" tabindex="0" data-tt="순간 돌습" data-tm="영웅 · 추격 · 병기 · 발동률 40%" data-td="일반 공격 후, 2턴 동안 목표의 통솔을 15→30포인트 감소시키며, 이후 해당 목표에게 125%→250%의 병기 피해를 준다."><img loading="lazy" src="img/t-084.jpg" width="204" height="316" alt="순간 돌습"><span>순간 돌습</span></div><div class="gcard" tabindex="0" data-tt="측면 공격" data-tm="영웅 · 액티브 · 병기 · 발동률 60%" data-td="랜덤 적군 단일 목표에게 75%→150%의 병기 피해를 주며, 2턴 동안 지속되는 위협을(를) 부여한다. 2회 발동된다."><img loading="lazy" src="img/t-085.jpg" width="204" height="316" alt="측면 공격"><span>측면 공격</span></div><div class="gcard" tabindex="0" data-tt="화검" data-tm="영웅 · 액티브 · 병기 · 발동률 40%" data-td="전체 적군에게 75%→150%의 병기 피해를 주고 2턴 동안 지속되는 화공을(를) 부여한다."><img loading="lazy" src="img/t-086.jpg" width="204" height="316" alt="화검"><span>화검</span></div><div class="gcard" tabindex="0" data-tt="강습" data-tm="영웅 · 패시브 · 병기 · 발동률 100%" data-td="일반 공격 후, 랜덤 적군 단일 목표에게 이번 일반 공격 40%→80%의 피해 전달을(를) 준다."><img loading="lazy" src="img/t-087.jpg" width="204" height="316" alt="강습"><span>강습</span></div></div>
+  <details class="raw"><summary>화면 보기</summary><div class="rawgrid"><figure class="shot"><img loading="lazy" src="img/shot-002.jpg" width="1200" height="623" alt="시즌 명장 2 · 무장"></figure><figure class="shot"><img loading="lazy" src="img/shot-003.jpg" width="1200" height="622" alt="시즌 명장 2 · 전법"></figure></div></details>
+ </div>
+</section>
+<section class="sec" id="s2" data-chips="">
+ <div class="battlement"></div>
+ <div class="sec-head">
+  <svg class="ico"><use href="#e-tower"/></svg>
+  <div class="no">CHAPTER 02</div>
+  <h2>신규 지도</h2>
+  <div class="orn"><span></span></div>
+  <p>남북 진영 3V3 대항전</p>
+ </div>
+ <div class="panel">
+  <figure class="shot"><img loading="lazy" src="img/shot-004.jpg" width="1000" height="746" alt="지역 선택 화면 · 파란색은 북방 진영, 주황색은 남방 진영"></figure>
+ </div>
+</section>
+<section class="sec" id="s3" data-chips="동맹 요충지:s3a|성채:s3b|산길:s3c">
+ <div class="battlement"></div>
+ <div class="sec-head">
+  <svg class="ico"><use href="#e-ram"/></svg>
+  <div class="no">CHAPTER 03</div>
+  <h2>신규 건물</h2>
+  <div class="orn"><span></span></div>
+  <p>동맹 요충지 · 성채 · 산길</p>
+ </div>
+ <div class="panel" id="s3a">
+  <h3><svg class="bld-ico"><use href="#e-wall"/></svg>동맹 요충지</h3>
+  <div class="two">
+   <div>
+    <ul class="fx">
+     <li><b>건설 조건</b> 동맹이 <span class="k">'신의 솜씨'</span> 기술을 해제하면 건설할 수 있습니다. 부지가 속한 현의 성지를 점령한 뒤, 요충지 부지 중심을 점령하고 요충지 부지 범위 내에 적대 세력이 점령한 토지가 없으면 요충지 건설을 시작할 수 있습니다.</li>
+     <li><b>동원·공급</b> 부대를 동원·징병할 수 있으며, 자신의 점유 범위 내에 공급을 제공할 수 있지만 보급품을 자체적으로 저장할 수는 없습니다.</li>
+     <li><b>빠른 징병</b> 성지 또는 주둔지의 공급 범위 안에 있을 경우 성지·주둔지의 보급품을 소모해 빠른 징병을 할 수 있습니다.</li>
+     <li><b>방어 효과</b> 소속 동맹 멤버가 동맹 요충지에서 전투할 때 받는 피해가 <span class="f">5% 감소</span>하며, 건설 완료 후에는 우군 부대만 통과할 수 있습니다.</li>
+     <li><b>공격 규칙</b> 요충지 공격에는 선전포고가 필요 없으며, 인접한 토지가 있으면 바로 공격을 개시할 수 있습니다.</li>
+     <li><b>수비</b> 요충지에는 주둔 부대와 수성 수비군이 배치되어 있고, 주둔 부대는 공격을 받은 후 일정 시간이 지나면 다시 최대치로 복구됩니다.</li>
+    </ul>
+    <div class="siege">
+     <svg><use href="#e-treb"/></svg>
+     <div class="bars">
+      <div class="lab">투석차(벽력차)·포석기 공격을 받을 때</div>
+      <div class="bar"><i style="width:50%"></i></div>
+      <div class="nums"><span>내구도 피해 <b>50%</b></span><span>원거리 투석으로 <b>2000</b>까지 파괴</span></div>
+     </div>
+    </div>
+    <p style="font-size:14.5px">내구도가 0이 되면 평지가 되어 다시 부지 상태로 돌아갑니다.</p>
+   </div>
+   <figure class="shot"><img loading="lazy" src="img/shot-005.jpg" width="1000" height="614" alt="동맹 요충지 정보 화면"></figure>
+  </div>
+ </div>
+ <div class="panel" id="s3b">
+  <h3><svg class="bld-ico"><use href="#e-tower"/></svg>성채</h3>
+  <div class="two">
+   <div>
+    <div class="stats">
+     <div class="stat"><div class="v">5<small>개</small></div><div class="l">동원 가능한 부대</div></div>
+     <div class="stat"><div class="v">5<small>개</small></div><div class="l">주공 1인당 최대 점령</div></div>
+     <div class="stat fire"><div class="v">30<small>분</small></div><div class="l">포기 후 중립 복귀</div></div>
+    </div>
+    <ul class="fx">
+     <li><b>징병·보급</b> 징병과 보급품 생산이 모두 가능하지만, 보급품 자체의 반입·반출은 불가능하며 병참은 성채에 보급품 생산을 사용할 수 없습니다. 성채의 주인이 바뀌면 저장된 보급품은 모두 삭제됩니다.</li>
+     <li><b>동원·화공</b> 부대를 5개까지 동원할 수 있으며, 화공의 영향을 받지 않습니다.</li>
+     <li><b>영지 한도</b> 성채는 영지 한도를 차지하지 않지만, 주공 1인당 최대 5개까지만 점령할 수 있습니다.</li>
+     <li><b>수비군·포기</b> 성채 수비군은 복구가 불가능하며, 성채는 포기가 가능하고 포기 후 30분이 지나면 중립 상태로 복귀되면서 보급품 저장량이 삭제됩니다. 포기 진행 중에는 취소를 할 수 있습니다.</li>
+    </ul>
+    <div class="siege">
+     <svg><use href="#e-treb"/></svg>
+     <div class="bars">
+      <div class="lab">투석차(벽력차)·포석기 공격을 받을 때</div>
+      <div class="bar"><i style="width:100%"></i></div>
+      <div class="nums"><span>내구도 피해 <b>100%</b></span><span>원거리 투석으로 <b>1</b>까지 파괴</span></div>
+     </div>
+    </div>
+    <div class="tip"><b class="lab">활용</b><span>동맹은 실제 작전 상황에 따라 성채의 위치와 방화 특성을 고려해, 진지를 구축하거나 장치의 중간 거점으로 활용할 수 있습니다.</span></div>
+   </div>
+   <figure class="shot"><img loading="lazy" src="img/shot-006.jpg" width="1000" height="559" alt="성채 정보 화면"></figure>
+  </div>
+ </div>
+ <div class="panel" id="s3c">
+  <h3><svg class="bld-ico"><use href="#e-ladder"/></svg>산길</h3>
+  <div class="two">
+   <div>
+    <ul class="fx">
+     <li><b>건설 기간</b> 산악 지형에서는 건설 기간 동안에는 아군만 주둔할 수 있으며, 적군·아군 모두 통행할 수 없습니다.</li>
+     <li><b>건설 완료</b> 건설 완료 후에는 아군만 통행할 수 있습니다.</li>
+    </ul>
+    <div class="tip"><b class="lab">활용</b><span>동맹이 전선에서 교전 중일 때는 산길을 통해 후방 성지의 주민 동원 효율을 높이는 방법, 또는 후방 산길을 통해 보급품 운송 효율을 높이는 방법 등을 고려할 수 있습니다.</span></div>
+   </div>
+   <figure class="shot"><img loading="lazy" src="img/shot-007.jpg" width="1000" height="585" alt="산길 부지 화면"></figure>
+  </div>
+ </div>
+</section>
+<section class="sec" id="s4" data-chips="덕망:s4a|운세:s4b">
+ <div class="battlement"></div>
+ <div class="sec-head">
+  <svg class="ico"><use href="#e-wall"/></svg>
+  <div class="no">CHAPTER 04</div>
+  <h2>신규 시스템 · 인덕 통치</h2>
+  <div class="orn"><span></span></div>
+  <p>5개 성지를 점령한 동맹에게 [덕망]과 [운세] 효과</p>
+ </div>
+ <div class="panel">
+  <p>아래 5개 성지가 해당 효과를 보유합니다. 해당 성지를 점령한 동맹은 점령 기간 동안 <span class="k">[덕망]</span>과 <span class="k">[운세]</span> 효과를 적용받습니다.</p>
+  <div class="cities">
+   <span class="city"><i>Lv.20</i>장안</span><span class="city"><i>Lv.20</i>낙양</span><span class="city"><i>Lv.20</i>수춘</span><span class="city l15"><i>Lv.15</i>양양</span><span class="city l15"><i>Lv.15</i>업성</span>
+  </div>
+  <figure class="shot"><img loading="lazy" src="img/shot-008.jpg" width="741" height="480" alt="인덕 통치 성지 정보 (낙양 Lv.20)"></figure>
+ </div>
+ <div class="two">
+  <div class="panel" id="s4a">
+   <h3><span class="tag gold">덕망</span>패업 점수 영구 증가</h3>
+   <div class="stats">
+    <div class="stat"><div class="v">+10</div><div class="l">10시간마다 패업 점수</div></div>
+    <div class="stat"><div class="v">150</div><div class="l">15레벨 성지 상한</div></div>
+    <div class="stat"><div class="v">200</div><div class="l">20레벨 성지 상한</div></div>
+   </div>
+   <p>점령 기간 동안 소속 동맹은 매 10시간마다 패업 점수가 영구적으로 10포인트씩 증가합니다. (동일 진영이 해당 성지에서 획득할 수 있는 패업 점수에는 상한이 있으며, 15레벨 성지는 150포인트, 20레벨 성지는 200포인트입니다.)</p>
+   <figure class="shot"><img loading="lazy" src="img/shot-009.jpg" width="735" height="589" alt="덕망 효과 설명"></figure>
+  </div>
+  <div class="panel" id="s4b">
+   <h3><span class="tag fire">운세</span>절세 장비·탈것 드랍</h3>
+   <div class="stats">
+    <div class="stat"><div class="v">+4</div><div class="l">10시간마다 드랍 진행도</div></div>
+    <div class="stat fire"><div class="v">100</div><div class="l">도달 시 추가 드랍 확정</div></div>
+   </div>
+   <p>점령 기간 동안 소속 동맹이 속한 진영의 모든 건국 동맹은 10시간마다 <span class="k">'절세 장비/탈것 경매'</span> 드랍 진행도를 4포인트씩 획득합니다. (진행도가 100포인트에 도달하면 다음 경매 시 절세 장비 1개 또는 절세 탈것 1마리가 반드시 추가로 드랍됩니다.)</p>
+   <div class="note">다수 주부의 [운세]는 <b>중첩 가능</b>하며, 반란군 영지가 갱신되지 않았거나 격파하지 않은 경우 추가 드랍이 발생하지 않습니다.</div>
+   <figure class="shot"><img loading="lazy" src="img/shot-010.jpg" width="778" height="573" alt="운세 효과 설명"></figure>
+  </div>
+ </div>
+</section>
+<section class="sec" id="s5" data-chips="관문 일정:s5a|시작→1레벨 자원:s5b|1레벨 자원→중심:s5c|중심 지역:s5d|방어선:s5e">
+ <div class="battlement"></div>
+ <div class="sec-head">
+  <svg class="ico"><use href="#e-treb"/></svg>
+  <div class="no">CHAPTER 05</div>
+  <h2>진격 루트 추천</h2>
+  <div class="orn"><span></span></div>
+  <p>관문 봉인 해제 일정과 지역별 진격 순서</p>
+ </div>
+ <div class="panel" id="s5a">
+  <h3><span class="tag">일정</span>관문 봉인 해제</h3>
+  <div class="timeline">
+   <div class="tl"><div class="d"><b>4</b><small>일차</small></div><div><div class="t">서버 오픈 4일차 오후 1시</div><p>시작 지역과 자원 지역 사이의 11레벨 관문 봉인 해제</p></div></div>
+   <div class="tl"><div class="d"><b>6</b><small>일차</small></div><div><div class="t">서버 오픈 6일차 오후 1시</div><p>자원 지역과 중심 지역 사이의 11레벨 관문 봉인 해제</p></div></div>
+   <div class="tl"><div class="d"><b>10</b><small>일차</small></div><div><div class="t">서버 오픈 10일차 오후 1시</div><p>지도 내의 모든 관문 봉인 해제</p></div></div>
+  </div>
+ </div>
+ <div class="panel" id="s5b">
+  <h3><span class="tag fire">STEP 1</span>시작 지역 → 1레벨 자원 지역 진입</h3>
+  <div class="step"><div class="n">01</div><div>
+   <p>격문 점령의 특성에 따라, 시작 지역 주부 공략 시 <span class="f">반드시 건국을 선택</span>해야 합니다. 이후 자원 지역과 중심 지역의 관문이 개방될 때 격문 점령 메커니즘을 효과적으로 활성화하고 해당되는 공성 주둔지를 확보할 수 있도록 대비해야 합니다.</p>
+  </div></div>
+  <div class="step"><div class="n">02</div><div>
+   <p>주의할 점은, 시작 지역에서 자원 지역으로 진입하는 격문 관문은 <span class="gate">2 → 1</span> 방식이라는 것입니다. 두 개의 격문 관문 중 어느 하나를 선택해도 격문 점령을 진행할 수 있으며, 나머지 격문 관문은 중복 점령해도 효과가 없습니다.</p>
+   <figure class="shot"><img loading="lazy" src="img/shot-011.jpg" width="1000" height="558" alt="원문 9쪽 지도"></figure>
+  </div></div>
+  <div class="step"><div class="n">03</div><div>
+   <p>관문이 개방되면 최대한 빨리 도로를 개척해 첫 번째 9레벨 성지를 공략하고, 신속히 제철소를 건설해 정철을 모으기 시작합니다. 격문 점령의 대천명 성지 공성 주둔지가 완료되면 대천명 성지를 점령하고, 중심 지역으로 향하는 험로의 13레벨 성지를 향해 도로를 개척합니다.</p>
+   <div class="flow"><span>도로 개척</span><em>›</em><span>첫 9레벨 성지</span><em>›</em><span>제철소 · 정철</span><em>›</em><span>대천명 성지</span><em>›</em><span class="hl">험로 13레벨 성지</span></div>
+   <figure class="shot"><img loading="lazy" src="img/shot-012.jpg" width="1000" height="575" alt="원문 10쪽 지도"></figure>
+  </div></div>
+ </div>
+ <div class="panel" id="s5c">
+  <h3><span class="tag fire">STEP 2</span>1레벨 자원 지역 → 중심 지역</h3>
+  <div class="two">
+   <div>
+    <p>격문 점령 성지 주둔지를 중심으로 진격하며, 이틀 뒤 중심 지역 공성 일정에 필요한 정철을 미리 계산해 둡니다.</p>
+    <p>중심 지역으로 진입하는 관문은 <span class="gate">1 → 1</span> 방식으로, 격문 험로마다 유일한 대천명 성지가 해당됩니다. 강한에서 회남으로 진입하는 경우를 예로 들면 그림과 같은 방식으로 진행합니다.</p>
+   </div>
+   <figure class="shot"><img loading="lazy" src="img/shot-013.jpg" width="1000" height="514" alt="강한에서 회남으로 진입하는 예시"></figure>
+  </div>
+ </div>
+ <div class="panel" id="s5d">
+  <h3><span class="tag fire">STEP 3</span>중심 지역</h3>
+  <p>격문 점령 성지 주둔지 공략을 중심으로 진격하며, 실제 교전 상황에 따라 20레벨 고도 성지를 점령하는 데 필요한 정철을 계산합니다. 관중·회남 두 지역은 중원 험로 방향의 도로 개척도 고려해, 이후 우호 동맹과의 합동 작전 시 동원 경로가 원활히 확보될 수 있도록 해야 합니다.</p>
+  <div class="two">
+   <div>
+    <div class="stats">
+     <div class="stat fire"><div class="v">3000</div><div class="l">동맹 정철 상한</div></div>
+     <div class="stat"><div class="v">5<small>번째</small></div><div class="l">[관도 격돌] 패업 단계 이전까지</div></div>
+    </div>
+    <p>이번 시즌은 [관도 격돌] 패업 단계(다섯 번째 패업 단계) 이전까지 동맹 정철 상한이 3000으로 제한됩니다. 따라서 동맹은 주부 공략 계획을 구상할 때 정철이 초과되어 낭비되는 상황을 피하는 동시에, 이후 작전 계획에 필요한 정철 수요까지 함께 고려해야 합니다.</p>
+   </div>
+   <figure class="shot"><img loading="lazy" src="img/shot-014.jpg" width="1000" height="541" alt="패업 단계 화면"></figure>
+  </div>
+  <h4>첫 대규모 교전 예상 시점</h4>
+  <div class="two">
+   <div>
+    <p>중심 지역 진입 전, 서버 오픈 후 6일간은 남·북 양측 진영 모두 교전 조건을 갖추지 못한 상태입니다. 중심 지역의 격문 점령 대천명 성지는 중심을 기준으로 대칭되게 분포돼 있습니다. 관중을 예로 들면 그림과 같습니다.</p>
+    <div class="flow"><span>16레벨 대천명 성지</span><em>›</em><span>18레벨 성</span><em>›</em><span class="hl">20레벨 성</span></div>
+    <p>양측 진영이 16레벨 대천명 성지를 점령한 뒤, 각 측에서 다음 18레벨 성을 점령하면 20레벨 성을 노려볼 수 있으며, 해당 시점이 첫 대규모 교전이 발생될 시점이라 예상됩니다.</p>
+   </div>
+   <figure class="shot"><img loading="lazy" src="img/shot-015.jpg" width="1000" height="534" alt="관중의 대천명 성지 분포 예시"></figure>
+  </div>
+ </div>
+ <div class="panel" id="s5e">
+  <h3><span class="tag">방어</span>방어선 구축</h3>
+  <div class="two">
+   <div>
+    <h4>1차 방어선 · 1레벨 자원 지역</h4>
+    <p>중심 지역 작전에서 패배할 경우를 대비해, 1레벨 자원 지역에 1차 방어선을 구축하세요. 중원—강한, 회남—강한을 예로 들면, 험로의 13레벨 성지 입주 인구 100은 기본 설정 사항으로, 동맹은 나머지 인원의 수비 시 동원 배치를 고려해야 합니다.</p>
+    <figure class="shot"><img loading="lazy" src="img/shot-016.jpg" width="1000" height="494" alt="1차 방어선 예시"></figure>
+   </div>
+   <div>
+    <h4>2차 방어선 · 익양현—안풍 일대</h4>
+    <p>1차 방어선 전투에서 패배한 상황을 대비해, 강한을 예로 들면 2차 방어선은 익양현—안풍 일대에서 동맹 요충지와 13레벨 성지의 주민 100명을 활용해 방어선을 구축할 수 있습니다.</p>
+    <figure class="shot"><img loading="lazy" src="img/shot-017.jpg" width="1000" height="509" alt="2차 방어선 예시"></figure>
+   </div>
+  </div>
+ </div>
+</section>
+<section class="sec" id="s6" data-chips="직업별 스킬:s6a|직업 변경 시점:s6b|직업 조합:s6c">
+ <div class="battlement"></div>
+ <div class="sec-head">
+  <svg class="ico"><use href="#e-tower"/></svg>
+  <div class="no">CHAPTER 06</div>
+  <h2>직업 콘텐츠</h2>
+  <div class="orn"><span></span></div>
+  <p>청낭 · 병참 · 기좌 · 신행 · 진군 · 천공</p>
+ </div>
+ <div class="panel" id="s6a">
+  <div class="jobnav" id="jobnav">
+   <button data-job="qn" class="on"><span class="seal c-qn">청</span>청낭</button>
+   <button data-job="bc"><span class="seal c-bc">병</span>병참</button>
+   <button data-job="gj"><span class="seal c-gj">기</span>기좌</button>
+   <button data-job="sh"><span class="seal c-sh">신</span>신행</button>
+   <button data-job="jg"><span class="seal c-jg">진</span>진군</button>
+   <button data-job="cg"><span class="seal c-cg">천</span>천공</button>
+  </div>
+  <div class="job on" id="job-qn">
+   <h3><span class="seal c-qn">청</span>청낭</h3>
+   <div class="two">
+    <ul class="skills">
+     <li><b>응급 처치</b>활성화 후, 약 조제 시 응급 처치약을 1개 추가 획득하며, 동시에 약 조제의 책서 소모가 30 증가하고, 단약 선물함이 정품 단약 선물함(응급 처치약 포함)으로 업그레이드됩니다. 응급 처치약 사용 후 30분 지속되는 응급 처치 효과를 획득할 수 있습니다. "응급 처치"는 건장, 인심 &amp; 기사회생 등의 효과와 중첩되지 않습니다.</li>
+     <li><b>약방</b>"약방" 건설을 해제합니다. 우군이 약방 주변에서 전투를 벌일 시, 일부 병력을 회복하는 효과를 얻습니다.</li>
+     <li><b>건장</b>활성화 후 전체 부대가 "건장" 효과를 획득하며 2시간 동안 지속됩니다. 해당 기간 동안 토지 수비군 또는 유저 부대와 전투가 발생했을 때 무승부 또는 실패 시 전투 손실의 50%에 해당하는 예비병을 주성으로 반환할 수 있으며, 지속 기간 동안 반환에는 상한이 있지만 총 상한은 직업의 진급에 따라 증가합니다.</li>
+     <li><b>의사의 인심</b>자신과 맹우의 막사에 "진료" 지령을 사용 가능하며, 해당 위치에 "인심" 효과를 부여합니다. 자신 또는 맹우가 해당 효과를 획득할 경우, 승리 시 병력을 회복하고, 실패 시 일정 비율의 전투 손실에 해당하는 군량을 추가 반환합니다.</li>
+     <li><b>청낭의 지원</b>"전폭 지원" 기능을 획득합니다. 청낭 직업이 아닌 맹우에게 사용하면 상대방과 자신이 각각 일정 수량의 예비병을 획득할 수 있습니다.</li>
+    </ul>
+    <div><figure class="shot"><img loading="lazy" src="img/shot-018.jpg" width="1000" height="502" alt="청낭 특성 화면"></figure>
+     <div class="tip"><b class="lab">TIP</b><span>응급 처치와 인심 효과는 동시에 획득할 수 없으므로 합리적인 계획이 필요합니다.</span></div></div>
+   </div>
+  </div>
+  <div class="job" id="job-bc">
+   <h3><span class="seal c-bc">병</span>병참</h3>
+   <div class="two">
+    <ul class="skills">
+     <li><b>군량고 건설</b>일정량의 책서를 소모하여 성 밖 자신이 점령한 군량 토지에 "군량고"를 건설할 수 있습니다. 건설 후 해당 토지는 건물로 변하며 군량 생산량을 잃지만, 군량고와 인접한 자신 또는 맹우의 토지(개발지 포함)의 자원 생산량이 일정 수량만큼 추가 증가합니다. 군량고는 일정 수량까지 동시에 보유할 수 있습니다.</li>
+     <li><b>주둔 개간</b>자신의 개발지에 "주둔 개간" 지령을 사용할 수 있으며, 수비군 격파 후 개발지 레벨이 영구적으로 1 상승합니다. 지정 특성 활성화 후에는 맹우의 개발지에도 사용할 수 있으며, 최대 10레벨까지 주둔 개간할 수 있습니다.</li>
+     <li><b>보급영</b>병참은 보급영을 건설할 수 있으며, 자신의 토지에만 건설 가능합니다. "보급영"은 보급품을 제공하고 보급품 저장 상한을 보유하며, 공급 범위도 제공합니다. 인접한 토지에 우군 "보급영"이 존재하면 제공하는 보급품 저장 상한이 추가로 10만 증가하지만, 받는 화공 피해는 2배가 됩니다. "보급영"에 해당 스킬을 반복 사용하면 보급품을 가득 채울 수 있습니다.</li>
+     <li><b>보급소 증설</b>병참이 "개조" 지령을 획득합니다. 막사를 일정량의 보급품 저장량을 갖춘 막사로 개조합니다. 보급품이 모두 소모되면, 막사는 원래 상태로 복구됩니다.</li>
+    </ul>
+    <div><figure class="shot"><img loading="lazy" src="img/shot-019.jpg" width="1000" height="526" alt="병참 특성 화면"></figure>
+     <div class="tip"><b class="lab">TIP</b><span>보급품은 이미 주둔 개간으로 레벨업한 개발지에는 영향을 주지 않습니다.</span></div></div>
+   </div>
+  </div>
+  <div class="job" id="job-gj">
+   <h3><span class="seal c-gj">기</span>기좌</h3>
+   <div class="two">
+    <ul class="skills">
+     <li><b>기만 전술</b>"위장" 기능은 변경 없이 유지되며, "의병"은 "지원 요청 소환"으로 변경됩니다. 지원 요청 조합은 랜덤이며, 더 많은 병력을 보유하고, 행군 외의 어떠한 조작도 수행할 수 없으며, 최대 1시간 동안 존재할 수 있습니다.</li>
+     <li><b>무역 숙달</b>"시장"→"거래"에서 "1:1" 비율로 자원을 거래할 수 있습니다(군량을 거래할 경우 한도를 두 배 소모해야 함). 일일 거래 금액은 제한되어 있습니다.</li>
+     <li><b>계략 강화</b>계략에서 스킬을 사용해 "강화"를 사용하여 추가 효과를 얻을 수 있습니다. 방화는 바로 단일 토지 건물에 사용하여 일정 내구도를 즉시 감소시키고, 함정은 적용되는 피해 범위가 강화됩니다. 지원 요청은 병력 상한이 증가하고, 위장은 맹우 한 명을 지정할 수 있습니다.</li>
+     <li><b>기묘한 비술</b>자신의 막사에 "기문" 효과를 부여하며, 효과 지속 기간 동안 자신과 맹우의 휴식 중인 부대를 해당 막사로 전송할 수 있습니다.</li>
+     <li><b>궤병술</b>아군 전체 부대의 병종 모습이 특수 병종으로 변경되어 병종 유형을 식별할 수 없게 됩니다.</li>
+    </ul>
+    <div><figure class="shot"><img loading="lazy" src="img/shot-020.jpg" width="1000" height="507" alt="기좌 특성 화면"></figure>
+     <div class="tip"><b class="lab">TIP</b><span>이미 기문 효과가 적용된 막사는, 막사를 보유한 유저가 하야한 후에도 지속 시간 동안 효과가 유지됩니다.</span></div></div>
+   </div>
+  </div>
+  <div class="job" id="job-sh">
+   <h3><span class="seal c-sh">신</span>신행</h3>
+   <div class="two">
+    <ul class="skills">
+     <li><b>신행 돌진</b>"신행 돌진"을 활성화하면 "신행" 지령을 해제할 수 있습니다. 필드에 있는 임의의 부대는 이 지령을 사용해 '특수 행군'을 발동하여 5칸 이내의 토지로 빠르게 이동할 수 있으며(칭호 5급 이후 8칸으로 증가), 건물의 방해를 무시합니다(적군이 점령한 부두, 관문 및 지형 제외). "특수 행군" 후 부대는 "기력 고갈" 상태에 빠져 일부 지령을 사용할 수 없으며, 10분간 지속됩니다.</li>
+     <li><b>신기영</b>"신기영" 건설이 해제됩니다. "신기영"은 자신과 맹우의 부대를 최대 10개까지 수용할 수 있으며, 부대가 해당 건물로 이동할 때 동원 속도 증가, 건물 내 부대의 징병 속도 증가 효과가 적용됩니다. 신행 자신에게는 추가 속도 증가 효과를 획득할 수 있습니다.</li>
+     <li><b>매복 대기</b>"매복" 지령이 해제됩니다. "매복" 지령을 사용하면 부대가 "매복" 상태에 들어가며 은신합니다. 매복 기간 동안 주둔 규칙을 무시하고 주변 두 칸의 토지에 주둔하며, 적대 세력 유저가 지나갈 때 교전이 발생하고, 전투 승리 후 일정 병력을 추가로 회복합니다.</li>
+     <li><b>비밀통로 잠입</b>"비밀통로" 건설 능력을 해제하여, 같은 현 내에서 일정 거리를 연결하는 비밀통로를 굴착할 수 있으며, 자신과 맹우의 부대가 입구에서 출구로 잠입할 수 있습니다.</li>
+    </ul>
+    <div><figure class="shot"><img loading="lazy" src="img/shot-021.jpg" width="1000" height="506" alt="신행 특성 화면"></figure>
+     <div class="tip"><b class="lab">TIP</b><span>비밀통로 잠입은 일부 지역에서 지형을 넘어 건설할 수 있습니다.</span></div></div>
+   </div>
+  </div>
+  <div class="job" id="job-jg">
+   <h3><span class="seal c-jg">진</span>진군</h3>
+   <div class="two">
+    <ul class="skills">
+     <li><b>전장의 격려</b>활성화 후, 아군 전체 부대가 "전장의 격려" 상태를 획득하여 일정 시간 동안 부대 행군 속도가 증가하고, 추가 무훈을 획득합니다.</li>
+     <li><b>지원 대기</b>활성화 후, 자신의 주성에 1시간 동안 지속되는 "사수" 효과를 부여합니다. 효과 지속 기간 동안, 맹우는 "긴급지원" 지령을 사용하여 해당 주성으로 빠르게 행군해 주둔할 수 있습니다. 주성에서 전투가 발생할 시, 적군 유저 부대의 전투 후 사망률이 증가합니다.</li>
+     <li><b>도발</b>부대와 인접한 주성 위의 주둔 부대 1개를 강제로 아군 쪽으로 이동시키며, 도발로 인해 다가온 부대와 전투를 벌일 경우 양측이 획득하는 무훈이 증가합니다.</li>
+     <li><b>정비 및 출정</b>주성에서 "정비 및 출정" 지령을 획득합니다. 주성의 부대를 소대 형태로 재편성하여 출정할 수 있으며, 유저 부대와의 전투 후 사망률을 줄일 수 있습니다.</li>
+    </ul>
+    <div><figure class="shot"><img loading="lazy" src="img/shot-022.jpg" width="1000" height="517" alt="진군 특성 화면"></figure>
+     <div class="tip"><b class="lab">TIP</b><span>성지 위치를 합리적으로 배치하세요. 이번 시즌 '파죽지세'는 토지 수비군에게도 효과가 적용되도록 추가되었습니다.</span></div></div>
+   </div>
+  </div>
+  <div class="job" id="job-cg">
+   <h3><span class="seal c-cg">천</span>천공 <span class="tag gold" style="margin-left:4px">공성 장인</span></h3>
+   <div class="two">
+    <ul class="skills">
+     <li><b>전략적 건축</b>"거마"와 "화살탑" 건설이 해제되며, 책서를 소모하면 레벨을 증가시킬 수 있습니다.</li>
+     <li><b>건물 보강</b>부대를 파견해 개인이 건설한 건물(천공 직업 건물 제외)에 철벽을 구축하여 추가 내구도를 증가시키고, 투석차 또는 포석기의 원거리 피해에 면역됩니다.</li>
+     <li><b>망루</b>"망루"를 건설할 수 있습니다. 망루 건설 후, 건물 내에 일정 수의 망루 수비군(조합 랜덤)이 자유행동할 수 있습니다. 스킬 레벨이 높을수록 건물 내 수비군 수량과 조합이 더욱 강해집니다. 건물 내 수비군은 일정 범위 내 우군의 영지와 건물을 보호하고, 범위 내 적군의 토지를 점령하며, 적군의 토지 점령을 저지할 수 있습니다.</li>
+     <li><b>포석기</b>"포석기"를 건설할 수 있습니다. 포석기는 최소 2칸, 최대 5칸까지 공격할 수 있지만 이동할 수 없으며, 칸 안의 모든 유닛(건물, 부대 포함)을 공격합니다.</li>
+     <li><b>건물 수리</b>"수리" 지령을 해제합니다. 내구도가 손실된 주성 및 건물의 내구도를 일정량 복구할 수 있습니다.</li>
+    </ul>
+    <div>
+     <div class="siege"><svg><use href="#e-treb"/></svg><div class="bars"><div class="lab">포석기 사거리</div><div class="bar"><i style="width:100%;margin-left:0;background:linear-gradient(90deg,#3a3b46 0 40%,#e0753f 40% 100%)"></i></div><div class="nums"><span>최소 <b>2</b>칸</span><span>최대 <b>5</b>칸</span><span>이동 불가</span></div></div></div>
+     <figure class="shot"><img loading="lazy" src="img/shot-023.jpg" width="1000" height="539" alt="천공 특성 화면"></figure>
+     <div class="tip"><b class="lab">TIP</b><span>신규 특성 '쾌속'을 통해 막사 건설 및 레벨업 시간을 단축하고 자원 소모를 줄일 수 있습니다.</span></div></div>
+   </div>
+  </div>
+ </div>
+ <div class="panel" id="s6b">
+  <h3><span class="tag">일정</span>직업 변경 시점</h3>
+  <div class="stage"><div class="badge"><b>1차 변경</b><small>6번째 패업 단계</small></div><div>
+   <p><span class="k">[적벽대전]</span> 패업 단계(여섯 번째 패업 단계) 도달 시 첫 번째 직업 변경이 오픈되며, 일정량의 석재·철광·목재·군량 자원을 소모하여 변경할 수 있습니다. 그 전까지는 개인 취향과 동맹 일정에 따라 동맹 개척 및 성장을 자유롭게 선택할 수 있습니다.</p>
+  </div></div>
+  <p>첫 번째 직업 변경 활성화 시점은 교전 시간과 가까우므로, 동맹 관리자는 미리 직업 배분에 대한 계획을 세워야 합니다. 장기적으로 소요되는 직업은 일부만 직업 변경하거나 잠시 직업 변경을 보류하는 것도 고려해 보실 수 있습니다.</p>
+  <div class="alloc">
+   <div><span class="seal c-bc">병</span><span><b>병참 최소 35명</b><small>동맹 기준</small></span></div>
+   <div><span class="seal c-qn">청</span><span><b>청낭 최소 35명</b><small>동맹 기준</small></span></div>
+   <div><span class="seal c-cg">천</span><span><b>천공 최소 35명</b><small>동맹 기준</small></span></div>
+   <div><span class="seal c-gj">기</span><span><b>기좌 · 유연하게</b><small>전투 우위 확보 필요 여부에 따라</small></span></div>
+   <div><span class="seal c-sh">신</span><span><b>신행 · 유연하게</b><small>전투 우위 확보 필요 여부에 따라</small></span></div>
+   <div><span class="seal c-jg">진</span><span><b>진군 · 전선 수비</b><small>주로 전선의 수비에 활용</small></span></div>
+  </div>
+  <div class="note">직업 변경 후 이전 직업의 일부 직업 건물은 <b>사라지게</b> 되는 점 참고 부탁드립니다 (예: 병참이 건설한 군량고, 천공의 전략적 건축 등).</div>
+  <div class="stage"><div class="badge"><b>2차 변경</b><small>9번째 패업 단계</small></div><div>
+   <p><span class="k">[삼국정립]</span> 패업 단계(아홉 번째 패업 단계) 도달 시 두 번째 직업 변경이 오픈됩니다. 동맹은 우호 동맹과의 합동 작전도 함께 고려해 직업의 비율을 계획하시는 것을 권장합니다.</p>
+  </div></div>
+  <div class="two"><figure class="shot"><img loading="lazy" src="img/shot-024.jpg" width="1000" height="411" alt="[적벽대전] 단계 · 1차 직업 변경 오픈"></figure><figure class="shot"><img loading="lazy" src="img/shot-025.jpg" width="1000" height="427" alt="[삼국정립] 단계 · 2차 직업 변경 오픈"></figure></div>
+ </div>
+ <div class="panel" id="s6c">
+  <h3><span class="tag fire">전술</span>직업 조합</h3>
+  <p>공격 및 수비에 따라 직업 스킬 특성을 충분히 활용해 전장을 구축하는 것을 권장합니다.</p>
+  <div class="three">
+   <div>
+    <h4>공격측</h4>
+    <div class="flow"><span class="hl">신행 · 비밀통로</span><em>+</em><span>기좌 · 방화</span><em>+</em><span>진군 · 도발</span></div>
+    <p>지형이 신행의 비밀통로 잠입이 가능한지 관찰하세요. 가능하다면 비밀통로로 지형을 넘어 적군의 후방을 차단하고, 기좌의 방화와 연계하세요. 진군 또한 도발을 활용하시기 바랍니다.</p>
+    <figure class="shot"><img loading="lazy" src="img/shot-026.jpg" width="904" height="427" alt="비밀통로 입구와 출구"></figure>
+   </div>
+   <div>
+    <h4>수비측의 주성 주둔</h4>
+    <div class="flow"><span class="hl">진군 · 지원 대기</span><em>+</em><span>천공 · 보강·수리</span></div>
+    <p>진군과 함께 주성을 수비하고, 적절한 시기에 지원 대기 스킬을 활성화하세요. 그리고 천공의 건물 보강·건물 수리와 연계해 주성 내구도를 확보합니다.</p>
+    <figure class="shot"><img loading="lazy" src="img/shot-027.jpg" width="852" height="572" alt="지원 대기 적용 중인 주성"></figure>
+   </div>
+   <div>
+    <h4>전장 대처</h4>
+    <div class="flow"><span class="hl">기좌 · 기묘한 비술</span><em>+</em><span>신행 · 신기영</span></div>
+    <p>기좌는 막사에 기묘한 비술을 시전하고, 신행의 신기영과 연계하여 부대 동원 효율을 보장하세요.</p>
+    <div class="two" style="gap:8px"><figure class="shot"><img loading="lazy" src="img/shot-028.jpg" width="486" height="346" alt="신기영"></figure><figure class="shot"><img loading="lazy" src="img/shot-029.jpg" width="594" height="417" alt="막사"></figure></div>
+   </div>
+  </div>
+ </div>
+</section>
+<section class="sec" id="s7" data-chips="등극 보상:s7a|비등극 패업:s7b|축록 보상:s7c">
+ <div class="battlement"></div>
+ <div class="sec-head">
+  <svg class="ico"><use href="#e-wall"/></svg>
+  <div class="no">CHAPTER 07</div>
+  <h2>패업 결산</h2>
+  <div class="orn"><span></span></div>
+  <p>등극 · 비등극 패업 · 축록 보상</p>
+ </div>
+ <div class="rw">
+  <article class="rw-card rw-1" id="s7a">
+   <header class="rw-h"><span class="rw-rank">1</span><div><h3>등극</h3><small>보상 1</small></div></header>
+   <div class="rw-sec"><h4>조건</h4>
+    <ul class="rw-cond"><li>동맹의 진영 점수 랭킹 1위</li><li>동맹의 진영 내 랭킹 1위</li></ul>
+    <p class="rw-note">동맹의 전체 멤버가 등극 보상을 획득할 수 있습니다.</p>
+   </div>
+   <div class="rw-sec"><h4>보상</h4>
+    <div class="rw-cur"><div><b>1,000</b><span>명망</span></div><div><b>1,000</b><span>황금</span></div></div>
+    <ul class="rw-perk"><li>다음 시즌 패업 카드팩 활성화</li><li>다음 시즌 등극 특기 및 패업 특기 교환</li><li>개인과 동맹 등극 누적 횟수 +1</li></ul>
+   </div>
+   <details class="raw"><summary>화면 보기</summary><div class="rawgrid"><figure class="shot"><img loading="lazy" src="img/shot-030.jpg" width="1000" height="173" alt="등극 조건과 보상"></figure><figure class="shot"><img loading="lazy" src="img/shot-031.jpg" width="1000" height="554" alt="누적 등극 보상"></figure></div></details>
+  </article>
+  <article class="rw-card rw-2" id="s7b">
+   <header class="rw-h"><span class="rw-rank">2</span><div><h3>비등극 패업</h3><small>보상 2</small></div></header>
+   <div class="rw-sec"><h4>조건 <em>A 또는 B</em></h4>
+    <div class="rw-ab">
+     <div class="rw-opt"><b>조건 A</b><ul class="rw-cond"><li>동맹의 진영 점수 랭킹 1위</li><li>동맹의 진영 내 랭킹 2위</li><li>시즌 점수 동맹 내 상위 120위 이내 또는 관료</li></ul></div>
+     <div class="rw-opt"><b>조건 B</b><ul class="rw-cond"><li>동맹의 진영 점수 랭킹 2위</li><li>동맹의 진영 내 랭킹 1위</li><li>시즌 점수 동맹 내 상위 100위 이내 또는 관료</li></ul></div>
+    </div>
+   </div>
+   <div class="rw-sec"><h4>보상</h4>
+    <div class="rw-cur"><div><b>1,000</b><span>명망</span></div><div><b>1,000</b><span>황금</span></div></div>
+    <ul class="rw-perk"><li>다음 시즌 패업 카드팩 활성화</li><li>다음 시즌 패업 특기 교환</li></ul>
+   </div>
+   <details class="raw"><summary>화면 보기</summary><div class="rawgrid"><figure class="shot"><img loading="lazy" src="img/shot-032.jpg" width="1000" height="169" alt="비등극 패업 조건과 보상"></figure></div></details>
+  </article>
+  <article class="rw-card rw-3" id="s7c">
+   <header class="rw-h"><span class="rw-rank">3</span><div><h3>축록</h3><small>보상 3</small></div></header>
+   <p class="rw-note">위 조건 외의 경우입니다.</p>
+   <div class="rw-ab">
+    <div class="rw-opt"><b>동맹이 주부를 최소 1개 점령</b>
+     <div class="rw-cur"><div><b>500</b><span>명망</span></div><div><b>500</b><span>황금</span></div></div>
+     <ul class="rw-perk"><li>다음 시즌 축록 카드팩 활성화</li></ul></div>
+    <div class="rw-opt"><b>동맹이 주부를 점령하지 않았거나 동맹이 없을 경우</b>
+     <div class="rw-cur"><div><b>100</b><span>명망</span></div><div><b>100</b><span>황금</span></div></div>
+     <ul class="rw-perk"><li>다음 시즌 축록 카드팩</li></ul></div>
+   </div>
+   <details class="raw"><summary>화면 보기</summary><div class="rawgrid"><figure class="shot"><img loading="lazy" src="img/shot-033.jpg" width="1000" height="104" alt="주부 1개 이상 점령"></figure><figure class="shot"><img loading="lazy" src="img/shot-034.jpg" width="1000" height="99" alt="주부 미점령 또는 동맹 없음"></figure></div></details>
+  </article>
+ </div>
+</section>
+<section class="sec" id="s8" data-chips="개척 주의사항:s8a|초보자 보호:s8b|체력:s8c|체력 아끼기:s8e|챕터 임무:s8d|장비·말 특기:s8f|뽑기 제외:s8g">
+ <div class="battlement"></div>
+ <div class="sec-head">
+  <svg class="ico"><use href="#e-ladder"/></svg>
+  <div class="no">CHAPTER 08</div>
+  <h2>시즌 초반 개척 공략</h2>
+  <div class="orn"><span></span></div>
+  <p>상점 교환 · 초보자 보호 · 체력 · 챕터 임무 · 시즌3 특기 · 뽑기</p>
+ </div>
+ <div class="panel" id="s8a">
+  <h3><span class="tag">1</span>개척 주의사항 · 시즌 상점 교환</h3>
+  <p>개척 시 필요한 다양한 아이템은 시즌 상점에서 교환이 가능하며, 총 <span class="f">1050의 명예</span>가 소요됩니다. 자세한 내역은 다음과 같습니다.</p>
+  <div class="scroll">
+  <table class="t">
+   <tr><th>교환 항목</th><th>횟수</th><th style="text-align:right">명예</th></tr>
+   <tr><td>[20만 동전]</td><td>1회</td><td class="num">200</td></tr>
+   <tr><td>[10만 동전]</td><td>2회</td><td class="num">400</td></tr>
+   <tr><td>[4천 동전]</td><td>10회</td><td class="num">100</td></tr>
+   <tr class="sum"><td colspan="2">동전 합계</td><td class="num">700</td></tr>
+   <tr><td>[랜덤 영웅 장비 5개]</td><td>1회</td><td class="num">100</td></tr>
+   <tr><td>[랜덤 영웅 탈것 5마리]</td><td>1회</td><td class="num">100</td></tr>
+   <tr class="sum"><td colspan="2">장비·탈것 합계</td><td class="num">200</td></tr>
+   <tr><td>[책자 20개]</td><td>2회</td><td class="num">50 + 100</td></tr>
+   <tr class="sum"><td colspan="2">책자 합계</td><td class="num">150</td></tr>
+   <tr class="sum"><td colspan="2">총합</td><td class="num" style="color:var(--fire)">1050</td></tr>
+  </table>
+  </div>
+  <ul class="fx" style="margin-top:14px">
+   <li><b>영웅 장비</b> 무장 15레벨 이후 사용 가능하며, 속성치를 약 10포인트 올릴 수 있어 높은 효율을 얻으실 수 있습니다. 해당 장비는 30레벨까지 사용할 수 있어, 초반에 5·6·7레벨 토지를 공략할 때 매우 유용합니다. 장비·탈것에서 <span class="k">[파로]</span>, <span class="k">[근학]</span> 등 개척에 유리한 옵션이 나오는지도 확인해 보세요.</li>
+   <li><b>책자</b> 총 40개의 책자는 무장 35레벨 이후 병법 재연구에 사용할 수 있습니다.</li>
+   <li><b>그 밖에</b> 특기·이펙트 족자는 각자 상황과 남은 명예 수량에 따라 교환 여부를 선택하시기 바랍니다.</li>
+  </ul>
+ </div>
+ <div class="panel" id="s8b">
+  <h3><span class="tag">2</span>초보자 보호 기간</h3>
+  <div class="two">
+   <div>
+    <div class="stats">
+     <div class="stat fire"><div class="v">48<small>시간</small></div><div class="l">캐릭터 생성 후 보호 기간</div></div>
+    </div>
+    <div class="cond"><span>무장 교체 무료</span><span>전법 초기화 무료</span><span>토지 점령 시간 30초</span></div>
+    <p style="margin-top:10px">'천하의 패업' 시즌은 이전 시즌과 동일하게 캐릭터 생성 후 48시간 동안 초보자 보호 기간이 적용됩니다. 개척 시 무료 교체와 초기화를 적절히 활용하여 자원을 최대한 절약하시기 바랍니다.</p>
+    <div class="tip"><b class="lab">주의</b><span>초보자 기간 효과가 만료되기 전에 무장을 교체한 경우, 원래대로 되돌렸는지 확인하시기 바랍니다. 사용하지 않은 전법은 레벨업 후 초기화하여 동전을 반환받을 수 있습니다.</span></div>
+   </div>
+   <figure class="shot"><img loading="lazy" src="img/shot-035.jpg" width="1000" height="497" alt="초보자 기간 효과"></figure>
+  </div>
+ </div>
+ <div class="panel" id="s8c">
+  <h3><span class="tag">3</span>체력</h3>
+  <div class="two">
+   <div>
+    <p>'천하의 패업' 시즌 연의 콘텐츠 1단계 해제 시 <span class="k">닭구이를 1개</span> 수령할 수 있습니다.</p>
+    <div class="tip"><b class="lab">TIP</b><span>닭구이는 무장의 체력을 회복할 수 있지만, 목표 부대 내 무장이 31레벨에 도달하면 사용할 수 없으니, 무장이 <b>31레벨에 도달하기 직전</b>에 닭구이를 사용해 체력을 회복하시기 바랍니다.</span></div>
+   </div>
+   <figure class="shot"><img loading="lazy" src="img/shot-036.jpg" width="1000" height="533" alt="연의 화면"></figure>
+  </div>
+ </div>
+ <div class="panel s2tip" id="s8e">
+  <h3><span class="tag">S2</span>체력 아끼는 초반 성장 팁 · 2군 육성 방법</h3>
+  <p class="s2src">S2(풍운재기) 공략집에 적어 둔 내용을 그대로 옮겼습니다.</p>
+  <p class="s2note">(명함은 예비병이 부족하기 쉬우므로 굳이 2군을 서둘러 키울 필요는 없습니다. 2군이 자동으로 어느 정도 레벨이 오른 뒤, 낮은 레벨의 내성 토지를 개간하면서 같이 육성해도 됩니다.)</p>
+  <h4>첫 4시간 동안 체력이 회복되지 않을 때</h4>
+  <ol class="s2steps">
+   <li><span class="n">1</span><div>아무 체력 200인 무장 3명을 출전시켜 3레벨 토지를 한 번 공격해 체력 10을 소모합니다.<br><em>→ 체력이 넘치는 것을 방지하기 위한 것입니다.</em></div></li>
+   <li><span class="n">2</span><div>이후 이를 5레벨 채·원·동 / 손·대·태에게 계승하면,<br><em>→ 체력 190인 채·원·동 / 손·대·태가 됩니다.</em></div></li>
+  </ol>
+  <h4>4시간이 지난 뒤</h4>
+  <p>체력이 다시 가득 찰 때까지 기다린 뒤, 연병장에서 얻는 경험치를 2군에 줘서 레벨을 올리고, 이후에는 1군과 같은 방식으로 육성하면 됩니다.</p>
+  <ol class="s2steps" start="4">
+   <li><span class="n">4</span><div>2군의 체력을 한꺼번에 전부 소모하지 마세요.<br>2군으로 내성에서 개간 가능한 저레벨 토지를 조금씩 개간하면서, 동시에 연병장을 통해 받아 레벨을 올리는 방식을 병행해 천천히 육성하면 됩니다.</div></li>
+  </ol>
+  <div class="tip"><b class="lab">TIP</b><span>체력이 가득 차 있어도 상관없습니다. 체력이 최대인 상태에서는 부대 안의 무장들이 자동으로 천천히 레벨업합니다.</span></div>
+ </div>
+ <div class="panel" id="s8d">
+  <h3><span class="tag">4</span>챕터 임무</h3>
+  <p>챕터 임무를 완료하면 기본 자원, 동전, 영지 상한 등의 보상을 획득할 수 있습니다. 개척 시 챕터 임무에 따라 진행하고, 건물 레벨업 또한 임무의 요구 사항에 맞춰 진행할 것을 권장합니다. 그렇지 않으면 자원 부족으로 임무를 완료하지 못해 개척에서 한 발 뒤처질 수 있습니다.</p>
+ </div>
+ <div class="panel" id="s8f">
+  <h3><span class="tag">5</span>시즌3 장비 · 말 특기와 이펙트 추천</h3>
+  <p class="cp-hint">칸을 누르면 그 칸의 글이 복사됩니다. 진한 빨간 글씨가 가장 중요한 추천이고, 빗금(/)으로 나열된 것은 앞쪽이 더 좋습니다.</p>
+  <div class="scroll">
+  <table class="t sht">
+   <tr><th>무장 유형 정리</th><th>장비 속성</th><th>장비 특기 + 이펙트</th><th>말 특기 + 이펙트</th></tr>
+   <tr><td class="cp lft">1. 문무 메인 딜러: 강유</td><td class="cp">지력 + 무력/선공</td><td class="cp fx" data-copy="신위/선방 + 영광/단홍"><span class="lv2">신위/선방 + 영광/단홍</span></td><td class="cp fx" data-copy="천운 + 투영/분쇄"><span class="lv2">천운 + 투영</span><span class="lv1">/분쇄</span></td></tr><tr><td class="cp lft">2. 책략 메인 딜러: 육손 / 장녕 / 왕이</td><td class="cp">지력 + 선공/통솔</td><td class="cp fx" data-copy="선방 + 영광/결단/궁지"><span class="lv2">선방 + 영광</span><span class="lv0">/결단/궁지</span></td><td class="cp fx" data-copy="천운 + 투영/분쇄"><span class="lv2">천운 + 투영</span><span class="lv1">/분쇄</span></td></tr><tr><td class="cp lft">3. 병기 선공 메인 딜러: 마초 / 마운록 / 하후연 / 장료 / 관우</td><td class="cp">무력 + 선공</td><td class="cp fx" data-copy="신위/선방 + 연마/단홍/극기/궁지"><span class="lv2">신위/선방 + 연마/단홍</span><span class="lv0">/극기/궁지</span></td><td class="cp fx" data-copy="천운/질주 + 투영/신속/예안"><span class="lv2">천운/질주 + 투영</span><span class="lv1">/신속</span><span class="lv0">/예안</span></td></tr><tr><td class="cp lft">4. 병기 반격 메인 딜러: 전위 / 감녕 / 조운</td><td class="cp">무력 + 통솔</td><td class="cp fx" data-copy="신위/선방 + 연마/단홍"><span class="lv2">신위/선방 + 연마/단홍</span></td><td class="cp fx" data-copy="천운 + 투영/분쇄/민첩"><span class="lv2">천운 + 투영</span><span class="lv1">/분쇄</span><span class="lv0">/민첩</span></td></tr><tr><td class="cp lft">5. 전열 보조: SP 제갈량 / 유비 / 마등</td><td class="cp">지력 + 통솔</td><td class="cp fx" data-copy="선방 + 철벽"><span class="lv2">선방 + 철벽</span></td><td class="cp fx" data-copy="군림/만상 + 민첩/총명"><span class="lv2">군림</span><span class="lv1">/만상 + 민첩/총명</span></td></tr><tr><td class="cp lft">6. 선공 보조: 악진 / 손권</td><td class="cp">통선/무선/지선</td><td class="cp fx" data-copy="선방/지혜 + 철벽"><span class="lv2">선방/지혜 + 철벽</span></td><td class="cp fx" data-copy="질주/군림/만상 + 신속/민첩/총명"><span class="lv2">질주</span><span class="lv1">/군림/만상 + </span><span class="lv2">신속</span><span class="lv1">/민첩/총명</span></td></tr>
+  </table>
+  </div>
+  <div class="sht-grid">
+   <div class="sht-box"><b>종합 추천</b><p class="cp">명함, 저돌파는 1번 + 2번 필수 선택<br>3·4·5·6은 본인 상황에 따라 선택</p><p class="cp">고돌파 이상은 2번 + 3번 필수 선택<br>1·4·5·6은 본인 상황에 따라 선택</p></div>
+   <div class="sht-box"><b>표를 구성한 기준</b><ol><li class="cp">개척 조합도 고려</li><li class="cp">초반 조합을 우선</li><li class="cp">메인 딜러를 우선</li></ol></div>
+   <div class="sht-box"><b>주석</b><ul><li class="cp">말 그대로 추천이니 선택은 본인 몫</li><li class="cp">슬래쉬 되어있는건 앞이 더 좋음</li><li class="cp">말 이펙트 신속 같은건 쾌속 처럼 진귀한 이펙트라고 상위 이펙트가 있으니 효과 잘 보기</li></ul></div>
+  </div>
+ </div>
+ <div class="panel" id="s8g">
+  <h3><span class="tag">6</span>시즌3 뽑기 제외 추천</h3>
+  <p class="cp-hint">사진에 마우스를 올리면 설명이 나오고, 이름을 누르면 복사됩니다.</p>
+  <div class="pull">
+   <div class="pl-head"><span></span><b>카드팩 1</b><b>카드팩 2</b></div>
+   <div class="pl-row pl-must"><div class="pl-lab">필수</div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="제갈량(SP)" data-tm="촉" data-ts="고유 전법 · 성운 대열 (지휘 · 보조 · 발동률 100%)" data-td="전체 아군이 받는 책략 피해가 5%→10% 감소한다(지력의 영향받음, 자신에게 효과 30% 증가). 전투 시작 전에 성운 대열을 부여해 진형 보너스를 35%→70% 증가시키고(지력의 영향 받음), 진형 유형에 따라 기국 버프를 획득한다."><img loading="lazy" src="img/g-041.jpg" width="204" height="316" alt="SP 제갈량"><span>SP 제갈량</span></div><div class="gcard" tabindex="0" data-tt="좌자" data-tm="군" data-ts="고유 전법 · 우천의 흑운 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 시, 자신이 10스택의 운신을 획득한다. 자신이 피해를 받으면 이번 피해가 10%→20% 감소하며(추가로 지력과 운신 스택수의 영향 받음), 우군 2명의 액티브 전법이 확률로 인해 발동하지 않으면 25%→50% 확률로(지력의 영향 받음) 운신을 1스택 소모해 이번 액티브 전법을 다시 판정한다."><img loading="lazy" src="img/g-047.jpg" width="204" height="316" alt="좌자"><span>좌자</span></div><div class="gcard" tabindex="0" data-tt="마등" data-tm="군" data-ts="고유 전법 · 서량 웅거 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 후 3턴 동안 아군 우군 2명의 추격 전법 피해가 10%→20% 증가하며(통솔의 영향 받음), 매 턴 종료 시, 25%→50% 확률로(통솔의 영향 받음) 추가로 일반 공격을 1회 부여하고, 무장마다 개별적으로 판정된다."><img loading="lazy" src="img/g-046.jpg" width="204" height="316" alt="마등"><span>마등</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="보보위영" data-tm="패시브 · 방어 · 발동률 100%" data-td="매 턴 시작 시, 60% 확률로 자신과 무작위 아군 1명이 받는 피해가 12% → 13.3% 감소합니다(통솔의 영향을 받음). 지속시간은 1턴입니다. 이 효과의 발동 확률은 매 턴 5% → 5.5%씩 증가하며, 각 무장은 독립적으로 판정합니다."><img loading="lazy" src="img/t-068.jpg" width="204" height="316" alt="보보위영"><span>보보위영</span></div></div></div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="강유" data-tm="촉" data-ts="고유 전법 · 중원 토벌 (지휘 · 문무 · 발동률 100%)" data-td="매 턴 종료 시, 1~3회 토벌한다: 랜덤 적군 2명에게 20%→40%의 병기와 책략 피해를 준다. 전체 아군이 피해를 준 후, 현재 턴에 토벌의 피해 계수가 2.5%→5% 증가하며, 9회까지 증가할 수 있다. 총 3회 토벌 후, 병력이 가장 낮은 적군 단일 목표가 탈주병을 생성하게 한다(지력과 무력의 영향 받음)"><img loading="lazy" src="img/g-056.jpg" width="204" height="316" alt="강유"><span>강유</span></div><div class="gcard" tabindex="0" data-tt="황보숭" data-tm="군" data-ts="고유 전법 · 신속 출병 (지휘 · 방어 · 발동률 100%)" data-td="자신이 받는 피해가 6%→12% 감소한다(통솔의 영향 받음). 매 턴 처음 피해를 받은 후, 군령을 1개 획득한다. 군령: 전체 아군의 통솔이 12.5→25포인트 증가하며 중첩될 수 있고, 최대 10개 보유할 수 있다. 자신의 통솔이 60포인트 증가할 때마다 추가로 군령을 1개 획득한다. 최초로 10스택의 군령을 보유하면 전체 적군에게 130%→260%의 병기 피해를 준다(추가로 통솔 차이의 영향 받음)."><img loading="lazy" src="img/g-053.jpg" width="204" height="316" alt="황보숭"><span>황보숭</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="기선제압" data-tm="지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 적군 중 무력이 가장 높은 단일 대상이 가하는 병기 피해가 12.5% → 13.8% 감소합니다(통솔의 영향을 받음). 또한 적군 중 지력이 가장 높은 단일 대상이 가하는 책략 피해가 12.5% → 13.8% 감소합니다(통솔의 영향을 받음)."><img loading="lazy" src="img/t-079.jpg" width="204" height="316" alt="기선제압"><span>기선제압</span></div><div class="gcard" tabindex="0" data-tt="침략방어" data-tm="지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 아군 무작위 2명이 받는 피해가 12% → 13.3% 감소합니다(지력의 영향을 받음). 또한 4턴 시작 시, 아군 전체의 병력을 회복합니다. 치료율: 180% → 200%(지력의 영향을 받음)"><img loading="lazy" src="img/t-083.jpg" width="204" height="316" alt="침략방어"><span>침략방어</span></div></div></div></div><div class="pl-row pl-rec"><div class="pl-lab">권장</div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="왕이" data-tm="위" data-ts="고유 전법 · 유인전 (패시브 · 책략 · 발동률 100%)" data-td="자신이 일반 공격을 가하거나 추격 전법 발동 후, 20%→40% 확률로(지력의 영향 받음) 랜덤 적군 2명에게 50%→100%의 책략 피해를 주며, 목표가 받는 피해를 2%→4% 증가시킨다(지력의 영향 받음). 4회 중첩될 수 있으며, 전투 종료까지 지속된다."><img loading="lazy" src="img/g-044.jpg" width="204" height="316" alt="왕이"><span>왕이</span></div><div class="gcard" tabindex="0" data-tt="원술" data-tm="군" data-ts="고유 전법 · 천자 참칭 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 후 4턴 동안 전체 아군의 통솔이 40→80포인트 증가하며(통솔의 영향 받음). 획득한 통솔은 매 턴 종료 시 15 포인트 감소하고, 4번째 턴 시작 시, 통솔이 가장 높은 우군이 옥새를 획득한다. 옥새: 피해가 7.5%→15% 증가하며(통솔의 영향 받음), 자신의 행동 종료 시, 전체 적군에게 80%→160%의 병기 피해를 준다(옥새 보유자의 통솔의 영향 받음)."><img loading="lazy" src="img/g-045.jpg" width="204" height="316" alt="원술"><span>원술</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="훗날의 교훈" data-tm="패시브 · 책략 · 발동률 100%" data-td="매 턴 시작 시, 적군 무작위 2명에게 45% → 50%의 책략 피해를 입힙니다(추가로 아군 전체의 누적 치료량의 영향을 받음). 매 턴 종료 시, 아군 전열의 병력을 회복합니다. 치료율: 25% → 27.7%(지력의 영향을 받음)"><img loading="lazy" src="img/t-064.jpg" width="204" height="316" alt="훗날의교훈"><span>훗날의교훈</span></div><div class="gcard" tabindex="0" data-tt="만군 멸시" data-tm="추격 · 병기" data-td="일반 공격 후, 적군 전체에게 70% → 77.7%의 병기 피해를 입힙니다. 짝수 턴에 발동할 경우, 추가로 적군 중 병력이 가장 낮은 단일 대상에게 50% → 55.5%의 병기 피해를 입힙니다. 만약 직전 턴에 이 전법이 발동하지 않았다면, 이번 전법의 피해가 50% 증가합니다."><img loading="lazy" src="img/t-066.jpg" width="204" height="316" alt="만군멸시"><span>만군멸시</span></div><div class="gcard" tabindex="0" data-tt="공성계" data-tm="지휘 · 보조 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 적군과 아군 전체의 액티브 전법 발동률이 7% → 7.7% 감소합니다(지력의 영향을 받음). 4턴 시작 시, 아군 중 지력이 가장 높은 단일 무장이 가하는 책략 피해가 8% → 8.8% 증가하고(지력의 영향을 받음), 아군 중 지력이 가장 낮은 단일 무장이 받는 책략 피해가 8% → 8.8% 감소합니다(지력의 영향을 받음)."><img loading="lazy" src="img/t-067.jpg" width="204" height="316" alt="공성계"><span>공성계</span></div></div></div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="장녕" data-tm="군" data-ts="고유 전법 · 태평의 여운 (지휘 · 책략 · 발동률 100%)" data-td="전체 아군의 액티브 전법 발동 성공 후 80% 확률로 자신이 랜덤 적군 2명에게 70%→140%의 책략 피해를 준다. 발동 시마다 현재 턴의 발동률이 10% 감소한다. 적군이 요술 상태면 주는 피해의 40%(지력의 영향 받음)만큼 병력이 가장 낮은 아군 단일 목표의 병력을 회복시킨다."><img loading="lazy" src="img/g-054.jpg" width="204" height="316" alt="장녕"><span>장녕</span></div><div class="gcard" tabindex="0" data-tt="주준" data-tm="군" data-ts="고유 전법 · 포위의 허점 (액티브 · 책략 · 발동률 70%)" data-td="2턴 동안 랜덤 적군 2명의 통솔(지력의 영향 받음)을 13→26포인트 탈취하고, 자신과 통솔이 가장 높은 우군에게 균등히 부여한다. 이후 90%→180%의 책략 피해를 준다(통솔 차이의 영향을 추가로 받음)."><img loading="lazy" src="img/g-055.jpg" width="204" height="316" alt="주준"><span>주준</span></div><div class="gcard" tabindex="0" data-tt="관은병" data-tm="촉" data-ts="고유 전법 · 범의 포효 (패시브 · 병기 · 발동률 100%)" data-td="전투 중, 매 턴 액티브 전법이 첫 발동된 후, 20%→40% 확률(무력과 선공의 영향 받음)로 랜덤 적군 2명에게 130%→260%의 병기 피해를 주며, 해당 적군에게 1턴 동안 지속되는 허약 상태를 부여한다."><img loading="lazy" src="img/g-059.jpg" width="204" height="316" alt="관은병"><span>관은병</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="용의주도" data-tm="추격 · 책략" data-td="일반 공격 후, 적군 전체에게 20% → 22.2%의 책략 피해를 입힙니다. 또한 50% 확률(지력의 영향을 받음)로 용의주도을 추가로 1회 발동합니다. 이 추가 발동은 다시 연쇄 발동되지 않습니다. 용의주도의 피해 계수는 매 턴 6% → 6.6%씩 증가합니다."><img loading="lazy" src="img/t-076.jpg" width="204" height="316" alt="용의주도"><span>용의주도</span></div><div class="gcard" tabindex="0" data-tt="황천의 선동" data-tm="액티브 · 책략" data-td="적군 전체에게 70% → 77.7%의 책략 피해를 입히고, 요술 상태를 부여합니다. 지속시간은 2턴입니다. 대상이 이미 요술 상태를 보유하고 있다면, 추가로 대상이 가하는 피해를 8% → 8.8% 감소시킵니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-077.jpg" width="204" height="316" alt="황천의선동"><span>황천의선동</span></div><div class="gcard" tabindex="0" data-tt="지략운용" data-tm="패시브 · 책략 · 발동률 100%" data-td="일반 공격 후, 책략 피해가 3.5% → 3.8% 증가합니다. 최대 5회 중첩됩니다. 책략 피해를 가한 후, 25% → 27.7% 확률로 적군 무작위 단일 대상에게 일반 공격을 1회 실시합니다. 이 효과는 매 턴 최대 1회 발동합니다."><img loading="lazy" src="img/t-080.jpg" width="204" height="316" alt="지략운용"><span>지략운용</span></div><div class="gcard" tabindex="0" data-tt="사방의매복" data-tm="액티브 · 병기" data-td="적군 전체에게 75% → 83.3%의 병기 피해를 입히고, 75% 확률로 군량 고갈 상태를 부여합니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-081.jpg" width="204" height="316" alt="사방의매복"><span>사방의매복</span></div><div class="gcard" tabindex="0" data-tt="신체개조" data-tm="패시브 · 방어 · 발동률 100%" data-td="매 턴 시작 시, 자신이 가하는 피해가 5% → 5.5% 증가합니다. 최대 3회 중첩되며, 전투 종료 시까지 지속됩니다. 매 턴 행동 시 55% 확률로 자신이 아래 효과를 획득합니다. 각 효과는 독립적으로 판정됩니다. 자신의 병력을 회복합니다. 치료율 100% → 111.1%(가장 높은 속성의 영향을 받음) 받는 피해가 10% → 11.1% 감소합니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-082.jpg" width="204" height="316" alt="신체개조"><span>신체개조</span></div></div></div></div><div class="pl-row pl-no"><div class="pl-lab">불필요</div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="장춘화" data-tm="위" data-ts="고유 전법 · 고통의 심계 (지휘 · 보조 · 발동률 100%)" data-td="지력이 가장 높은 아군 단일 목표가 일반 공격 후, 목표에게 35%→70%의 책략 피해를 주며(추가로 심계 스택수의 영향 받음), 12.5%→25% 확률로(지력의 영향 받음) 1스택의 심계를 획득한다. 심계: 책략 피해가 1.5%→3% 증가하며, 최대 10 스택 중첩된다. 매 턴 지력이 가장 높은 단일 목표가 행동 후, 추가로 일반 공격을 1회 시전한다(심계 스택수가 6회 미만이면 추격 전법 발동 불가)."><img loading="lazy" src="img/g-042.jpg" width="204" height="316" alt="장춘화"><span>장춘화</span></div><div class="gcard" tabindex="0" data-tt="장소" data-tm="오" data-ts="고유 전법 · 소신발언 (액티브 · 치유 · 발동률 55%)" data-td="랜덤 아군 2명의 디버프 상태 2가지를 제거하며, 해당 아군의 병력을 회복시킨다(치유율: 90%→180%, 지력의 영향 받음). 2턴 동안 전체 적군이 주는 피해가 12%→24% 감소한다(지력의 영향 받음)."><img loading="lazy" src="img/g-043.jpg" width="204" height="316" alt="장소"><span>장소</span></div><div class="gcard" tabindex="0" data-tt="조순" data-tm="위" data-ts="고유 전법 · 천하의 정예 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 후, 아군 기병과 창병이 일반 공격 후 주는 피해가 2.5%→5% 증가하며(최고 속성의 영향을 받음), 6회 중첩할 수 있다. 2번째 턴부터 아군 기병과 창병이 행동 시, 랜덤 적군 단일 목표에게 추가로 70%→140%의 병기 피해를 준다."><img loading="lazy" src="img/g-048.jpg" width="204" height="316" alt="조순"><span>조순</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="뛰어난용변" data-td="설명 자료가 없는 전법입니다."><div class="ph"><svg><use href="#e-tower"/></svg><b>뛰어난용변</b><small>전법 이미지 없음</small></div><span>뛰어난용변</span></div><div class="gcard" tabindex="0" data-tt="천군격파" data-tm="추격 · 책략" data-td="일반 공격 후, 적군 무작위 2명에게 90% → 100%의 책략 피해를 입힙니다. 또한 17.5% → 19.4% 확률(지력의 영향을 받음)로 해당 피해가 추가로 20% 증가합니다. 각 대상은 독립적으로 판정됩니다."><img loading="lazy" src="img/t-069.jpg" width="204" height="316" alt="천군격파"><span>천군격파</span></div><div class="gcard" tabindex="0" data-tt="천하의인재" data-tm="액티브 · 책략" data-td="1턴 준비 후, 적군 전체에게 130% → 144.4%의 책략 피해를 입힙니다. 또한 40% → 44.4% 확률로 대상에게 무작위 제어 상태 1종을 부여합니다. 지속시간은 2턴입니다."><img loading="lazy" src="img/t-070.jpg" width="204" height="316" alt="천하의인재"><span>천하의인재</span></div><div class="gcard" tabindex="0" data-tt="문무의 충신" data-tm="추격 · 문무" data-td="일반 공격 후, 적군 중 지력이 가장 낮은 단일 대상에게 80% → 88.8%의 책략 피해를 입히고, 적군 중 통솔이 가장 낮은 단일 대상에게 80% → 88.8%의 병기 피해를 입힙니다."><img loading="lazy" src="img/t-071.jpg" width="204" height="316" alt="문무의충신"><span>문무의충신</span></div></div></div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="우길" data-tm="군" data-ts="고유 전법 · 혼란의 폭우 (액티브 · 책략 · 발동률 55%)" data-td="전체 적군에게 60%→120%의 책략 피해를 주고, 2턴 동안 지속되는 홍수 상태를 부여한다. 또한, 자신과 랜덤 우군 1명(같은 열 우선)이 아래 효과 중 1~2개를 획득한다. 효과: 자신의 병력 회복(치유율 100%→200%, 지력의 영향 받음). 2턴 동안 침묵 상태 면역. 2턴 동안 액티브 전법 발동률 5%→10% 증가. 무장마다 개별적으로 판정된다."><img loading="lazy" src="img/g-060.jpg" width="204" height="316" alt="우길"><span>우길</span></div><div class="gcard" tabindex="0" data-tt="순유" data-tm="위" data-ts="고유 전법 · 십이기책 (액티브 · 책략 · 발동률 60%)" data-td="랜덤 적군 2~3명에게 110%→220%의 책략 피해를 주며, 2턴 동안 지속되는 1가지 이상 상태를 랜덤으로 부여한다(보유하지 않은 상태 우선 부여)."><img loading="lazy" src="img/g-058.jpg" width="204" height="316" alt="순유"><span>순유</span></div><div class="gcard" tabindex="0" data-tt="보연사" data-tm="오" data-ts="고유 전법 · 고상한 품격 (액티브 · 보조 · 발동률 55%)" data-td="우군 2명이 2턴 동안 위로 획득: 책략 피해가 10%→20% 증가하며(지력의 영향 받음), 매 턴 행동하기 전에 병력을 회복한다(치유율 150%→300%, 지력의 영향 받음)."><img loading="lazy" src="img/g-057.jpg" width="204" height="316" alt="보연사"><span>보연사</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="병기 파괴" data-tm="액티브 · 병기" data-td="적군 무작위 2명에게 110% → 122.2%의 병기 피해를 입히고, 37.5% → 41.6% 확률로 무장해제 상태를 부여합니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-078.jpg" width="204" height="316" alt="병기파괴"><span>병기파괴</span></div></div></div></div>
+  </div>
+  <div class="sht-box pl-strat"><b>300뽑, 월정액 유저를 위한 뽑기 전략</b>
+   <p class="cp">카드팩 1과 카드팩 2 중 하나를 우선해야 한다면 먼저 카드팩 2에서 강유를 노리고, 기선제압·침략방어 같은 핵심 전법을 확보하세요. 이 핵심 전법들과 강유는 명함·저돌파 유저에게 매우 중요합니다. 명함·저돌파 유저의 핵심 자산입니다.</p>
+   <p class="cp">300뽑을 전부 써야 하더라도 강유와 침략방어를 못 챙기는 최악의 경우는 피해야 합니다.</p>
+   <p class="cp">카드팩 2에서 강유와 핵심 전법을 챙긴 뒤 남는 뽑기가 있으면 바로 카드팩 1로 갑니다. 카드팩 1에서는 SP 제갈량·좌자·마등 셋 중 가능한 한 하나라도 뽑습니다. 셋 중 SP 제갈량이 안 나왔다면 선택권으로 SP 제갈량 1장을 선택 합니다. 그렇게 하면 최소한 신화창 한 부대는 만들 수 있습니다.</p>
+   <p class="cp">위 뽑기 전략은 정말 뽑기 횟수가 부족할 때 쓰는 최소한의 방법입니다.</p>
+   <p class="cp">가능하면 500~600뽑 정도를 준비해 빨간색 표시 대상은 전부 챙기는 게 좋습니다. 우선 카드팩 2에서 강유와 침략방어를 뽑으세요. 그다음 카드팩 1로 돌아가 필수로 표시한 3대 무장을 노립니다. 좌자와 마등을 뽑았다면 선택권으로 SP 제갈량을 가져가면 됩니다. 명함·저돌파 유저는 가능한 한 강유와 SP 제갈량을 확보하고, 침략방어·기선제압도 챙기세요. 보보위영도 가능하면 가져가면 좋습니다.</p>
+  </div>
+  <div class="sht-box"><b>주석</b>
+   <p class="cp">최신화 되어서 표로 깔끔하게 나와있는 영상보고 만들긴 했는데 내가 업주산하 시즌 뽑기 영상도 보고 티어표도 만들면서 느낀바로 티어표 재정립하면 황보숭은 필수에서 권장, 사방의매복은 권장에서 불필요 내 생각은 이게 맞다고 봄 그래서 뽑기할 때 뭘 제외해야 하냐</p>
+   <p class="cp">카드팩 1에선 장소, 천하의인재 제외 / 카드팩 2에선 보연사, 사방의매복 제외</p>
+   <p class="cp">뽑기 영상이랑 티어표 참고하면 나는 이게 맞다고 본다. 그리고 당연하지만 명함은 뽑아두는게 좋으니 뽑기 하다가 불필요 라인에 있는 다른 무장이나 전법 얻으면 제외 무장, 전법 바꿔야 하는거 알지?</p>
+   <p class="cp">예를 들어 카드팩 1에서 장소 제외하고 뽑다가 보연사 나오면 제외 무장 보연사로 바꾸고 뽑기 계속하는 이런 느낌 ㅇㅇ, 추가로 이것도 추천이니까 선택은 본인 몫이다.</p>
+  </div>
+  <p class="src">출처: 삼국지 천하결전 정보 시트의 시즌3 준비사항 탭 (시트에 적힌 유튜브 영상 2개를 바탕으로 정리된 내용)</p>
+ </div>
+</section>
+<section class="sec" id="s9" data-chips="원소+채문희+동탁:c1|좌자+채문희+장녕:c2|좌자+전풍+장녕:c3|강유+제갈량(SP)+유비:c4">
+ <div class="battlement"></div>
+ <div class="sec-head">
+  <svg class="ico"><use href="#e-treb"/></svg>
+  <div class="no">CHAPTER 09</div>
+  <h2>초기 추천 조합</h2>
+  <div class="orn"><span></span></div>
+  <p>무장 아래 세 장은 각 무장이 쓰는 전법입니다.</p>
+ </div>
+ <div class="combo" id="c1">
+  <div class="combo-h"><span class="n">01</span><h3>원소 + 채문희 + 동탁</h3><span class="form">기형진</span></div>
+  <div class="trio">
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="원소" data-tm="군 · 균형 · 궁병" data-ts="고유 전법 · 군웅 집결 (지휘 · 보조 · 발동률 100%)" data-td="매 턴 행동 시, 무력/지력/선공이 가장 높은 아군 단일 목표가 무력/지력/선공이 가장 낮은 적군 단일 목표에게 각각 37.5%→75%의 병기와 책략 피해를 준다."><img loading="lazy" src="img/g-088.jpg" width="193" height="297" alt="원소"></div></div><div class="minfo"><div class="nm">원소</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="침략방어" data-tm="지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 아군 무작위 2명이 받는 피해가 12% → 13.3% 감소합니다(지력의 영향을 받음). 또한 4턴 시작 시, 아군 전체의 병력을 회복합니다. 치료율: 180% → 200%(지력의 영향을 받음)"><img loading="lazy" src="img/t-083.jpg" width="204" height="316" alt="침략 방어"><span>침략 방어</span></div><div class="tac" tabindex="0" data-tt="보보위영" data-tm="패시브 · 방어 · 발동률 100%" data-td="매 턴 시작 시, 60% 확률로 자신과 무작위 아군 1명이 받는 피해가 12% → 13.3% 감소합니다(통솔의 영향을 받음). 지속시간은 1턴입니다. 이 효과의 발동 확률은 매 턴 5% → 5.5%씩 증가하며, 각 무장은 독립적으로 판정합니다."><img loading="lazy" src="img/t-068.jpg" width="204" height="316" alt="보보위영"><span>보보위영</span></div></div></div>
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="채문희" data-tm="군 · 균형 · 궁병" data-ts="고유 전법 · 비분시 (액티브 · 치유 · 발동률 65%)" data-td="전체 아군의 병력을 회복하고(치유율 60%→120%, 지력의 영향 받음), 1스택의 방어을(를) 부여한다. 목표가 전열이면 추가로 병력을 회복한다(치유율 25%→50%, 지력의 영향 받음)."><img loading="lazy" src="img/g-089.jpg" width="191" height="298" alt="채문희"></div></div><div class="minfo"><div class="nm">채문희</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="천하평론" data-tm="전설 · 액티브 · 문무 · 발동률 50%" data-td="무력이 가장 높은 아군 단일 목표가 적군 전체에게 40%→80% 병기피해를 주게 하며, 지력이 가장 높은 아군 단일 목표가 적군 전체에게 40%→80%의 책략 피해를 주게 한다."><img loading="lazy" src="img/t-090.jpg" width="190" height="298" alt="천하평론"><span>천하평론</span></div><div class="tac" tabindex="0" data-tt="예측의 신" data-tm="전설 · 액티브 · 책략 · 발동률 45%" data-td="랜덤 적군 2명에게 90%→180%의 책략 피해를 주며, 50% 확률로 1턴 동안 지속되는 침묵을(를) 부여한다."><img loading="lazy" src="img/t-091.jpg" width="190" height="300" alt="예측의 신"><span>예측의 신</span></div></div></div>
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="동탁" data-tm="군 · 전열 · 방패병" data-ts="고유 전법 · 압도적 권력 (지휘 · 문무 · 발동률 100%)" data-td="매 턴 행동 시, 전체 적군과 아군의 통솔을 10→20포인트 탈취하고, 전체 적군에게 30%→60%의 병기와 책략 피해(추가로 통솔의 영향 받음)를 준다. 탈취한 통솔은 턴 종료 시 반환되며, 탈취 효과는 매 턴 10% 감소한다."><img loading="lazy" src="img/g-092.jpg" width="191" height="296" alt="동탁"></div></div><div class="minfo"><div class="nm">동탁</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="연전연승" data-tm="전설 · 패시브 · 문무 · 발동률 100%" data-td="병기 피해를 준 후, 자신의 무력이 8→16포인트 증가하며, 최대 8회 중 첩된다. 책략 피해를 준 후, 자신의 지력이 8→16포인트 증가하며, 최 대 8회 중첩된다."><img loading="lazy" src="img/t-093.jpg" width="147" height="227" alt="연전연승"><span>연전연승</span></div><div class="tac" tabindex="0" data-tt="예리한 통찰" data-tm="전설 · 패시브 · 보조 · 발동률 100%" data-td="자신의 관통이(가) 8%→16%, 주는 피해가 17.5%→35% 증가한다."><img loading="lazy" src="img/t-094.jpg" width="192" height="299" alt="예리한 통찰"><span>예리한 통찰</span></div></div></div>
+  </div>
+  <div class="desc"><b class="lab">설명</b>초반 5~20레벨 최고의 조합 중 하나로, 4·5·6레벨 토지 공략이 매우 안정적입니다. 손권·좌자 등 대부분의 개척 조합이 20레벨 이전의 고비를 넘기는 데 도움을 줄 수 있습니다. 원소의 고유 전법 특성상 동탁은 <span class="k">선공과 무력이 부대 내 1위</span>임을 보장해야 하며, 연전연승의 스택이 쌓이면 결국 채문희를 넘어서게 되니, 기본 지력은 채문희보다 낮아도 상관없습니다.</div>
+  <details class="raw"><summary>화면 보기</summary><div class="rawgrid"><figure class="shot"><img loading="lazy" src="img/shot-037.jpg" width="681" height="547" alt="원문 조합 화면"></figure></div></details>
+ </div>
+ <div class="combo" id="c2">
+  <div class="combo-h"><span class="n">02</span><h3>좌자 + 채문희 + 장녕</h3><span class="form">기형진</span></div>
+  <div class="trio">
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="좌자" data-tm="군" data-ts="고유 전법 · 우천의 흑운 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 시, 자신이 10스택의 운신을 획득한다. 자신이 피해를 받으면 이번 피해가 10%→20% 감소하며(추가로 지력과 운신 스택수의 영향 받음), 우군 2명의 액티브 전법이 확률로 인해 발동하지 않으면 25%→50% 확률로(지력의 영향 받음) 운신을 1스택 소모해 이번 액티브 전법을 다시 판정한다."><img loading="lazy" src="img/g-047.jpg" width="204" height="316" alt="좌자"></div></div><div class="minfo"><div class="nm">좌자</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="침략방어" data-tm="지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 아군 무작위 2명이 받는 피해가 12% → 13.3% 감소합니다(지력의 영향을 받음). 또한 4턴 시작 시, 아군 전체의 병력을 회복합니다. 치료율: 180% → 200%(지력의 영향을 받음)"><img loading="lazy" src="img/t-083.jpg" width="204" height="316" alt="침략 방어"><span>침략 방어</span></div><div class="tac" tabindex="0" data-tt="선봉의 사수" data-td="설명 자료가 없는 전법입니다."><div class="ph"><svg><use href="#e-tower"/></svg><b>선봉의 사수</b><small>전법 이미지 없음</small></div><span>선봉의 사수</span></div></div></div>
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="채문희" data-tm="군 · 균형 · 궁병" data-ts="고유 전법 · 비분시 (액티브 · 치유 · 발동률 65%)" data-td="전체 아군의 병력을 회복하고(치유율 60%→120%, 지력의 영향 받음), 1스택의 방어을(를) 부여한다. 목표가 전열이면 추가로 병력을 회복한다(치유율 25%→50%, 지력의 영향 받음)."><img loading="lazy" src="img/g-089.jpg" width="191" height="298" alt="채문희"></div></div><div class="minfo"><div class="nm">채문희</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="황천의 선동" data-tm="액티브 · 책략" data-td="적군 전체에게 70% → 77.7%의 책략 피해를 입히고, 요술 상태를 부여합니다. 지속시간은 2턴입니다. 대상이 이미 요술 상태를 보유하고 있다면, 추가로 대상이 가하는 피해를 8% → 8.8% 감소시킵니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-077.jpg" width="204" height="316" alt="황천의 선동"><span>황천의 선동</span></div><div class="tac" tabindex="0" data-tt="예측의 신" data-tm="전설 · 액티브 · 책략 · 발동률 45%" data-td="랜덤 적군 2명에게 90%→180%의 책략 피해를 주며, 50% 확률로 1턴 동안 지속되는 침묵을(를) 부여한다."><img loading="lazy" src="img/t-091.jpg" width="190" height="300" alt="예측의 신"><span>예측의 신</span></div></div></div>
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="장녕" data-tm="군" data-ts="고유 전법 · 태평의 여운 (지휘 · 책략 · 발동률 100%)" data-td="전체 아군의 액티브 전법 발동 성공 후 80% 확률로 자신이 랜덤 적군 2명에게 70%→140%의 책략 피해를 준다. 발동 시마다 현재 턴의 발동률이 10% 감소한다. 적군이 요술 상태면 주는 피해의 40%(지력의 영향 받음)만큼 병력이 가장 낮은 아군 단일 목표의 병력을 회복시킨다."><img loading="lazy" src="img/g-054.jpg" width="204" height="316" alt="장녕"></div></div><div class="minfo"><div class="nm">장녕</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="허실 간파" data-tm="전설 · 액티브 · 책략 · 발동률 40%" data-td="2턴 동안 랜덤 적군 2명의 지력과 통솔(지력의 영향 받음)을 10→20포인트 탈취하고, 70%→140%의 책략 피해를 준다."><img loading="lazy" src="img/t-095.jpg" width="145" height="227" alt="허실 간파"><span>허실 간파</span></div><div class="tac" tabindex="0" data-tt="천하의인재" data-tm="액티브 · 책략" data-td="1턴 준비 후, 적군 전체에게 130% → 144.4%의 책략 피해를 입힙니다. 또한 40% → 44.4% 확률로 대상에게 무작위 제어 상태 1종을 부여합니다. 지속시간은 2턴입니다."><img loading="lazy" src="img/t-070.jpg" width="204" height="316" alt="천하의 인재"><span>천하의 인재</span></div></div></div>
+  </div>
+  <div class="desc"><b class="lab">설명</b>채문희는 선공에 속성치를 일정량 투자해 선공권을 확보해야 하며, 예측의 신은 토지 수비군 조합에 따라 <span class="k">'적군 굴복'</span>으로 교체해 무장 해제를 노릴 수 있습니다. 좌자는 발동률이 높은 새 전법으로 선봉의 사수를 통해 장녕의 고유 전법 판정 횟수를 늘리는 동시에 후열의 생존 능력을 높입니다. 장녕은 허실 간파+연전연승 조합으로 지력 차이를 활용할 수 있으며, 고유 전법을 통한 연전연승의 스택을 더 빠르게 중첩할 수도 있습니다.</div>
+  <details class="raw"><summary>화면 보기</summary><div class="rawgrid"><figure class="shot"><img loading="lazy" src="img/shot-038.jpg" width="709" height="572" alt="원문 조합 화면"></figure></div></details>
+ </div>
+ <div class="combo" id="c3">
+  <div class="combo-h"><span class="n">03</span><h3>좌자 + 전풍 + 장녕</h3><span class="form">기형진</span></div>
+  <div class="trio">
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="좌자" data-tm="군" data-ts="고유 전법 · 우천의 흑운 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 시, 자신이 10스택의 운신을 획득한다. 자신이 피해를 받으면 이번 피해가 10%→20% 감소하며(추가로 지력과 운신 스택수의 영향 받음), 우군 2명의 액티브 전법이 확률로 인해 발동하지 않으면 25%→50% 확률로(지력의 영향 받음) 운신을 1스택 소모해 이번 액티브 전법을 다시 판정한다."><img loading="lazy" src="img/g-047.jpg" width="204" height="316" alt="좌자"></div></div><div class="minfo"><div class="nm">좌자</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="침략방어" data-tm="지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 아군 무작위 2명이 받는 피해가 12% → 13.3% 감소합니다(지력의 영향을 받음). 또한 4턴 시작 시, 아군 전체의 병력을 회복합니다. 치료율: 180% → 200%(지력의 영향을 받음)"><img loading="lazy" src="img/t-083.jpg" width="204" height="316" alt="침략 방어"><span>침략 방어</span></div><div class="tac" tabindex="0" data-tt="선봉의 사수" data-td="설명 자료가 없는 전법입니다."><div class="ph"><svg><use href="#e-tower"/></svg><b>선봉의 사수</b><small>전법 이미지 없음</small></div><span>선봉의 사수</span></div></div></div>
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="전풍" data-tm="군 · 후열 · 궁병" data-ts="고유 전법 · 지략 방어 (액티브 · 보조 · 발동률 60%)" data-td="통솔이 가장 높은 아군 단일 목표가 1스택의 방어을(를) 획득하고, 무력, 지력, 선공이 20→40포인트 증가한다(최고 속성의 영향 받음). 통솔이 가장 낮은 적군 단일 목표의 무력, 지력, 선공이 20→40포인트 감소한다(최고 속성의 영향 받음).
+해당 효과는 2턴 동안 지속된다."><img loading="lazy" src="img/g-096.jpg" width="115" height="181" alt="전풍"></div></div><div class="minfo"><div class="nm">전풍</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="황천의 선동" data-tm="액티브 · 책략" data-td="적군 전체에게 70% → 77.7%의 책략 피해를 입히고, 요술 상태를 부여합니다. 지속시간은 2턴입니다. 대상이 이미 요술 상태를 보유하고 있다면, 추가로 대상이 가하는 피해를 8% → 8.8% 감소시킵니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-077.jpg" width="204" height="316" alt="황천의 선동"><span>황천의 선동</span></div><div class="tac" tabindex="0" data-tt="예측의 신" data-tm="전설 · 액티브 · 책략 · 발동률 45%" data-td="랜덤 적군 2명에게 90%→180%의 책략 피해를 주며, 50% 확률로 1턴 동안 지속되는 침묵을(를) 부여한다."><img loading="lazy" src="img/t-091.jpg" width="190" height="300" alt="예측의 신"><span>예측의 신</span></div></div></div>
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="장녕" data-tm="군" data-ts="고유 전법 · 태평의 여운 (지휘 · 책략 · 발동률 100%)" data-td="전체 아군의 액티브 전법 발동 성공 후 80% 확률로 자신이 랜덤 적군 2명에게 70%→140%의 책략 피해를 준다. 발동 시마다 현재 턴의 발동률이 10% 감소한다. 적군이 요술 상태면 주는 피해의 40%(지력의 영향 받음)만큼 병력이 가장 낮은 아군 단일 목표의 병력을 회복시킨다."><img loading="lazy" src="img/g-054.jpg" width="204" height="316" alt="장녕"></div></div><div class="minfo"><div class="nm">장녕</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="허실 간파" data-tm="전설 · 액티브 · 책략 · 발동률 40%" data-td="2턴 동안 랜덤 적군 2명의 지력과 통솔(지력의 영향 받음)을 10→20포인트 탈취하고, 70%→140%의 책략 피해를 준다."><img loading="lazy" src="img/t-095.jpg" width="145" height="227" alt="허실 간파"><span>허실 간파</span></div><div class="tac" tabindex="0" data-tt="연전연승" data-tm="전설 · 패시브 · 문무 · 발동률 100%" data-td="병기 피해를 준 후, 자신의 무력이 8→16포인트 증가하며, 최대 8회 중 첩된다. 책략 피해를 준 후, 자신의 지력이 8→16포인트 증가하며, 최 대 8회 중첩된다."><img loading="lazy" src="img/t-093.jpg" width="147" height="227" alt="연전연승"><span>연전연승</span></div></div></div>
+  </div>
+  <div class="desc"><b class="lab">설명</b>아군 전체가 액티브 전법 발동에 성공한 후 장녕은 확률적으로 적군 랜덤 2명에게 피해를 줍니다. 좌자가 새 전법 '선봉의 사수'와 조합하면 높은 발동률로 장녕의 태평의 여운을 발동할 수 있으며, 동시에 '연전연승'이 속성을 스택의 형태로 제공해 주기 시작합니다. 전풍은 장착한 액티브 전법과 모든 속성치를 선공에 투자하는 방식으로, 제어를 시전해 요술을 보조하며, 적이 요술 상태일 때 장녕이 고유 전법을 발동하면 아군 중 병력이 가장 낮은 단일 목표의 병력을 회복시켜 줍니다.</div>
+  <details class="raw"><summary>화면 보기</summary><div class="rawgrid"><figure class="shot"><img loading="lazy" src="img/shot-039.jpg" width="695" height="538" alt="원문 조합 화면"></figure></div></details>
+ </div>
+ <div class="combo" id="c4">
+  <div class="combo-h"><span class="n">04</span><h3>강유 + 제갈량(SP) + 유비</h3><span class="form">안형진</span></div>
+  <div class="trio">
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="강유" data-tm="촉" data-ts="고유 전법 · 중원 토벌 (지휘 · 문무 · 발동률 100%)" data-td="매 턴 종료 시, 1~3회 토벌한다: 랜덤 적군 2명에게 20%→40%의 병기와 책략 피해를 준다. 전체 아군이 피해를 준 후, 현재 턴에 토벌의 피해 계수가 2.5%→5% 증가하며, 9회까지 증가할 수 있다. 총 3회 토벌 후, 병력이 가장 낮은 적군 단일 목표가 탈주병을 생성하게 한다(지력과 무력의 영향 받음)"><img loading="lazy" src="img/g-056.jpg" width="204" height="316" alt="강유"></div></div><div class="minfo"><div class="nm">강유</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="연전연승" data-tm="전설 · 패시브 · 문무 · 발동률 100%" data-td="병기 피해를 준 후, 자신의 무력이 8→16포인트 증가하며, 최대 8회 중 첩된다. 책략 피해를 준 후, 자신의 지력이 8→16포인트 증가하며, 최 대 8회 중첩된다."><img loading="lazy" src="img/t-093.jpg" width="147" height="227" alt="연전연승"><span>연전연승</span></div><div class="tac" tabindex="0" data-tt="신체개조" data-tm="패시브 · 방어 · 발동률 100%" data-td="매 턴 시작 시, 자신이 가하는 피해가 5% → 5.5% 증가합니다. 최대 3회 중첩되며, 전투 종료 시까지 지속됩니다. 매 턴 행동 시 55% 확률로 자신이 아래 효과를 획득합니다. 각 효과는 독립적으로 판정됩니다. 자신의 병력을 회복합니다. 치료율 100% → 111.1%(가장 높은 속성의 영향을 받음) 받는 피해가 10% → 11.1% 감소합니다. 지속시간은 1턴입니다."><img loading="lazy" src="img/t-082.jpg" width="204" height="316" alt="신체 개조"><span>신체 개조</span></div></div></div>
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="제갈량(SP)" data-tm="촉" data-ts="고유 전법 · 성운 대열 (지휘 · 보조 · 발동률 100%)" data-td="전체 아군이 받는 책략 피해가 5%→10% 감소한다(지력의 영향받음, 자신에게 효과 30% 증가). 전투 시작 전에 성운 대열을 부여해 진형 보너스를 35%→70% 증가시키고(지력의 영향 받음), 진형 유형에 따라 기국 버프를 획득한다."><img loading="lazy" src="img/g-041.jpg" width="204" height="316" alt="제갈량(SP)"></div></div><div class="minfo"><div class="nm">제갈량(SP)</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="침략방어" data-tm="지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 아군 무작위 2명이 받는 피해가 12% → 13.3% 감소합니다(지력의 영향을 받음). 또한 4턴 시작 시, 아군 전체의 병력을 회복합니다. 치료율: 180% → 200%(지력의 영향을 받음)"><img loading="lazy" src="img/t-083.jpg" width="204" height="316" alt="침략 방어"><span>침략 방어</span></div><div class="tac" tabindex="0" data-tt="훗날의 교훈" data-tm="패시브 · 책략 · 발동률 100%" data-td="매 턴 시작 시, 적군 무작위 2명에게 45% → 50%의 책략 피해를 입힙니다(추가로 아군 전체의 누적 치료량의 영향을 받음). 매 턴 종료 시, 아군 전열의 병력을 회복합니다. 치료율: 25% → 27.7%(지력의 영향을 받음)"><img loading="lazy" src="img/t-064.jpg" width="204" height="316" alt="훗날의 교훈"><span>훗날의 교훈</span></div></div></div>
+   <div class="mem m2"><div class="por"><div class="pimg" tabindex="0" data-tt="유비" data-tm="촉 · 전열 · 방패병" data-ts="고유 전법 · 백성과의함께 (지휘 · 치유 · 발동률 100%)" data-td="전투 시작 시, 전체 아군의 통솔이 9 → 18 포인트 증가하며 (지력의 영향받음). 매 턴 종료 시, 전체 야군의 병력을 (치유율 50% → 100%, 지력의 영향 받음). 병력이 가장 낮은 아군 단일 목표의 디버프 상태 1가지를 제거하고, 1회 추가로 회복시킨다 (치유율 45% → 90%, 지력의 영향 받음)."><img loading="lazy" src="img/g-097.jpg" width="194" height="297" alt="유비"></div></div><div class="minfo"><div class="nm">유비</div></div><div class="tacs"><div class="tac" tabindex="0" data-tt="허점 공략" data-tm="영웅 · 지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 4턴 동안 자신과 랜덤 우군 단일 목표가 받는 피해가 13%→26% 감소한다."><img loading="lazy" src="img/t-098.jpg" width="188" height="299" alt="허점 공략"><span>허점 공략</span></div><div class="tac" tabindex="0" data-tt="금성의 철벽" data-tm="전설 · 지휘 · 방어 · 발동률 100%" data-td="턴 시작 시, 전체 아군이 40%→80% 확률로 1스택의 방어을(를) 획득하며, 매 턴 확률이 8% 감소한다."><img loading="lazy" src="img/t-099.jpg" width="149" height="231" alt="금성의 철벽"><span>금성의 철벽</span></div></div></div>
+  </div>
+  <div class="desc"><b class="lab">설명</b>안형진과 SP 제갈량의 기국 버프를 연계하는 조합입니다. 강유의 통솔이 가장 낮게 설정해 후열 강유의 공격력을 한층 더 강화할 수 있고, 전열의 유비와 SP 제갈량은 생존 능력을 강화할 수 있습니다. 침략 방어와 훗날의 교훈은 지력의 영향을 받으므로, 전열 중 지력이 높은 무장을 선택해 장착시키는 것 또한 고려해 보실 수 있습니다.</div>
+  <details class="raw"><summary>화면 보기</summary><div class="rawgrid"><figure class="shot"><img loading="lazy" src="img/shot-040.jpg" width="679" height="552" alt="원문 조합 화면"></figure></div></details>
+ </div>
+</section>
+</main>
+<footer>
+ <div>천하의 패업 · W1 시즌 공략</div>
+</footer>
+<a class="totop" href="#top" aria-label="맨 위로"><svg class="spinw"><use href="#e-wheel"/></svg></a>
+<div class="lb" id="lb"><img alt=""></div>
+<script src="js/vendor/gsap.min.js"></script>
+<script src="js/vendor/ScrollTrigger.min.js"></script>
+<script src="js/vendor/ScrollToPlugin.min.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
