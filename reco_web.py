@@ -283,12 +283,31 @@ function oppDefaultList(){return ((D.rank&&D.rank.decks)||[]).slice().sort((a,b)
   .map(oppFromDeck).filter(o=>recommendationValid(oppTeam(o))).slice(0,RECO_OPP)}
 function oppList(){return oppCustom()?D.opp.decks.map(oppFull).filter(Boolean).slice(0,RECO_OPP):oppDefaultList()}
 function recoOpponents(){return oppList().map(o=>({name:o.name,form:o.f,team:oppTeam(o),base:o.base,edited:oppEdited(o)})).filter(o=>recommendationValid(o.team))}
+// 한 부대(a, 진형 form)를 상대 덱들과 100회씩(양쪽 배치 50회씩, 같은 씨드) 겨룬다 — 추천 순위와 진단이 같은 방식을 쓴다
+async function recoMatchSim(a,form,opponents,step=()=>{}){
+  const matches=[];
+  for(const [j,d] of opponents.entries()){
+    let win=0,loss=0,draws=0;
+    const random=recommendationSeed(20261130+j);
+    for(let batch=0;batch<10;batch++){
+      const reverse=batch%2===1;
+      const r=simRun(reverse?d.team:a,reverse?a:d.team,SHD,SSKD,
+        {up:0,troops:10000,f0:reverse?d.form:form,f1:reverse?form:d.form,random},10);
+      win+=reverse?r.loss:r.win;loss+=reverse?r.win:r.loss;draws+=r.draw;
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    matches.push({name:d.name,win,loss,draw:draws,runs:100});step(j+1,opponents.length);
+  }
+  const wins=matches.reduce((s,m)=>s+m.win,0),runs=matches.length*100;
+  return {rate:wins/runs,runs,matches};
+}
+function recoOsig(opponents){return simHash(SIMVER+JSON.stringify(SIM)+opponents.map(o=>o.name+'|'+o.form+'|'+simSig(o.team)).join('~'))}
 async function rankRecommendations(candidates,progress=()=>{}){
   if(!candidates.length)return [];
   const opponents=recoOpponents();
   if(!opponents.length)throw new Error(oppCustom()?'고른 상대 덱 중 계산할 수 있는 덱이 없습니다. 위쪽 「상대 티어덱 편집」에서 장수·전법을 확인하거나 기본값으로 되돌려 주세요.':'시뮬레이션에 필요한 티어덱 능력치·전법 데이터가 없습니다.');
   const ranked=[];
-  const osig=simHash(SIMVER+JSON.stringify(SIM)+opponents.map(o=>o.name+'|'+o.form+'|'+simSig(o.team)).join('~'));
+  const osig=recoOsig(opponents);
   const cks=candidates.map(u=>{const a=recommendationTeam(u.heroes,true);return recommendationValid(a)?'r'+simHash(osig+'|'+normForm(u.form)+'|'+simSig(a)):''}).filter(Boolean);
   await simSrvGet(cks);
   for(const [index,u] of candidates.entries()){
@@ -296,21 +315,7 @@ async function rankRecommendations(candidates,progress=()=>{}){
     if(!recommendationValid(a))continue;
     const ckey='r'+simHash(osig+'|'+normForm(u.form)+'|'+simSig(a)),hit=simCacheGet(ckey);
     if(hit){ranked.push({...u,simulation:hit});progress(index+1,candidates.length);continue}
-    const matches=[];
-    for(const [j,d] of opponents.entries()){
-      let win=0,loss=0,draws=0;
-      const random=recommendationSeed(20261130+j);
-      for(let batch=0;batch<10;batch++){
-        const reverse=batch%2===1;
-        const r=simRun(reverse?d.team:a,reverse?a:d.team,SHD,SSKD,
-          {up:0,troops:10000,f0:reverse?d.form:normForm(u.form),f1:reverse?normForm(u.form):d.form,random},10);
-        win+=reverse?r.loss:r.win;loss+=reverse?r.win:r.loss;draws+=r.draw;
-        await new Promise(resolve=>setTimeout(resolve,0));
-      }
-      matches.push({name:d.name,win,loss,draw:draws,runs:100});
-    }
-    const wins=matches.reduce((s,m)=>s+m.win,0),runs=matches.length*100;
-    const sim={rate:wins/runs,runs,matches};simCachePut(ckey,sim);
+    const sim=await recoMatchSim(a,normForm(u.form),opponents);simCachePut(ckey,sim);
     ranked.push({...u,simulation:sim});
     progress(index+1,candidates.length);
   }
@@ -387,6 +392,63 @@ function oppPanel(){
     ${rows||'<div class="m">상대 덱이 없습니다. 티어덱을 추가하거나 새 덱을 만들어 주세요.</div>'}
     <div class="bar">${add}<span class="sp"></span>${reset}</div>${save}</details>`}
 
+// ---- 추천 부대 직접 고치기 + 진단(내 추천 · PvP) — 고친 덱은 이 브라우저에 원래 추천 덱별로 저장하고, 진단은 위 상대 덱 목록과 같은 방식(상대당 100회)으로 겨룬다 ----
+const MEK=()=>'reco_mine_edit_v1:'+D.season+':'+(D.acct||'');
+let MED=(()=>{try{return JSON.parse(localStorage.getItem(MEK())||'{}')||{}}catch(e){return{}}})(),MEOPEN=false,MEDX={};
+let MEOS=null;function meOsig(){const k=JSON.stringify(D.opp||null)+'|'+D.season;if(!MEOS||MEOS.k!==k)MEOS={k,v:recoOsig(recoOpponents())};return MEOS.v}
+function meSave(){try{localStorage.setItem(MEK(),JSON.stringify(MED))}catch(e){}}
+function meFrom(u){return {f:normForm(u.form),h:[0,1,2].map(k=>((u.heroes||[])[k]||{}).n||''),t:[0,1,2].map(k=>(((u.heroes||[])[k]||{}).tac||[]).slice(0,2).map(t=>t.n))}}
+function meKey(u){return JSON.stringify(meFrom(u))}
+function meDraft(u){const x=MED[meKey(u)];return x?{f:x.f||'',h:[0,1,2].map(k=>String((x.h||[])[k]||'')),t:[0,1,2].map(k=>(((x.t||[])[k])||[]).filter(Boolean).slice(0,2))}:meFrom(u)}
+function meChanged(u){return JSON.stringify(meDraft(u))!==meKey(u)}
+function meTeam(u,d){return d.h.map((n,k)=>{if(!n)return null;const o=(u.heroes||[]).find(h=>h.n===n);return {n,sk:(d.t[k]||[]).filter(Boolean),x:{add:o?(o.add||[0,0,0,0]):defA(n)}}}).filter(Boolean)}
+function meProblem(u,d){const hs=d.h.filter(Boolean);
+  if(hs.length<3)return '장수 3명을 모두 골라 주세요';if(new Set(hs).size<3)return '같은 장수가 두 번 들어 있습니다';
+  const ss=d.t.flat().filter(Boolean);if(new Set(ss).size<ss.length)return '같은 전법이 두 번 들어 있습니다';
+  return recommendationValid(meTeam(u,d))?'':'능력치·전법 데이터가 없어 진단할 수 없습니다'}
+function meSet(i,key,v,k,j){const u=US()[i];if(!u)return;const d=meDraft(u);
+  if(key==='h')d.h[k]=v;else if(key==='t'){const a=[...(d.t[k]||[])];a[j]=v;d.t[k]=[a[0]||'',a[1]||''].filter(Boolean)}else if(key==='f')d.f=v;
+  const kk=meKey(u);if(JSON.stringify(d)===kk)delete MED[kk];else MED[kk]=d;meSave();oppRe()}
+function meReset(i){const u=US()[i];if(!u)return;delete MED[meKey(u)];meSave();oppRe()}
+async function meDiag(i){const u=US()[i];if(!u)return;const d=meDraft(u),pb=meProblem(u,d);if(pb){alert(pb);return}
+  const opponents=recoOpponents();if(!opponents.length){alert('진단할 상대 덱이 없습니다. 위쪽 「상대 티어덱 편집」에서 상대 덱을 확인해 주세요.');return}
+  const a=meTeam(u,d),osig=meOsig(),ckey='r'+simHash(osig+'|'+d.f+'|'+simSig(a)),dk=meKey(u),run={sig:ckey,status:'loading',progress:'진단 준비 중…'};
+  MEDX[dk]=run;oppRe();
+  try{let sim=simCacheGet(ckey);if(!sim){await simSrvGet([ckey]);sim=simCacheGet(ckey)}
+    if(!sim){sim=await recoMatchSim(a,d.f,opponents,(n,t)=>{run.progress=`진단 중… 상대 ${n}/${t}`;if(MEDX[dk]===run&&TAB==='mine')oppRe()});simCachePut(ckey,sim)}
+    run.sim=sim;run.status='ready'}catch(e){run.status='error';run.progress='진단하지 못했습니다'}
+  if(MEDX[dk]===run&&TAB==='mine')oppRe()}
+function meResult(u,run,curSig){
+  if(!run)return '<div class="m">고친 뒤 <b>🩺 진단</b>을 누르면 상대 덱 목록과 상대당 100회씩 겨뤄 봅니다.</div>';
+  if(run.status==='loading')return `<p class="m" role="status">${esc(run.progress)}</p>`;
+  if(run.status==='error')return `<p class="m" role="status">${esc(run.progress)}</p>`;
+  const r=run.sim,base=u.simulation,bm=n=>base&&(base.matches||[]).find(m=>m.name===n),pc=m=>Math.round(100*m.win/(m.runs||100));
+  const df=(a,b)=>{const x=a-b;return x?` <span style="color:${x>0?'#2e9f5f':'#c0392b'};font-size:12px">${x>0?'▲':'▼'}${Math.abs(x)}</span>`:' <span class="m" style="font-size:12px">±0</span>'};
+  const tot=Math.round(r.rate*1000)/10,btot=base?Math.round(base.rate*1000)/10:null;
+  return `${run.sig!==curSig?'<div style="color:#c0392b;font-size:12px">⚠ 진단한 뒤에 덱을 또 바꿨어요. 다시 진단하면 바뀐 덱으로 계산합니다.</div>':''}
+    <div style="margin:6px 0"><b style="font-size:16px">진단 결과: 모의 승률 ${tot.toFixed(1)}%</b>${btot!=null?` <span class="m">(원래 추천 ${btot.toFixed(1)}%${df(Math.round(tot),Math.round(btot))})</span>`:''}</div>
+    ${r.matches.map(m=>{const b=bm(m.name);return `<div class="wrm">${deckAv(m.name)}<span class="wn">${esc(m.name)}${oppTag(m.name)}</span><b>${pc(m)}%</b>${b?df(pc(m),pc(b)):''}</div>`}).join('')}
+    <p class="m" style="font-size:11px">상대당 100회 · 양쪽 배치 50회씩 · 추천 순위와 같은 방식입니다. ▲▼는 원래 추천 덱과의 차이(%p)입니다. 참고용이며 실제 전투와 다를 수 있습니다.</p>`}
+function meditPanel(u,i){
+  if(MODE!=='pvp'||!u||!u.heroes)return'';
+  const d=meDraft(u),ch=meChanged(u),pb=meProblem(u,d),dk=meKey(u),run=MEDX[dk];
+  const ko=(a,b)=>a.localeCompare(b,'ko'),oh=ownH(),os=ownS(),nk=s=>s.replace(/[\s·\-]/g,'');
+  const hs=D.all.h.filter(h=>(h.season||1)<=D.season).map(h=>h.n).sort((a,b)=>(oh.has(b)-oh.has(a))||ko(a,b));
+  const ss=D.all.s.filter(s=>(s.season||1)<=D.season).map(s=>s.n).sort((a,b)=>(os.has(nk(b))||os.has(b))-(os.has(nk(a))||os.has(a))||ko(a,b));
+  const lab=(x,own)=>own?x+' ✓':x;
+  const opt=(arr,v,ph,own)=>`<option value="">${ph}</option>`+(v&&!arr.includes(v)?`<option value="${esc(v)}" selected>${esc(v)}</option>`:'')+arr.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(lab(x,own(x)))}</option>`).join('');
+  const sel=(arr,v,fn,ph,own)=>`<select class="sq" style="width:100%;min-width:0;max-width:100%;font-size:12px;margin-top:3px" onchange="${fn}">${opt(arr,v,ph,own)}</select>`;
+  const ownHero=x=>oh.has(x),ownSk=x=>os.has(x)||os.has(nk(x));
+  const orig=meFrom(u),mark=(k)=>d.h[k]!==orig.h[k]||JSON.stringify(d.t[k])!==JSON.stringify(orig.t[k]);
+  const curSig=pb?'':'r'+simHash(meOsig()+'|'+d.f+'|'+simSig(meTeam(u,d)));
+  return `<details class="tinfo unit" ${MEOPEN||ch||run?'open':''} ontoggle="MEOPEN=this.open"><summary>✏ 이 부대 고쳐서 진단하기${ch?' <span class="chip">수정함</span>':''}</summary>
+    <div class="m" style="margin:4px 0 6px">장수·전법·진형을 바꾸고 <b>🩺 진단</b>을 누르면, 위쪽 상대 덱 목록과 겨룬 모의 승률을 원래 추천과 비교해 보여 줍니다. ✓는 내가 보유한 장수·전법입니다. 고친 내용은 이 브라우저에 저장되고, 추천 순위는 바뀌지 않습니다.</div>
+    <div class="bar" style="margin:0 0 6px;gap:6px"><label class="m">진형 <select class="sq" onchange="meSet(${i},'f',this.value)">${opt(Object.keys(D.forms||{}),d.f,'진형 없음',()=>false)}</select></label>${d.f!==orig.f?' <span class="chip">바꿈</span>':''}</div>
+    <div class="hs">${[0,1,2].map(k=>`<div class="tc"><span class="m">${k?'후열':'전열'} ${k+1}${mark(k)?' <span class="chip">바꿈</span>':''}</span>${sel(hs,d.h[k],`meSet(${i},'h',this.value,${k})`,'장수 선택',ownHero)}${[0,1].map(j=>sel(ss,(d.t[k]||[])[j]||'',`meSet(${i},'t',this.value,${k},${j})`,'전법 '+(j+1),ownSk)).join('')}</div>`).join('')}</div>
+    ${pb?`<div style="color:#c0392b;font-size:12px;margin-top:4px">⚠ ${esc(pb)}</div>`:''}
+    <div class="bar"><button type="button" class="sbtn on" onclick="meDiag(${i})" ${pb||(run&&run.status==='loading')?'disabled':''}>🩺 진단</button>${ch?`<button type="button" class="sbtn" onclick="meReset(${i})">원래 추천으로</button>`:''}</div>
+    ${meResult(u,run,curSig)}</details>`}
+
 async function loadRecommendation(mode,retry=false) {
   const state=RECOMMEND[mode];
   if(state.status&&!retry)return;
@@ -442,7 +504,7 @@ function mine() {
     const u=US()[index];
     return `<button type="button" class="sbtn ${index===active?'on':''}" data-reco-unit="${index}" aria-pressed="${index===active}" onclick="selectRecommendation(${index})" ${u?'':'disabled'}><b>${index+1}부대</b><small>${u?esc(u.name||'자유 편성'):'미편성'}</small></button>`;
   }).join('');
-  return title+modes+oppPanel()+`<div class="reco-layout"><div class="reco-list" role="group" aria-label="추천 부대 선택">${buttons}</div><div>${recommendationScore(US()[active])}${unit(US()[active],active)}</div></div>`;
+  return title+modes+oppPanel()+`<div class="reco-layout"><div class="reco-list" role="group" aria-label="추천 부대 선택">${buttons}</div><div>${recommendationScore(US()[active])}${meditPanel(US()[active],active)}${unit(US()[active],active)}</div></div>`;
 }
 function rank(){const R=D.rank;
   const own=new Set(D.ownsk||[]),nk=s=>s.replace(/[\s·\-]/g,'');
