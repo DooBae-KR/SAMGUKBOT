@@ -21,8 +21,9 @@ class GameRef(unittest.TestCase):
         import re
         s = (ROOT / "tier_template.html").read_text(encoding="utf-8")
         sd, _ = json.JSONDecoder().raw_decode(s[s.index("const SD=") + 9:])
-        r = subprocess.run(["node", "tests/check_game_ref.cjs"], cwd=ROOT, input=json.dumps({"HD": sd["HD"], "SKD": sd["SKD"]}), text=True, capture_output=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
+        for f in ("tests/check_game_ref.cjs", "tests/check_game_cond.cjs"):
+            r = subprocess.run(["node", f], cwd=ROOT, input=json.dumps({"HD": sd["HD"], "SKD": sd["SKD"]}), text=True, capture_output=True)
+            self.assertEqual(r.returncode, 0, f + "\n" + r.stderr)
 
 
 if __name__ == "__main__":
