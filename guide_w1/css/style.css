@@ -903,3 +903,13 @@ table.g2tab td small{color:var(--sub);font-size:12px}
  .yy-opt .gcard{max-width:86px;margin:0 auto}
  .yy-opt p{font-size:12.5px;line-height:1.5;text-align:left}
 }
+html.prot body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html.prot input,html.prot textarea,html.prot select{-webkit-user-select:text;user-select:text}
+html.prot img{-webkit-user-drag:none;-webkit-touch-callout:none}
+html.prot .cp{cursor:default}
+html.prot .cp:hover{background:none}
+#shield{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;text-align:center;background:#120d08;color:#e8d9b5;font-size:18px;font-weight:700;line-height:1.6;padding:24px}
+#shield small{font-size:13px;font-weight:400;opacity:.75}
+html.shielded #shield{display:flex}
+html.shielded body>*:not(#shield){visibility:hidden}
+@media print{html.prot body>*:not(#shield){display:none!important}html.prot #shield{display:flex!important;position:static;min-height:90vh}}

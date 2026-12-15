@@ -294,6 +294,7 @@ function copyText(t){
 }
 function fallback(t){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(_){}a.remove()}
 document.addEventListener('click',e=>{
+ if(document.body.dataset.protect)return;
  let el=e.target.closest&&e.target.closest('.cp,.pull .gcard span');
  if(!el)return;
  const t=(el.dataset.copy||el.innerText||'').replace(/ /g,' ').trim();if(!t)return;
@@ -301,3 +302,24 @@ document.addEventListener('click',e=>{
 });
 }
 {const ss=document.getElementById('seasonSel');if(ss)ss.addEventListener('change',()=>{location.href=ss.value})}
+if(document.body.dataset.protect){
+ const R=document.documentElement;R.classList.add('prot');
+ const ok=t=>t&&t.closest&&t.closest('input,textarea,select,[contenteditable]');
+ ['copy','cut','contextmenu','dragstart','selectstart'].forEach(ev=>document.addEventListener(ev,e=>{if(!ok(e.target))e.preventDefault()},true));
+ document.querySelectorAll('img').forEach(i=>i.setAttribute('draggable','false'));
+ const sh=document.createElement('div');sh.id='shield';sh.setAttribute('aria-hidden','true');
+ sh.innerHTML='<p>화면 보호 중<br><small>화면을 다시 누르면 돌아와요</small></p>';document.body.appendChild(sh);
+ let tm;const on=ms=>{R.classList.add('shielded');clearTimeout(tm);if(ms)tm=setTimeout(off,ms)},off=()=>{clearTimeout(tm);R.classList.remove('shielded')};
+ const wipe=()=>{try{navigator.clipboard&&navigator.clipboard.writeText(' ').catch(()=>{})}catch(_){}};
+ addEventListener('blur',()=>on());addEventListener('focus',()=>off());addEventListener('pageshow',()=>off());
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)on()});
+ sh.addEventListener('pointerdown',()=>off());
+ addEventListener('keydown',e=>{
+  const k=(e.key||'').toLowerCase(),m=e.ctrlKey||e.metaKey;
+  if(k==='printscreen'||(e.metaKey&&e.shiftKey)||(k==='meta'&&e.shiftKey)||(k==='shift'&&e.metaKey)){on(2500);wipe();return}
+  if(ok(e.target))return;
+  if(k==='f12'||(m&&'scpu'.includes(k)&&k.length===1)||(m&&e.shiftKey&&'ijc'.includes(k)&&k.length===1)){e.preventDefault();on(1200)}
+ },true);
+ addEventListener('keyup',e=>{if((e.key||'').toLowerCase()==='printscreen'){on(2500);wipe()}},true);
+ addEventListener('touchstart',e=>{if(e.touches.length>=3)on(2500)},{passive:true});
+}
