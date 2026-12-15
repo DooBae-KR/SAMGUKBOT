@@ -1719,6 +1719,7 @@ class Bot(discord.Client):
 
     async def setup_hook(self):
         asyncio.get_running_loop().set_default_executor(concurrent.futures.ThreadPoolExecutor(max_workers=int(os.environ.get("THREAD_POOL", "8")), thread_name_prefix="bot"))
+        await start_web()                                          # /health를 먼저 띄워 재시작 중에도 Render·UptimeRobot이 503으로 보지 않게(나머지 주소는 준비 끝날 때까지 '시작 중' 안내)
         if SB_ON: _BL["busy"] = True; threading.Thread(target=bl_refresh, daemon=True).start()      # 공유 블랙리스트 미리 읽기
         if SB_ON:                                                  # 홈 서버도 DB 명단(시트로 제어하지 않음)
             try: n = await asyncio.to_thread(roster_load_db, GUILD_ID); log.info("DB에서 명단 %d명 로드", n)
@@ -1730,7 +1731,7 @@ class Bot(discord.Client):
         try: await asyncio.to_thread(store_warm, GUILD_ID)
         except Exception: log.warning("저장소 미리 읽기 실패", exc_info=True)
         await asyncio.to_thread(lambda: (db_load(), jc_load()))      # 시트에 저장된 인증·정철 상태를 미리 불러옴
-        await start_web()
+        _WEB_READY[0] = True                                       # 데이터 준비 끝 → 상황판·추천 등 나머지 웹 주소 열기
         self.add_view(VerifyView()); self.add_view(DipView()); self.add_view(InqView()); self.add_view(InqEscView()); self.add_view(InqResolveView()); self.add_view(InqRateView()); self.add_view(WelcomeView())
         g = discord.Object(GUILD_ID)
         if OPEN_SERVERS:                                   # 다른 서버에서도 명령이 보이게 전역 등록(허가 안 된 서버는 /동맹등록만 가능)
@@ -5319,9 +5320,20 @@ async def web_admin_api(request):
     st["msg"] = msg; st["me"] = str(uid); return web.json_response(st)
 
 
+_WEB_READY = [False]          # setup_hook에서 명단·저장소를 다 읽으면 True
+
+
+@web.middleware
+async def ready_mw(request, handler):
+    """시작 직후 데이터를 읽는 동안에는 /health 말고는 '시작 중' 503을 돌려준다(빈 명단으로 화면이 뜨지 않게)."""
+    if not _WEB_READY[0] and request.path != "/health":
+        return web.Response(status=503, text="봇이 시작 중입니다. 잠시 후 다시 열어 주세요.", headers={"Retry-After": "30"})
+    return await handler(request)
+
+
 async def start_web():
-    if not WEB_PORT: return
-    app = web.Application(middlewares=[gzip_mw]); app.router.add_get("/", web_index)
+    if not WEB_PORT: _WEB_READY[0] = True; return
+    app = web.Application(middlewares=[ready_mw, gzip_mw]); app.router.add_get("/", web_index)
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
     app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/{name:jc-bg\\.(?:mp4|jpg)}", web_jcbg); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
