@@ -7062,7 +7062,7 @@ def _reco_page_core(did, season, token, with_units=True, only_units=False, candi
     stone = ""
     try: stone = "data:image/png;base64," + base64.b64encode((Path(__file__).parent / "assets" / "stone.png").read_bytes()).decode()
     except Exception: pass
-    return {"who": who, "season": season, "t": token, "units": units, "rank": {"decks": rk, "tacs": tacs[:20], "syn": sy}, "forms": {n: formations.cells(n) for n in formations.FORMS}, "equip": {"traits": equipment.TRAITS, "effects": equipment.EFFECTS}, "ski": {}, "ownsk": [_nk(x) for x in (dx.get("ownsk") or [])], "all": allx, "nu": sorted(NOT_USED), "ally": ally_label(cur_gid()), "don": _don_page(), "mk": mk_data(cid2 or ""), "draft": ((pref_get(did).get("draft") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or []), "saved": ((pref_get(did).get("saved") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or []), "own": {"h": sorted(dx.get("own") or []), "s": sorted(dx.get("ownsk") or []), "tr": {k: int((v or {}).get("n", 0)) for k, v in (dx.get("tr") or {}).items() if isinstance(v, dict)}, "tra": {k: (v or {}).get("a") or [] for k, v in (dx.get("tr") or {}).items() if isinstance(v, dict) and (v or {}).get("a")}, "trs": {k: int(v) for k, v in (dx.get("trs") or {}).items() if str(v).isdigit() and int(v) > 0}}, "stone": stone}, None
+    return {"who": who, "season": season, "t": token, "units": units, "rank": {"decks": rk, "tacs": tacs[:20], "syn": sy}, "forms": {n: formations.cells(n) for n in formations.FORMS}, "equip": {"traits": equipment.TRAITS, "effects": equipment.EFFECTS}, "ski": {}, "ownsk": [_nk(x) for x in (dx.get("ownsk") or [])], "all": allx, "nu": sorted(NOT_USED), "ally": ally_label(cur_gid()), "don": _don_page(), "mk": mk_data(cid2 or ""), "draft": ((pref_get(did).get("draft") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or []), "saved": ((pref_get(did).get("saved") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or []), "opp": ((pref_get(did).get("opp") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or None), "own": {"h": sorted(dx.get("own") or []), "s": sorted(dx.get("ownsk") or []), "tr": {k: int((v or {}).get("n", 0)) for k, v in (dx.get("tr") or {}).items() if isinstance(v, dict)}, "tra": {k: (v or {}).get("a") or [] for k, v in (dx.get("tr") or {}).items() if isinstance(v, dict) and (v or {}).get("a")}, "trs": {k: int(v) for k, v in (dx.get("trs") or {}).items() if str(v).isdigit() and int(v) > 0}}, "stone": stone}, None
 
 
 def reco_page_data(did, season, token, units=True):
@@ -7774,6 +7774,47 @@ def simc_put(did, items):
         except Exception: pass                                # 쓰기 불가여도 메모리 저장분은 유지
 
 
+OPP_MAX = 8                                                     # 내 추천(PvP) 시뮬레이션 상대 덱 최대 수(reco_web.py RECO_OPP와 같게)
+
+
+def opp_clean(raw, hd, skd, forms=()):
+    """내 추천(PvP) 시뮬레이션 상대 티어덱 목록 검사. → (저장할 목록 또는 None=기본값, 오류 안내문)
+    항목: {"base": 티어덱 이름} = 티어덱 그대로 / {"base", "name", "f", "h": [장수 3], "t": [[전법 ≤2] × 3]} = 고친 티어덱·직접 만든 덱(base 빈 값)."""
+    if raw is None: return None, None
+    if not isinstance(raw, list): return None, "잘못된 요청"
+    if not raw: return None, "상대 덱을 1개 이상 넣어 주세요."
+    if len(raw) > OPP_MAX: return None, f"상대 덱은 최대 {OPP_MAX}개까지 넣을 수 있습니다."
+    out, names = [], set()
+    for x in raw:
+        if not isinstance(x, dict): return None, "잘못된 요청"
+        base = re.sub(r"\s+", " ", str(x.get("base") or "")).strip()[:40]
+        if "h" not in x:
+            if not base: return None, "잘못된 요청"
+            if base in names: continue                                    # 같은 티어덱을 두 번 넣은 것은 한 번만
+            names.add(base); out.append({"base": base}); continue
+        hs, ts = x.get("h"), x.get("t") or []
+        if not isinstance(hs, list) or len(hs) > 3 or not isinstance(ts, list) or len(ts) > 3: return None, "잘못된 요청"
+        hs = [str(h or "").strip()[:30] for h in hs] + [""] * (3 - len(hs))
+        bad = next((h for h in hs if h and h not in hd), None)
+        if bad: return None, f"없는 장수입니다: {bad}"
+        got = [h for h in hs if h]
+        if len(got) != len(set(got)): return None, "같은 덱에 같은 장수를 두 번 넣을 수 없습니다."
+        tt = []
+        for k in range(3):
+            a = ts[k] if k < len(ts) and isinstance(ts[k], list) else []
+            a = [str(t or "").strip()[:30] for t in a[:4] if str(t or "").strip()][:2]
+            badt = next((t for t in a if t not in skd), None)
+            if badt: return None, f"없는 전법입니다: {badt}"
+            tt.append(a)
+        nm0 = re.sub(r"\s+", " ", str(x.get("name") or base or "내 덱")).strip()[:20] or "내 덱"
+        nm, c = nm0, 2
+        while nm in names: nm = f"{nm0[:17]} {c}"; c += 1
+        names.add(nm)
+        f = str(x.get("f") or "").strip()
+        out.append({"base": base, "name": nm, "f": f if f in forms else "", "h": hs, "t": tt})
+    return out, None
+
+
 async def web_reco_api(request):
     try: b = await request.json()
     except Exception: return web.json_response({"ok": False, "error": "형식 오류"}, status=400)
@@ -7792,6 +7833,18 @@ async def web_reco_api(request):
         items = b.get("items")
         if isinstance(items, dict): await asyncio.to_thread(simc_put, did, items)
         return web.json_response({"ok": True})
+    if op == "opp":                                               # 내 추천(PvP) 시뮬레이션 상대 티어덱 — 계정(본계·부계)·시즌별 저장, decks=None이면 기본값으로
+        hd, skd = reco_defs()
+        decks, err = opp_clean(b.get("decks"), hd, skd, formations.FORMS)
+        if err: return web.json_response({"ok": False, "error": err}, status=400)
+        dk = f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)
+        def sv_opp():
+            allo = dict(pref_get(did).get("opp") or {})
+            if decks: allo[dk] = {"decks": decks, "ts": int(time.time())}
+            else: allo.pop(dk, None)
+            pref_set(did, opp=allo)
+            return allo.get(dk)
+        return web.json_response({"ok": True, "opp": await asyncio.to_thread(sv_opp)})
     if op == "recommend":
         mode = b.get("mode")
         if mode not in ("pvp", "dev"): return web.json_response({"ok": False, "error": "추천 모드를 선택해 주세요."}, status=400)

@@ -207,7 +207,7 @@ function wrBox(i){
   const rows=WRSEL.map(n=>{const d=ds.find(x=>x.name===n);return `<div class="wr" data-wr="${i}|${esc(n)}" style="display:flex;align-items:center;gap:8px;margin:6px 0"><span style="min-width:120px;display:inline-flex;align-items:center">${deckAv(n)}<b>${esc(n)}</b> <span class="m">${esc(d?d.tier:'')}</span></span><span class="wv m" style="flex:1">계산 중…</span><button type="button" class="sbtn" onclick="wrDel('${esc(n).replace(/'/g,"\\'")}')">×</button></div>`}).join('');
   setTimeout(wrFill,0);
   return `<details class="tinfo" open><summary>⚔ 티어덱 상대 승률 (시뮬 참고)</summary><div class="bar">${sel}</div>${rows||'<div class="m">상대할 티어덱을 고르면 이 부대의 예상 승률을 계산합니다.</div>'}<div class="m" style="font-size:11px;margin-top:6px">시뮬레이션 100회 결과이며 참고용입니다. 화공 지속 피해·병종 상성 등 일부 효과가 반영되지 않아 실제 전투와 다를 수 있습니다.</div></details>`}
-function deckAv(name){const d=((D.rank||{}).decks||[]).find(x=>x.name===name),c=d&&(d.cards||[])[0],h=c||(d&&HM[(d.heroes||[])[0]]);
+function deckAv(name){const o=oppList().find(x=>x.name===name&&(!x.base||oppEdited(x))),d=o?null:((D.rank||{}).decks||[]).find(x=>x.name===name),c=d&&(d.cards||[])[0],h=o?HM[o.h.find(Boolean)]:(c||(d&&HM[(d.heroes||[])[0]]));
   return `<img class="dav" src="${h&&h.img?IMS(h.img):PH}" alt="${esc(h?h.n:'')}" title="${esc(h?h.n:'')}">`}
 function wrFill(){
   const els=[...document.querySelectorAll('[data-wr]')];let k=0;
@@ -265,13 +265,28 @@ function chooseRecommendations(ranked){
   }
   return out;
 }
-const RECO_OPP=8;   // 승률을 겨루는 상대 티어덱 수(티어 순 상위 유효 덱)
+const RECO_OPP=8;   // 승률을 겨루는 상대 티어덱 수(기본: 티어 순 상위 유효 덱)
+// ---- 상대 티어덱: 기본은 티어 순 상위 유효 덱 8개. 내가 고르거나 고친 목록(D.opp, 계정·시즌별 저장)이 있으면 그 목록을 쓴다 ----
+// 저장 항목: {base} = 티어덱 그대로 / {base,name,f,h,t} = 티어덱을 고친 덱 / {base:'',name,f,h,t} = 직접 만든 덱
+function oppBase(name){return name?((D.rank&&D.rank.decks)||[]).find(d=>d.name===name)||null:null}
+function oppFromDeck(d){const c=d.cards||[];return {base:d.name,name:d.name,f:normForm(d.form),h:[0,1,2].map(k=>(c[k]||{}).n||''),t:[0,1,2].map(k=>((c[k]||{}).tac||[]).slice(0,2).map(t=>t.n))}}
+function oppTeam(o){return o.h.map((n,k)=>({n,sk:((o.t||[])[k]||[]).filter(Boolean),x:{}})).filter(x=>x.n)}
+function oppFull(x){
+  if(!x||typeof x!=='object')return null;const d=oppBase(x.base);
+  if(Array.isArray(x.h))return {base:d?d.name:'',name:String(x.name||(d&&d.name)||'내 덱'),f:x.f!=null?normForm(x.f):(d?normForm(d.form):''),
+    h:[0,1,2].map(k=>String(x.h[k]||'')),t:[0,1,2].map(k=>(((x.t||[])[k])||[]).filter(Boolean).slice(0,2).map(String))};
+  return d?oppFromDeck(d):null}
+function oppEdited(o){if(!o.base)return false;const d=oppBase(o.base);if(!d)return true;const b=oppFromDeck(d);
+  return o.f!==b.f||JSON.stringify(o.h)!==JSON.stringify(b.h)||JSON.stringify(o.t.map(a=>(a||[]).filter(Boolean)))!==JSON.stringify(b.t)}
+function oppCustom(){return !!(D.opp&&Array.isArray(D.opp.decks)&&D.opp.decks.length)}
+function oppDefaultList(){return ((D.rank&&D.rank.decks)||[]).slice().sort((a,b)=>tierNum(a.tier)-tierNum(b.tier)||a.idx-b.idx)
+  .map(oppFromDeck).filter(o=>recommendationValid(oppTeam(o))).slice(0,RECO_OPP)}
+function oppList(){return oppCustom()?D.opp.decks.map(oppFull).filter(Boolean).slice(0,RECO_OPP):oppDefaultList()}
+function recoOpponents(){return oppList().map(o=>({name:o.name,form:o.f,team:oppTeam(o),base:o.base,edited:oppEdited(o)})).filter(o=>recommendationValid(o.team))}
 async function rankRecommendations(candidates,progress=()=>{}){
   if(!candidates.length)return [];
-  const opponents=(D.rank.decks||[]).slice().sort((a,b)=>tierNum(a.tier)-tierNum(b.tier)||a.idx-b.idx)
-    .map(d=>({name:d.name,form:normForm(d.form),team:recommendationTeam(d.cards)}))
-    .filter(d=>recommendationValid(d.team)).slice(0,RECO_OPP);
-  if(!opponents.length)throw new Error('시뮬레이션에 필요한 티어덱 능력치·전법 데이터가 없습니다.');
+  const opponents=recoOpponents();
+  if(!opponents.length)throw new Error(oppCustom()?'고른 상대 덱 중 계산할 수 있는 덱이 없습니다. 위쪽 「상대 티어덱 편집」에서 장수·전법을 확인하거나 기본값으로 되돌려 주세요.':'시뮬레이션에 필요한 티어덱 능력치·전법 데이터가 없습니다.');
   const ranked=[];
   const osig=simHash(SIMVER+JSON.stringify(SIM)+opponents.map(o=>o.name+'|'+o.form+'|'+simSig(o.team)).join('~'));
   const cks=candidates.map(u=>{const a=recommendationTeam(u.heroes,true);return recommendationValid(a)?'r'+simHash(osig+'|'+normForm(u.form)+'|'+simSig(a)):''}).filter(Boolean);
@@ -306,10 +321,71 @@ async function rankRecommendations(candidates,progress=()=>{}){
 function recommendationScore(u){
   const r=u&&u.simulation;if(!r)return '';
   return `<div class="unit"><b>티어덱 상대 모의 승률 ${(r.rate*100).toFixed(1)}%</b>
-    <p class="m">현재 시즌 상위 유효 티어덱 ${r.matches.length}개 · 상대당 100회 · 양쪽 배치 50회씩 · 무승부는 승리에 포함하지 않습니다.</p>
-    ${r.matches.map(m=>`<div class="wrm">${deckAv(m.name)}<span class="wn">${esc(m.name)}</span><b>${Math.round(100*m.win/(m.runs||100))}%</b></div>`).join('')}
+    <p class="m">${oppCustom()?`내가 고른 상대 덱 ${r.matches.length}개`:`현재 시즌 상위 유효 티어덱 ${r.matches.length}개`} · 상대당 100회 · 양쪽 배치 50회씩 · 무승부는 승리에 포함하지 않습니다. 상대 덱은 위쪽 <b>⚙ 상대 티어덱 편집</b>에서 바꿀 수 있습니다.</p>
+    ${r.matches.map(m=>`<div class="wrm">${deckAv(m.name)}<span class="wn">${esc(m.name)}${oppTag(m.name)}</span><b>${Math.round(100*m.win/(m.runs||100))}%</b></div>`).join('')}
     <p class="m">병력 1만, 보유 장수의 분배 스탯 적용. 장비·병법 추가 효과는 양쪽 모두 제외하고, 열전 인연은 반영합니다. 장수·전법·진형이 그대로면 저장해 둔 결과를 불러옵니다. 최대 60개 후보 중 모의 승률 순으로 중복 없이 선택하며, 전체 조합의 최적해나 실제 게임 승률을 보장하지 않습니다.</p></div>`;
 }
+
+function oppTag(name){const o=oppList().find(x=>x.name===name);if(!o)return'';return !o.base?' <span class="chip">직접 만든 덱</span>':oppEdited(o)?' <span class="chip">수정함</span>':''}
+// ---- 상대 티어덱 편집기(내 추천 · PvP) — 고치는 동안은 OPPE(초안)에만 두고, 저장하면 서버(계정·시즌별)에 남기고 다시 계산한다 ----
+let OPPE=null,OPPI=-1,OPPOPEN=false;
+const oppRe=()=>{const y=scrollY;draw();scrollTo(0,y)};
+function oppEdit(){if(!OPPE)OPPE=oppList().map(o=>JSON.parse(JSON.stringify(o)));return OPPE}
+function oppOpen(i){oppEdit();OPPI=OPPI===i?-1:i;oppRe()}
+function oppSet(i,key,v,k,j){const o=oppEdit()[i];if(!o)return;
+  if(key==='h')o.h[k]=v;else if(key==='t'){const a=[...(o.t[k]||[])];a[j]=v;o.t[k]=[a[0]||'',a[1]||''].filter(Boolean)}else if(key==='f')o.f=v;
+  else if(key==='name'){o.name=String(v||'').slice(0,20);return}
+  oppRe()}
+function oppMove(i,d){const L=oppEdit(),j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];if(OPPI===i)OPPI=j;else if(OPPI===j)OPPI=i;oppRe()}
+function oppDel(i){const L=oppEdit();L.splice(i,1);if(OPPI===i)OPPI=-1;else if(OPPI>i)OPPI--;oppRe()}
+function oppRevert(i){const L=oppEdit(),d=oppBase(L[i]&&L[i].base);if(d){L[i]=oppFromDeck(d);oppRe()}}
+function oppAddTier(name){const d=oppBase(name),L=oppEdit();if(!d||L.length>=RECO_OPP)return;L.push(oppFromDeck(d));oppRe()}
+function oppAddNew(){const L=oppEdit();if(L.length>=RECO_OPP)return;let n=1;while(L.some(o=>o.name==='내 덱 '+n))n++;
+  L.push({base:'',name:'내 덱 '+n,f:'',h:['','',''],t:[[],[],[]]});OPPI=L.length-1;oppRe()}
+function oppCancel(){OPPE=null;OPPI=-1;oppRe()}
+function oppProblem(o){const hs=o.h.filter(Boolean);
+  if(hs.length<3)return '장수 3명을 모두 골라 주세요';if(new Set(hs).size<3)return '같은 장수가 두 번 들어 있습니다';
+  return recommendationValid(oppTeam(o))?'':'능력치·전법 데이터가 없어 계산에서 빠집니다'}
+async function oppSave(reset){
+  let decks=null;
+  if(!reset){const L=oppEdit();if(!L.length){alert('상대 덱을 1개 이상 넣어 주세요.');return}
+    if(!L.some(o=>!oppProblem(o))){alert('계산할 수 있는 상대 덱이 없습니다. 장수 3명과 전법을 확인해 주세요.');return}
+    const seen=new Set();
+    decks=L.map(o=>{const b=(o.name||'').trim()||(o.base||'내 덱');let nm=b,c=2;while(seen.has(nm))nm=b+' '+(c++);seen.add(nm);
+      return o.base&&!oppEdited(o)&&nm===o.base?{base:o.base}:{base:o.base||'',name:nm,f:o.f||'',h:o.h.slice(0,3),t:[0,1,2].map(k=>((o.t||[])[k]||[]).filter(Boolean).slice(0,2))}})}
+  try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,op:'opp',decks})});
+    const j=await r.json();if(!j.ok){alert(j.error||'저장하지 못했습니다');return}D.opp=j.opp||null}catch(e){alert('네트워크 오류');return}
+  OPPE=null;OPPI=-1;RECOMMEND.pvp={};loadRecommendation('pvp',true);oppRe()}
+function oppPanel(){
+  if(MODE!=='pvp'||!((D.rank&&D.rank.decks)||[]).length)return'';
+  const L=OPPE||oppList(),ed=!!OPPE,full=L.length>=RECO_OPP;
+  const ko=(a,b)=>a.localeCompare(b,'ko');
+  const opt=(arr,v,ph)=>`<option value="">${ph}</option>`+(v&&!arr.includes(v)?`<option selected>${esc(v)}</option>`:'')+arr.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+  const editor=(o,i)=>{
+    const hs=D.all.h.filter(h=>(h.season||1)<=D.season).map(h=>h.n).sort(ko),ss=D.all.s.filter(s=>(s.season||1)<=D.season).map(s=>s.n).sort(ko);
+    const sel=(arr,v,fn,ph)=>`<select class="sq" style="width:100%;min-width:0;max-width:100%;font-size:12px;margin-top:3px" onchange="${fn}">${opt(arr,v,ph)}</select>`;
+    return `<div style="margin:6px 0 4px;padding:8px;border:1px dashed var(--line);border-radius:8px">
+      <div class="bar" style="margin:0 0 6px;gap:6px"><label class="m">이름 <input class="sq" maxlength="20" value="${esc(o.name)}" style="width:150px" onchange="oppSet(${i},'name',this.value)"></label>
+      <label class="m">진형 <select class="sq" onchange="oppSet(${i},'f',this.value)">${opt(Object.keys(D.forms||{}),o.f,'진형 없음')}</select></label>
+      ${o.base&&oppEdited(o)?`<button type="button" class="sbtn" onclick="oppRevert(${i})">원래 티어덱으로</button>`:''}</div>
+      <div class="hs">${[0,1,2].map(k=>`<div class="tc"><span class="m">${k?'후열':'전열'} ${k+1}</span>${sel(hs,o.h[k],`oppSet(${i},'h',this.value,${k})`,'장수 선택')}${[0,1].map(j=>sel(ss,(o.t[k]||[])[j]||'',`oppSet(${i},'t',this.value,${k},${j})`,'전법 '+(j+1))).join('')}</div>`).join('')}</div></div>`};
+  const rows=L.map((o,i)=>{const d=oppBase(o.base),pb=oppProblem(o);
+    return `<div style="border-top:1px solid var(--line);padding:6px 0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <span class="m" style="min-width:18px">${i+1}</span>${(()=>{const h=HM[o.h.find(Boolean)];return `<img class="dav" src="${h&&h.img?IMS(h.img):PH}" alt="">`})()}
+      <span style="flex:1;min-width:140px"><b>${esc(o.name)}</b> ${d?`<span class="m">${esc(d.tier)}</span>`:''}${!o.base?' <span class="chip">직접 만든 덱</span>':oppEdited(o)?' <span class="chip">수정함</span>':''}
+        <div class="m" style="font-size:12px">${o.h.map((n,k)=>n?`${esc(n)}${(o.t[k]||[]).length?` (${esc(o.t[k].join('·'))})`:''}`:'-').join(' / ')}${o.f?' · '+esc(o.f):''}</div>
+        ${pb?`<div style="color:#c0392b;font-size:12px">⚠ ${esc(pb)}</div>`:''}</span>
+      <span style="display:flex;gap:4px"><button type="button" class="sbtn" onclick="oppOpen(${i})">${OPPI===i&&ed?'접기':'고치기'}</button><button type="button" class="sbtn" aria-label="위로" onclick="oppMove(${i},-1)" ${i?'':'disabled'}>↑</button><button type="button" class="sbtn" aria-label="아래로" onclick="oppMove(${i},1)" ${i<L.length-1?'':'disabled'}>↓</button><button type="button" class="sbtn" aria-label="빼기" onclick="oppDel(${i})">✕</button></span></div>
+      ${ed&&OPPI===i?editor(o,i):''}</div>`}).join('');
+  const have=new Set(L.map(o=>o.base).filter(Boolean));
+  const tds=[...D.rank.decks].sort((a,b)=>tierNum(a.tier)-tierNum(b.tier)||a.idx-b.idx).filter(d=>!have.has(d.name));
+  const add=`<select class="sq" ${full?'disabled':''} onchange="if(this.value)oppAddTier(this.value);this.value=''"><option value="">${full?`최대 ${RECO_OPP}개까지`:'티어덱 추가…'}</option>${tds.map(d=>`<option value="${esc(d.name)}">${esc(d.tier)} ${esc(d.name)}</option>`).join('')}</select><button type="button" class="sbtn" onclick="oppAddNew()" ${full?'disabled':''}>＋ 새 덱 만들기</button>`;
+  const save=ed?`<div class="bar"><button type="button" class="sbtn on" onclick="oppSave(false)">저장하고 다시 계산</button><button type="button" class="sbtn" onclick="oppCancel()">취소</button></div>`:'';
+  const reset=oppCustom()?`<button type="button" class="sbtn" onclick="if(confirm('상대 덱을 기본값(티어 순 상위 ${RECO_OPP}개)으로 되돌릴까요?'))oppSave(true)">기본값으로 되돌리기</button>`:'';
+  return `<details class="tinfo unit" ${OPPOPEN||ed?'open':''} ontoggle="OPPOPEN=this.open"><summary>⚙ 상대 티어덱 편집 — ${oppCustom()?`내가 고른 ${oppList().length}개`:`기본 (티어 순 상위 ${oppList().length}개)`}${ed?' · 저장 안 함':''}</summary>
+    <div class="m" style="margin:4px 0 6px">아래 덱들과 100회씩 겨룬 모의 승률로 추천 순서를 정합니다. 티어덱을 빼거나 더하고, 장수·전법·진형을 고치거나, 새 덱을 만들 수 있어요(최대 ${RECO_OPP}개). 저장하면 이 계정·이 시즌에만 적용되고, 시뮬레이션 탭의 덱 목록에도 나옵니다.</div>
+    ${rows||'<div class="m">상대 덱이 없습니다. 티어덱을 추가하거나 새 덱을 만들어 주세요.</div>'}
+    <div class="bar">${add}<span class="sp"></span>${reset}</div>${save}</details>`}
 
 async function loadRecommendation(mode,retry=false) {
   const state=RECOMMEND[mode];
@@ -359,14 +435,14 @@ function mine() {
   const title=`<section class="reco-head"><div class="m">SAMGUKBOT · 시즌 ${D.season}</div><h2>내 추천 편성</h2><p class="m">${MODE==='pvp'?'티어덱 상대 모의 승률 순 · 중복 없는 최대 5부대':'보유 장수와 전법에 맞춘 5부대'}</p></section>`;
   const modes=`<div class="bar"><button type="button" class="sbtn ${MODE==='pvp'?'on':''}" data-reco-mode="pvp" aria-pressed="${MODE==='pvp'}" onclick="setMode('pvp')">PvP</button><button type="button" class="sbtn ${MODE==='dev'?'on':''}" data-reco-mode="dev" aria-pressed="${MODE==='dev'}" onclick="setMode('dev')">개척</button><span class="sp"></span>${US().length&&!ANS?'<button type="button" class="sbtn" onclick="useRecommendation()">편성기에 가져오기</button>':''}</div>`;
   if(state.status==='loading')return title+modes+`<p class="m" role="status">${esc(state.progress)}</p>`;
-  if(state.status==='error')return title+modes+`<p class="m" role="status">${esc(state.notice)}</p><button class="sbtn" type="button" onclick="retryRecommendation()">다시 시도</button>`;
-  if(!US().length)return title+modes+`<div class="unit"><p>${esc(state.notice||'현재 보유 목록으로 만들 수 있는 추천 부대가 없습니다.')}</p><div class="bar"><button type="button" class="sbtn" onclick="setTab('dogam')">장수 도감</button><button type="button" class="sbtn" onclick="setTab('skdex')">전법 도감</button></div></div>`;
+  if(state.status==='error')return title+modes+oppPanel()+`<p class="m" role="status">${esc(state.notice)}</p><button class="sbtn" type="button" onclick="retryRecommendation()">다시 시도</button>`;
+  if(!US().length)return title+modes+oppPanel()+`<div class="unit"><p>${esc(state.notice||'현재 보유 목록으로 만들 수 있는 추천 부대가 없습니다.')}</p><div class="bar"><button type="button" class="sbtn" onclick="setTab('dogam')">장수 도감</button><button type="button" class="sbtn" onclick="setTab('skdex')">전법 도감</button></div></div>`;
   const active=state.selected||0;
   const buttons=Array.from({length:5},(_,index)=>{
     const u=US()[index];
     return `<button type="button" class="sbtn ${index===active?'on':''}" data-reco-unit="${index}" aria-pressed="${index===active}" onclick="selectRecommendation(${index})" ${u?'':'disabled'}><b>${index+1}부대</b><small>${u?esc(u.name||'자유 편성'):'미편성'}</small></button>`;
   }).join('');
-  return title+modes+`<div class="reco-layout"><div class="reco-list" role="group" aria-label="추천 부대 선택">${buttons}</div><div>${recommendationScore(US()[active])}${unit(US()[active],active)}</div></div>`;
+  return title+modes+oppPanel()+`<div class="reco-layout"><div class="reco-list" role="group" aria-label="추천 부대 선택">${buttons}</div><div>${recommendationScore(US()[active])}${unit(US()[active],active)}</div></div>`;
 }
 function rank(){const R=D.rank;
   const own=new Set(D.ownsk||[]),nk=s=>s.replace(/[\s·\-]/g,'');
@@ -1363,6 +1439,7 @@ function simFrom(val){
   if(k==='m'){const u=US()[+v];if(!u)return null;return {src:val,f:normForm(u.form),h:u.heroes.map(x=>x.n||''),t:u.heroes.map(x=>(x.tac||[]).slice(0,2).map(t=>t.n)),x:u.heroes.map(x=>mineX(x.n||'',{add:x.add,stone:x.tr,bf:(x.ti||{})['병법']||[]}))}}
   if(k==='s'){const x=(D.saved||[]).find(y=>y.id===v);if(!x)return null;const q=x.u;return {src:val,f:q.f||'',h:[...q.h],t:q.t.map(a=>[...a]),x:q.h.map((n,k)=>mineX(n,{add:(q.a||[])[k]}))}}
   if(k==='b'){const u=BLD[+v];if(!u)return null;return {src:val,f:u.f||'',h:[...u.h],t:u.t.map(a=>a.filter(Boolean)),x:u.h.map((n,k)=>mineX(n,{add:(u.a||[])[k]}))}}
+  if(k==='o'){const o=oppList()[+v];if(!o)return null;const d=oppBase(o.base);return {src:val,f:o.f,h:[...o.h],t:o.t.map(a=>(a||[]).filter(Boolean)),x:o.h.map(n=>{const c=d&&(d.cards||[]).find(c=>c.n===n);return SX0(n,{bf:c?c.bf||[]:[]})})}}
   if(k==='t'){const d=D.rank.decks.find(x=>x.name===v);if(!d)return null;return {src:val,f:normForm(d.form),h:d.cards.map(c=>c.n||''),t:d.cards.map(c=>(c.tac||[]).slice(0,2).map(t=>t.n)),x:d.cards.map(c=>SX0(c.n||'',{bf:c.bf||[]}))}}
   return null}
 function simPick(side,val){const u=val?simFrom(val):null;if(u){while(u.h.length<3)u.h.push('');while(u.t.length<3)u.t.push([]);while(u.x.length<3)u.x.push(SX0(''));SIMU[side]=u}SIMU.res=null;draw()}
@@ -1423,7 +1500,8 @@ function simSide(side){
   const bld=BLD.map((x,i)=>x.h.some(Boolean)?`<option value="b:${i}" ${u.src===`b:${i}`?'selected':''}>${i+1}부대 · ${esc(x.h.filter(Boolean).join(' '))}</option>`:'').join('');
   const sv=(D.saved||[]).map(x=>`<option value="s:${esc(x.id)}" ${u.src==='s:'+x.id?'selected':''}>${esc(x.name)}</option>`).join('');
   const td=[...D.rank.decks].sort((a,b)=>tierNum(a.tier)-tierNum(b.tier)||a.idx-b.idx).map(d=>`<option value="t:${esc(d.name)}" ${u.src==='t:'+d.name?'selected':''}>${esc(d.tier)} ${esc(d.name)}</option>`).join('');
-  const sel=`<select class="sq" style="width:100%" onchange="simPick('${side}',this.value)"><option value="">${R?'티어덱 선택…':'내 덱 · 티어덱 선택…'}</option>${R?'':`<optgroup label="내 추천 (${MODE==='pvp'?'PvP':'개척'})">${mine}</optgroup><optgroup label="내 편성기">${bld}</optgroup><optgroup label="저장한 편성">${sv}</optgroup>`}<optgroup label="티어덱">${td}</optgroup></select>`;
+  const op=oppList().map((o,i)=>!o.base||oppEdited(o)?`<option value="o:${i}" ${u.src===`o:${i}`?'selected':''}>${esc(o.name)}${o.base?' (수정함)':''}</option>`:'').join('');
+  const sel=`<select class="sq" style="width:100%" onchange="simPick('${side}',this.value)"><option value="">${R?'티어덱 선택…':'내 덱 · 티어덱 선택…'}</option>${R?'':`<optgroup label="내 추천 (${MODE==='pvp'?'PvP':'개척'})">${mine}</optgroup><optgroup label="내 편성기">${bld}</optgroup><optgroup label="저장한 편성">${sv}</optgroup>`}${op?`<optgroup label="내가 고친 상대 티어덱">${op}</optgroup>`:''}<optgroup label="티어덱">${td}</optgroup></select>`;
   const cards=[0,1,2].map(k=>{const n=u.h[k],h=HM[n]||{};
     const sk=[0,1].map(j=>{const v=(u.t[k]||[])[j]||'';
       return R?`<select class="sq" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin-top:3px;font-size:12px" onchange="simSk(${k},${j},this.value)"><option value="">전법 ${j+1}</option>${sks.map(s=>`<option ${s===v?'selected':''}>${esc(s)}</option>`).join('')}</select>`
