@@ -1,0 +1,758 @@
+[
+ {
+  "hero": "조조",
+  "name": "맹덕신서(상권)",
+  "base": "맹덕신서",
+  "part": "상권",
+  "effect": "전체 아군의 액티브 전법 피해가 5% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 2
+ },
+ {
+  "hero": "조조",
+  "name": "맹덕신서(하권)",
+  "base": "맹덕신서",
+  "part": "하권",
+  "effect": "전체 아군이 일반 공격을 시전하기 직전마다 최고 속성이 8포인트증가한다(지력의 영향받음), 3회 중첩 가능하며 턴 종료까지 지속된다.",
+  "jangseogak": false,
+  "sheet_row": 3
+ },
+ {
+  "hero": "사마의",
+  "name": "대략",
+  "base": "대략",
+  "part": "",
+  "effect": "자신이 받는 피해 5% 감소, 처음으로 포석 4스택/8스택 보유 시 아군 전체 병력을 회복(치유율 80%, 지력의 영향을 받음)한다.",
+  "jangseogak": false,
+  "sheet_row": 4
+ },
+ {
+  "hero": "등애",
+  "name": "제하론",
+  "base": "제하론",
+  "part": "",
+  "effect": "매 턴 시작 시, 우군 2명의 관통과 간파가 3%증가한다.",
+  "jangseogak": false,
+  "sheet_row": 5
+ },
+ {
+  "hero": "견희",
+  "name": "낙신부(상권)",
+  "base": "낙신부",
+  "part": "상권",
+  "effect": "고유 전법 바람과 눈꽃의 낙수의 여신 효과가 지력이 가장 높은 단일 목표를 우선적으로 선택하고, 낙수의 여신 회복 효과가 10% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 6
+ },
+ {
+  "hero": "견희",
+  "name": "낙신부(하권)",
+  "base": "낙신부",
+  "part": "하권",
+  "effect": "고유 전법 바람과 눈꽃의 낙수의 여신 효과가 무력이 가장 높은 단일 목표를 우선적으로 선택하고, 낙수의 여신 회복 효과가 10% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 7
+ },
+ {
+  "hero": "허저",
+  "name": "정남권종",
+  "base": "정남권종",
+  "part": "",
+  "effect": "추격 전법 발동률이 5%증가하며, 추격 전법피해가 12% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 8
+ },
+ {
+  "hero": "허저",
+  "name": "전서",
+  "base": "전서",
+  "part": "",
+  "effect": "전투 시작 후 3턴동안 자신의 회심 확률이 15% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 9
+ },
+ {
+  "hero": "전위",
+  "name": "절무",
+  "base": "절무",
+  "part": "",
+  "effect": "자신의 무력이 10포인트 증가하며, 반격 피해가 20% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 10
+ },
+ {
+  "hero": "전위",
+  "name": "어전",
+  "base": "어전",
+  "part": "",
+  "effect": "자신이 매 턴 처음으로 책략 피해를 받은 후 30% 확률로(무력의 영향받음) 해당 피해의 공격자에게 반격을 1회 발동한다.",
+  "jangseogak": false,
+  "sheet_row": 11
+ },
+ {
+  "hero": "가후",
+  "name": "궤도",
+  "base": "궤도",
+  "part": "",
+  "effect": "자신이 받는 책략 피해가 7% 감소하며, 전투 3번째 턴 시작 시, 랜덤적군 단일 목표에게 2턴 동안 지속되는 혼란을 부여한다.",
+  "jangseogak": false,
+  "sheet_row": 12
+ },
+ {
+  "hero": "곽가",
+  "name": "십승론",
+  "base": "십승론",
+  "part": "",
+  "effect": "받는 액티브 전법 피해와 받는 추격 전법 피해가 12% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 13
+ },
+ {
+  "hero": "우금",
+  "name": "지군",
+  "base": "지군",
+  "part": "",
+  "effect": "자신이 받는 피해가 8% 감소하며, 무장 해제부여 후, 1턴 동안 목표가 주는 피해가 10% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 14
+ },
+ {
+  "hero": "장합",
+  "name": "임기응변",
+  "base": "임기응변",
+  "part": "",
+  "effect": "무력이 15포인트 증가하며, 액티브 전법 발동률이 3% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 15
+ },
+ {
+  "hero": "서황",
+  "name": "파군",
+  "base": "파군",
+  "part": "",
+  "effect": "액티브 전법 피해가 6% 증가하며, 관통이 6% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 16
+ },
+ {
+  "hero": "서황",
+  "name": "장구",
+  "base": "장구",
+  "part": "",
+  "effect": "고유 전법 승승장구가 시전하는 침묵 상태가 2턴간 지속된다.",
+  "jangseogak": true,
+  "sheet_row": 17
+ },
+ {
+  "hero": "하후연",
+  "name": "신속",
+  "base": "신속",
+  "part": "",
+  "effect": "회심 피해가 12% 증가한다.(선공의 영향 받음)",
+  "jangseogak": false,
+  "sheet_row": 18
+ },
+ {
+  "hero": "정욱",
+  "name": "지용",
+  "base": "지용",
+  "part": "",
+  "effect": "고유 전법 발동률이 5% 증가하고, 탈주병 수량이 30% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 19
+ },
+ {
+  "hero": "조인",
+  "name": "수도",
+  "base": "수도",
+  "part": "",
+  "effect": "아군 전체가 받는 액티브 전법 피해가 12% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 20
+ },
+ {
+  "hero": "감부인",
+  "name": "한녀전",
+  "base": "한녀전",
+  "part": "",
+  "effect": "피신 확률이 14% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 21
+ },
+ {
+  "hero": "조운",
+  "name": "신용",
+  "base": "신용",
+  "part": "",
+  "effect": "자신의 피신 확률과 회유가 5% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 22
+ },
+ {
+  "hero": "유비",
+  "name": "국지한서",
+  "base": "국지한서",
+  "part": "",
+  "effect": "우군이 이상 상태를 부여할 때마다 주는 피해가 4% 증가한다. 2턴 동안 지속되며 최대 4회 중첩이 가능하다.",
+  "jangseogak": false,
+  "sheet_row": 23
+ },
+ {
+  "hero": "유비",
+  "name": "인의론",
+  "base": "인의론",
+  "part": "",
+  "effect": "치유율이 12% 증가하며(지력의 영향 받음), 우군을 4회 치유할 때마다 랜덤 우군 단일 목표가 1턴 동안 정신 회복을 획득한다. 매 턴 최대 1회 발동된다.",
+  "jangseogak": false,
+  "sheet_row": 24
+ },
+ {
+  "hero": "장비",
+  "name": "신정후도명",
+  "base": "신정후도명",
+  "part": "",
+  "effect": "고유 전법 만인지적 발동률이 100% 증가한다. 단 공포 시전 확률이 12%로 감소하며, 주는 병기 피해 계수가 35% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 25
+ },
+ {
+  "hero": "장비",
+  "name": "충소",
+  "base": "충소",
+  "part": "",
+  "effect": "고유 전법 만인지적의 공포 발동률이 30% 증가한다. 전투 1번째턴에 무력이 자신보다 낮은 적군 목표에게 위협을 2턴 부여한다.",
+  "jangseogak": true,
+  "sheet_row": 26
+ },
+ {
+  "hero": "관우",
+  "name": "왕예",
+  "base": "왕예",
+  "part": "",
+  "effect": "자신이 책략 피해를 받은 후, 50% 확률로 2턴동안 자신의 액티브 전법 발동률이 4% 증가하며, 2회 중첩될 수 있다.",
+  "jangseogak": false,
+  "sheet_row": 27
+ },
+ {
+  "hero": "관우",
+  "name": "오상",
+  "base": "오상",
+  "part": "",
+  "effect": "병력이 자신보다 높은 목표에게 주는 피해가 10% 증가한다. 고유전법 화하 진압이 병력이자신보다 높은 목표에게 생성하는 탈주병 수가 30% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 28
+ },
+ {
+  "hero": "제갈량",
+  "name": "출사표",
+  "base": "출사표",
+  "part": "",
+  "effect": "홀수 턴에 랜덤 적군 2명이 받는 피해가 12% 증가한다. 짝수 턴에 랜덤 아군 2명이 받는 피해가 12% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 29
+ },
+ {
+  "hero": "제갈량",
+  "name": "융중대",
+  "base": "융중대",
+  "part": "",
+  "effect": "자신이 전열이면 받는피해가 12% 감소한다. 고유 전법 초선차전은 턴마다 추가로 3회 발동할 수 있으나, 추가 횟수는 피해를 받을 때만 발동된다.",
+  "jangseogak": false,
+  "sheet_row": 30
+ },
+ {
+  "hero": "방통",
+  "name": "책략",
+  "base": "책략",
+  "part": "",
+  "effect": "고유 전법 연환계가 모든 턴 동안 전달되는 것으로 변경된다. 단, 전달 효과의 퍼센트가 12% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 31
+ },
+ {
+  "hero": "서서",
+  "name": "장검행",
+  "base": "장검행",
+  "part": "",
+  "effect": "전투 시작 시, 자신의 무력이 지력의 25%만큼 증가하며, 책략 피해를 준후, 다음에 주는 병기피해가 40% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 32
+ },
+ {
+  "hero": "서서",
+  "name": "문공",
+  "base": "문공",
+  "part": "",
+  "effect": "고유 전법 겸손한 자세가 주는 병기 피해가 책략 피해로 변환되고 해당 전법의 피해가 10% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 33
+ },
+ {
+  "hero": "황충",
+  "name": "궁술",
+  "base": "궁술",
+  "part": "",
+  "effect": "매 턴 종료 시, 자신이 턴 종료 전까지 시전한 일반 공격 횟수가 2회 미만이면, 1턴 동안 자신의 추격 전법의 발동률과 피해가 25% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 34
+ },
+ {
+  "hero": "황월영",
+  "name": "기관술",
+  "base": "기관술",
+  "part": "",
+  "effect": "매 턴 시작 시 , 통솔이 가장 높은 우군이 35% 확률로 적군 전체를 조롱한다.",
+  "jangseogak": false,
+  "sheet_row": 35
+ },
+ {
+  "hero": "황월영",
+  "name": "천공비록",
+  "base": "천공비록",
+  "part": "",
+  "effect": "홀수 턴에 지력이 가장 높은 우군이 첫 피해를 받은 후, 피해를 준 대상에게 100% 책략 피해를 가한다.",
+  "jangseogak": false,
+  "sheet_row": 36
+ },
+ {
+  "hero": "마초",
+  "name": "철기령",
+  "base": "철기령",
+  "part": "",
+  "effect": "회심 확률이 6%, 회심피해가 10% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 38
+ },
+ {
+  "hero": "마초",
+  "name": "마술",
+  "base": "마술",
+  "part": "",
+  "effect": "회심 피해가 15% 증가하고, 고유 전법-기병돌격의 척살의 피해가 180% 증가한다. 단, 척살은 매턴 1회만 발동한다.",
+  "jangseogak": false,
+  "sheet_row": 39
+ },
+ {
+  "hero": "법정",
+  "name": "문도",
+  "base": "문도",
+  "part": "",
+  "effect": "전투 시작 시 4턴 동안 전체 적군의 병기 피해가 10% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 40
+ },
+ {
+  "hero": "법정",
+  "name": "시책",
+  "base": "시책",
+  "part": "",
+  "effect": "적군이 도사 효과 발동 후 법정은 30%의 확률(지력의 영향 받음)로 해당 적군에게 다시 한번 도사를 부여한다.(다시 발동 불가)",
+  "jangseogak": false,
+  "sheet_row": 41
+ },
+ {
+  "hero": "관평",
+  "name": "용음",
+  "base": "용음",
+  "part": "",
+  "effect": "전투 1번째 턴에 전체 적군에게 2턴 지속되는 위협 상태를 부여한다.",
+  "jangseogak": false,
+  "sheet_row": 42
+ },
+ {
+  "hero": "주창",
+  "name": "충렬",
+  "base": "충렬",
+  "part": "",
+  "effect": "통솔이 15포인트 증가하고, 고유 전법 충성과 용맹이 이상 상태를 부여하는 확률이 20% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 43
+ },
+ {
+  "hero": "서성",
+  "name": "의성",
+  "base": "의성",
+  "part": "",
+  "effect": "전투 1번째 턴에 랜덤 적군 2명에게 2턴 동안 지속되는 홍수 상태 부여. 전체 아군이 피해를 받을 때, 피해를 준 상대가 홍수 상태면 해당피해가 8% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 44
+ },
+ {
+  "hero": "손책",
+  "name": "패왕전",
+  "base": "패왕전",
+  "part": "",
+  "effect": "액티브 전법 발동 성공 후, 65% 확률로 자신의 디버프 상태 1가지를 랜덤으로 제거한다.",
+  "jangseogak": false,
+  "sheet_row": 45
+ },
+ {
+  "hero": "손책",
+  "name": "무구",
+  "base": "무구",
+  "part": "",
+  "effect": "액티브 전법 발동 후, 40% 확률(무력의 영향을 받음)로 랜덤 적군 단일 목표에게 2턴 동안 지속되는 위협을 부여한다.",
+  "jangseogak": false,
+  "sheet_row": 46
+ },
+ {
+  "hero": "손상향",
+  "name": "무녀전",
+  "base": "무녀전",
+  "part": "",
+  "effect": "자신이 주는 피해가 5% 증가하며, 연타율이 12% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 47
+ },
+ {
+  "hero": "소교",
+  "name": "관문",
+  "base": "관문",
+  "part": "",
+  "effect": "전투 중, 부대 내의 여성무장이 매 턴 처음으로 회복 효과를 부여한 후, 랜덤 적군 단일 목표에게 100%의 책략 피해를 준다.",
+  "jangseogak": false,
+  "sheet_row": 48
+ },
+ {
+  "hero": "소교",
+  "name": "공근신",
+  "base": "공근신",
+  "part": "",
+  "effect": "고유 전법 천향의 발동률이 15% 증가한다. 단, 회복 효과는 50% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 49
+ },
+ {
+  "hero": "대교",
+  "name": "상사문부",
+  "base": "상사문부",
+  "part": "",
+  "effect": "고유 전법 국색이 디버프 상태를 부여하는 목표가 적군 전체로 바뀐다. 단, 회복 효과는 50% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 50
+ },
+ {
+  "hero": "노숙",
+  "name": "치국론",
+  "base": "치국론",
+  "part": "",
+  "effect": "받는 피해가 7% 감소하며. 매 턴 액티브 전법 첫 발동 후, 랜덤 적군 단일 목표에게 2턴 동안 지속되는 군량 고갈을 부여한다.",
+  "jangseogak": false,
+  "sheet_row": 51
+ },
+ {
+  "hero": "노숙",
+  "name": "탑상책",
+  "base": "탑상책",
+  "part": "",
+  "effect": "매 턴 전체 아군이 액티브 전법 첫 발동 후, 랜덤 적군 단일 목표가 받는 책략 피해가 1턴 동안 4% 증가한다. 3회 중첩될 수 있다.",
+  "jangseogak": false,
+  "sheet_row": 52
+ },
+ {
+  "hero": "여몽",
+  "name": "권학",
+  "base": "권학",
+  "part": "",
+  "effect": "자신이 받는 책략 피해가 6% 감소한다. 3번째 턴 종료 후, 자신의 지력이 30포인트 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 53
+ },
+ {
+  "hero": "태사자",
+  "name": "축력",
+  "base": "축력",
+  "part": "",
+  "effect": "짝수 턴에 자신의 추격 전법 발동률이 15% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 54
+ },
+ {
+  "hero": "태사자",
+  "name": "이현",
+  "base": "이현",
+  "part": "",
+  "effect": "자신이 확률로 인해 추격 전법을 발동하지 못한후, 추격 전법 발동률과피해가 10% 증가한다. 3스택 중첩 가능하며 턴 종료까지 지속된다.",
+  "jangseogak": true,
+  "sheet_row": 55
+ },
+ {
+  "hero": "황개",
+  "name": "견결",
+  "base": "견결",
+  "part": "",
+  "effect": "자신이 우군의 피해를 받은 후, 2턴 동안 자신이 받는 피해가 12% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 56
+ },
+ {
+  "hero": "손견",
+  "name": "무열",
+  "base": "무열",
+  "part": "",
+  "effect": "자신이 받는 병기 피해가 8% 감소(통솔의 영향 받음)한다.",
+  "jangseogak": false,
+  "sheet_row": 57
+ },
+ {
+  "hero": "주태",
+  "name": "불굴",
+  "base": "불굴",
+  "part": "",
+  "effect": "자신 및 같은 열의 랜덤 우군 단일 목표가 받는 병기 피해가 6% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 58
+ },
+ {
+  "hero": "주태",
+  "name": "역전",
+  "base": "역전",
+  "part": "",
+  "effect": "우군을 대신해 피해를 받은 후, 해당 우군의 다음 피해가 20% 증가하며, 해당 피해의 50%만큼 주태의 병력이 회복된다.",
+  "jangseogak": false,
+  "sheet_row": 59
+ },
+ {
+  "hero": "장소",
+  "name": "사국",
+  "base": "사국",
+  "part": "",
+  "effect": "고유 전법 소신발언 발동률이 10% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 60
+ },
+ {
+  "hero": "주유",
+  "name": "화계",
+  "base": "화계",
+  "part": "",
+  "effect": "적군이 화공 상태를 부여 받을 경우, 35% 확률로 '기지' 효과 발동(턴당 최대 2회 발동, 고유 전법 기지의 승리- 기지 발동 횟수와 개별적으로 계산)",
+  "jangseogak": false,
+  "sheet_row": 61
+ },
+ {
+  "hero": "채문희",
+  "name": "호가십팔박",
+  "base": "호가십팔박",
+  "part": "",
+  "effect": "고유 전법 비분시 발동률이 10% 증가한다. 발동후, 1턴 동안 랜덤 적군 2명의 지력이 30포인트 감소한다. 단, 비분시의 치유 효과가 20% 감소한다.",
+  "jangseogak": false,
+  "sheet_row": 62
+ },
+ {
+  "hero": "여포",
+  "name": "도발",
+  "base": "도발",
+  "part": "",
+  "effect": "받는 병기 피해가 7% 감소하며, 2번째 턴 시작 시 무력이 가장 높은 적군 단일 목표와 서로 일반 공격을 1회 시전한다.",
+  "jangseogak": false,
+  "sheet_row": 63
+ },
+ {
+  "hero": "여포",
+  "name": "무쌍",
+  "base": "무쌍",
+  "part": "",
+  "effect": "받는 병기 피해가 5% 감소하며, 반격률이 20% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 64
+ },
+ {
+  "hero": "여포",
+  "name": "비장",
+  "base": "비장",
+  "part": "",
+  "effect": "고유 전법 발동률이 25% 증가하고, 자신이 침묵 상태로부터 면역되며, 추격 전법으로 가하는 피해가 100% 감소한다",
+  "jangseogak": true,
+  "sheet_row": 65
+ },
+ {
+  "hero": "원소",
+  "name": "세가",
+  "base": "세가",
+  "part": "",
+  "effect": "아군이 국가 진영 보너스를 활성화하지 않았으면 아군 전체의 진영보너스-군이 100% 적용된다.",
+  "jangseogak": false,
+  "sheet_row": 66
+ },
+ {
+  "hero": "이유",
+  "name": "비호",
+  "base": "비호",
+  "part": "",
+  "effect": "전투 시작 시, 자신이 2스택의 방어를 획득하며, 우군 2명의 회유와 심리 공격이 6% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 67
+ },
+ {
+  "hero": "장각",
+  "name": "태평도법",
+  "base": "태평도법",
+  "part": "",
+  "effect": "액티브 전법 발동 후, 자신의 묘책 확률 및 주는 책략피해가 4% 증가한다, 최대 6회까지 중첩된다.",
+  "jangseogak": false,
+  "sheet_row": 68
+ },
+ {
+  "hero": "장각",
+  "name": "대현양사",
+  "base": "대현양사",
+  "part": "",
+  "effect": "고유 전법 황천의 시대가 목표에게 피해를 주기전, 목표가 요술 상태를 보유하고 있으면 목표의 지력 10포인트를 탈취하며(지력의 영향을 받음), 중첩 가능, 전투 종료 시까지 지속된다.",
+  "jangseogak": false,
+  "sheet_row": 69
+ },
+ {
+  "hero": "진궁",
+  "name": "논무",
+  "base": "논무",
+  "part": "",
+  "effect": "무력이 가장 높은 우군단일 목표가 추격 전법 발동 성공 후 추격 전법피해가 2% 증가한다. 최대 10회 중첩된다.",
+  "jangseogak": false,
+  "sheet_row": 70
+ },
+ {
+  "hero": "진궁",
+  "name": "지지",
+  "base": "지지",
+  "part": "",
+  "effect": "고유 전법이 종계를 부여하는 목표가 전체 우군으로 변경된다.",
+  "jangseogak": false,
+  "sheet_row": 71
+ },
+ {
+  "hero": "화웅",
+  "name": "신무",
+  "base": "신무",
+  "part": "",
+  "effect": "자신의 추격 전법 발동성공 후, 16% 확률로 2턴 동안 침묵 효과로 부터 면역된다.",
+  "jangseogak": false,
+  "sheet_row": 72
+ },
+ {
+  "hero": "전풍",
+  "name": "권략",
+  "base": "권략",
+  "part": "",
+  "effect": "고유 전법 발동률이 10% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 73
+ },
+ {
+  "hero": "안량",
+  "name": "무·상",
+  "base": "무·상",
+  "part": "",
+  "effect": "자신과 무력이 가장 높은 우군의 추격 전법 피해가 10% 증가하고, 관통이 6% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 74
+ },
+ {
+  "hero": "문추",
+  "name": "무·하",
+  "base": "무·하",
+  "part": "",
+  "effect": "자신과 무력이 가장 높은 우군이 추격 전법 발동 후, 2턴 동안 받는 피해가 7% 감소하며, 2회 중첩될 수 있다.",
+  "jangseogak": false,
+  "sheet_row": 75
+ },
+ {
+  "hero": "화타",
+  "name": "청낭경",
+  "base": "청낭경",
+  "part": "",
+  "effect": "목표에게 치유 효과를 부여하고, 목표가 주는피해가 6% 증가하며, 2턴 지속되고, 최대 2회중첩될 수 있다.",
+  "jangseogak": false,
+  "sheet_row": 76
+ },
+ {
+  "hero": "화타",
+  "name": "오금희",
+  "base": "오금희",
+  "part": "",
+  "effect": "4번째 턴부터 매 턴 시작시, 전체 아군이 25% 확률로 1스택의 방어를 획득한다.",
+  "jangseogak": false,
+  "sheet_row": 77
+ },
+ {
+  "hero": "공손찬",
+  "name": "백마의종",
+  "base": "백마의종",
+  "part": "",
+  "effect": "매번피신 후 자신의 무력과 지력이 증가하며, 증가 수치는 선공의 2%로 최대 8회 중첩된다.",
+  "jangseogak": false,
+  "sheet_row": 78
+ },
+ {
+  "hero": "공손찬",
+  "name": "서좌",
+  "base": "서좌",
+  "part": "",
+  "effect": "추격 전법 발동률이 7% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 79
+ },
+ {
+  "hero": "초선",
+  "name": "상련",
+  "base": "상련",
+  "part": "",
+  "effect": "매 턴 종료시, 1턴 동안 무력이 가장 높은 우군의 관통이 9% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 80
+ },
+ {
+  "hero": "초선",
+  "name": "화수",
+  "base": "화수",
+  "part": "",
+  "effect": "매 턴 종료시, 1턴 동안 무력이 가장 높은 우군의 연타율이 30% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 81
+ },
+ {
+  "hero": "방덕",
+  "name": "초기",
+  "base": "초기",
+  "part": "",
+  "effect": "고유 전법 필사의 돌격이 2턴과 4턴에 발동한다.",
+  "jangseogak": false,
+  "sheet_row": 82
+ },
+ {
+  "hero": "방덕",
+  "name": "상마",
+  "base": "상마",
+  "part": "",
+  "effect": "아군 기병의 무력과 선공이 20포인트 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 83
+ },
+ {
+  "hero": "추씨",
+  "name": "세속",
+  "base": "세속",
+  "part": "",
+  "effect": "고유 전법 눈부신 자태의 눈짓 효과가 추가로 자신 지력의 영향을 받으며, 회복 효과 계수가 20% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 84
+ },
+ {
+  "hero": "장량",
+  "name": "태평도법",
+  "base": "태평도법",
+  "part": "",
+  "effect": "고유 전법 괴술의 회유 및 피신 확률이 8% 증가하며, 1번째 턴에 괴술 발동 후 랜덤 적군 단일 목표가 1턴 동안 침묵 상태가 된다.",
+  "jangseogak": false,
+  "sheet_row": 85
+ },
+ {
+  "hero": "장보",
+  "name": "태평도법",
+  "base": "태평도법",
+  "part": "",
+  "effect": "전체 적군이 요술 상태를 받은 후, 2턴 동안 받는 액티브 전법 피해가 10% 증가한다.",
+  "jangseogak": false,
+  "sheet_row": 86
+ }
+]

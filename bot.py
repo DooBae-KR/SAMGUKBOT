@@ -7139,6 +7139,31 @@ async def web_guide(request):
     return web.Response(body=f.read_bytes(), content_type="image/png", headers={"Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex"})
 
 
+_GAME_REF = [0.0, None]; GAME_REF_TTL = 600
+
+
+def game_ref():
+    """열전(인연)·금인장 병법 데이터 → {"yj": [...], "gbf": [...]}. 시뮬레이션 엔진이 쓴다.
+    Supabase 표(sam_game_yeoljeon·sam_game_byeongbeop, migrations/010)가 있으면 그 내용을, 없거나 비어 있으면 레포의 game_data/*.json 을 쓴다. 10분 보관."""
+    if _GAME_REF[1] is not None and time.time() - _GAME_REF[0] < GAME_REF_TTL: return _GAME_REF[1]
+    base = Path(__file__).parent / "game_data"
+    def local(n):
+        try: return json.loads((base / f"{n}.json").read_text(encoding="utf-8"))
+        except Exception: log.warning("game_data/%s.json 을 읽지 못했습니다", n); return []
+    yj, bf = local("yeoljeon"), local("byeongbeop")
+    if SB_ON:
+        try:
+            r = _sb_req("GET", "sam_game_yeoljeon?select=name,need,heroes,effect&order=id")
+            if r: yj = r
+            r = _sb_req("GET", "sam_game_byeongbeop?select=hero,name,base,part,effect&order=id")
+            if r: bf = r
+        except Exception as e: log.info("열전·병법 표를 DB에서 읽지 못해 레포 파일을 씁니다: %s", e)
+    out = {"yj": [{"n": y["name"], "need": int(y.get("need") or 0), "h": list(y.get("heroes") or []), "e": y.get("effect") or ""} for y in yj],
+           "gbf": [{"h": b["hero"], "n": b["name"], "b": b.get("base") or b["name"], "e": b.get("effect") or ""} for b in bf]}
+    _GAME_REF[0], _GAME_REF[1] = time.time(), out
+    return out
+
+
 _RECO_C = {}; RECO_TTL = 20; RECO_CAP = 12     # /추천 데이터 짧은 캐시(저장이 일어나면 자동 무효화)
 
 
@@ -7157,7 +7182,7 @@ async def web_reco(request):
         data, err = await asyncio.to_thread(reco_page_data, did, season, request.query["t"], False)
         if isinstance(data, dict):
             al = await asyncio.to_thread(my_alts, pr[0], cid)
-            data["acct"] = acct or ""; data["accts"] = [{"cid": a, "name": n} for a, n in al]; data["mainName"] = (roster.by_uid.get(cid) or {}).get("name", "본계")
+            data["gref"] = await asyncio.to_thread(game_ref); data["acct"] = acct or ""; data["accts"] = [{"cid": a, "name": n} for a, n in al]; data["mainName"] = (roster.by_uid.get(cid) or {}).get("name", "본계")
         import reco_web
         html = reco_web.render(data, err); _RECO_C[ck] = (time.time(), html)
         while len(_RECO_C) > RECO_CAP: _RECO_C.pop(next(iter(_RECO_C)))
