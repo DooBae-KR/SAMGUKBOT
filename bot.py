@@ -5328,6 +5328,7 @@ async def start_web():
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)
     app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
+    app.router.add_get("/api/gameref", web_gameref_check)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", WEB_PORT).start()
@@ -7167,18 +7168,37 @@ def game_ref():
     def local(n):
         try: return json.loads((base / f"{n}.json").read_text(encoding="utf-8"))
         except Exception: log.warning("game_data/%s.json 을 읽지 못했습니다", n); return []
-    yj, bf = local("yeoljeon"), local("byeongbeop")
+    yj, bf = local("yeoljeon"), local("byeongbeop"); src = {"yj": "file", "gbf": "file"}
     if SB_ON:
         try:
             r = _sb_req("GET", "sam_game_yeoljeon?select=name,need,heroes,effect&order=id")
-            if r: yj = r
+            if r: yj, src["yj"] = r, "db"
             r = _sb_req("GET", "sam_game_byeongbeop?select=hero,name,base,part,effect&order=id")
-            if r: bf = r
+            if r: bf, src["gbf"] = r, "db"
         except Exception as e: log.info("열전·병법 표를 DB에서 읽지 못해 레포 파일을 씁니다: %s", e)
-    out = {"yj": [{"n": y["name"], "need": int(y.get("need") or 0), "h": list(y.get("heroes") or []), "e": y.get("effect") or ""} for y in yj],
-           "gbf": [{"h": b["hero"], "n": b["name"], "b": b.get("base") or b["name"], "e": b.get("effect") or ""} for b in bf]}
+    out = {"yj": _game_yj(yj), "gbf": _game_bf(bf), "src": src}
     _GAME_REF[0], _GAME_REF[1] = time.time(), out
     return out
+
+
+def _game_yj(rows): return [{"n": y["name"], "need": int(y.get("need") or 0), "h": list(y.get("heroes") or []), "e": y.get("effect") or ""} for y in rows]
+def _game_bf(rows): return [{"h": b["hero"], "n": b["name"], "b": b.get("base") or b["name"], "e": b.get("effect") or ""} for b in rows]
+
+
+async def web_gameref_check(request):
+    """열전·병법 데이터 점검: 시뮬레이션이 DB와 레포 파일 중 무엇을 쓰는지, DB 내용이 레포 파일과 같은지(개수·이름만 공개)."""
+    _GAME_REF[1] = None
+    g = await asyncio.to_thread(game_ref); base = Path(__file__).parent / "game_data"
+    ref = {"yj": _game_yj(json.loads((base / "yeoljeon.json").read_text(encoding="utf-8"))), "gbf": _game_bf(json.loads((base / "byeongbeop.json").read_text(encoding="utf-8")))}
+    out = {}
+    for k in ("yj", "gbf"):
+        key = (lambda x: (x["n"], tuple(sorted(x["h"])))) if k == "yj" else (lambda x: (x["h"], x["n"]))
+        a, b = {key(x): x for x in g[k]}, {key(x): x for x in ref[k]}
+        out[k] = {"src": g["src"][k], "rows": len(g[k]), "file_rows": len(ref[k]),
+                  "missing": [str(x) for x in b if x not in a][:20],
+                  "extra": [str(x) for x in a if x not in b][:20],
+                  "diff": [str(x) for x in a if x in b and a[x] != b[x]][:20]}
+    return web.json_response(out, dumps=lambda o: json.dumps(o, ensure_ascii=False), headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
 
 _RECO_C = {}; RECO_TTL = 20; RECO_CAP = 12     # /추천 데이터 짧은 캐시(저장이 일어나면 자동 무효화)
