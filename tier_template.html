@@ -1307,7 +1307,7 @@ if(!V[cur])cur='pvp';render();
 
   // 카드 격자 찾기 → [{x,y,w,h,row,col}]
   function detectCards(img) {
-    const W = img.width, H = img.height, g = gray(img);
+    const W = img.width, H = img.height, M = Math.min(W, H), g = gray(img);
     const y0 = Math.floor(H * 0.06), y1 = Math.floor(H * 0.88);
     const ex = new Float32Array(W);
     for (let y = y0; y < y1; y++) { const o = y * W; for (let x = 1; x < W - 1; x++) if (Math.abs(g[o + x + 1] - g[o + x - 1]) > 25) ex[x]++; }
@@ -1315,37 +1315,35 @@ if(!V[cur])cur='pvp';render();
     const P = peaks(ex, 0.12, Math.max(3, W / 200 | 0));
     let best = null;
     for (const a of P) for (const b of P) {
-      const w = b - a; if (w < W * 0.12 || w > W * 0.34) continue;
+      const w = b - a; if (w < M * 0.12 || w > M * 0.34) continue;   // 카드 폭은 화면 짧은 쪽 기준(세로·가로 화면 모두)
       for (const c of P) {
         const pitch = c - a; if (pitch <= w || pitch > w * 1.4) continue;
         let s = 0, n = 0, cols = [];
-        for (let i = 0; ; i++) {
-          const l = Math.round(a + i * pitch), r = l + w; if (r >= W) break;
-          const sl = near(ex, l, 3), sr = near(ex, r, 3);
-          if (sl < 0.12 || sr < 0.12) break;
-          s += sl + sr; n++; cols.push([nearIdx(ex, l, 3), nearIdx(ex, r, 3)]);
-        }
-        if (n >= 2 && (!best || s > best.s)) best = { s, n, w, pitch, cols };
+        const col = i => { const l = Math.round(a + i * pitch), r = l + w; if (l < 1 || r >= W) return null;
+          const sl = near(ex, l, 3), sr = near(ex, r, 3); return (sl < 0.12 || sr < 0.12) ? null : [sl + sr, nearIdx(ex, l, 3), nearIdx(ex, r, 3)]; };
+        for (let i = 0; ; i++) { const c = col(i); if (!c) break; s += c[0]; n++; cols.push([c[1], c[2]]); }
+        if (n >= 2 && (!best || s > best.s)) best = { s, n, w, pitch, cols, col };
       }
     }
     if (!best) return [];
+    for (let i = -1; ; i--) { const c = best.col(i); if (!c) break; best.cols.unshift([c[1], c[2]]); }   // 고른 격자를 왼쪽으로도 넓힌다(왼쪽 끝 칸 경계가 약해 첫 칸을 놓친 경우)
     const cols = best.cols, cw = best.w;
     // 가로 경계(카드 위·아래): 카드 열 안쪽 폭 전체에 걸친 가로선
     const ey = new Float32Array(H); let cnt = 0;
     for (const [l, r] of cols) { cnt += (r - l - 8); for (let y = 1; y < H - 1; y++) { const o = y * W; for (let x = l + 4; x < r - 4; x++) if (Math.abs(g[o + W + x] - g[o - W + x]) > 25) ey[y]++; } }
     for (let y = 0; y < H; y++) ey[y] /= cnt;
-    const Q = peaks(ey, 0.3, Math.max(3, H / 400 | 0)), TH = 0.3;
+    const Q = peaks(ey, 0.2, Math.max(3, H / 400 | 0)), TH = 0.3, TT = 0.22;   // 위 경계는 어두운 그림이면 약하게 잡혀 기준을 조금 낮춘다
     let bg = null;
     for (const t of Q) for (const b of Q) {
       const h = b - t; if (h < cw * 1.3 || h > cw * 1.8) continue;
       for (const c of Q) {
-        const pitch = c - t; if (pitch <= h || pitch > h * 1.25) continue;
+        const pitch = c - t; if (pitch < h * 1.03 || pitch > h * 1.25) continue;   // 줄 사이에는 늘 틈이 있다(카드 높이의 약 7%)
         const rows = []; let s = 0;
         for (let i = -12; i <= 12; i++) {
           const tt = Math.round(t + i * pitch), bb = tt + h;
           if (tt < 2 || bb > H - 3) continue;
-          const st = near(ey, tt, 3), sb = near(ey, bb, 3);
-          if (st >= TH && sb >= TH) { s += st + sb; rows.push(i); }
+          const st = near(ey, tt, 3), sb = near(ey, bb, Math.max(3, Math.round(h * 0.02)));   // 아래 경계는 조금 더 너그럽게(줄마다 높이가 몇 px 다를 수 있음)
+          if (st >= TT && sb >= TH) { s += st + sb; rows.push(i); }
         }
         s *= Math.exp(-((((h / cw) - 1.55) / 0.05) ** 2));   // 카드 세로:가로는 약 1.55 (전법·장수 같음)
         if (rows.length && (!bg || s > bg.s)) bg = { s, rows, t, h, pitch };
@@ -1364,12 +1362,21 @@ if(!V[cur])cur='pvp';render();
     for (let i = -12; i <= 12; i++) {
       const tt = Math.round(bg.t + i * bg.pitch), bb = tt + bg.h;
       if (tt < 2 || bb > H - 3) continue;
-      const st = near(ey, tt, 3), sb = near(ey, bb, 3);
-      rows.push({ i, t: st >= TH ? nearIdx(ey, tt, 3) : tt, b: sb >= TH ? nearIdx(ey, bb, 3) : bb, ok: st >= TH && sb >= TH });
+      const RB = Math.max(3, Math.round(bg.h * 0.02)), st = near(ey, tt, 3), sb = near(ey, bb, RB);
+      rows.push({ i, t: st >= TT ? nearIdx(ey, tt, 3) : tt, b: sb >= TH ? nearIdx(ey, bb, RB) : bb, ok: st >= TT && sb >= TH });
     }
     const ok = rows.filter(r => r.ok); if (!ok.length) return [];
     const lo = ok[0].i, hi = ok[ok.length - 1].i, out = [];
     const rr = rows.filter(r => r.i >= lo && r.i <= hi).map(r => [r.t, r.b]);   // 맨 위·아래 줄 사이의 줄은 경계가 약해도 격자 위치로 넣는다
+    // 맨 윗줄 위: 목록을 내려서 카드 윗부분이 조금(20% 이하) 가려진 줄. 아래 경계가 격자 자리에 있고, 가려진 선이 보이면 넣는다(이름 띠는 다 보임)
+    {
+      const RB = Math.max(3, Math.round(bg.h * 0.02)), up = ok[0], bb0 = Math.round(up.t - bg.pitch + bg.h);
+      if (bb0 - bg.h >= 0 && near(ey, bb0, RB) >= TH) {
+        const b = nearIdx(ey, bb0, RB), yv = b - bg.h;
+        let cut = -1; for (let y = Math.max(1, yv + 4); y <= yv + Math.round(bg.h * 0.2); y++) if (ey[y] >= TH && (cut < 0 || ey[y] > ey[cut])) cut = y;
+        if (cut >= 0) rr.unshift([yv, b]);
+      }
+    }
     rr.forEach(([t, b], ri) => cols.forEach(([l, r], ci) => out.push({ x: l, y: t, w: r - l, h: b - t, row: ri, col: ci })));
     return out;
   }
@@ -1531,6 +1538,7 @@ if(!V[cur])cur='pvp';render();
   }
   Object.assign(ds, { matchText, judge, scanImage, merge, AUTO, MARGIN, MIN });
 })(typeof window !== 'undefined' ? window : globalThis);
+
 /*DEXSCAN:END*/
 /* ───── 사진으로 도감 채우기 (전법 목록 · 무장 창고 스크린샷) ─────
    글자 인식은 브라우저에서 Tesseract.js(무료, 서버 부담·키 없음). 카드 위치·미획득·테두리·돌은 위 dexscan이 직접 판정.
