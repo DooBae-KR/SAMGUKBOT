@@ -6974,6 +6974,31 @@ def auto_delete(it, msg=None, secs=None):
     t = asyncio.create_task(run()); _bg.add(t); t.add_done_callback(_bg.discard)
 
 
+def reco_link_msg(cid, season, note=""):
+    """/추천 안내 문구와 '추천덱 보기' 링크 버튼."""
+    url = f"{PUBLIC_URL}/reco?t={tier_token(cid, cur_gid())}&s={season}"
+    head = (note + "\n" if note else "") + f"🃏 **추천덱 — 시즌{season}** 링크입니다. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)"
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label="🃏 추천덱 보기", style=discord.ButtonStyle.link, url=url))
+    return head[:1990], view
+
+
+_NOCID = "먼저 `/인증`으로 CID 인증을 해 주세요."
+RECO_FAST_SEC = float(os.environ.get("RECO_FAST_SEC", "1.5"))   # 이 시간 안에 준비되면 첫 응답에 링크를 바로 담는다(디스코드 3초 제한 안쪽)
+
+
+def _reco_fast(did, pick=None):
+    """첫 응답에 담을 내용: ("pick",) 시즌을 물어야 함 / ("link", 시즌, cid) — cid가 None이면 인증 안내."""
+    season = pick or pref_get(did).get("season")
+    if season not in (1, 2, 3): return ("pick",)
+    return ("link", season, _my_cid(did))
+
+
+async def _reco_try_fast(did, pick=None):
+    """캐시에서 바로 읽히면 결과를, 오래 걸리면 None(→ 기존처럼 먼저 defer)."""
+    try: return await asyncio.wait_for(asyncio.to_thread(_reco_fast, did, pick), timeout=RECO_FAST_SEC)
+    except asyncio.TimeoutError: return None
+
+
 async def reco_deliver(it, did, season, first_edit=False, note=""):
     """추천덱 페이지 링크만 보낸다(나에게만 보임). 덱 내용은 글자로 보내지 않는다."""
     cid = await asyncio.to_thread(_my_cid, did)
@@ -6981,9 +7006,7 @@ async def reco_deliver(it, did, season, first_edit=False, note=""):
         text = (note + "\n" if note else "") + "먼저 `/인증`으로 CID 인증을 해 주세요."
         if first_edit: m = await it.edit_original_response(content=text, view=None, attachments=[]); auto_delete(it); return m
         m = await it.followup.send(text, ephemeral=True); auto_delete(it, m); return m
-    url = f"{PUBLIC_URL}/reco?t={tier_token(cid, cur_gid())}&s={season}"
-    head = (note + "\n" if note else "") + f"🃏 **추천덱 — 시즌{season}** 링크입니다. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)"
-    view = discord.ui.View(); view.add_item(discord.ui.Button(label="🃏 추천덱 보기", style=discord.ButtonStyle.link, url=url))
+    head, view = reco_link_msg(cid, season, note)
     if first_edit: await it.edit_original_response(content=head[:1990], attachments=[], view=view); auto_delete(it)
     else: auto_delete(it, await it.followup.send(head[:1990], view=view, ephemeral=True))
 
@@ -7995,6 +8018,14 @@ class SeasonPick(CtxView):
     def __init__(self, did): super().__init__(timeout=300); self.did = did
 
     async def _pick(self, it, season):
+        fast = await _reco_try_fast(self.did, season)                       # 링크를 이 버튼의 응답(메시지 수정)으로 바로 보낸다 — 후속 메시지 경로가 디스코드에 막혀도 열리게
+        if fast:
+            cid = fast[2]
+            if cid: text, view = reco_link_msg(cid, season)
+            else: text, view = _NOCID, None
+            await it.response.edit_message(content=text, view=view); auto_delete(it)
+            await asyncio.to_thread(pref_set, self.did, season=season)
+            return
         await it.response.defer(ephemeral=True)
         await asyncio.to_thread(pref_set, self.did, season=season)          # 선택값 기억
         await reco_deliver(it, self.did, season, first_edit=True)
@@ -8065,6 +8096,17 @@ def dex_edit(did, add_h="", add_s="", del_h="", del_s=""):
 async def cmd_reco(it: discord.Interaction, 시즌: app_commands.Choice[int] = None):
     if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
     did = it.user.id; note = ""
+    fast = await _reco_try_fast(did, 시즌.value if 시즌 else None)          # 캐시에서 바로 준비되면 첫 응답에 링크를 담는다(디스코드가 서버 주소를 막아 후속 메시지가 실패할 때도 열리게)
+    if fast:
+        if fast[0] == "pick":
+            await it.response.send_message("어느 시즌 기준으로 편성할까요? (한 번 고르면 기억합니다)", view=SeasonPick(did), ephemeral=True)
+        elif fast[2]:
+            text, view = reco_link_msg(fast[2], fast[1], note); await it.response.send_message(text, view=view, ephemeral=True)
+        else:
+            await it.response.send_message(_NOCID, ephemeral=True)
+        auto_delete(it)
+        if 시즌 is not None: await asyncio.to_thread(pref_set, did, season=시즌.value)
+        return
     await it.response.defer(ephemeral=True)                                 # 3초 안에 먼저 응답(그 전에 스레드 대기·DB 조회를 하면 '애플리케이션이 응답하지 않았어요'가 뜬다)
     if 시즌 is None:
         saved = await asyncio.to_thread(lambda: pref_get(did).get("season"))
