@@ -3021,6 +3021,7 @@ CMD_HELP = {
              ("/랭킹", "내 종합 순위·무훈·공헌·등급·최근 7일 활동·도감 기준 내 강함(나에게만 보임)"),
              ("/칭호", "업적 달성 목록 보기 · 닉네임 뒤에 달 칭호(이모지) 고르기"),
              ("/개척", "시즌2·시즌3 개척 가이드 페이지 링크"),
+             ("/뽑기", "공식 확률표로 돌리는 인재 모집 뽑기 시뮬레이터 링크(시즌별 일반뽑기·팩뽑기)"),
              ("/명령어", "내 역할로 쓸 수 있는 명령어 보기")],
     "간부": [("/인사", "인사데이터(상황판) 링크"),
            ("/공성", "정철 개수·공성 예상 일정 + 정철 시뮬레이션 페이지 링크"),
@@ -8131,6 +8132,21 @@ async def cmd_gaecheok(it: discord.Interaction, 시즌: app_commands.Choice[int]
     view = discord.ui.View()
     for k in keys: view.add_item(discord.ui.Button(label=f"⛏️ 시즌{k} 개척 가이드", style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/w1/{GAECHEOK_PAGES[k]}"))
     msg = "⛏️ **개척 가이드**\n시즌마다 개척 순서가 조금씩 달라요. 아래 버튼에서 시즌을 골라 여세요.\n페이지 위쪽 목록에서 시즌 공략·시즌별 티어덱으로도 옮겨 갈 수 있어요."
+    await it.response.send_message(msg, view=view, ephemeral=True)
+
+
+
+GACHA_PAGE = "gacha/index.html"     # /뽑기 가 여는 인재 모집 뽑기 시뮬레이터(guide_w1/gacha/, 공식 확률 공지 표 기준)
+
+
+@bot.tree.command(name="뽑기", description="공식 확률표로 돌리는 인재 모집 뽑기 시뮬레이터 링크(시즌별 일반뽑기·팩뽑기)")
+@app_commands.describe(시즌="처음에 열 시즌 (비우면 마지막에 보던 시즌)")
+@app_commands.choices(시즌=[app_commands.Choice(name=f"시즌{k}", value=k) for k in (1, 2, 3, 4)])
+async def cmd_gacha(it: discord.Interaction, 시즌: app_commands.Choice[int] = None):
+    url = f"{PUBLIC_URL}/w1/{GACHA_PAGE}" + (f"#s{시즌.value}" if 시즌 else "")
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label="🎴 뽑기 시뮬레이터 열기", style=discord.ButtonStyle.link, url=url))
+    msg = ("🎴 **인재 모집 뽑기 시뮬레이터**\n공식 확률 공지의 표 그대로 1회·5회·20회 뽑기를 해 볼 수 있어요. 시즌마다 일반뽑기와 팩뽑기(황건적의 난, 패업, 시즌 명장 등)를 고를 수 있어요.\n"
+           "쓴 금화와 옥벽 충전 금액(원)도 쌓여요. 실제 게임 재화는 쓰이지 않아요.")
     await it.response.send_message(msg, view=view, ephemeral=True)
 
 
