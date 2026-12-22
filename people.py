@@ -622,7 +622,9 @@ def search(req, gid, q, limit=15):
         for r in req("GET", f"sam_person_nick?guild_id=eq.{gid}&cid=like.{_Q(q + '*')}&select=cid&limit={limit}") or []: add(r["cid"])
         for r in req("GET", f"sam_blacklist?cid=eq.{_Q(q)}&or=(shared.eq.true,guild_id.eq.{gid})&select=cid&limit=1") or []: add(r["cid"])
     else:
-        for r in req("GET", f"sam_person_nick?guild_id=eq.{gid}&nick=ilike.{_Q('*' + re.sub(r'[*%_]', '', q) + '*')}&select=cid&order=last_seen.desc&limit=200") or []: add(r["cid"])
+        pat = _Q('*' + re.sub(r'[*%_]', '', q) + '*')
+        for r in req("GET", f"sam_person_nick?guild_id=eq.{gid}&nick=ilike.{pat}&select=cid&order=last_seen.desc&limit=200") or []: add(r["cid"])
+        for r in req("GET", f"sam_blacklist?nick=ilike.{pat}&or=(shared.eq.true,guild_id.eq.{gid})&select=cid&limit=50") or []: add(r["cid"])   # 이 서버 기록 없이 블랙리스트에만 있는 사람도 닉네임으로 찾는다
     cids = cids[:limit]
     if not cids: return []
     pers = {r["cid"]: r for r in _fetch_in(req, "sam_person", "cid", cids, "*")}
@@ -641,13 +643,14 @@ def search(req, gid, q, limit=15):
     for cid in cids:
         p = pers.get(cid) or {"cid": cid}
         sl = sorted(seas.get(cid, []), key=lambda r: r["season"]); last = sl[-1] if sl else None
-        bl = sorted(bls.get(cid, []), key=lambda r: 0 if r.get("guild_id") == gid else 1); bl = bl[0] if bl else None
+        bl_rows = sorted(bls.get(cid, []), key=lambda r: 0 if r.get("guild_id") == gid else 1); bl = bl_rows[0] if bl_rows else None
+        bl_nick = next((r["nick"] for r in bl_rows if r.get("nick")), "")   # 이 서버 기록이 없으면 블랙리스트에 저장된 닉네임을 쓴다(이 서버 등록분 우선)
         stat = None
         if len(cids) <= 5 and not str(cid).startswith("N:"):
             stat = (req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=snap_date,title,prosperity,war_merit,contribution,siege_count,total_merit,total_contribution&order=snap_date.desc&limit=1") or [None])[0]
-        out.append({"cid": cid, "nick": p.get("nick") or (last or {}).get("nick") or "", "side": (last or {}).get("side") or "", "pending": str(cid).startswith("N:"), "first": p.get("first_seen"), "last": p.get("last_seen"),
+        out.append({"cid": cid, "nick": p.get("nick") or (last or {}).get("nick") or bl_nick, "nick_from_bl": not (p.get("nick") or (last or {}).get("nick")) and bool(bl_nick), "side": (last or {}).get("side") or "", "pending": str(cid).startswith("N:"), "first": p.get("first_seen"), "last": p.get("last_seen"),
                     "nicks": [{"nick": n["nick"], "first": n.get("first_seen"), "last": n.get("last_seen")} for n in nicks.get(cid, [])],
-                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid, "merit": bl.get("merit")} if bl else None), "stat": stat, "tm": tms.get(cid), "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", "")})
+                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"nick": bl_nick, "main_nick": bl.get("main_nick") or "", "reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid, "merit": bl.get("merit")} if bl else None), "stat": stat, "tm": tms.get(cid), "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", "")})
     mm = memos_for(req, gid, cids)
     for o in out: o["memos"] = mm.get(o["cid"], [])
     return out
