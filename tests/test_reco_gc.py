@@ -1,0 +1,37 @@
+"""새 /추천 화면(reco_gc.py): 장 7개가 나오고, 계산기 주소·자료 파일이 맞는지."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import reco_gc  # noqa: E402
+
+D = {"who": "테스트", "season": 3, "t": "tok", "acct": "", "accts": [], "ally": "동맹",
+     "all": {"h": [{"n": "유비", "nation": "촉", "pos": "전열", "troop": "창병", "sk": "인덕", "sktype": "지휘"}],
+             "s": [{"n": "허점 공략", "type": "지휘", "grade": "전설", "trait": "방어", "desc": "설명"}]},
+     "own": {"h": ["유비"], "s": ["허점 공략"], "tr": {"유비": 2}},
+     "rank": {"decks": [{"name": "덱A", "tier": "1티어", "heroes": ["유비"], "form": "구행진", "cards": [{"n": "유비", "tac": [{"n": "허점 공략"}]}], "info": {}}]},
+     "equip": {"traits": [["선방", "필수", "효과", "메모"]], "effects": []}, "don": {}}
+
+
+def test_render_has_chapters_and_engine():
+    h = reco_gc.render(D, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
+    for n in range(1, 8): assert f'id="s{n}"' in h
+    assert 'src="/reco?t=tok&amp;s=3&amp;ui=eng"' in h and "ui=old" in h
+    assert "window.GCDATA=" in h and '"api":{"t":"tok"' in h
+    assert 'data-rh="유비"' in h and 'data-ds="덱A"' in h
+    for a in ("gc-app.js", "gc-reg.js", "gc-tools.js", "gc-anim.js", "main.js", "gc-extra.css", "gc-anim.css"): assert f"/reco-gc/{a}?v=" in h
+    assert "../" not in h.replace("../img", "")  # 상대 경로가 남지 않게
+
+
+def test_assets_exist():
+    for a in reco_gc.ASSETS: assert (reco_gc.ASSET_DIR / a).is_file(), a
+
+
+def test_engine_html_drops_first_draw():
+    c = "<html><body><script>function draw(){}\ndraw();\n</script></body></html>"
+    h = reco_gc.engine_html(c, "1")
+    assert "draw();" not in h and '<script src="/reco-gc/eng.js?v=1"></script></body>' in h
+
+
+def test_error_page():
+    h = reco_gc.render(None, "오류", (1, 2, 3), {"t": "tok"})
+    assert "오류" in h and "ui=old" in h

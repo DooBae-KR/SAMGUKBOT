@@ -1,0 +1,75 @@
+/* 추천 페이지 미리보기 · HTML5 애니메이션 */
+@keyframes gca-rise{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes gca-drop{from{opacity:0;transform:translateY(-8px);clip-path:inset(0 0 100% 0)}to{opacity:1;transform:none;clip-path:inset(0 0 0 0)}}
+@keyframes gca-grow{from{flex-basis:0}}
+@keyframes gca-bar{from{transform:scaleX(0)}}
+@keyframes gca-pop{0%{opacity:0;transform:scale(.85)}60%{opacity:1;transform:scale(1.04)}100%{transform:none}}
+@keyframes gca-shine{from{background-position:-160% 0}to{background-position:260% 0}}
+@keyframes gca-clashL{0%,100%{transform:rotate(-45deg) translateX(-3px)}50%{transform:rotate(-30deg) translateX(1px)}}
+@keyframes gca-clashR{0%,100%{transform:rotate(45deg) translateX(3px)}50%{transform:rotate(30deg) translateX(-1px)}}
+@keyframes gca-glow{0%,100%{box-shadow:0 0 0 0 rgba(176,138,62,.0)}50%{box-shadow:0 0 0 6px rgba(176,138,62,.18)}}
+
+/* 장 카드 안 카드들이 차례로 떠오르기 */
+.gca-in{animation:gca-rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--gi,0) * 45ms)}
+.gx-ed.gca-open .gx-row{animation:gca-rise .32s cubic-bezier(.2,.8,.2,1) both}
+.gx-ed.gca-open .gx-row:nth-of-type(1){animation-delay:40ms}.gx-ed.gca-open .gx-row:nth-of-type(2){animation-delay:80ms}.gx-ed.gca-open .gx-row:nth-of-type(3){animation-delay:120ms}.gx-ed.gca-open .gx-row:nth-of-type(4){animation-delay:160ms}.gx-ed.gca-open .gx-row:nth-of-type(5){animation-delay:200ms}
+
+/* 장수 초상: 올리면 살짝 떠오르고 빛이 지나감 */
+.mem .pimg,.gx-hero .pimg,.trio .pimg{transition:transform .25s ease,box-shadow .25s ease}
+.mem:hover .pimg,.trio>*:hover .pimg{transform:translateY(-3px);box-shadow:0 8px 18px rgba(31,34,41,.18)}
+.mem .pimg,.trio .pimg{position:relative;overflow:hidden}
+.mem .pimg::after,.trio .pimg::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%) no-repeat;background-size:60% 100%;background-position:-160% 0}
+.mem:hover .pimg::after,.trio>*:hover .pimg::after{animation:gca-shine .8s ease}
+
+/* 설정 상자 열기 */
+.gx-ed.gca-open{animation:gca-drop .35s cubic-bezier(.2,.8,.2,1) both}
+.gx-seg button{transition:background-color .18s ease,color .18s ease,transform .12s ease}
+.gx-seg button:active{transform:scale(.96)}
+.gx-sum{transition:background-color .2s ease,box-shadow .2s ease}
+.gx-sum[aria-pressed="true"]{animation:gca-glow 1.8s ease-in-out infinite}
+
+/* 계산 중: 두 칼이 부딪히는 모양 */
+.gca-load{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:14px;padding:10px 0}
+.gca-sw{position:relative;width:26px;height:26px;flex:0 0 26px}
+.gca-sw i{position:absolute;left:12px;top:1px;width:3px;height:24px;border-radius:2px;background:linear-gradient(var(--iron),var(--iron) 70%,var(--bronze) 70%)}
+.gca-sw i:first-child{animation:gca-clashL .5s ease-in-out infinite}
+.gca-sw i:last-child{background:linear-gradient(var(--fire),var(--fire) 70%,var(--bronze) 70%);animation:gca-clashR .5s ease-in-out infinite}
+
+/* 결과: 숫자 카드, 승률 막대, 피해 막대 */
+.gbreak>div{animation:gca-pop .45s cubic-bezier(.2,.8,.2,1) both}
+.gbreak>div:nth-child(2){animation-delay:.06s}.gbreak>div:nth-child(3){animation-delay:.12s}.gbreak>div:nth-child(4){animation-delay:.18s}
+.gca-win{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:12px 0 4px;background:var(--soft)}
+.gca-win i{display:block;flex:0 0 var(--w);animation:gca-grow 1s cubic-bezier(.2,.8,.2,1) both}
+.gca-win .l{background:linear-gradient(90deg,var(--iron-d),var(--iron))}
+.gca-win .d{background:var(--stone-d)}
+.gca-win .r{background:linear-gradient(90deg,var(--fire),#d0644b)}
+.gca-wl{display:flex;justify-content:space-between;font-size:12px;color:var(--sub)}
+.gca-dm{display:flex;align-items:center;gap:8px;min-width:130px}
+.gca-dm b{font-weight:600;font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
+.gca-dm em{flex:1;display:block;height:6px;border-radius:3px;background:rgba(31,34,41,.08);min-width:50px}
+.gca-dm em span{display:block;height:100%;width:var(--w);border-radius:3px;background:var(--iron);transform-origin:left;animation:gca-bar .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--gi,0) * 60ms)}
+.gca-dm.r em span{background:var(--fire)}
+.gca-log summary{cursor:pointer;font-size:13px;color:var(--sub);margin-top:10px}
+
+/* 첫 전투 재생 */
+.gca-rp{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:10px}
+.gca-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.gca-ctl>button{font:inherit;font-size:13px;padding:5px 12px;border-radius:8px;border:1px solid var(--stone-d);background:var(--soft);color:var(--ink);cursor:pointer;transition:background-color .18s ease,transform .12s ease}
+.gca-ctl>button.gca-play{background:var(--iron);border-color:var(--iron-d);color:#fff}
+.gca-ctl>button:active{transform:scale(.96)}
+.gca-ctl>button:focus-visible,.gca-tl input:focus-visible{outline:2px solid var(--bronze);outline-offset:2px}
+.gca-tl{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);flex:1;min-width:140px}
+.gca-tl input{flex:1;accent-color:var(--bronze)}
+.gca-tn{font-size:13px;font-variant-numeric:tabular-nums}
+.gca-stage{width:100%;display:flex;justify-content:center;border-radius:10px;overflow:hidden}
+.gca-stage canvas{display:block;max-width:100%}
+.gca-cap{margin:8px 2px 0;font-size:13px;color:var(--sub);min-height:1.6em}
+@media (max-width:560px){.gca-ctl{gap:6px}.gca-ctl>button{padding:5px 9px}.gca-tl{order:5;flex-basis:100%}}
+
+@media (prefers-reduced-motion:reduce){
+ .gca-in,.gx-ed.gca-open,.gx-ed.gca-open .gx-row,.gbreak>div,.gca-win i,.gca-dm em span{animation:none!important}
+ .gx-sum[aria-pressed="true"]{animation:none}
+ .gca-sw i{animation:none!important}
+ .mem:hover .pimg,.trio>*:hover .pimg{transform:none}
+ .mem:hover .pimg::after,.trio>*:hover .pimg::after{animation:none}
+}
