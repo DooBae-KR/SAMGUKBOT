@@ -1688,10 +1688,18 @@ async def daily_batch_loop():
 ERRSTAT_KEY = os.environ.get("ERRSTAT_KEY", "").strip()                 # 설정하면 /api/errstats 로 일 단위 오류 통계를 읽을 수 있다(자동 개선 작업용, 읽기 전용)
 
 
+def _bearer(request):
+    """Authorization: Bearer 헤더의 값(없으면 빈 문자열)."""
+    h = request.headers.get("Authorization", "")
+    return h[7:].strip() if h[:7].lower() == "bearer " else ""
+
+
 async def web_errstats(request):
-    """일 단위 오류 통계(JSON). ?k=(ERRSTAT_KEY) 또는 ?t=(제작자 링크 토큰)가 맞을 때만. 비밀(토큰·키)은 저장 단계에서 이미 가려져 있다."""
-    k_ok = len(ERRSTAT_KEY) >= 16 and hmac.compare_digest(request.query.get("k", ""), ERRSTAT_KEY)
-    if not k_ok and not await own_parse(request.query.get("t")): return web.Response(status=404, text="not found")      # 제작자 링크 토큰(?t=)으로도 읽을 수 있다
+    """일 단위 오류 통계(JSON). Authorization: Bearer <ERRSTAT_KEY 또는 제작자 링크 토큰> 헤더가 맞을 때만.
+    주소(?k=, ?t=)에 실린 키·토큰은 받지 않는다(접속 기록·프록시·캐시에 남기 때문). 비밀(토큰·키)은 저장 단계에서 이미 가려져 있다."""
+    cred = _bearer(request)
+    k_ok = bool(cred) and len(ERRSTAT_KEY) >= 16 and hmac.compare_digest(cred.encode(), ERRSTAT_KEY.encode())
+    if not k_ok and not (cred and await own_parse(cred)): return web.Response(status=404, text="not found")
     try: await asyncio.to_thread(err_stats_flush)                         # 아직 저장 안 된 최근 분까지 포함
     except Exception: log.warning("오류 통계 저장 실패", exc_info=True)
     def get():
