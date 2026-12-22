@@ -3549,7 +3549,7 @@ def _rank_decks(no=0, tv=None):
     ck = ((no if no >= 2 else 0), tv is not None); tv = tv or _tier_num
     if ck not in _RK_DECKS:
         td = tier_data(); seen = set(); L = []
-        for ki, k in enumerate((f"S{no}",) if ck[0] and td.get(f"S{no}") else ("S1", "S2")):
+        for ki, k in enumerate((f"S{no}",) if ck[0] and no <= 3 and td.get(f"S{no}") else ("S1", "S2")):      # tier_data 가 S5도 읽게 되었지만 랭크 기준은 예전 그대로(시즌5 랭크 기준은 따로 정한다)
             for oi, dk in enumerate(td.get(k) or []):
                 v = tv(dk.get("tier"))
                 if v is None or v > RANK_MAX_TIER: continue
@@ -6277,11 +6277,21 @@ async def update_roster(it: discord.Interaction, 파일: discord.Attachment = No
 _TIER = {}
 
 
+RECO_SEASONS = (1, 2, 3, 5)          # /추천에서 고를 수 있는 시즌(tier_template.html 에 티어덱 S1·S2·S3·S5가 있다. 시즌4는 데이터 없음)
+
+
+def reco_season(v, default=1):
+    """요청·저장값의 시즌을 RECO_SEASONS 안으로(문자열 '5'도 받는다). 그 밖이면 default."""
+    try: v = int(v)
+    except (TypeError, ValueError): return default
+    return v if v in RECO_SEASONS else default
+
+
 def tier_data():
-    """tier_template.html 안의 시즌1·2 티어덱(S1·S2)과 장수·전법 데이터(SD)를 읽는다(처음 한 번)."""
+    """tier_template.html 안의 시즌별 티어덱(S1·S2·S3·S5)과 장수·전법 데이터(SD)를 읽는다(처음 한 번)."""
     if not _TIER:
         t = (Path(__file__).parent / "tier_template.html").read_text("utf-8"); dec = json.JSONDecoder()
-        for k in ("S1", "S2", "S3", "SD"):
+        for k in [f"S{n}" for n in RECO_SEASONS] + ["SD"]:
             i = t.index(f"const {k}=") + len(f"const {k}="); _TIER[k] = dec.raw_decode(t[i:])[0]
     return _TIER
 
@@ -6591,7 +6601,7 @@ def dev_decks():
 
 
 def reco_decks(season):
-    return dev_decks() if RECO_MODE.get() == "dev" else tier_data()["S%d" % (season if season in (1, 2, 3) else 2)]
+    return dev_decks() if RECO_MODE.get() == "dev" else tier_data()["S%d" % reco_season(season, 2)]
 
 
 def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", banned=(), votes=None, tpen=None, pins=()):
@@ -6998,7 +7008,7 @@ RECO_FAST_SEC = float(os.environ.get("RECO_FAST_SEC", "1.5"))   # 이 시간 안
 def _reco_fast(did, pick=None):
     """첫 응답에 담을 내용: ("pick",) 시즌을 물어야 함 / ("link", 시즌, cid) — cid가 None이면 인증 안내."""
     season = pick or pref_get(did).get("season")
-    if season not in (1, 2, 3): return ("pick",)
+    if season not in RECO_SEASONS: return ("pick",)
     return ("link", season, _my_cid(did))
 
 
@@ -7050,7 +7060,7 @@ def _reco_page_core(did, season, token, with_units=True, only_units=False, candi
         dform = (deck or {}).get("form", "")
         if deck and not formations.names(dform):                                    # 개척덱처럼 진형이 비어 있으면 같은 이름의 티어덱 진형을 빌려 온다
             key = re.sub(r"\s*\(.*?\)", "", deck["name"]).strip()
-            dform = next((d.get("form", "") for s_ in (season, 1, 2, 3) for d in tier_data()["S%d" % s_] if d["name"] == key and formations.names(d.get("form"))), "")
+            dform = next((d.get("form", "") for s_ in (reco_season(season, 2), *RECO_SEASONS) for d in tier_data()["S%d" % s_] if d["name"] == key and formations.names(d.get("form"))), "")
         fmn, fmw = formations.pick(dform, heroes, season, (deck or {}).get("name", ""),      # 진형 자동 선택(티어덱에 없거나 자유 편성이어도 채움)
                                    chaser=any(x.get("sktype") == "추격" or any(t.get("type") == "추격" for t in x.get("tac", [])) for x in heroes if x.get("n")))
         u |= {"form": fmn, "fw": fmw}
@@ -7253,7 +7263,7 @@ async def web_reco(request):
     if not pr: return notice_page("링크가 올바르지 않습니다", "디스코드에서 /추천 으로 새 링크를 받으세요.")
     set_gid(pr[0]); cid = pr[1]; did = (db_load()["uid"] or {}).get(cid)
     if not did: return web.Response(status=403, text="인증 정보를 찾지 못했습니다. 디스코드에서 /인증 후 다시 시도하세요.")
-    sv = request.query.get("s"); season = int(sv) if sv in ("1", "2", "3") else (pref_get(did).get("season") if pref_get(did).get("season") in (1, 2, 3) else 1)
+    season = reco_season(request.query.get("s"), 0) or reco_season(pref_get(did).get("season"), 1)
     acct = await reco_acct(pr[0], cid, request.query.get("acct"))
     if acct == "BAD": return notice_page("등록되지 않은 부계입니다", "관리자에게 부계정 등록을 요청해 주세요.")
     if acct: RECO_CID.set(acct)
@@ -7447,7 +7457,7 @@ def rq_post(did, b, hd, skd):
     """편성 의뢰: 내 보유 장수·전법(+돌)을 첨부해 다른 사람이 5부대를 짜 주게 한다."""
     cid = _my_cid(did)
     if not cid: return "인증된 CID가 없습니다"
-    season = b.get("season") if b.get("season") in (2, 3) else 1
+    season = reco_season(b.get("season"))
     dex = store_get(f"dex_{cid}", dex_path(cid), {}) or {}
     oh = [h for h in (dex.get("own") or []) if h in hd and h not in NOT_USED and hd[h].get("season", 1) <= season]
     os_ = [t for t in (dex.get("ownsk") or []) if t in skd and skd[t].get("season", 1) <= season]
@@ -7577,7 +7587,7 @@ def rq_adopt(did, rid, aid):
 def mk_post(did, b, hd, skd):
     cid = _my_cid(did)
     if not cid: return "인증된 CID가 없습니다"
-    season = b.get("season") if b.get("season") in (2, 3) else 1
+    season = reco_season(b.get("season"))
     units, err = mk_clean(b.get("units"), hd, skd, season, _trmap(cid), _trsmap(cid))
     if err: return err
     title = re.sub(r"\s+", " ", str(b.get("title", ""))).strip()[:24]
@@ -7869,7 +7879,7 @@ async def web_reco_api(request):
     acct = await reco_acct(pr[0], pr[1], b.get("acct"))
     if acct == "BAD": return web.json_response({"ok": False, "code": "noalt", "error": "등록되지 않은 부계입니다. 관리자에게 부계정 등록을 요청해 주세요."}, status=403)
     if acct: RECO_CID.set(acct)
-    op = b.get("op"); season = b.get("season") if b.get("season") in (2, 3) else 1
+    op = b.get("op"); season = reco_season(b.get("season"))
     if op == "sget":
         keys = [k for k in (b.get("keys") or [])[:150] if isinstance(k, str)]
         return web.json_response({"ok": True, "hits": await asyncio.to_thread(simc_get, did, keys)})
@@ -8013,7 +8023,7 @@ async def web_reco_api(request):
         if op in ("mk_post", "mk_like", "mk_del", "ans_post", "ans_del", "rq_adopt", "rq_del"): asyncio.create_task(strat_sync())
         return web.json_response({"ok": True, "mk": await asyncio.to_thread(mk_data, _my_cid(did)), "saved": ((pref_get(did).get("saved") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or [])})
     elif op == "pin":
-        name = str(b.get("deck", "")); names = {d["name"] for d in tier_data()["S%d" % (season if season in (1, 2, 3) else 2)]}
+        name = str(b.get("deck", "")); names = {d["name"] for d in tier_data()["S%d" % reco_season(season, 2)]}
         if name not in names: return web.json_response({"ok": False, "error": "없는 덱"}, status=400)
         def pn():
             cur = list(reco_pins(did, season)); cur = [x for x in cur if x != name] + ([name] if b.get("on") else [])
@@ -8047,6 +8057,9 @@ class SeasonPick(CtxView):
 
     @discord.ui.button(label="시즌3", style=discord.ButtonStyle.primary)
     async def s3(self, it, _): await self._pick(it, 3)
+
+    @discord.ui.button(label="시즌5", style=discord.ButtonStyle.primary)
+    async def s5(self, it, _): await self._pick(it, 5)
 
 
 def reco_defs():
@@ -8100,8 +8113,8 @@ def dex_edit(did, add_h="", add_s="", del_h="", del_s=""):
 
 
 @bot.tree.command(name="추천", description="내 보유 장수·전법으로 PvP·개척 5부대를 편성해 주는 개인 페이지 링크(장수·전법·도감·상성도 여기서)")
-@app_commands.describe(시즌="시즌1 / 시즌2 / 시즌3 (처음 한 번 고르면 기억하고, 바꿀 때만 지정)")
-@app_commands.choices(시즌=[app_commands.Choice(name="시즌1", value=1), app_commands.Choice(name="시즌2", value=2), app_commands.Choice(name="시즌3", value=3)])
+@app_commands.describe(시즌="시즌1 / 시즌2 / 시즌3 / 시즌5 (처음 한 번 고르면 기억하고, 바꿀 때만 지정)")
+@app_commands.choices(시즌=[app_commands.Choice(name=f"시즌{k}", value=k) for k in RECO_SEASONS])
 async def cmd_reco(it: discord.Interaction, 시즌: app_commands.Choice[int] = None):
     if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
     did = it.user.id; note = ""
@@ -8119,7 +8132,7 @@ async def cmd_reco(it: discord.Interaction, 시즌: app_commands.Choice[int] = N
     await it.response.defer(ephemeral=True)                                 # 3초 안에 먼저 응답(그 전에 스레드 대기·DB 조회를 하면 '애플리케이션이 응답하지 않았어요'가 뜬다)
     if 시즌 is None:
         saved = await asyncio.to_thread(lambda: pref_get(did).get("season"))
-        if saved not in (1, 2, 3):                                          # 처음이면 시즌을 묻는다
+        if saved not in RECO_SEASONS:                                       # 처음이면 시즌을 묻는다
             await it.followup.send((note + "\n\n" if note else "") + "어느 시즌 기준으로 편성할까요? (한 번 고르면 기억합니다)", view=SeasonPick(did), ephemeral=True)
             return auto_delete(it)
         season = saved
