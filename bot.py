@@ -1483,7 +1483,33 @@ async def err_stats_loop():
 
 
 LOG_KEEP_DAYS = int(os.environ.get("LOG_KEEP_DAYS", "14"))               # sam_log 보관 일수(오류 누적 기록 sam_err_archive 는 지우지 않는다)
-_LOG_WARNED = [False]; _LOG_PURGE = [0.0]
+_LOG_WARNED = [False]; _LOG_PURGE = [0.0]; _DAILY_WARNED = [False]
+
+# ---------- 운영 기록 DB(sam_log·sam_err_archive·sam_daily) ----------
+# LOG_SUPABASE_URL·LOG_SUPABASE_SERVICE_KEY 를 둘 다 설정하면 운영 기록 표 3개만 그 Supabase 에 쓰고 읽는다
+# (일일 오류 점검·일별 집계 예약 작업이 커넥터로 읽는 프로젝트). 없으면 지금처럼 주 저장소(SUPABASE_URL)를 쓴다.
+_lu = os.environ.get("LOG_SUPABASE_URL", "").strip()
+if _lu and "://" not in _lu: _lu = "https://" + _lu
+_lsp = urllib.parse.urlsplit(_lu)
+LOG_SB_URL = f"{_lsp.scheme}://{_lsp.netloc}" if _lsp.netloc else ""
+LOG_SB_KEY = os.environ.get("LOG_SUPABASE_SERVICE_KEY", "").strip()
+LOG_SB_SEP = bool(LOG_SB_URL and LOG_SB_KEY)
+LOG_ON = LOG_SB_SEP or SB_ON
+
+
+def _log_req(method, path, body=None, prefer=None):
+    """운영 기록 표(sam_log·sam_err_archive·sam_daily) 요청. 따로 정한 운영 기록 DB가 없으면 주 저장소(_sb_req)로 보낸다. 스레드에서 호출."""
+    if not LOG_SB_SEP: return _sb_req(method, path, body, prefer)
+    h = {"apikey": LOG_SB_KEY, "Content-Type": "application/json"}
+    if LOG_SB_KEY.startswith("eyJ"): h["Authorization"] = "Bearer " + LOG_SB_KEY
+    if prefer: h["Prefer"] = prefer
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(f"{LOG_SB_URL}/rest/v1/{path}", data=data, headers=h, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r: txt = r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"운영 기록 DB {e.code}: {e.read().decode('utf-8', 'ignore')[:200]}") from None
+    return json.loads(txt) if txt.strip() else None
 
 
 def _err_sig(e):
@@ -1496,7 +1522,7 @@ def log_flush():
     if not ev: return 0
     kst = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).isoformat()
     try:
-        _sb_req("POST", "sam_log", [{"t": kst(e["t"]), "kind": e["k"], "lv": e["lv"] or None, "cmd": e["cmd"] or None, "msg": e["msg"], "tb": e["tb"] or None, "ms": e["ms"], "g": e["g"] or None} for e in ev], prefer="return=minimal")
+        _log_req("POST", "sam_log", [{"t": kst(e["t"]), "kind": e["k"], "lv": e["lv"] or None, "cmd": e["cmd"] or None, "msg": e["msg"], "tb": e["tb"] or None, "ms": e["ms"], "g": e["g"] or None} for e in ev], prefer="return=minimal")
         arch = {}
         for e in ev:
             if e["k"] in ("늦은수신", "시작") or (e["k"] == "로그" and e["lv"] not in ("ERROR", "CRITICAL")): continue
@@ -1508,7 +1534,7 @@ def log_flush():
         old = {}
         for i in range(0, len(sigs), 20):
             q = ",".join('"' + x.replace('"', '') + '"' for x in sigs[i:i + 20])
-            for r in _sb_req("GET", f"sam_err_archive?sig=in.({urllib.parse.quote(q, safe='')})&select=sig,days,max_ms") or []: old[r["sig"]] = r
+            for r in _log_req("GET", f"sam_err_archive?sig=in.({urllib.parse.quote(q, safe='')})&select=sig,days,max_ms") or []: old[r["sig"]] = r
         rows = []
         for sig in sigs:
             a = arch[sig]; o = old.get(sig) or {}; days = dict(o.get("days") or {})
@@ -1516,11 +1542,11 @@ def log_flush():
             ds = sorted(days)
             rows.append({"sig": sig, "kind": a["kind"], "cmd": a["cmd"] or None, "msg": a["msg"], "tb": a["tb"] or None, "first_seen": ds[0], "last_seen": ds[-1], "total": sum(days.values()),
                          "max_ms": max(a["max"], o.get("max_ms") or 0) or None, "days": days, "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()})
-        if rows: _sb_req("POST", "sam_err_archive?on_conflict=sig", rows, prefer="resolution=merge-duplicates,return=minimal")
+        if rows: _log_req("POST", "sam_err_archive?on_conflict=sig", rows, prefer="resolution=merge-duplicates,return=minimal")
         if time.time() - _LOG_PURGE[0] > 6 * 3600:
             _LOG_PURGE[0] = time.time()
             cut = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=LOG_KEEP_DAYS)).isoformat()
-            _sb_req("DELETE", f"sam_log?t=lt.{urllib.parse.quote(cut, safe='')}", prefer="return=minimal")
+            _log_req("DELETE", f"sam_log?t=lt.{urllib.parse.quote(cut, safe='')}", prefer="return=minimal")
     except Exception as e:
         if not _LOG_WARNED[0]:
             _LOG_WARNED[0] = True; log.warning("로그 보관 실패(표가 없다면 migrations/003_sam_log.sql 실행): %s", str(e)[:200])
@@ -1533,7 +1559,7 @@ def log_page(view, kind, level, q, skip, lim):
     """제작자 페이지 로그 한 쪽. 메모리(최근)를 먼저 주고, 그보다 오래된 건 sam_log(14일 보관)에서 이어서 가져온다."""
     mem = MON.loglines(level, q, 10 ** 6) if view == "log" else MON.errors(kind, q, 10 ** 6)
     rows = mem[skip:skip + lim]
-    if len(rows) >= lim or not SB_ON: return rows
+    if len(rows) >= lim or not LOG_ON: return rows
     off = max(0, skip - len(mem)); need = lim - len(rows)
     cut = datetime.datetime.fromtimestamp(MON.oldest(view), datetime.timezone.utc).isoformat()
     kinds = ["로그"] if view == "log" else ([kind] if kind else ["오류", "늦은수신", "느린응답"])
@@ -1541,7 +1567,7 @@ def log_page(view, kind, level, q, skip, lim):
     if view == "log" and level: qs += f"&lv=eq.{urllib.parse.quote(level, safe='')}"
     if q: qs += f"&or=(msg.ilike.{urllib.parse.quote('*' + q.replace(',', ' ').replace('(', ' ').replace(')', ' ') + '*', safe='*')},cmd.ilike.{urllib.parse.quote('*' + q.replace(',', ' ').replace('(', ' ').replace(')', ' ') + '*', safe='*')})"
     try:
-        for r in _sb_req("GET", qs) or []:
+        for r in _log_req("GET", qs) or []:
             t = int(datetime.datetime.fromisoformat(str(r["t"]).replace("Z", "+00:00")).timestamp())
             if view == "log": rows.append({"t": t, "lv": r.get("lv") or "", "name": r.get("cmd") or "", "msg": r.get("msg") or "", "tb": r.get("tb") or "", "old": 1})
             else: rows.append({"t": t, "k": r.get("kind") or "", "cmd": r.get("cmd") or "", "g": r.get("g") or "", "u": "", "msg": r.get("msg") or "", "tb": r.get("tb") or "", "ms": r.get("ms"), "dl": None, "hint": "", "old": 1})
@@ -1572,7 +1598,7 @@ def daily_flush(finalize_day=None):
         a = _DAILY_PENDING.get(day)
         if a is None and day != finalize_day: continue
         try:
-            o = (_sb_req("GET", f"sam_daily?day=eq.{day}&select=*") or [None])[0] or {}
+            o = (_log_req("GET", f"sam_daily?day=eq.{day}&select=*") or [None])[0] or {}
             us = dict(o.get("users") or {}); us.pop("_인원", None); sm = dict(o.get("sums") or {}); cm = dict(o.get("cmds") or {}); gs = dict(o.get("guilds") or {}); ev = dict(o.get("events") or {})
             if a:
                 for k in ("cmd_ms", "web_ms", "cpu_sum", "cpu_n"): sm[k] = sm.get(k, 0) + a[k]
@@ -1598,18 +1624,19 @@ def daily_flush(finalize_day=None):
                    "mem_max": max(float(o.get("mem_max") or 0), round(g("mem_max"))), "lag_max_ms": max(float(o.get("lag_max_ms") or 0), round(g("lag_max"))),
                    "lag_p95_max_ms": max(float(o.get("lag_p95_max_ms") or 0), round(g("lagp_max"))), "guilds_active": len(gs), "cmds": cm_out, "guilds": top_g, "users": top_u, "events": ev, "sums": sm,
                    "final": bool(o.get("final")) or day == finalize_day, "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
-            _sb_req("POST", "sam_daily?on_conflict=day", [row], prefer="resolution=merge-duplicates,return=minimal")
+            _log_req("POST", "sam_daily?on_conflict=day", [row], prefer="resolution=merge-duplicates,return=minimal")
             _DAILY_PENDING.pop(day, None)
         except Exception as e:
-            if not _LOG_WARNED[0]:
-                _LOG_WARNED[0] = True; log.warning("일 집계 저장 실패(표가 없다면 migrations/006_sam_daily.sql 실행): %s", str(e)[:200])
+            if not _DAILY_WARNED[0]:                                  # 로그 보관 경고와 따로 센다(같이 쓰면 이 경고가 가려진다)
+                _DAILY_WARNED[0] = True; log.warning("일 집계 저장 실패(표가 없다면 migrations/006_sam_daily.sql·007_sam_daily_users.sql 실행): %s", str(e)[:200])
             return False
+    _DAILY_WARNED[0] = False
     return True
 
 
 @tasks.loop(minutes=10)
 async def log_flush_loop():
-    if not SB_ON: return
+    if not LOG_ON: return
     try: await asyncio.to_thread(log_flush)
     except Exception: pass
     try: await asyncio.to_thread(daily_flush)                                  # 오늘 줄을 10분마다 갱신(재시작해도 이어서 쌓임)
@@ -1642,10 +1669,10 @@ _REPORT_SENT = [""]
 
 async def daily_report_send(force=False):
     """어제 줄을 읽어 제작자(OWNER_ID)에게 DM. 이미 보냈으면(notified_at) 건너뛴다. 성공한 뒤에만 표시한다."""
-    if not SB_ON or not OWNER_ID: return False
+    if not LOG_ON or not OWNER_ID: return False
     y = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9) - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
     if _REPORT_SENT[0] == y: return False
-    get = lambda: (_sb_req("GET", f"sam_daily?day=eq.{y}&select=*") or [None])[0]
+    get = lambda: (_log_req("GET", f"sam_daily?day=eq.{y}&select=*") or [None])[0]
     row = await asyncio.to_thread(get)
     if row is None or not row.get("final"):
         await asyncio.to_thread(daily_flush, y); row = await asyncio.to_thread(get)
@@ -1665,7 +1692,7 @@ async def daily_report_send(force=False):
             if i: log.warning("일 리포트 전송 실패", exc_info=True); return False
             await asyncio.sleep(300)
     _REPORT_SENT[0] = y
-    try: await asyncio.to_thread(lambda: _sb_req("PATCH", f"sam_daily?day=eq.{y}", {"notified_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}, prefer="return=minimal"))
+    try: await asyncio.to_thread(lambda: _log_req("PATCH", f"sam_daily?day=eq.{y}", {"notified_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}, prefer="return=minimal"))
     except Exception: log.warning("일 리포트 발송 표시 실패", exc_info=True)
     return True
 
@@ -1679,7 +1706,7 @@ async def daily_report_loop():
 @tasks.loop(time=datetime.time(0, 10, tzinfo=datetime.timezone(datetime.timedelta(hours=9))))
 async def daily_batch_loop():
     """매일 00:10(한국) 일 배치: 어제 집계를 마무리해 확정(final)으로 저장."""
-    if not SB_ON: return
+    if not LOG_ON: return
     y = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9) - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
     try: await asyncio.to_thread(daily_flush, y)
     except Exception: log.warning("일 배치 실패", exc_info=True)

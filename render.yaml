@@ -25,6 +25,10 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_KEY
         sync: false
+      - key: LOG_SUPABASE_URL          # 운영 기록 표(sam_log·sam_err_archive·sam_daily)만 따로 쓸 Supabase. 없으면 SUPABASE_URL
+        sync: false
+      - key: LOG_SUPABASE_SERVICE_KEY
+        sync: false
       - key: SAVE_URL
         sync: false
       - key: SAVE_KEY
