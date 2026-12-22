@@ -5372,7 +5372,7 @@ async def start_web():
     app = web.Application(middlewares=[ready_mw, gzip_mw]); app.router.add_get("/", web_index)
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
     app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/{name:jc-bg\\.(?:mp4|jpg)}", web_jcbg); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
-    app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
+    app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_get("/reco-gc/{name}", web_reco_gc_asset); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)
     app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
@@ -6451,7 +6451,7 @@ def reco_scoring_reset():
             try: _sb_req("DELETE", "sam_synergy?src=eq.vote")
             except Exception: log.exception("투표 학습 궁합 삭제 실패")
             _SY["at"] = 0.0
-        _RECO_C.clear()
+        _RECO_C.clear(); _RECO_D.clear()
         store_set("reco_reset_v1", done, {"at": time.time()})
         log.warning("덱·전법 평가 점수 초기화: 투표 %d건, 개인 전법 평가 %d명", n_votes, n_tp)
     finally: _CTX.reset(tok)
@@ -7205,6 +7205,18 @@ async def web_img(request):
     return web.Response(body=bts, content_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
+async def web_reco_gc_asset(request):
+    """새 /추천 화면(reco_gc.py)의 CSS·JS·그림. 정해 둔 파일만 내준다."""
+    import reco_gc
+    name = request.match_info["name"]
+    if name not in reco_gc.ASSETS: return web.Response(status=404)
+    p = reco_gc.ASSET_DIR / name
+    if not p.is_file(): return web.Response(status=404)
+    ct = {"css": "text/css", "js": "application/javascript", "png": "image/png"}.get(name.rsplit(".", 1)[-1], "application/octet-stream")
+    return web.Response(body=p.read_bytes(), content_type=ct, charset="utf-8" if ct != "image/png" else None,
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
 GUIDE_W1_DIR = (Path(__file__).parent / "guide_w1").resolve()
 GAECHEOK_PAGES = {2: "gaecheok2/index.html", 3: "gaecheok/index.html"}     # /개척 이 여는 시즌별 개척 가이드 페이지
 
@@ -7282,7 +7294,7 @@ async def web_gameref_check(request):
     return web.json_response(out, dumps=lambda o: json.dumps(o, ensure_ascii=False), headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
 
-_RECO_C = {}; RECO_TTL = 20; RECO_CAP = 12     # /추천 데이터 짧은 캐시(저장이 일어나면 자동 무효화)
+_RECO_C = {}; _RECO_D = {}; RECO_TTL = 20; RECO_CAP = 12     # /추천 데이터 짧은 캐시(저장이 일어나면 자동 무효화)
 
 
 async def web_reco(request):
@@ -7295,14 +7307,27 @@ async def web_reco(request):
     if acct == "BAD": return notice_page("등록되지 않은 부계입니다", "관리자에게 부계정 등록을 요청해 주세요.")
     if acct: RECO_CID.set(acct)
     try:
-        ck = (pr[0], did, season, request.query["t"], _DATA_VER[0], acct); hit = _RECO_C.get(ck)
+        ui = request.query.get("ui", "")                  # ""=새 화면(개척 모양) · old=예전 화면 · eng=새 화면이 숨겨 쓰는 계산기
+        ui = ui if ui in ("old", "eng") else ""
+        ck = (pr[0], did, season, request.query["t"], _DATA_VER[0], acct, ui); hit = _RECO_C.get(ck)
         if hit and time.time() - hit[0] < RECO_TTL: return gz_html_response(request, hit[1], ("reco",) + ck)
-        data, err = await asyncio.to_thread(reco_page_data, did, season, request.query["t"], False)
-        if isinstance(data, dict):
-            al = await asyncio.to_thread(my_alts, pr[0], cid)
-            data["gref"] = await asyncio.to_thread(game_ref); data["acct"] = acct or ""; data["accts"] = [{"cid": a, "name": n} for a, n in al]; data["mainName"] = (roster.by_uid.get(cid) or {}).get("name", "본계")
-        import reco_web
-        html = reco_web.render(data, err); _RECO_C[ck] = (time.time(), html)
+        dk = ck[:-1]; dh = _RECO_D.get(dk)                # 새 화면과 계산기(ui=eng)가 같은 자료를 연달아 쓰므로 자료도 잠깐 보관
+        if dh and time.time() - dh[0] < RECO_TTL: data, err = dh[1]
+        else:
+            data, err = await asyncio.to_thread(reco_page_data, did, season, request.query["t"], False)
+            if isinstance(data, dict):
+                al = await asyncio.to_thread(my_alts, pr[0], cid)
+                data["gref"] = await asyncio.to_thread(game_ref); data["acct"] = acct or ""; data["accts"] = [{"cid": a, "name": n} for a, n in al]; data["mainName"] = (roster.by_uid.get(cid) or {}).get("name", "본계")
+            _RECO_D[dk] = (time.time(), (data, err))
+            while len(_RECO_D) > RECO_CAP: _RECO_D.pop(next(iter(_RECO_D)))
+        import reco_web, reco_gc
+        if ui == "":
+            q = {"t": request.query["t"], "s": request.query.get("s", ""), "acct": request.query.get("acct", "")}
+            html = await asyncio.to_thread(reco_gc.render, data, err, RECO_SEASONS, q)
+        else:
+            html = reco_web.render(data, err)
+            if ui == "eng": html = reco_gc.engine_html(html)
+        _RECO_C[ck] = (time.time(), html)
         while len(_RECO_C) > RECO_CAP: _RECO_C.pop(next(iter(_RECO_C)))
         return gz_html_response(request, html, ("reco",) + ck)
     except Exception:
