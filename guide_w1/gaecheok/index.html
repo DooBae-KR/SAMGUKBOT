@@ -88,7 +88,7 @@
 <div class="hero" id="top">
  <div class="hero-in">
  <div class="dialbox" id="dialbox" aria-label="충차 바퀴 챕터 선택">
-  <div class="dial" id="dial" role="slider" tabindex="0" aria-label="충차 바퀴: 돌리거나 화살표 키로 챕터 고르기" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1">
+  <div class="dial" id="dial" role="slider" tabindex="0" aria-label="충차 바퀴: 돌리거나 화살표 키로 챕터 고르기" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1">
    <svg class="face" viewBox="-162 -162 324 324" aria-hidden="true">
     <defs>
      <filter id="woodX" x="-5%" y="-30%" width="110%" height="160%" color-interpolation-filters="sRGB">
@@ -154,18 +154,56 @@
  </div>
 </div>
 <main> <div class="brief">
-  <a href="#s1"><i>01</i><b>개척 전 유의사항</b></a>
-  <a href="#s2"><i>02</i><b>직업별 개척 장점</b></a>
-  <a href="#s3"><i>03</i><b>토지 수비군 난이도 표</b></a>
-  <a href="#s4"><i>04</i><b>레벨별 최적 부대</b></a>
-  <a href="#s5"><i>05</i><b>개척 진행 과정</b></a>
-  <a href="#s6"><i>06</i><b>2명이 1명을 육성하는 방식</b></a>
+  <a href="#s1"><i>01</i><b>패업 뽑기 1·2번 추천</b></a>
+  <a href="#s2"><i>02</i><b>개척 전 유의사항</b></a>
+  <a href="#s3"><i>03</i><b>직업별 개척 장점</b></a>
+  <a href="#s4"><i>04</i><b>토지 수비군 난이도 표</b></a>
+  <a href="#s5"><i>05</i><b>레벨별 최적 부대</b></a>
+  <a href="#s6"><i>06</i><b>개척 진행 과정</b></a>
+  <a href="#s7"><i>07</i><b>2명이 1명을 육성하는 방식</b></a>
  </div>
-<section class="sec" id="s1" data-chips="1~7:gn-a|8~14:gn-b|15~21:gn-c">
+<section class="sec" id="s1" data-chips="필수·좋음·안 좋음:gb-a|뽑는 순서:gb-b|개척에 쓰는 법:gb-c">
+ <div class="battlement"></div>
+ <div class="sec-head">
+  <svg class="ico"><use href="#e-tower"/></svg>
+  <div class="no">CHAPTER 01</div>
+  <h2>패업 뽑기 1·2번 추천</h2>
+  <div class="orn"><span></span></div>
+  <p>1번·2번 카드팩별 필수 · 좋음 · 안 좋음 장수와 전법</p>
+ </div>
+ <div class="panel" id="gb-a">
+  <h3><span class="tag">1·2번</span>카드팩별 필수 · 좋음 · 안 좋음</h3>
+  <p class="cp-hint">사진에 마우스를 올리면 설명이 나옵니다. 각 칸의 위 줄은 장수, 아래 줄은 전법입니다.</p>
+  <div class="pull">
+   <div class="pl-head"><span></span><b>1번 카드팩</b><b>2번 카드팩</b></div>
+   <div class="pl-row pl-must"><div class="pl-lab">필수</div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="제갈량(SP)" data-tm="촉" data-ts="고유 전법 · 성운 대열 (지휘 · 보조 · 발동률 100%)" data-td="전체 아군이 받는 책략 피해가 5%→10% 감소한다(지력의 영향받음, 자신에게 효과 30% 증가). 전투 시작 전에 성운 대열을 부여해 진형 보너스를 35%→70% 증가시키고(지력의 영향 받음), 진형 유형에 따라 기국 버프를 획득한다."><img loading="lazy" src="../img/g-041.jpg" width="204" height="316" alt="SP 제갈량"><span>SP 제갈량</span></div><div class="gcard" tabindex="0" data-tt="좌자" data-tm="군" data-ts="고유 전법 · 우천의 흑운 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 시, 자신이 10스택의 운신을 획득한다. 자신이 피해를 받으면 이번 피해가 10%→20% 감소하며(추가로 지력과 운신 스택수의 영향 받음), 우군 2명의 액티브 전법이 확률로 인해 발동하지 않으면 25%→50% 확률로(지력의 영향 받음) 운신을 1스택 소모해 이번 액티브 전법을 다시 판정한다."><img loading="lazy" src="../img/g-047.jpg" width="204" height="316" alt="좌자"><span>좌자</span></div><div class="gcard" tabindex="0" data-tt="마등" data-tm="군" data-ts="고유 전법 · 서량 웅거 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 후 3턴 동안 아군 우군 2명의 추격 전법 피해가 10%→20% 증가하며(통솔의 영향 받음), 매 턴 종료 시, 25%→50% 확률로(통솔의 영향 받음) 추가로 일반 공격을 1회 부여하고, 무장마다 개별적으로 판정된다."><img loading="lazy" src="../img/g-046.jpg" width="204" height="316" alt="마등"><span>마등</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="보보위영" data-tm="패시브 · 방어 · 발동률 100%" data-td="매 턴 시작 시, 60% 확률로 자신과 무작위 아군 1명이 받는 피해가 12% → 13.3% 감소합니다(통솔의 영향을 받음). 지속시간은 1턴입니다. 이 효과의 발동 확률은 매 턴 5% → 5.5%씩 증가하며, 각 무장은 독립적으로 판정합니다."><img loading="lazy" src="../img/t-068.jpg" width="204" height="316" alt="보보위영"><span>보보위영</span></div></div></div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="강유" data-tm="촉" data-ts="고유 전법 · 중원 토벌 (지휘 · 문무 · 발동률 100%)" data-td="매 턴 종료 시, 1~3회 토벌한다: 랜덤 적군 2명에게 20%→40%의 병기와 책략 피해를 준다. 전체 아군이 피해를 준 후, 현재 턴에 토벌의 피해 계수가 2.5%→5% 증가하며, 9회까지 증가할 수 있다. 총 3회 토벌 후, 병력이 가장 낮은 적군 단일 목표가 탈주병을 생성하게 한다(지력과 무력의 영향 받음)"><img loading="lazy" src="../img/g-056.jpg" width="204" height="316" alt="강유"><span>강유</span></div><div class="gcard" tabindex="0" data-tt="황보숭" data-tm="군" data-ts="고유 전법 · 신속 출병 (지휘 · 방어 · 발동률 100%)" data-td="자신이 받는 피해가 6%→12% 감소한다(통솔의 영향 받음). 매 턴 처음 피해를 받은 후, 군령을 1개 획득한다. 군령: 전체 아군의 통솔이 12.5→25포인트 증가하며 중첩될 수 있고, 최대 10개 보유할 수 있다. 자신의 통솔이 60포인트 증가할 때마다 추가로 군령을 1개 획득한다. 최초로 10스택의 군령을 보유하면 전체 적군에게 130%→260%의 병기 피해를 준다(추가로 통솔 차이의 영향 받음)."><img loading="lazy" src="../img/g-053.jpg" width="204" height="316" alt="황보숭"><span>황보숭</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="기선제압" data-tm="지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 적군 중 무력이 가장 높은 단일 대상이 가하는 병기 피해가 12.5% → 13.8% 감소합니다(통솔의 영향을 받음). 또한 적군 중 지력이 가장 높은 단일 대상이 가하는 책략 피해가 12.5% → 13.8% 감소합니다(통솔의 영향을 받음)."><img loading="lazy" src="../img/t-079.jpg" width="204" height="316" alt="기선제압"><span>기선제압</span></div><div class="gcard" tabindex="0" data-tt="침략방어" data-tm="지휘 · 방어 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 아군 무작위 2명이 받는 피해가 12% → 13.3% 감소합니다(지력의 영향을 받음). 또한 4턴 시작 시, 아군 전체의 병력을 회복합니다. 치료율: 180% → 200%(지력의 영향을 받음)"><img loading="lazy" src="../img/t-083.jpg" width="204" height="316" alt="침략방어"><span>침략방어</span></div></div></div></div><div class="pl-row pl-rec"><div class="pl-lab">좋음</div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="왕이" data-tm="위" data-ts="고유 전법 · 유인전 (패시브 · 책략 · 발동률 100%)" data-td="자신이 일반 공격을 가하거나 추격 전법 발동 후, 20%→40% 확률로(지력의 영향 받음) 랜덤 적군 2명에게 50%→100%의 책략 피해를 주며, 목표가 받는 피해를 2%→4% 증가시킨다(지력의 영향 받음). 4회 중첩될 수 있으며, 전투 종료까지 지속된다."><img loading="lazy" src="../img/g-044.jpg" width="204" height="316" alt="왕이"><span>왕이</span></div><div class="gcard" tabindex="0" data-tt="원술" data-tm="군" data-ts="고유 전법 · 천자 참칭 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 후 4턴 동안 전체 아군의 통솔이 40→80포인트 증가하며(통솔의 영향 받음). 획득한 통솔은 매 턴 종료 시 15 포인트 감소하고, 4번째 턴 시작 시, 통솔이 가장 높은 우군이 옥새를 획득한다. 옥새: 피해가 7.5%→15% 증가하며(통솔의 영향 받음), 자신의 행동 종료 시, 전체 적군에게 80%→160%의 병기 피해를 준다(옥새 보유자의 통솔의 영향 받음)."><img loading="lazy" src="../img/g-045.jpg" width="204" height="316" alt="원술"><span>원술</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="훗날의 교훈" data-tm="패시브 · 책략 · 발동률 100%" data-td="매 턴 시작 시, 적군 무작위 2명에게 45% → 50%의 책략 피해를 입힙니다(추가로 아군 전체의 누적 치료량의 영향을 받음). 매 턴 종료 시, 아군 전열의 병력을 회복합니다. 치료율: 25% → 27.7%(지력의 영향을 받음)"><img loading="lazy" src="../img/t-064.jpg" width="204" height="316" alt="훗날의교훈"><span>훗날의교훈</span></div><div class="gcard" tabindex="0" data-tt="만군 멸시" data-tm="추격 · 병기" data-td="일반 공격 후, 적군 전체에게 70% → 77.7%의 병기 피해를 입힙니다. 짝수 턴에 발동할 경우, 추가로 적군 중 병력이 가장 낮은 단일 대상에게 50% → 55.5%의 병기 피해를 입힙니다. 만약 직전 턴에 이 전법이 발동하지 않았다면, 이번 전법의 피해가 50% 증가합니다."><img loading="lazy" src="../img/t-066.jpg" width="204" height="316" alt="만군멸시"><span>만군멸시</span></div><div class="gcard" tabindex="0" data-tt="공성계" data-tm="지휘 · 보조 · 발동률 100%" data-td="전투 시작 후 첫 3턴 동안, 적군과 아군 전체의 액티브 전법 발동률이 7% → 7.7% 감소합니다(지력의 영향을 받음). 4턴 시작 시, 아군 중 지력이 가장 높은 단일 무장이 가하는 책략 피해가 8% → 8.8% 증가하고(지력의 영향을 받음), 아군 중 지력이 가장 낮은 단일 무장이 받는 책략 피해가 8% → 8.8% 감소합니다(지력의 영향을 받음)."><img loading="lazy" src="../img/t-067.jpg" width="204" height="316" alt="공성계"><span>공성계</span></div></div></div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="장녕" data-tm="군" data-ts="고유 전법 · 태평의 여운 (지휘 · 책략 · 발동률 100%)" data-td="전체 아군의 액티브 전법 발동 성공 후 80% 확률로 자신이 랜덤 적군 2명에게 70%→140%의 책략 피해를 준다. 발동 시마다 현재 턴의 발동률이 10% 감소한다. 적군이 요술 상태면 주는 피해의 40%(지력의 영향 받음)만큼 병력이 가장 낮은 아군 단일 목표의 병력을 회복시킨다."><img loading="lazy" src="../img/g-054.jpg" width="204" height="316" alt="장녕"><span>장녕</span></div><div class="gcard" tabindex="0" data-tt="주준" data-tm="군" data-ts="고유 전법 · 포위의 허점 (액티브 · 책략 · 발동률 70%)" data-td="2턴 동안 랜덤 적군 2명의 통솔(지력의 영향 받음)을 13→26포인트 탈취하고, 자신과 통솔이 가장 높은 우군에게 균등히 부여한다. 이후 90%→180%의 책략 피해를 준다(통솔 차이의 영향을 추가로 받음)."><img loading="lazy" src="../img/g-055.jpg" width="204" height="316" alt="주준"><span>주준</span></div><div class="gcard" tabindex="0" data-tt="관은병" data-tm="촉" data-ts="고유 전법 · 범의 포효 (패시브 · 병기 · 발동률 100%)" data-td="전투 중, 매 턴 액티브 전법이 첫 발동된 후, 20%→40% 확률(무력과 선공의 영향 받음)로 랜덤 적군 2명에게 130%→260%의 병기 피해를 주며, 해당 적군에게 1턴 동안 지속되는 허약 상태를 부여한다."><img loading="lazy" src="../img/g-059.jpg" width="204" height="316" alt="관은병"><span>관은병</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="용의주도" data-tm="추격 · 책략" data-td="일반 공격 후, 적군 전체에게 20% → 22.2%의 책략 피해를 입힙니다. 또한 50% 확률(지력의 영향을 받음)로 용의주도을 추가로 1회 발동합니다. 이 추가 발동은 다시 연쇄 발동되지 않습니다. 용의주도의 피해 계수는 매 턴 6% → 6.6%씩 증가합니다."><img loading="lazy" src="../img/t-076.jpg" width="204" height="316" alt="용의주도"><span>용의주도</span></div><div class="gcard" tabindex="0" data-tt="황천의 선동" data-tm="액티브 · 책략" data-td="적군 전체에게 70% → 77.7%의 책략 피해를 입히고, 요술 상태를 부여합니다. 지속시간은 2턴입니다. 대상이 이미 요술 상태를 보유하고 있다면, 추가로 대상이 가하는 피해를 8% → 8.8% 감소시킵니다. 지속시간은 1턴입니다."><img loading="lazy" src="../img/t-077.jpg" width="204" height="316" alt="황천의선동"><span>황천의선동</span></div><div class="gcard" tabindex="0" data-tt="지략운용" data-tm="패시브 · 책략 · 발동률 100%" data-td="일반 공격 후, 책략 피해가 3.5% → 3.8% 증가합니다. 최대 5회 중첩됩니다. 책략 피해를 가한 후, 25% → 27.7% 확률로 적군 무작위 단일 대상에게 일반 공격을 1회 실시합니다. 이 효과는 매 턴 최대 1회 발동합니다."><img loading="lazy" src="../img/t-080.jpg" width="204" height="316" alt="지략운용"><span>지략운용</span></div><div class="gcard" tabindex="0" data-tt="사방의매복" data-tm="액티브 · 병기" data-td="적군 전체에게 75% → 83.3%의 병기 피해를 입히고, 75% 확률로 군량 고갈 상태를 부여합니다. 지속시간은 1턴입니다."><img loading="lazy" src="../img/t-081.jpg" width="204" height="316" alt="사방의매복"><span>사방의매복</span></div><div class="gcard" tabindex="0" data-tt="신체개조" data-tm="패시브 · 방어 · 발동률 100%" data-td="매 턴 시작 시, 자신이 가하는 피해가 5% → 5.5% 증가합니다. 최대 3회 중첩되며, 전투 종료 시까지 지속됩니다. 매 턴 행동 시 55% 확률로 자신이 아래 효과를 획득합니다. 각 효과는 독립적으로 판정됩니다. 자신의 병력을 회복합니다. 치료율 100% → 111.1%(가장 높은 속성의 영향을 받음) 받는 피해가 10% → 11.1% 감소합니다. 지속시간은 1턴입니다."><img loading="lazy" src="../img/t-082.jpg" width="204" height="316" alt="신체개조"><span>신체개조</span></div></div></div></div><div class="pl-row pl-no"><div class="pl-lab">안 좋음</div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="장춘화" data-tm="위" data-ts="고유 전법 · 고통의 심계 (지휘 · 보조 · 발동률 100%)" data-td="지력이 가장 높은 아군 단일 목표가 일반 공격 후, 목표에게 35%→70%의 책략 피해를 주며(추가로 심계 스택수의 영향 받음), 12.5%→25% 확률로(지력의 영향 받음) 1스택의 심계를 획득한다. 심계: 책략 피해가 1.5%→3% 증가하며, 최대 10 스택 중첩된다. 매 턴 지력이 가장 높은 단일 목표가 행동 후, 추가로 일반 공격을 1회 시전한다(심계 스택수가 6회 미만이면 추격 전법 발동 불가)."><img loading="lazy" src="../img/g-042.jpg" width="204" height="316" alt="장춘화"><span>장춘화</span></div><div class="gcard" tabindex="0" data-tt="장소" data-tm="오" data-ts="고유 전법 · 소신발언 (액티브 · 치유 · 발동률 55%)" data-td="랜덤 아군 2명의 디버프 상태 2가지를 제거하며, 해당 아군의 병력을 회복시킨다(치유율: 90%→180%, 지력의 영향 받음). 2턴 동안 전체 적군이 주는 피해가 12%→24% 감소한다(지력의 영향 받음)."><img loading="lazy" src="../img/g-043.jpg" width="204" height="316" alt="장소"><span>장소</span></div><div class="gcard" tabindex="0" data-tt="조순" data-tm="위" data-ts="고유 전법 · 천하의 정예 (지휘 · 보조 · 발동률 100%)" data-td="전투 시작 후, 아군 기병과 창병이 일반 공격 후 주는 피해가 2.5%→5% 증가하며(최고 속성의 영향을 받음), 6회 중첩할 수 있다. 2번째 턴부터 아군 기병과 창병이 행동 시, 랜덤 적군 단일 목표에게 추가로 70%→140%의 병기 피해를 준다."><img loading="lazy" src="../img/g-048.jpg" width="204" height="316" alt="조순"><span>조순</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="뛰어난용변" data-td="설명 자료가 없는 전법입니다."><div class="ph"><svg><use href="#e-tower"/></svg><b>뛰어난용변</b><small>전법 이미지 없음</small></div><span>뛰어난용변</span></div><div class="gcard" tabindex="0" data-tt="천군격파" data-tm="추격 · 책략" data-td="일반 공격 후, 적군 무작위 2명에게 90% → 100%의 책략 피해를 입힙니다. 또한 17.5% → 19.4% 확률(지력의 영향을 받음)로 해당 피해가 추가로 20% 증가합니다. 각 대상은 독립적으로 판정됩니다."><img loading="lazy" src="../img/t-069.jpg" width="204" height="316" alt="천군격파"><span>천군격파</span></div><div class="gcard" tabindex="0" data-tt="천하의인재" data-tm="액티브 · 책략" data-td="1턴 준비 후, 적군 전체에게 130% → 144.4%의 책략 피해를 입힙니다. 또한 40% → 44.4% 확률로 대상에게 무작위 제어 상태 1종을 부여합니다. 지속시간은 2턴입니다."><img loading="lazy" src="../img/t-070.jpg" width="204" height="316" alt="천하의인재"><span>천하의인재</span></div><div class="gcard" tabindex="0" data-tt="문무의 충신" data-tm="추격 · 문무" data-td="일반 공격 후, 적군 중 지력이 가장 낮은 단일 대상에게 80% → 88.8%의 책략 피해를 입히고, 적군 중 통솔이 가장 낮은 단일 대상에게 80% → 88.8%의 병기 피해를 입힙니다."><img loading="lazy" src="../img/t-071.jpg" width="204" height="316" alt="문무의충신"><span>문무의충신</span></div></div></div><div class="pl-pack"><div class="pl-g"><div class="gcard" tabindex="0" data-tt="우길" data-tm="군" data-ts="고유 전법 · 혼란의 폭우 (액티브 · 책략 · 발동률 55%)" data-td="전체 적군에게 60%→120%의 책략 피해를 주고, 2턴 동안 지속되는 홍수 상태를 부여한다. 또한, 자신과 랜덤 우군 1명(같은 열 우선)이 아래 효과 중 1~2개를 획득한다. 효과: 자신의 병력 회복(치유율 100%→200%, 지력의 영향 받음). 2턴 동안 침묵 상태 면역. 2턴 동안 액티브 전법 발동률 5%→10% 증가. 무장마다 개별적으로 판정된다."><img loading="lazy" src="../img/g-060.jpg" width="204" height="316" alt="우길"><span>우길</span></div><div class="gcard" tabindex="0" data-tt="순유" data-tm="위" data-ts="고유 전법 · 십이기책 (액티브 · 책략 · 발동률 60%)" data-td="랜덤 적군 2~3명에게 110%→220%의 책략 피해를 주며, 2턴 동안 지속되는 1가지 이상 상태를 랜덤으로 부여한다(보유하지 않은 상태 우선 부여)."><img loading="lazy" src="../img/g-058.jpg" width="204" height="316" alt="순유"><span>순유</span></div><div class="gcard" tabindex="0" data-tt="보연사" data-tm="오" data-ts="고유 전법 · 고상한 품격 (액티브 · 보조 · 발동률 55%)" data-td="우군 2명이 2턴 동안 위로 획득: 책략 피해가 10%→20% 증가하며(지력의 영향 받음), 매 턴 행동하기 전에 병력을 회복한다(치유율 150%→300%, 지력의 영향 받음)."><img loading="lazy" src="../img/g-057.jpg" width="204" height="316" alt="보연사"><span>보연사</span></div></div><div class="pl-t"><div class="gcard" tabindex="0" data-tt="병기 파괴" data-tm="액티브 · 병기" data-td="적군 무작위 2명에게 110% → 122.2%의 병기 피해를 입히고, 37.5% → 41.6% 확률로 무장해제 상태를 부여합니다. 지속시간은 1턴입니다."><img loading="lazy" src="../img/t-078.jpg" width="204" height="316" alt="병기파괴"><span>병기파괴</span></div></div></div></div>
+  </div>
+ </div>
+ <div class="panel" id="gb-b">
+  <h3><span class="tag">순서</span>뽑는 순서</h3>
+  <ol class="gn-list">
+   <li class="cp">뽑기 전에 명장 상점의 할인 상품(50%·35%·20% 할인 각 100개)을 모두 사 두면 300뽑 정도를 할 수 있습니다.</li>
+   <li class="cp">먼저 2번 카드팩에서 강유와 기선제압·침략방어를 노립니다. 이 셋은 명함·저돌파 유저에게 특히 중요합니다. 300뽑을 전부 쓰더라도 강유와 침략방어를 못 챙기는 경우는 피해야 합니다.</li>
+   <li class="cp">2번 카드팩에서 강유와 핵심 전법을 챙긴 뒤 남는 뽑기로 1번 카드팩에 갑니다. SP 제갈량·좌자·마등 셋 중 하나라도 뽑고, SP 제갈량이 안 나왔다면 선택권으로 SP 제갈량 1장을 고릅니다. 이렇게 하면 최소한 신화창 한 부대는 만들 수 있습니다.</li>
+   <li class="cp">위 순서는 뽑기 횟수가 부족할 때 쓰는 최소한의 방법입니다. 가능하면 500~600뽑을 준비해 필수 장수와 전법을 모두 챙기고, 보보위영도 가능하면 가져갑니다.</li>
+   <li class="cp">영상에서는 2번 카드팩을 뽑을 때 제외 무장을 보연사로 두고 뽑았습니다.</li>
+  </ol>
+ </div>
+ <div class="panel" id="gb-c">
+  <h3><span class="tag">개척</span>뽑은 카드를 개척에 쓰는 법</h3>
+  <ol class="gn-list">
+   <li class="cp">좌전녕(좌자·전풍·장녕)은 장녕의 황천의 선동이 꼭 필요하고 대신할 전법이 없습니다. 황천의 선동이 없다면 신화창으로 개척하는 것이 좋습니다.</li>
+   <li class="cp">신화창 전법: 강유는 연전연승과 훗날의 교훈으로 피해를 극대화하고, SP 제갈량은 액티브 전법 발동률을 낮추는 공성계와 받는 피해를 줄이는 침략방어를 씁니다. 유비는 방어 스탯을 주는 금성의 철벽과 받는 피해를 줄이는 보보위영을 씁니다.</li>
+   <li class="cp">좌자·전풍·장녕이 없어도 강유·SP 제갈량·유비의 신화창으로 안정적으로 개척할 수 있습니다.</li>
+  </ol>
+ </div>
+ <p class="src">출처: 은귀영 유튜브 영상 「W1 등극 시즌 필수 뽑기 및 개척 가이드」(2026-10-25)와 영상에서 보여 준 삼국지 천하결전 정보 시트의 시즌3 준비사항 표</p>
+</section>
+<section class="sec" id="s2" data-chips="1~7:gn-a|8~14:gn-b|15~21:gn-c">
  <div class="battlement"></div>
  <div class="sec-head">
   <svg class="ico"><use href="#e-wall"/></svg>
-  <div class="no">CHAPTER 01</div>
+  <div class="no">CHAPTER 02</div>
   <h2>개척 전 유의사항</h2>
   <div class="orn"><span></span></div>
   <p>삼국지 천하결전 시즌3 (업주산하) 개척 가이드 · 21개 항목</p>
@@ -196,11 +234,11 @@
   </ol>
  </div>
 </section>
-<section class="sec" id="s2" data-chips="직업 6종:gj-a|돌파도 기준표:gj-b">
+<section class="sec" id="s3" data-chips="직업 6종:gj-a|돌파도 기준표:gj-b">
  <div class="battlement"></div>
  <div class="sec-head">
   <svg class="ico"><use href="#e-tower"/></svg>
-  <div class="no">CHAPTER 02</div>
+  <div class="no">CHAPTER 03</div>
   <h2>직업별 개척 장점</h2>
   <div class="orn"><span></span></div>
   <p>병참 · 청낭 · 천공 · 신행 · 진군 · 기좌 · 돌파도 기준표</p>
@@ -225,11 +263,11 @@
   </div>
  </div>
 </section>
-<section class="sec" id="s3" data-chips="난이도 표:gt-a">
+<section class="sec" id="s4" data-chips="난이도 표:gt-a">
  <div class="battlement"></div>
  <div class="sec-head">
   <svg class="ico"><use href="#e-ladder"/></svg>
-  <div class="no">CHAPTER 03</div>
+  <div class="no">CHAPTER 04</div>
   <h2>토지 수비군 난이도 표</h2>
   <div class="orn"><span></span></div>
   <p>5~12레벨 수비군 · 레벨별 최적 부대</p>
@@ -277,11 +315,11 @@
   </div>
  </div>
 </section>
-<section class="sec" id="s4" data-chips="채원동:gt-c1|좌전녕:gt-c2|신화창:gt-c3">
+<section class="sec" id="s5" data-chips="채원동:gt-c1|좌전녕:gt-c2|신화창:gt-c3">
  <div class="battlement"></div>
  <div class="sec-head">
   <svg class="ico"><use href="#e-ram"/></svg>
-  <div class="no">CHAPTER 04</div>
+  <div class="no">CHAPTER 05</div>
   <h2>레벨별 최적 부대</h2>
   <div class="orn"><span></span></div>
   <p>3개 덱 · 5~12레벨 토지</p>
@@ -303,11 +341,11 @@
    <div class="mem s3m"><div class="por"><div class="pimg" tabindex="0" data-tt="유비" data-tm="촉 · 전열 · 방패병" data-ts="고유 전법 · 백성과의함께 (지휘 · 치유 · 발동률 100%)" data-td="전투 시작 시, 전체 아군의 통솔이 9 → 18 포인트 증가하며 (지력의 영향받음). 매 턴 종료 시, 전체 야군의 병력을 (치유율 50% → 100%, 지력의 영향 받음). 병력이 가장 낮은 아군 단일 목표의 디버프 상태 1가지를 제거하고, 1회 추가로 회복시킨다 (치유율 45% → 90%, 지력의 영향 받음)."><img loading="lazy" src="../img/g-097.jpg" width="194" height="297" alt="유비"></div><div><div class="nm">유비</div><div class="pos">전법</div><div class="tl">금성의 철벽 · 보보위영</div></div></div><div class="slots"><div class="slot"><div class="tac" tabindex="0" data-tt="금성의 철벽" data-tm="전설 · 지휘 · 방어 · 발동률 100%" data-td="턴 시작 시, 전체 아군이 40%→80% 확률로 1스택의 방어을(를) 획득하며, 매 턴 확률이 8% 감소한다."><img loading="lazy" src="../img/t-099.jpg" width="149" height="231" alt="금성의 철벽"><span>금성의 철벽</span></div></div><div class="slot"><div class="tac" tabindex="0" data-tt="보보위영" data-tm="패시브 · 방어 · 발동률 100%" data-td="매 턴 시작 시, 60% 확률로 자신과 무작위 아군 1명이 받는 피해가 12% → 13.3% 감소합니다(통솔의 영향을 받음). 지속시간은 1턴입니다. 이 효과의 발동 확률은 매 턴 5% → 5.5%씩 증가하며, 각 무장은 독립적으로 판정합니다."><img loading="lazy" src="../img/t-068.jpg" width="204" height="316" alt="보보위영"><span>보보위영</span></div></div></div><dl class="dh-t"><dt>스탯</dt><dd>추천 스텟</dd></dl></div>
   </div><div class="desc cp"><b class="lab">비고</b>세 장수 모두 추천 스텟 / 손상향과 압도적 승리는 피하기 (압도적 승리 전법을 낀 수비군을 피하라는듯)</div></div>
 </section>
-<section class="sec" id="s5" data-chips="1~3단계:gp-1|4단계:gp-4|5~7단계:gp-5|8단계:gp-8|9단계:gp-9">
+<section class="sec" id="s6" data-chips="1~3단계:gp-1|4단계:gp-4|5~7단계:gp-5|8단계:gp-8|9단계:gp-9">
  <div class="battlement"></div>
  <div class="sec-head">
   <svg class="ico"><use href="#e-ram"/></svg>
-  <div class="no">CHAPTER 05</div>
+  <div class="no">CHAPTER 06</div>
   <h2>개척 진행 과정</h2>
   <div class="orn"><span></span></div>
   <p>1단계부터 9단계까지 · 4단계는 일반 버전과 특수 버전</p>
@@ -391,11 +429,11 @@
   </div></div>
  </div>
 </section>
-<section class="sec" id="s6" data-chips="간략판:gw-a|완전판:gw-b">
+<section class="sec" id="s7" data-chips="간략판:gw-a|완전판:gw-b">
  <div class="battlement"></div>
  <div class="sec-head">
   <svg class="ico"><use href="#e-treb"/></svg>
-  <div class="no">CHAPTER 06</div>
+  <div class="no">CHAPTER 07</div>
   <h2>2명이 1명을 육성하는 방식</h2>
   <div class="orn"><span></span></div>
   <p>간략판 · 완전판</p>
