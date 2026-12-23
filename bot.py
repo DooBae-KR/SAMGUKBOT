@@ -1621,8 +1621,8 @@ def daily_flush(finalize_day=None):
                    "cmd_avg_ms": round(sm.get("cmd_ms", 0) / cmd_total) if cmd_total else 0, "cmd_max_ms": max(o.get("cmd_max_ms") or 0, round(g("cmd_max"))),
                    "web_avg_ms": round(sm.get("web_ms", 0) / web_total) if web_total else 0, "web_max_ms": max(o.get("web_max_ms") or 0, round(g("web_max"))),
                    "cpu_avg": round(sm.get("cpu_sum", 0) / sm["cpu_n"], 1) if sm.get("cpu_n") else 0, "cpu_max": max(float(o.get("cpu_max") or 0), round(g("cpu_max"), 1)),
-                   "mem_max": max(float(o.get("mem_max") or 0), round(g("mem_max"))), "lag_max_ms": max(float(o.get("lag_max_ms") or 0), round(g("lag_max"))),
-                   "lag_p95_max_ms": max(float(o.get("lag_p95_max_ms") or 0), round(g("lagp_max"))), "guilds_active": len(gs), "cmds": cm_out, "guilds": top_g, "users": top_u, "events": ev, "sums": sm,
+                   "mem_max": round(max(float(o.get("mem_max") or 0), g("mem_max"))), "lag_max_ms": round(max(float(o.get("lag_max_ms") or 0), g("lag_max"))),
+                   "lag_p95_max_ms": round(max(float(o.get("lag_p95_max_ms") or 0), g("lagp_max"))), "guilds_active": len(gs), "cmds": cm_out, "guilds": top_g, "users": top_u, "events": ev, "sums": sm,
                    "final": bool(o.get("final")) or day == finalize_day, "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
             _log_req("POST", "sam_daily?on_conflict=day", [row], prefer="resolution=merge-duplicates,return=minimal")
             _DAILY_PENDING.pop(day, None)
