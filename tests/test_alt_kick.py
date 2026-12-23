@@ -64,3 +64,18 @@ def test_search_shows_current_alt():
          "sam_emp_alt": [{"alt_cid": "20042057935", "main_cid": "1"}], "sam_emp": [{"cid": "1", "name": "본캐"}]}
     r = people.search(fake_req(t), 7, "20042057935")
     assert r[0]["alt"] == {"main": "본캐", "now": True}
+
+
+def test_search_shows_left_alliance():
+    t = {"sam_person": [{"cid": "20042057935", "nick": "떠난이"}], "sam_person_nick": [{"cid": "20042057935", "nick": "떠난이"}],
+         "sam_emp_left": [{"cid": "20042057935", "name": "떠난이", "job": "진군", "left_date": "2026-12-20", "leave_type": "이맹", "to_season": 3, "to_alliance": "적맹",
+                           "last_stat": {"title": "사도", "tm": 5000000, "tc": 120000, "snap_date": "2026-12-19"}, "extra": {}}]}
+    r = people.search(fake_req(t), 7, "20042057935")
+    L = r[0]["left"]
+    assert L["date"] == "2026-12-20" and L["type"] == "이맹" and L["to_alliance"] == "적맹" and L["merit"] == 5000000 and L["title"] == "사도"
+    assert r[0]["alt"] is None
+
+
+def test_search_no_left_when_still_member():
+    t = {"sam_person": [{"cid": "20042057935", "nick": "있는이"}], "sam_person_nick": [{"cid": "20042057935", "nick": "있는이"}]}
+    assert people.search(fake_req(t), 7, "20042057935")[0]["left"] is None
