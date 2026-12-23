@@ -300,6 +300,33 @@ def bl_remove(req, gid, cid):
     req("DELETE", f"sam_blacklist?cid=eq.{_Q(cid)}&guild_id=eq.{gid}", prefer="return=minimal")
 
 
+def bl_edit(req, upsert, gid, cid, fields, by):
+    """이 서버가 등록한 블랙리스트 한 줄을 고친다(닉네임·사유·범위·지역·직위·최고무훈·본계·비고). 다른 서버 등록분은 고칠 수 없다.
+    예전 저장소(db)에만 있던 항목은 이 표에 새로 넣는다. → 바뀐 칸 이름 목록"""
+    cid = str(cid or "").strip()
+    if not valid_cid(cid): raise ValueError("CID가 올바르지 않습니다.")
+    f = fields or {}
+    row = {}
+    if "nick" in f: row["nick"] = clean_nick(f.get("nick"))
+    if "reason" in f: row["reason"] = str(f.get("reason") or "").strip()[:150]
+    if "shared" in f: row["shared"] = bool(f.get("shared"))
+    if "region" in f: row["region"] = clean_nick(f.get("region"))[:20] or None
+    if "title" in f: row["title"] = clean_nick(f.get("title"))[:20] or None
+    if "merit" in f: row["merit"] = _merit(f.get("merit"))
+    if "main_nick" in f: row["main_nick"] = clean_nick(f.get("main_nick")) or None
+    if "note" in f: row["note"] = str(f.get("note") or "").strip()[:100] or None
+    if not row: raise ValueError("고칠 내용이 없습니다.")
+    mine = req("GET", f"sam_blacklist?cid=eq.{_Q(cid)}&guild_id=eq.{gid}&select=cid&limit=1")
+    try:
+        if mine: req("PATCH", f"sam_blacklist?cid=eq.{_Q(cid)}&guild_id=eq.{gid}", row, prefer="return=minimal")
+        else: upsert("sam_blacklist", [{"cid": cid, "guild_id": gid, "nick": row.get("nick", ""), "reason": row.get("reason", ""), "shared": row.get("shared", False), "added_by": str(by)[:30], **{k: row[k] for k in BL_INFO if k in row}}], "cid,guild_id")
+    except Exception as e:
+        if any(x in str(e) for x in ("42703", "PGRST204", "region", "main_nick")):
+            raise ValueError("블랙리스트에 지역·직위 등을 저장할 칸이 아직 없습니다. 저장소의 migrations/009_sam_blacklist_info.sql을 Supabase SQL Editor에서 실행해 주세요.")
+        raise
+    return list(row)
+
+
 # 붙여넣은 명단의 머리글 → 블랙리스트 칸 (지역·직위·이름·cid·최고무훈·본계·비고)
 BL_HEAD = {"지역": "region", "직위": "title", "이름": "nick", "닉네임": "nick", "cid": "cid", "캐릭터id": "cid", "캐릭터아이디": "cid",
            "최고무훈": "merit", "무훈": "merit", "본계": "main_nick", "본캐": "main_nick", "비고": "note", "사유": "reason"}
