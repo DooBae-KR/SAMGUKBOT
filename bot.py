@@ -462,7 +462,8 @@ def roster_build_db(gid, snap=None):
         if job and job not in jobs: jobs.append(job)
         members.append({"_c": e["cid"], "n": e.get("name") or "", "j": job, "g": (e.get("extra") or {}).get("조별", ""), "r": x.get("title") or "",
                         "p": x.get("prosperity") or 0, "m": x.get("war_merit") or 0, "tm": x.get("total_merit"), "tc": x.get("total_contribution"), "c": x.get("contribution") or 0, "s": x.get("siege_count") or 0,
-                        "reg": x.get("camp") or "", "x": x.get("camp_x") or 0, "y": x.get("camp_y") or 0, "t": 0})
+                        "reg": x.get("camp") or "", "x": x.get("camp_x") or 0, "y": x.get("camp_y") or 0, "t": 0,
+                        **({"gil": 1} if (e.get("extra") or {}).get("gil") else {})})
     return by, members, jobs, (str(last[0]["snap_date"]) if last else "")
 
 
@@ -4058,7 +4059,7 @@ async def web_hrpeople(request):
             if g: await hr_notify(g, f"✏️ **닉네임 변경 등록** — **{old}** → **{nn}** · CID `{cid}` · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
             return web.json_response({"msg": f"✅ 닉네임을 바꿨습니다: {old} → {nn}. 페이지를 새로 고치면 명단에 반영됩니다. (게임 엑셀의 닉네임이 다르면 다음 반영 때 엑셀 값으로 갱신됩니다)", "season": no})
         if op == "memo_list": return web.json_response({"memos": await asyncio.to_thread(people.memo_list, _sb_req, gid, str(body.get("cid", ""))[:60]), "season": no})
-        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_paste", "bl_edit", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del"):
+        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_paste", "bl_edit", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del", "gil_set"):
             if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
         msg = ""
         if op in ("ext_add", "ext_paste"):
@@ -4091,6 +4092,16 @@ async def web_hrpeople(request):
             cs = [m.get("_c") for m in roster.members if m.get("n") == nm and m.get("_c")]
             if len(cs) != 1: raise ValueError("명단에서 이 닉네임을 하나로 특정할 수 없습니다(없거나 동명이인). 유저검색에서 CID로 저장해 주세요.")
             await asyncio.to_thread(people.note_set, _sb_req, gid, cs[0], body.get("note"), who, body.get("frm")); msg = "✅ 저장했습니다."
+        elif op == "gil_set":
+            on = bool(body.get("on")); cid = str(body.get("cid", "")).strip()
+            if not cid:
+                nm = str(body.get("n", "")).strip()
+                cs = [m.get("_c") for m in roster.members if m.get("n") == nm and m.get("_c")]
+                if len(cs) != 1: raise ValueError("명단에서 이 닉네임을 하나로 특정할 수 없습니다(없거나 동명이인). 유저검색에서 CID로 지정해 주세요.")
+                cid = cs[0]
+            nick = await asyncio.to_thread(lambda: (set_gid(gid), gil_set(gid, cid, on, who))[1])
+            msg = f"✅ {nick}님을 길작러로 지정했습니다. 인사평가에서 최고 등급(S)으로 봅니다." if on else f"✅ {nick}님의 길작러 칭호를 뺐습니다."
+            if g: await hr_notify(g, f"{'🛣️ **길작러 지정**' if on else '🛣️ **길작러 해제**'} — **{discord.utils.escape_markdown(nick)}** · CID `{cid}` · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
         elif op == "warn_clear":
             await asyncio.to_thread(people.warn_clear, _sb_req, gid, body.get("id")); msg = "✅ 기록을 삭제했습니다."
         elif op == "bl_add":
@@ -5553,6 +5564,14 @@ def hr_import(now=None, rows=None, gid=GUILD_ID, reset=False, with_stat=True, no
                    "camp_y": int(m.group(3)) if m else None, "siege_count": _num(g.get("주 공성 횟수"))})
     # 이번 명단에서 빠진 사람 = 접었거나 동맹을 나간 사람 → 이탈자 표(sam_emp_left)로 옮기고 sam_emp에서 제외
     old = _sb_req("GET", f"sam_emp?guild_id=eq.{gid}&select=cid,name,job,extra&limit=100000") or []
+    try:                                                           # 간부가 지정한 길작러 칭호는 명단을 새로 올려도 유지(나갔다 돌아온 사람은 이탈자 표에서 되살림)
+        gil = {r["cid"]: (r.get("extra") or {})["gil"] for r in old if (r.get("extra") or {}).get("gil")}
+        oc = {r["cid"] for r in old}
+        for r in _sb_req("GET", f"sam_emp_left?guild_id=eq.{gid}&select=cid,extra&limit=100000") or []:
+            if r["cid"] in merged and r["cid"] not in oc and (r.get("extra") or {}).get("gil"): gil[r["cid"]] = r["extra"]["gil"]
+        for r in ro:
+            if r["cid"] in gil: r["extra"]["gil"] = gil[r["cid"]]
+    except Exception: log.warning("길작러 칭호 유지 실패", exc_info=True)
     def _manual_fresh(r):                                          # '동맹원추가'로 넣은 사람은 게임 엑셀(매일 오전 8시 일배치)에 반영될 때까지 며칠 유지
         t = (r.get("extra") or {}).get("manual_at")
         try: return bool(t) and time.time() - datetime.datetime.fromisoformat(t).timestamp() < MANUAL_KEEP_DAYS * 86400
@@ -6240,6 +6259,20 @@ class MemberAddModal(CtxModal, title="동맹원 추가"):
         except Exception as e:
             log.exception("동맹원 추가 실패"); return await it.followup.send(f"❌ 실패: {str(e)[:200]}", ephemeral=True)
         await it.followup.send(r, ephemeral=True)
+
+
+def gil_set(gid, cid, on, by):
+    """길작러 칭호: 지금 동맹원(sam_emp)의 extra.gil에 지정한 사람·시각을 남긴다. 인사 판정에서 최고 등급으로 따로 분류된다. → 닉네임"""
+    cid = str(cid or "").strip()
+    if not (cid.isascii() and cid.isdigit()): raise ValueError("CID가 올바르지 않습니다.")
+    r = (_sb_req("GET", f"sam_emp?guild_id=eq.{gid}&cid=eq.{cid}&select=cid,name,extra") or [None])[0]
+    if not r: raise ValueError("지금 동맹 명단에 있는 사람만 길작러로 지정할 수 있습니다.")
+    ex = dict(r.get("extra") or {})
+    if on: ex["gil"] = {"by": str(by or "")[:30], "at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    else: ex.pop("gil", None)
+    _sb_req("PATCH", f"sam_emp?guild_id=eq.{gid}&cid=eq.{cid}", {"extra": ex}, prefer="return=minimal")
+    _sb_cache_clear(); _HR_PAGE.clear(); roster_load_db(gid)
+    return r.get("name") or cid
 
 
 def member_add(gid, cid, nick, job):
