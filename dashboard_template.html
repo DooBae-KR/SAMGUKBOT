@@ -286,7 +286,7 @@ let TALK=null;
 if(CFG.edit&&CFG.talkNames)TALK=new Set(CFG.talkNames);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-let TMSG='',TEDIT=null,TQ='',TCMP='roster',TSIDE=null,TCQ='';      // TSIDE: 비교 목록 옆 칸에 펼친 것 {k:'roster'|'people', n:이름}
+let TMSG='',TEDIT=null,TQ='',TCMP='roster',TSIDE=null,TCQ='',TSEL=new Set(),TOPEN=new Set();   // TOPEN: 톡방 관리에서 펼쳐 둔 절      // TSEL: 비교 표에서 체크한 이름      // TSIDE: 비교 목록 옆 칸에 펼친 것 {k:'roster'|'people', n:이름}
 // ---------- 유저검색 미니 컴포넌트: 어느 탭에서든 이름을 유저검색으로 확인(요약은 그 자리에, 자세히는 유저검색 탭) ----------
 const USC=new Map();                                         // 이름 → 검색 결과(이 페이지를 연 동안만 기억)
 const usOn=()=>!!(CFG.people&&CFG.tok);
@@ -296,17 +296,17 @@ function usLine(q){                                          // 표 칸에 넣�
   if(!USC.has(q))return '';const p=usPick(q,USC.get(q));if(!p)return '<span class="lead" style="margin:0">유저검색 기록 없음</span>';
   const side={ally:'아군',enemy:'적',neutral:'중립'}[p.side]||'';
   return [p.nick&&p.nick!==q?`지금 닉네임 <b>${esc(p.nick)}</b>`:'',side?`${side}${p.seasons&&p.seasons.length?' · 시즌 '+p.seasons[p.seasons.length-1].season:''}`:'이 서버 기록 없음',p.last?`마지막 확인 ${esc(String(p.last).slice(0,10))}`:'',p.alt?`${p.alt.now?'부계정':'전 부계정'} · 본계 ${esc(p.alt.main)}`:'',p.bl?'<b style="color:var(--verm)">블랙리스트</b>':''].filter(Boolean).join(' · ')}
-function sideBtns(n,inR){const on=k=>TSIDE&&TSIDE.n===n&&TSIDE.k===k;const st=k=>on(k)?'background:var(--gold);color:#17201e;border-color:var(--gold)':'';
-  return (inR?`<button class="btn sm" data-side="roster" data-n="${esc(n)}" style="${st('roster')}" aria-pressed="${on('roster')}">명단</button> `:'')+(usOn()?`<button class="btn sm" data-side="people" data-n="${esc(n)}" style="${st('people')}" aria-pressed="${on('people')}">🔎 유저검색</button>`:'')}
+function sideBtns(n,inR){const on=k=>TSIDE&&TSIDE.n===n&&TSIDE.k===k;
+  return (inR?`<button class="btn sm${on('roster')?' tk-pri':''}" data-side="roster" data-n="${esc(n)}" aria-pressed="${on('roster')}">명단</button>`:'')+(usOn()?`<button class="btn sm${on('people')?' tk-pri':''}" data-side="people" data-n="${esc(n)}" aria-pressed="${on('people')}">🔎 유저검색</button>`:'')}
 function sidePane(){                                         // 명단 ↔ 톡방 비교 오른쪽 칸: 명단 정보 또는 유저검색 결과
   if(!TSIDE)return '';const n=TSIDE.n,kv=(k,v)=>v===''||v==null?'':`<div class="kv"><span>${k}</span><b>${v}</b></div>`;
-  const head=t=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:16px;flex:1">${esc(n)} <small class="lead" style="margin:0">${t}</small></b><button class="btn sm" id="tsx" aria-label="옆 칸 닫기">✕</button></div>`;
+  const head=t=>`<div class="tk-card-h"><b>${esc(n)} <small class="lead" style="margin:0">${t}</small></b><button class="btn sm" id="tsx" aria-label="옆 칸 닫기">✕</button></div>`;
   let body='';
   if(TSIDE.k==='roster'){const d=D.find(x=>x.n===n);
     if(!d)body='<p class="lead">지금 명단에서 찾지 못했어요.</p>';
     else body=kv('직업',esc(d.j||''))+kv('조',esc(d.g||''))+kv('직위',esc(d.r||''))+kv('판정',esc(d.ac||''))+kv('번영',f(d.p||0))+kv('주간 무훈',f(d.m||0))+kv('주간 공헌',f(d.c||0))+kv('톡방',TALK&&TALK.has(d.n)?'있음':'없음')+kv('디스코드',d.dc?'참여':'확인 안 됨')
       +((d.altd||[]).length?kv('부계정',d.altd.map(a=>esc(a.n)).join(', ')):'')+(d.ak?kv('본계',esc(d.ak)+' 탈퇴 → 추방 권고'):'')+`<p style="margin:8px 0 0"><button class="btn sm" id="tsdrawer">명단 상세 열기</button></p>`;
-    return `<div class="blk" style="border:1px solid var(--line);border-radius:14px;padding:12px">${head('명단')}${body}</div>`}
+    return `<div class="tk-card">${head('명단')}${body}</div>`}
   if(!USC.has(n))body='<p class="lead">유저검색에서 찾는 중…</p>';
   else{const R=USC.get(n),p=usPick(n,R);
     if(!p)body='<p class="lead">유저검색 기록이 없어요. 이 서버 명단에 한 번도 없었던 이름일 수 있어요.</p>';
@@ -317,7 +317,7 @@ function sidePane(){                                         // 명단 ↔ 톡�
         +(p.alt?kv('부계정',(p.alt.now?'지금 ':'예전 ')+'본계 '+esc(p.alt.main)):'')+((p.warns||[]).length?kv('경고',(p.warns||[]).length+'건'):'')+(p.bl?kv('블랙리스트','<span style="color:var(--verm)">'+esc(p.bl.reason||'등록됨')+'</span>'):'')+(p.note?kv('비고',esc(p.note)):'')
         +(R.length>1?`<p class="lead" style="margin:6px 0 0">비슷한 이름 ${R.length-1}명이 더 있어요.</p>`:'')}
     body+=`<p style="margin:8px 0 0"><button class="btn sm" id="tspeople">유저검색 탭에서 자세히</button></p>`}
-  return `<div class="blk" style="border:1px solid var(--line);border-radius:14px;padding:12px">${head('유저검색')}${body}</div>`}
+  return `<div class="tk-card">${head('유저검색')}${body}</div>`}
 function usBtn(q){return usOn()?`<button class="btn sm" data-us="${esc(q)}" title="유저검색에서 ${esc(q)} 확인">🔎</button>`:''}
 function openPeople(q){if(!CFG.people)return;PTAB='s';PQ=q;PR=null;PMSG='검색 중…';tabPeople();show(9);pApi({op:'search',q}).then(j=>{PR=j.results;PMSG=''}).catch(e=>{PMSG='❌ '+e.message}).finally(()=>tabPeople())}
 function usWire(root,redraw){                                // 🔎 단추: 처음 누르면 그 자리에 요약, 요약이 있으면 유저검색 탭으로
@@ -982,67 +982,130 @@ async function talkApi(body){
 async function talkDo(body,ok){
   try{const j=await talkApi(body);TALK=new Set(j.names);CFG={...CFG,talkFile:'대시보드 톡방 관리',talkDate:j.date};TEDIT=null;TMSG=ok(j);refresh()}
   catch(e){TMSG='❌ '+e.message;tabTalk()}}
+function tkCss(){if(document.getElementById('tkcss'))return;const st=document.createElement('style');st.id='tkcss';st.textContent=`
+#t6 .tk{display:grid;gap:14px}
+#t6 .tk-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 16px}
+#t6 .tk-head h2{margin:0}
+#t6 .tk-head .lead{margin:0}
+#t6 .tk-msg{font-size:13px;padding:8px 12px;border-radius:12px;background:var(--raise);border:1px solid var(--line)}
+#t6 .tk-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#t6 .tk-seg button{display:grid;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--raise);color:var(--text);cursor:pointer;font:inherit;min-height:44px}
+#t6 .tk-seg button b{font-size:22px;line-height:1.1}
+#t6 .tk-seg button span{font-size:13px;font-weight:700}
+#t6 .tk-seg button small{font-size:11px;opacity:.75}
+#t6 .tk-seg button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#17201e}
+#t6 .tk-seg.dim button{opacity:.55}
+#t6 .tk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#t6 .tk-in{flex:1;min-width:200px;font:16px var(--sans);padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--text)}
+#t6 .tk-in:focus-visible,#t6 .tk-seg button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#t6 .tk-split{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+#t6 .tk-split.side{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+#t6 .tk-side{position:sticky;top:12px}
+@media(max-width:820px){#t6 .tk-split.side{grid-template-columns:minmax(0,1fr)}#t6 .tk-side{position:static}#t6 .tk-seg{grid-template-columns:minmax(0,1fr)}}
+#t6 .tk-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+#t6 .tk-actions .sp{flex:1}
+#t6 .tk-pri{background:var(--gold)!important;color:#17201e!important;border-color:var(--gold)!important;font-weight:700}
+#t6 .tk-table td{vertical-align:top}
+#t6 .tk-name{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#t6 .tk-name input[type=checkbox]{width:18px;height:18px;margin:0}
+#t6 .tk-ops{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+#t6 .tk-sub{font-size:12px;color:var(--mute);margin-top:3px}
+#t6 .tk-chip{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+#t6 .tk-chip.r{border-color:var(--blue,#3b6fb6);color:var(--blue,#3b6fb6)}
+#t6 .tk-chip.t{border-color:var(--verm);color:var(--verm)}
+#t6 .tk-chip.b{border-color:var(--jade);color:var(--jade)}
+#t6 .tk-chip.dc{border-color:var(--jade);color:var(--jade)}
+#t6 tr.sel{background:var(--raise)}
+#t6 .tk-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--raise)}
+#t6 .tk-card-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#t6 .tk-card-h b{flex:1;font-size:16px}
+#t6 .tk-sec{border:1px solid var(--line);border-radius:14px;padding:0 12px}
+#t6 .tk-sec>summary{cursor:pointer;padding:12px 0;font-weight:700;list-style-position:inside}
+#t6 .tk-sec[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+#t6 .tk-sec>.in{padding-bottom:12px;display:grid;gap:8px}
+#t6 textarea.tk-in{width:100%;font-size:14px}
+`;document.head.appendChild(st)}
 function tabTalk(){
+  tkCss();
   const have=new Set(D.map(d=>d.n)),dc=new Set(D.filter(d=>d.dc).map(d=>d.n)),all=[...(TALK||[])].sort(kcmp),ghost=all.filter(n=>!have.has(n));
-  const list=all;                                        // 검색은 다시 그리지 않고 줄을 숨겨서 한다(다시 그리면 한글 입력 조합이 깨진다)
   const R=kmap(KTEXT.split(/\n/)),fz=R.fuzzy.filter(f=>!KACC.has(f.k)),unm=R.none.filter(x=>!KIGN.has(x.k));
   const accepted=[...R.exact,...R.fuzzy.filter(f=>KACC.has(f.k))],hit=new Set(accepted.map(x=>x.n));
   const notin=KTEXT.trim()?D.filter(d=>!hit.has(d.n)&&TALK&&TALK.has(d.n)).map(d=>d.n).sort(kcmp):[];
   const opts=D.map(d=>d.n).filter(n=>!hit.has(n)).sort(kcmp);
   const nDc=all.filter(n=>dc.has(n)).length;
-  // 명단 ↔ 톡방 비교: 명단에만(톡방 초대 대상) · 톡방에만(정리 대상) · 둘 다. 부계정 닉네임도 명단으로 본다
+  // 명단 ↔ 톡방 비교: 명단에만(초대 대상) · 톡방에만(정리 대상) · 둘 다. 톡방에 있는 부계정은 본계 쪽으로 보고 뺀다
   const amain=new Map();D.forEach(d=>(d.altd||[]).forEach(a=>amain.set(a.n,d.n)));
   const tset=new Set(all),onlyR=D.filter(d=>!tset.has(d.n)).sort((a,b)=>kcmp(a.n,b.n)),onlyT=all.filter(n=>!have.has(n)&&!amain.has(n)),both=D.filter(d=>tset.has(d.n)).sort((a,b)=>kcmp(a.n,b.n)),altT=all.filter(n=>amain.has(n));
-  const CT=[['roster','명단에만 있음',onlyR.length,'톡방에 없는 동맹원 · 초대 대상'],['talk','톡방에만 있음',onlyT.length,'명단에 없는 톡방 이름 · 정리 대상'],['both','둘 다 있음',both.length,'명단과 톡방에 모두 있음']];
-  // 한 표에 세 갈래(명단에만·톡방에만·둘 다)를 다 넣고, 위 칸·검색창으로 줄을 숨겨서 보인다(다시 그리지 않아 한글 입력이 끊기지 않음)
-  const CAT={roster:'명단에만',talk:'톡방에만',both:'둘 다'},pill=t=>`<span class="pill" style="font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line)">${t}</span>`;
-  const sel=n=>TSIDE&&TSIDE.n===n?' style="background:var(--raise)"':'';
-  const crow=(d,cat)=>`<tr data-cn="${esc(d.n)}" data-cat="${cat}"${sel(d.n)}><td><b>${esc(d.n)}</b>${d.dc?' '+pill('디코'):''} ${sideBtns(d.n,true)}${usLine(d.n)?`<div style="font-size:12px">${usLine(d.n)}</div>`:''}</td><td>${CAT[cat]}</td><td>${esc(d.j||'')}</td><td>${esc(d.g||'')}</td><td class="n">${f(d.m||0)}</td><td>${esc(d.ac||'')}</td></tr>`;
-  const trow=n=>`<tr data-cn="${esc(n)}" data-cat="talk"${sel(n)}><td><b>${esc(n)}</b>${dc.has(n)?' '+pill('디코'):''} ${sideBtns(n,false)}<div style="font-size:12px">${usLine(n)||'<span class="lead" style="margin:0">명단에 없음 · 이탈했거나 닉네임이 바뀌었을 수 있어요</span>'}</div></td><td>${CAT.talk}</td><td></td><td></td><td class="n"></td><td></td></tr>`;
-  const cmpBody=`<div class="tw"><table><thead><tr><th style="cursor:default">닉네임</th><th style="cursor:default">구분</th><th style="cursor:default">직업</th><th style="cursor:default">조</th><th class="n" style="cursor:default">주간 무훈</th><th style="cursor:default">판정</th></tr></thead><tbody id="tcb">${onlyR.map(d=>crow(d,'roster')).join('')}${onlyT.map(trow).join('')}${both.map(d=>crow(d,'both')).join('')}<tr id="tcnone" style="display:none"><td colspan="6" class="lead">맞는 이름이 없어요.</td></tr></tbody></table></div>`;
+  const SEG=[['roster','명단에만',onlyR.length,'톡방에 없는 동맹원 · 초대 대상','r'],['talk','톡방에만',onlyT.length,'명단에 없는 톡방 이름 · 정리 대상','t'],['both','둘 다',both.length,'명단과 톡방에 모두 있음','b']];
+  const CAT={roster:['명단에만','r'],talk:['톡방에만','t'],both:['둘 다','b']};
+  const chip=(t,c)=>`<span class="tk-chip ${c}">${t}</span>`;
+  const ck=(n,cat)=>cat==='both'?'':`<input type="checkbox" data-tsel="${esc(n)}"${TSEL.has(n)?' checked':''} aria-label="${esc(n)} 선택">`;
+  const tbtn=(n,cat)=>!CFG.edit?'':cat==='roster'?`<button class="btn sm" data-tadd1="${esc(n)}">＋ 톡방</button>`:cat==='talk'?`<button class="btn sm" data-tdel1="${esc(n)}">－ 톡방</button>`:'';
+  const row=(n,cat,d)=>`<tr data-cn="${esc(n)}" data-cat="${cat}"${TSIDE&&TSIDE.n===n?' class="sel"':''}>
+    <td><div class="tk-name">${ck(n,cat)}<b>${esc(n)}</b>${(d?d.dc:dc.has(n))?chip('디코','dc'):''}</div>
+      <div class="tk-ops">${tbtn(n,cat)}${sideBtns(n,!!d)}</div>
+      <div class="tk-sub">${usLine(n)||(d?'':'명단에 없음 · 이탈했거나 닉네임이 바뀌었을 수 있어요')}</div></td>
+    <td>${chip(...CAT[cat])}</td><td>${d?esc(d.j||''):''}</td><td>${d?esc(d.g||''):''}</td><td class="n">${d?f(d.m||0):''}</td><td>${d?esc(d.ac||''):''}</td></tr>`;
   const cmpCopy=(TCMP==='talk'?onlyT:(TCMP==='both'?both:onlyR).map(d=>d.n)).join('\n');
-  $('t6').innerHTML=`<section class="blk"><h2>명단 ↔ 톡방 비교</h2>
-  <p class="lead">${esc(CFG.rosterDate||'')} 명단 ${D.length}명(본계 기준)과 톡방 ${all.length}명을 이름으로 맞춰 봤습니다.${altT.length?` 톡방에 있는 부계정 ${altT.length}명은 본계 쪽으로 보고 비교에서 뺐습니다.`:''}</p>
-  <div class="filters" style="margin:10px 0 6px"><input id="tcq" value="${esc(TCQ)}" placeholder="명단·톡방·유저검색 함께 찾기 (닉네임 또는 CID)" style="flex:1;min-width:220px;font:16px var(--sans);padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--text)"><button class="btn" id="tcqgo">찾기</button><span class="lead" style="margin:0" id="tcqn"></span></div>
-  <p class="lead" style="margin:4px 0">검색창에 쓰면 세 갈래 목록에서 함께 찾고${usOn()?', Enter나 찾기를 누르면 유저검색 결과가 옆 칸에 나와요':''}. 검색창이 비어 있으면 아래 칸을 눌러 목록을 바꿔 보세요.</p>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 10px">${CT.map(([k,l,n,sub])=>`<button class="btn" data-cmp="${k}" aria-pressed="${TCMP===k}" style="display:block;text-align:left;padding:10px 12px;border:1px solid ${TCMP===k?'var(--gold)':'var(--line)'};border-radius:14px;${TCMP===k?'background:var(--gold);color:#17201e':''}"><span style="font-size:13px;font-weight:700;display:block">${l}</span><b style="font-size:20px">${n}명</b><small style="display:block;font-size:11px;opacity:.75">${sub}</small></button>`).join('')}</div>
-  <style>@media(max-width:820px){#t6 .tsplit{grid-template-columns:minmax(0,1fr)!important}}</style>
-  <div class="tsplit" style="display:grid;grid-template-columns:${TSIDE?'minmax(0,1.4fr) minmax(0,1fr)':'minmax(0,1fr)'};gap:12px;align-items:start"><div>${cmpBody}</div>${TSIDE?`<div style="position:sticky;top:12px">${sidePane()}</div>`:''}</div>
-  <div class="filters" style="margin-top:6px">${usOn()&&TCMP!=='both'?`<button class="btn" id="tcmpall">이 목록 모두 유저검색으로 확인</button>`:''}<button class="btn" id="tcmpcopy"${cmpCopy?'':' disabled'}>이 목록 닉네임 복사</button><span class="lead" style="margin:0" id="tcmpm"></span></div>
-  </section>
-  <section class="blk"><h2>톡방 참여자 관리</h2>
-  <p class="lead">여기서 고친 목록이 곧바로 현황·명부·분석의 톡방 참여 표시에 반영됩니다. 현재 ${all.length}명(그중 디코 참여 ${nDc}명)이고, 명단에 없는 이름은 ${ghost.length}명입니다. 한 번 이 탭에서 저장하면 구글 시트 톡방참여자 탭 대신 여기 목록을 기준으로 합니다.</p>
-  <div class="blk" style="border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0"><b>카카오톡 대화상대 캡처로 갱신</b>
-   <p class="lead" style="margin:4px 0 8px">카카오톡 <b>대화상대 목록</b> 캡처를 여러 장 올리면 닉네임을 읽어 명단과 맞춰 보고, <b>명단과 연결되지 않는 카카오톡 닉네임</b>을 따로 알려 드립니다. 이미지는 서버로 보내지 않고 이 브라우저 안에서만 읽습니다.</p>
-   <div class="filters"><input type="file" id="kimg" accept="image/*" multiple><button class="btn" id="kread"${KBUSY?' disabled':''}>이미지에서 닉네임 읽기</button><span class="lead" style="margin:0">${esc(KBUSY)}</span></div>
-   <textarea id="ktext" rows="5" placeholder="읽은 닉네임이 한 줄에 하나씩 나옵니다. 잘못 읽은 글자는 여기서 직접 고치거나, 닉네임을 직접 붙여넣어도 됩니다." style="width:100%;margin-top:8px;font:14px var(--sans);padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--text)">${esc(KTEXT)}</textarea>
-   ${KTEXT.trim()?`<div style="margin-top:10px"><b>매핑 결과</b> <span class="lead" style="margin:0">읽은 닉네임 ${R.exact.length+R.fuzzy.length+R.none.length}개 · 일치 ${R.exact.length} · 확인 필요 ${fz.length} · <b style="color:var(--verm)">매핑 안 됨 ${unm.length}</b> · 명단에 있지만 캡처에 없음 ${notin.length}</span>
-    ${unm.length?`<h3 style="margin:10px 0 4px">⚠ 매핑 안 된 카카오톡 닉네임 ${unm.length}</h3><p class="lead" style="margin:0 0 6px">글자를 잘못 읽었거나 명단에 없는 사람일 수 있습니다. 명단 이름과 연결하면 다음부터 자동으로 같은 사람으로 봅니다.</p>
-     <div class="tw"><table><tbody>${unm.map(x=>`<tr><td><b>${esc(x.k)}</b></td><td><select data-link="${esc(x.k)}"><option value="">명단과 연결…</option>${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select> <button class="btn" data-ign="${esc(x.k)}">무시</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="lead">매핑 안 된 닉네임이 없습니다.</p>'}
-    ${fz.length?`<h3 style="margin:10px 0 4px">확인 필요 (비슷한 이름)</h3><div class="tw"><table><tbody>${fz.map(f=>`<tr><td>${esc(f.k)} → <b>${esc(f.n)}</b></td><td><button class="btn" data-acc="${esc(f.k)}" data-to="${esc(f.n)}">맞아요</button> <button class="btn" data-ign="${esc(f.k)}">아니에요</button></td></tr>`).join('')}</tbody></table></div>`:''}
-    <details style="margin-top:8px"><summary>일치 ${R.exact.length}명 보기</summary><p class="lead">${R.exact.map(x=>esc(x.k)+' → <b>'+esc(x.n)+'</b>').join(' · ')}</p></details>
+  const sec=(id,title,body)=>`<details class="tk-sec" data-sec="${id}"${TOPEN.has(id)?' open':''}><summary>${title}</summary><div class="in">${body}</div></details>`;
+  const kakao=`<p class="lead" style="margin:0">카카오톡 <b>대화상대 목록</b> 캡처를 여러 장 올리면 닉네임을 읽어 명단과 맞춰 보고, 명단과 연결되지 않는 닉네임을 따로 알려 드립니다. 이미지는 서버로 보내지 않고 이 브라우저 안에서만 읽습니다.</p>
+   <div class="tk-bar"><input type="file" id="kimg" accept="image/*" multiple><button class="btn" id="kread"${KBUSY?' disabled':''}>이미지에서 닉네임 읽기</button><span class="lead" style="margin:0">${esc(KBUSY)}</span></div>
+   <textarea id="ktext" class="tk-in" rows="5" placeholder="읽은 닉네임이 한 줄에 하나씩 나옵니다. 잘못 읽은 글자는 여기서 고치거나, 닉네임을 직접 붙여넣어도 됩니다.">${esc(KTEXT)}</textarea>
+   ${KTEXT.trim()?`<div><b>매핑 결과</b> <span class="lead" style="margin:0">읽은 닉네임 ${R.exact.length+R.fuzzy.length+R.none.length}개 · 일치 ${R.exact.length} · 확인 필요 ${fz.length} · <b style="color:var(--verm)">매핑 안 됨 ${unm.length}</b> · 명단에 있지만 캡처에 없음 ${notin.length}</span>
+    ${unm.length?`<h3 style="margin:10px 0 4px">매핑 안 된 카카오톡 닉네임 ${unm.length}</h3><p class="lead" style="margin:0 0 6px">글자를 잘못 읽었거나 명단에 없는 사람일 수 있습니다. 명단 이름과 연결하면 다음부터 자동으로 같은 사람으로 봅니다.</p>
+     <div class="tw"><table><tbody>${unm.map(x=>`<tr><td><b>${esc(x.k)}</b></td><td><select data-link="${esc(x.k)}"><option value="">명단과 연결…</option>${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select> <button class="btn sm" data-ign="${esc(x.k)}">무시</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="lead">매핑 안 된 닉네임이 없습니다.</p>'}
+    ${fz.length?`<h3 style="margin:10px 0 4px">확인 필요 (비슷한 이름)</h3><div class="tw"><table><tbody>${fz.map(f=>`<tr><td>${esc(f.k)} → <b>${esc(f.n)}</b></td><td><button class="btn sm" data-acc="${esc(f.k)}" data-to="${esc(f.n)}">맞아요</button> <button class="btn sm" data-ign="${esc(f.k)}">아니에요</button></td></tr>`).join('')}</tbody></table></div>`:''}
+    <details><summary>일치 ${R.exact.length}명 보기</summary><p class="lead">${R.exact.map(x=>esc(x.k)+' → <b>'+esc(x.n)+'</b>').join(' · ')}</p></details>
     ${notin.length?`<details><summary>명단에 있지만 이번 캡처에 없는 사람 ${notin.length}명</summary><p class="lead">${notin.map(esc).join(', ')}</p></details>`:''}
-    <div class="filters" style="margin-top:8px"><button class="btn" id="kset" style="background:var(--gold);color:#17201e;border-color:var(--gold);font-weight:700">이 ${hit.size}명으로 톡방 목록 교체</button><button class="btn" id="kaddb">이 ${hit.size}명을 목록에 추가만</button></div></div>`:''}
-  </div>
-  <div class="filters"><textarea id="tadd" rows="3" placeholder="추가할 닉네임을 줄바꿈이나 쉼표로 구분해 붙여넣으세요" style="flex:1;min-width:240px;font:14px var(--sans);padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--text)"></textarea>
-   <button class="btn" id="tadd_b" style="background:var(--gold);color:#17201e;border-color:var(--gold);font-weight:700">추가</button></div>
-  <div class="filters"><input id="tq" placeholder="목록에서 검색" size="16" value="${esc(TQ)}"><button class="btn" id="tclean"${ghost.length?'':' disabled'}>명단에 없는 이름 ${ghost.length}명 정리</button>
-   <button class="btn" id="tclear"${all.length?'':' disabled'}>전체 비우기</button><span class="lead" style="margin:0" id="tm">${esc(TMSG)}</span></div>
-  <p class="lead" style="margin:4px 0">가나다순(한글 → 영문·숫자)<span id="tqn"></span></p>
-  <div class="tw"><table><thead><tr><th style="cursor:default">닉네임</th><th style="cursor:default">명단</th><th style="cursor:default;width:150px">관리</th></tr></thead><tbody>
-  ${list.map(n=>`<tr data-n="${esc(n)}"><td>${TEDIT===n?`<input class="ren" value="${esc(n)}" maxlength="40" size="18">`:esc(n)}${dc.has(n)?' <span class="pill" style="font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--jade);color:var(--jade)">디코</span>':''}</td>
-   <td>${have.has(n)?'<span style="color:var(--jade)">명단 있음</span>':'<span style="color:var(--verm)">명단에 없음</span>'}</td>
-   <td>${TEDIT===n?'<button class="btn rsave">저장</button> <button class="btn rcancel">취소</button>':'<button class="btn redit">수정</button> <button class="btn rdel">삭제</button>'}</td></tr>`).join('')||'<tr><td colspan="3" style="color:var(--mute)">표시할 이름이 없습니다.</td></tr>'}
-  </tbody></table></div></section>`;
+    <div class="tk-bar" style="margin-top:8px"><button class="btn tk-pri" id="kset">이 ${hit.size}명으로 톡방 목록 교체</button><button class="btn" id="kaddb">이 ${hit.size}명을 목록에 추가만</button></div></div>`:''}`;
+  const manual=`<p class="lead" style="margin:0">명단에 있는 사람은 위 표의 <b>＋ 톡방</b> 단추나 체크로 바로 추가할 수 있어요. 명단에 없는 이름만 여기에 줄바꿈이나 쉼표로 넣으세요.</p>
+   <textarea id="tadd" class="tk-in" rows="3" placeholder="예: 홍길동, 임꺽정"></textarea><div class="tk-bar"><button class="btn tk-pri" id="tadd_b">추가</button></div>`;
+  const full=`<p class="lead" style="margin:0">여기서 고친 목록이 곧바로 현황·명부·분석의 톡방 참여 표시에 반영됩니다. 한 번 이 탭에서 저장하면 구글 시트 톡방참여자 탭 대신 여기 목록을 기준으로 합니다.</p>
+   <div class="tk-bar"><input id="tq" class="tk-in" placeholder="목록에서 검색" value="${esc(TQ)}"><button class="btn" id="tclean"${ghost.length?'':' disabled'}>명단에 없는 이름 ${ghost.length}명 정리</button><button class="btn" id="tclear"${all.length?'':' disabled'}>전체 비우기</button></div>
+   <p class="lead" style="margin:0">가나다순(한글 → 영문·숫자)<span id="tqn"></span></p>
+   <div class="tw"><table><thead><tr><th style="cursor:default">닉네임</th><th style="cursor:default">명단</th><th style="cursor:default;width:150px">관리</th></tr></thead><tbody>
+   ${all.map(n=>`<tr data-n="${esc(n)}"><td>${TEDIT===n?`<input class="ren tk-in" value="${esc(n)}" maxlength="40">`:esc(n)} ${dc.has(n)?chip('디코','dc'):''}</td>
+    <td>${have.has(n)?chip('명단 있음','b'):amain.has(n)?chip('부계정','r'):chip('명단에 없음','t')}</td>
+    <td>${TEDIT===n?'<button class="btn sm rsave">저장</button> <button class="btn sm rcancel">취소</button>':'<button class="btn sm redit">수정</button> <button class="btn sm rdel">삭제</button>'}</td></tr>`).join('')||'<tr><td colspan="3" style="color:var(--mute)">표시할 이름이 없습니다.</td></tr>'}
+   </tbody></table></div>`;
+  $('t6').innerHTML=`<section class="blk tk">
+  <div class="tk-head"><div><h2>톡방 관리</h2><p class="lead">${esc(CFG.rosterDate||'')} 명단 ${D.length}명(본계 기준) · 톡방 ${all.length}명(디코 참여 ${nDc}명)${altT.length?` · 톡방 속 부계정 ${altT.length}명은 본계로 봄`:''}</p></div>${TMSG?`<div class="tk-msg" role="status">${esc(TMSG)}</div>`:''}</div>
+  <div class="tk-seg" id="tseg">${SEG.map(([k,l,n,sub])=>`<button type="button" data-cmp="${k}" aria-pressed="${TCMP===k}"><span>${l}</span><b>${n}명</b><small>${sub}</small></button>`).join('')}</div>
+  <div class="tk-bar"><input id="tcq" class="tk-in" value="${esc(TCQ)}" placeholder="명단·톡방·유저검색 함께 찾기 (닉네임 또는 CID)" aria-label="명단·톡방·유저검색 함께 찾기"><button class="btn" id="tcqgo">찾기</button><span class="lead" style="margin:0" id="tcqn"></span></div>
+  <p class="lead" style="margin:-6px 0 0">검색창에 쓰면 세 갈래에서 함께 찾고${usOn()?', Enter나 찾기를 누르면 유저검색 결과가 옆 칸에 나와요':''}. 비어 있으면 위 칸으로 목록을 바꿔요.</p>
+  <div class="tk-split${TSIDE?' side':''}"><div class="tk-main">
+    <div class="tk-actions">${CFG.edit?`<button class="btn tk-pri" id="tseladd" hidden></button><button class="btn" id="tseldel" hidden></button><button class="btn" id="tselall">보이는 줄 모두 체크</button><button class="btn" id="tselnone" hidden>체크 풀기</button>`:''}<span class="sp"></span>${usOn()&&TCMP!=='both'?`<button class="btn" id="tcmpall">목록 모두 유저검색 확인</button>`:''}<button class="btn" id="tcmpcopy"${cmpCopy?'':' disabled'}>닉네임 복사</button></div>
+    <div class="lead" style="margin:0 0 6px" id="tcmpm"></div>
+    <div class="tw"><table class="tk-table"><thead><tr><th style="cursor:default">닉네임</th><th style="cursor:default">구분</th><th style="cursor:default">직업</th><th style="cursor:default">조</th><th class="n" style="cursor:default">주간 무훈</th><th style="cursor:default">판정</th></tr></thead>
+    <tbody id="tcb">${onlyR.map(d=>row(d.n,'roster',d)).join('')}${onlyT.map(n=>row(n,'talk',null)).join('')}${both.map(d=>row(d.n,'both',d)).join('')}<tr id="tcnone" style="display:none"><td colspan="6" class="lead">맞는 이름이 없어요.</td></tr></tbody></table></div>
+  </div>${TSIDE?`<aside class="tk-side">${sidePane()}</aside>`:''}</div>
+  ${sec('kakao','카카오톡 대화상대 캡처로 갱신',kakao)}
+  ${sec('manual','명단에 없는 이름 직접 추가',manual)}
+  ${sec('full',`톡방 전체 목록 ${all.length}명 · 수정·삭제`,full)}
+  </section>`;
+  document.querySelectorAll('#t6 details[data-sec]').forEach(d=>d.ontoggle=()=>{d.open?TOPEN.add(d.dataset.sec):TOPEN.delete(d.dataset.sec)});
+  // 비교 표: 줄 숨기기로 거르기(다시 그리지 않음)
   document.querySelectorAll('#t6 [data-cmp]').forEach(b=>b.onclick=()=>{TCMP=b.dataset.cmp;TCQ='';tabTalk()});
   const cmpApply=()=>{const q=TCQ.trim().toLowerCase(),kq=knorm(q);let n=0;
     document.querySelectorAll('#tcb tr[data-cn]').forEach(tr=>{const v=tr.dataset.cn,ok=q?(v.toLowerCase().includes(q)||(kq&&knorm(v).includes(kq))):tr.dataset.cat===TCMP;tr.style.display=ok?'':'none';if(ok)n++});
-    $('tcnone').style.display=n?'none':'';$('tcqn').textContent=q?`명단·톡방에서 ${n}명`:'';
-    document.querySelectorAll('#t6 [data-cmp]').forEach(b=>b.style.opacity=q?'.55':'')};
+    $('tcnone').style.display=n?'none':'';$('tcqn').textContent=q?`명단·톡방에서 ${n}명`:'';$('tseg').classList.toggle('dim',!!q)};
   const cmpPeople=async()=>{const q=TCQ.trim();if(!usOn()||q.length<2)return;TSIDE={k:'people',n:q};tabTalk();try{await usFind(q)}catch(e){USC.set(q,[])}if(TSIDE&&TSIDE.n===q)tabTalk()};
   $('tcq').oninput=e=>{TCQ=e.target.value;cmpApply()};
   $('tcq').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();cmpPeople()}};
   $('tcqgo').onclick=cmpPeople;cmpApply();
+  // 체크·추가·빼기
+  if(CFG.edit){
+    const selSync=()=>{const ad=[...TSEL].filter(n=>!tset.has(n)),dl=[...TSEL].filter(n=>tset.has(n));
+      $('tseladd').hidden=!ad.length;$('tseladd').textContent=`체크한 ${ad.length}명 톡방에 추가`;$('tseldel').hidden=!dl.length;$('tseldel').textContent=`체크한 ${dl.length}명 톡방에서 빼기`;$('tselnone').hidden=!TSEL.size};
+    document.querySelectorAll('#t6 [data-tsel]').forEach(c=>c.onchange=()=>{c.checked?TSEL.add(c.dataset.tsel):TSEL.delete(c.dataset.tsel);selSync()});
+    $('tselall').onclick=()=>{document.querySelectorAll('#tcb tr[data-cn]').forEach(tr=>{if(tr.style.display==='none')return;const c=tr.querySelector('[data-tsel]');if(c){c.checked=true;TSEL.add(c.dataset.tsel)}});selSync()};
+    $('tselnone').onclick=()=>{TSEL.clear();document.querySelectorAll('#t6 [data-tsel]').forEach(c=>c.checked=false);selSync()};
+    $('tseladd').onclick=()=>{const L=[...TSEL].filter(n=>!tset.has(n));if(L.length)talkDo({op:'add',names:L},j=>{L.forEach(n=>TSEL.delete(n));return `✅ ${L.length}명을 톡방에 추가했습니다. 현재 ${j.names.length}명`})};
+    $('tseldel').onclick=()=>{const L=[...TSEL].filter(n=>tset.has(n));if(L.length&&confirm(`${L.length}명을 톡방 목록에서 뺄까요?`))talkDo({op:'remove',names:L},j=>{L.forEach(n=>TSEL.delete(n));return `✅ ${L.length}명을 톡방에서 뺐습니다. 현재 ${j.names.length}명`})};
+    document.querySelectorAll('#t6 [data-tadd1]').forEach(b=>b.onclick=()=>{const n=b.dataset.tadd1;talkDo({op:'add',names:[n]},j=>`✅ '${n}'을(를) 톡방에 추가했습니다. 현재 ${j.names.length}명`)});
+    document.querySelectorAll('#t6 [data-tdel1]').forEach(b=>b.onclick=()=>{const n=b.dataset.tdel1;if(confirm(`'${n}'을(를) 톡방 목록에서 뺄까요?`))talkDo({op:'remove',names:[n]},j=>`✅ '${n}'을(를) 톡방에서 뺐습니다. 현재 ${j.names.length}명`)});
+    selSync()}
+  // 옆 칸(명단·유저검색)
   usWire($('t6'),tabTalk);
   document.querySelectorAll('#t6 [data-side]').forEach(b=>b.onclick=async()=>{const k=b.dataset.side,n=b.dataset.n;
     if(TSIDE&&TSIDE.k===k&&TSIDE.n===n){TSIDE=null;return tabTalk()}TSIDE={k,n};tabTalk();
@@ -1051,10 +1114,12 @@ function tabTalk(){
   if($('tsdrawer'))$('tsdrawer').onclick=()=>{const d=D.find(x=>x.n===TSIDE.n);if(d)drawer(d)};
   if($('tspeople'))$('tspeople').onclick=()=>openPeople(TSIDE.n);
   if($('tcmpall'))$('tcmpall').onclick=async()=>{const L=(TCMP==='talk'?onlyT:onlyR.map(d=>d.n)).filter(n=>!USC.has(n)).slice(0,40);$('tcmpall').disabled=true;
-    for(let i=0;i<L.length;i++){$('tcmpm').textContent=`유저검색 확인 중 ${i+1}/${L.length}…`;try{await usFind(L[i])}catch(e){USC.set(L[i],[])}}tabTalk();if($('tcmpm'))$('tcmpm').textContent=L.length?`✅ ${L.length}명 확인했습니다. 🔎를 다시 누르면 유저검색 탭에서 자세히 봅니다.`:'이미 모두 확인했습니다.'};
+    for(let i=0;i<L.length;i++){$('tcmpm').textContent=`유저검색 확인 중 ${i+1}/${L.length}…`;try{await usFind(L[i])}catch(e){USC.set(L[i],[])}}tabTalk();if($('tcmpm'))$('tcmpm').textContent=L.length?`✅ ${L.length}명 확인했습니다. 줄마다 요약이 붙었어요.`:'이미 모두 확인했습니다.'};
   $('tcmpcopy').onclick=async()=>{try{await navigator.clipboard.writeText(cmpCopy);$('tcmpm').textContent='✅ 복사했습니다.'}catch(e){$('tcmpm').textContent='복사하지 못했습니다. 브라우저 권한을 확인해 주세요.'}};
+  // 전체 목록
   const tqApply=()=>{const q=TQ.trim().toLowerCase(),kq=knorm(q);let n=0;document.querySelectorAll('#t6 tr[data-n]').forEach(tr=>{const v=tr.dataset.n,ok=!q||v.toLowerCase().includes(q)||(kq&&knorm(v).includes(kq));tr.style.display=ok?'':'none';if(ok)n++});$('tqn').textContent=q?` · 검색 결과 ${n}명`:''};
   $('tq').oninput=e=>{TQ=e.target.value;tqApply()};tqApply();
+  // 카톡 캡처
   $('ktext').onchange=e=>{KTEXT=e.target.value;KIGN.clear();KACC.clear();setTimeout(tabTalk,0)};
   $('kread').onclick=async()=>{const f=[...$('kimg').files];if(!f.length){TMSG='캡처 이미지를 먼저 선택해 주세요.';return tabTalk()}
     try{const L=await kread(f);KTEXT=(KTEXT.trim()?KTEXT.trim()+'\n':'')+[...new Set(L)].join('\n');KIGN.clear();KACC.clear();KBUSY='';TMSG='✅ '+L.length+'줄을 읽었습니다. 잘못 읽은 글자는 위 칸에서 고쳐 주세요.'}catch(e){KBUSY='';TMSG='❌ '+e.message}tabTalk()};
@@ -1063,13 +1128,14 @@ function tabTalk(){
   document.querySelectorAll('#t6 [data-link]').forEach(sel=>sel.onchange=async()=>{if(!sel.value)return;if(await kalias({[sel.dataset.link]:sel.value}))TMSG='✅ 연결했습니다. 다음부터는 자동으로 같은 사람으로 봅니다.';tabTalk()});
   if($('kset'))$('kset').onclick=()=>{if(hit.size&&confirm(`톡방 참여자를 ${hit.size}명으로 교체할까요? (지금 ${all.length}명)`))talkDo({op:'set',names:[...hit]},j=>`✅ 톡방 참여자를 ${j.names.length}명으로 바꿨습니다.`)};
   if($('kaddb'))$('kaddb').onclick=()=>{if(hit.size)talkDo({op:'add',names:[...hit]},j=>`✅ 추가했습니다. 현재 ${j.names.length}명`)};
+  // 직접 추가·정리
   $('tadd_b').onclick=()=>{const names=$('tadd').value.split(/[\n\t,]+/).map(x=>x.trim()).filter(Boolean);if(!names.length){TMSG='추가할 닉네임을 입력해 주세요.';return tabTalk()}
     talkDo({op:'add',names},j=>`✅ 추가했습니다. 현재 ${j.names.length}명`)};
   $('tclean').onclick=()=>{if(ghost.length&&confirm(`명단에 없는 ${ghost.length}명을 톡방 목록에서 지울까요?`))talkDo({op:'remove',names:ghost},j=>`✅ ${ghost.length}명을 정리했습니다. 현재 ${j.names.length}명`)};
   $('tclear').onclick=()=>{if(confirm('톡방 참여자 목록을 전부 비울까요?'))talkDo({op:'set',names:[]},()=>'✅ 목록을 비웠습니다.')};
   document.querySelectorAll('#t6 tr[data-n]').forEach(tr=>{const n=tr.dataset.n;
     const b=c=>tr.querySelector(c);
-    if(b('.redit'))b('.redit').onclick=()=>{TEDIT=n;tabTalk();const i=document.querySelector('#t6 .ren');if(i){i.focus();i.select()}};
+    if(b('.redit'))b('.redit').onclick=()=>{TEDIT=n;TOPEN.add('full');tabTalk();const i=document.querySelector('#t6 .ren');if(i){i.focus();i.select()}};
     if(b('.rdel'))b('.rdel').onclick=()=>talkDo({op:'remove',names:[n]},j=>`✅ '${n}'을(를) 삭제했습니다. 현재 ${j.names.length}명`);
     if(b('.rcancel'))b('.rcancel').onclick=()=>{TEDIT=null;tabTalk()};
     if(b('.rsave')){const go=()=>talkDo({op:'rename',from:n,to:b('.ren').value},()=>`✅ '${n}'을(를) '${b('.ren')?b('.ren').value.trim():''}'(으)로 바꿨습니다.`);b('.rsave').onclick=go;b('.ren').onkeydown=e=>{if(e.key==='Enter')go();if(e.key==='Escape'){TEDIT=null;tabTalk()}}}
