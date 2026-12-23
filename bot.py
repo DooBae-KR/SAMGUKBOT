@@ -4058,7 +4058,7 @@ async def web_hrpeople(request):
             if g: await hr_notify(g, f"✏️ **닉네임 변경 등록** — **{old}** → **{nn}** · CID `{cid}` · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
             return web.json_response({"msg": f"✅ 닉네임을 바꿨습니다: {old} → {nn}. 페이지를 새로 고치면 명단에 반영됩니다. (게임 엑셀의 닉네임이 다르면 다음 반영 때 엑셀 값으로 갱신됩니다)", "season": no})
         if op == "memo_list": return web.json_response({"memos": await asyncio.to_thread(people.memo_list, _sb_req, gid, str(body.get("cid", ""))[:60]), "season": no})
-        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_paste", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del"):
+        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_paste", "bl_edit", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del"):
             if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
         msg = ""
         if op in ("ext_add", "ext_paste"):
@@ -4106,6 +4106,11 @@ async def web_hrpeople(request):
             await asyncio.to_thread(bl_refresh)
             msg = f"✅ 블랙리스트 {len(rows)}명 처리: 새로 {new_n}명 · 수정 {upd_n}명 ({'모든 서버 공유' if shared else '이 서버만'})" + (f"\n⚠️ CID를 읽지 못한 줄 {len(bad)}개는 건너뛰었습니다: " + ", ".join(bad[:5]) if bad else "")
             if g: await hr_notify(g, f"⛔ **블랙리스트 명단 등록** — {len(rows)}명(새로 {new_n} · 수정 {upd_n}) · {'공유' if shared else '이 서버만'} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+        elif op == "bl_edit":                                         # 블랙리스트 표에서 행을 눌러 고치기(이 서버 등록분만)
+            cid = str(body.get("cid", "")).strip(); fields = body.get("fields") if isinstance(body.get("fields"), dict) else {}
+            changed = await asyncio.to_thread(people.bl_edit, _sb_req, _sb_rows, gid, cid, fields, uid)
+            await asyncio.to_thread(bl_refresh); msg = "✅ 블랙리스트 항목을 고쳤습니다."
+            if g: await hr_notify(g, f"⛔ **블랙리스트 수정** — CID `{cid}` · **{people.clean_nick(fields.get('nick', '')) or '-'}** · {'공유' if fields.get('shared') else '이 서버만'} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
         elif op == "bl_remove":
             cid = str(body.get("cid", "")).strip()
             def rmbl():
