@@ -3314,6 +3314,29 @@ HR_DENSE = float(os.environ.get("HR_DENSE", "0.35"))      # 세력치 증가량�
 HR_PZ = float(os.environ.get("HR_PZ", "1.0"))           # 밀집 구간에서 중앙값보다 σ의 몇 배 아래면 '미미'로 볼지
 
 
+def _snap_judge(members, skip, RV):
+    """'집계 중'을 줄이기 위한 명단 1회 기준 판정: 지금 명단의 주간 무훈·주간 공헌·번영을 동맹원(부계 제외) 분포와 비교한다.
+    기준선 = 중앙값 − 1σ(σ = 1.4826×MAD, 흩어짐이 0이면 표준편차). → members 순서대로 {st, b, sz} 또는 None(비교할 값 없음)."""
+    vals = {k: [float(m.get(k) or 0) for m in members if m.get("_c") not in skip] for k in ("m", "c", "p")}
+    if len(vals["m"]) < 3: return [None] * len(members)
+    stat = {}
+    for k, xs in vals.items():
+        md = _med(xs); sg = 1.4826 * _med([abs(x - md) for x in xs])
+        if sg <= 0:
+            mu = sum(xs) / len(xs); sg = (sum((x - mu) ** 2 for x in xs) / len(xs)) ** .5
+        stat[k] = (md, sg)
+    def z(k, v): md, sg = stat[k]; return (v - md) / sg if sg > 0 else 0.0
+    zs = lambda q: max(0, min(100, (max(-2, min(2.5, q)) + 2) / 4.5 * 100))
+    out = []
+    for m in members:
+        zm, zc, zp = z("m", float(m.get("m") or 0)), z("c", float(m.get("c") or 0)), z("p", float(m.get("p") or 0))
+        mlow, clow = zm < -1, zc < -1
+        war = RV["hr_war"] and stat["m"][0] > 0 and float(m.get("m") or 0) <= 0      # 동맹 대부분은 이번 주 무훈이 있는데 본인은 0
+        st = ("쟁 미참여" if war else "저조" if mlow and clow else "주의" if mlow or clow else "액티브")
+        out.append({"st": st, "b": round(zs(zm) * RV["wm"] / 100 + zs(zc) * RV["wc"] / 100, 1), "sz": [round(zm, 2), round(zc, 2), round(zp, 2)]})
+    return out
+
+
 def activity_calc(gid, members, tset, skip=(), upto=None):
     """sam_emp_stat 날짜별 주간 누적값 → 일 증가분(주 리셋 시 값 자체) → 제외일/경고/쟁 미참여/점수. members 순서대로 dict 목록(없으면 None)."""
     if not SB_ON: return None
@@ -3348,8 +3371,11 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
     latest = upto or max((r["snap_date"] for r in rows), default=base.isoformat())
     comparison = activity_comparison(rows, latest)
     dates = sorted(delta)[-ACT_DAYS:]
-    if not dates: return {"dates": [], "rows": [None] * len(members), "quiet": [], "n": 0,
-                          "comparison": comparison, "warObserved": False}
+    if not dates:                                # 일 변화 기록이 없어도(명단 1회) 지금 수치를 동맹 분포와 비교해 판정한다
+        rows = []
+        for m, sj in zip(members, _snap_judge(members, skip, RV)):
+            rows.append(None if sj is None else {"days": [], "st": sj["st"], "sc": round(sj["b"] + (RV["wt"] if m.get("n") in tset else 0), 1), "b": sj["b"], "warn": 0, "pg": None, "snap": 1, "sz": sj["sz"]})
+        return {"dates": [], "rows": rows, "quiet": [], "n": 0, "comparison": comparison, "warObserved": False}
     meds = {d: _med([v[0] for c, v in delta[d].items() if c not in skip]) for d in dates}
     quiet = []
     for i, d in enumerate(dates):                          # 직전 최대 14일 중앙값들의 평균과 비교(기준이 없으면 제외 안 함)
@@ -3405,7 +3431,7 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
         pl = [r.get("prosperity") or 0 for r in by.get(cid, [])]
         pg = (pl[-1] - pl[0]) if len(pl) >= 2 else None
         vd = [x for x in days if not x["x"]]
-        if not vd: out.append({"days": days, "st": "집계 중", "sc": None, "b": None, "warn": 0, "pg": pg}); continue
+        if not vd: out.append({"days": days, "st": "집계 중", "sc": None, "b": None, "warn": 0, "pg": pg}); continue     # 아래에서 명단 1회 기준으로 다시 판정
         streak = 0
         for x in reversed(vd):
             if x["d"] in war_days and x["g"] == 1 and x["m"] <= ACT_WARN: streak += 1
@@ -3426,6 +3452,11 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
     if HR_DB_JUDGE in ("1", "shadow"):
         try: _hr_db_apply(gid, members, skip, upto, RV, out)
         except Exception: log.warning("인사 판정 DB 계산 실패 — 파이썬 판정을 그대로 씁니다", exc_info=True)
+    if any(r and r.get("st") == "집계 중" for r in out):          # 기간 비교를 못 한 사람은 명단 1회 수치를 동맹 분포(표준편차)와 비교해 판정
+        for i, (r, sj) in enumerate(zip(out, _snap_judge(members, skip, RV))):
+            if r is None or r.get("st") != "집계 중" or sj is None: continue
+            r.update(st=sj["st"], snap=1, sz=sj["sz"])
+            if r.get("b") is None: r.update(b=sj["b"], sc=round(sj["b"] + (RV["wt"] if members[i].get("n") in tset else 0), 1))
     return {"dates": [d[5:] for d in dates], "quiet": [d[5:] for d in quiet], "rows": out, "n": len(valid),
             "comparison": comparison, "warObserved": bool(war_days)}
 
@@ -3852,7 +3883,7 @@ def render_html(tok=None, snap=None):
            "talkFile": ("대시보드 톡방 관리" if managed else "구글 시트 톡방참여자 탭") if names else "없음", "talkDate": tdate or today, "graceEnd": GRACE_END, "flow": flow,
            "comparison": {k: comparison[k] for k in ("date", "weekStart")} if comparison else None,
            "act": ({"dates": act["dates"], "quiet": act["quiet"], "n": act["n"], "warn": rules_get()["warn"],
-                    "need": rules_get()["need"], "warObserved": act["warObserved"]} if act and act["n"] else None)}
+                    "need": rules_get()["need"], "warObserved": act["warObserved"]} if act and (act["n"] or any(r and r.get("b") is not None for r in act.get("rows") or [])) else None)}
     cfg["rules"] = {"v": rules_get(), "d": {k: v[0] for k, v in RULES_DEF.items()}, "can": False}
     if tok: cfg.update(edit=True, tok=tok, talkNames=sorted(names), talkAlias=talk_alias_get())
     try:
