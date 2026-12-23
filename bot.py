@@ -3309,6 +3309,7 @@ def activity_comparison(rows, as_of):
     return {"date": latest_date, "weekStart": monday.isoformat(), "values": values}
 
 
+HR_MIN_RECS = int(os.environ.get("HR_MIN_RECS", "3"))    # 인사 판정에 필요한 최소 기록 수(비교 기간 안, 오늘 포함 · 빠진 날 허용). 3 = 3일치(변화 2일)
 HR_DENSE = float(os.environ.get("HR_DENSE", "0.35"))      # 세력치 증가량의 σ/중앙값이 이 값 이하면 '밀집' → 분포 기준 적용
 HR_PZ = float(os.environ.get("HR_PZ", "1.0"))           # 밀집 구간에서 중앙값보다 σ의 몇 배 아래면 '미미'로 볼지
 
@@ -3368,16 +3369,21 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
     def zs(z): return max(0, min(100, (max(-2, min(2.5, z)) + 2) / 4.5 * 100))
     start = (D(latest) - datetime.timedelta(days=int(RV["hr_days"]))).isoformat()
     totals = {}
+    spans = {}                                   # cid → 판정에 쓴 기록 일수(비교 기간보다 짧으면 비교 기간 길이로 환산)
     for member in members:
         cid = member.get("_c")
         L = [r for r in by.get(cid, []) if start <= r["snap_date"] <= latest]
-        if not L or L[0]["snap_date"] != start or L[-1]["snap_date"] != latest: continue
+        # 비교 기간 전체가 빠짐없이 있지 않아도, 오늘 기록이 있고 HR_MIN_RECS일치 이상(빠진 날 허용) 쌓였으면 판정한다
+        if len(L) < HR_MIN_RECS or L[-1]["snap_date"] != latest: continue
         if any(r.get("prosperity") is None for r in (L[0], L[-1])): continue
-        if any((D(b["snap_date"]) - D(a["snap_date"])).days != 1 for a,b in zip(L,L[1:])): continue
         if any(r.get("war_merit") is None and r.get("total_merit") is None or r.get("contribution") is None and r.get("total_contribution") is None for r in L): continue
         vals = [delta.get(r["snap_date"], {}).get(cid) for r in L[1:]]
         if not vals or any(v is None for v in vals): continue
-        totals[cid] = [L[-1]["prosperity"] - L[0]["prosperity"], round(sum(v[0] for v in vals)), round(sum(v[1] for v in vals))]
+        span = (D(L[-1]["snap_date"]) - D(L[0]["snap_date"])).days
+        if span <= 0: continue
+        k = int(RV["hr_days"]) / span                # 짧은 기록은 비교 기간 길이로 환산해 다른 사람과 같은 잣대로 비교(기간을 다 채우면 1)
+        totals[cid] = [round((L[-1]["prosperity"] - L[0]["prosperity"]) * k), round(sum(v[0] * v[2] for v in vals) * k), round(sum(v[1] * v[2] for v in vals) * k)]
+        spans[cid] = span
     peers = [v for cid,v in totals.items() if cid not in skip]
     refs = [(sum(max(0,v[k]) for v in peers)/len(peers) if RV["hr_mean"] else _med([max(0,v[k]) for v in peers])) for k in range(3)] if len(peers) >= 3 else None
     p_line = None                                    # 세력치 '미미' 기준선: 증가량이 모여 있는(표준편차가 작은) 분포에서는 분포(중앙값 − k·σ)로, 흩어져 있으면 기존 중앙값 비율로
@@ -3416,7 +3422,7 @@ def activity_calc(gid, members, tset, skip=(), upto=None):
                   "저조" if p and mlow and clow else
                   "주의" if growth and (mlow or clow if RV["hr_either"] else mlow and clow) else
                   "액티브" if not mlow and not clow else "관찰 필요")
-        out.append({"days": days, "st": st, "sc": sc, "b": base, "warn": streak, "pg": pg, "hr_delta": v, "hr_ref": refs, "zm": round(k(zm), 1), "zc": round(k(zc), 1)})
+        out.append({"days": days, "st": st, "sc": sc, "b": base, "warn": streak, "pg": pg, "hr_delta": v, "hr_ref": refs, "zm": round(k(zm), 1), "zc": round(k(zc), 1), "hd": spans.get(cid)})
     if HR_DB_JUDGE in ("1", "shadow"):
         try: _hr_db_apply(gid, members, skip, upto, RV, out)
         except Exception: log.warning("인사 판정 DB 계산 실패 — 파이썬 판정을 그대로 씁니다", exc_info=True)
