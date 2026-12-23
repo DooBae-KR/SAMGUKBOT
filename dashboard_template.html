@@ -443,7 +443,7 @@ function tabSummary(){
 }
 // ---------- 부계정 ----------
 let ALTF='all';
-function altRows(){const L=[];D.forEach(m=>(m.altd||[]).forEach(a=>L.push({...a,main:m.n})));return L}
+function altRows(){const L=[];D.forEach(m=>(m.altd||[]).forEach(a=>L.push({...a,main:m.n,_mi:m})));return L}
 function tabAlt(){
   const L=altRows(),idle=L.filter(a=>a.idle),unk=L.filter(a=>a.idle==null);
   const V=ALTF==='idle'?idle:L;
@@ -498,16 +498,22 @@ function tabRoster(){
   const rows=[...D,...altRows().map(a=>({...a,_alt:1,ac:'',score:0,grade:''}))];let view=[],col=COLS.findIndex(c=>c.h==='주간 무훈'),dir=-1;
   if(!GR.shutInit){GR.shutInit=true;if(matchMedia('(max-width:700px)').matches){GR.grp=true;rows.forEach(d=>GR.shut.add(d.g));col=COLS.findIndex(c=>c.h==='조');dir=1}}      // 좁은 화면: 처음엔 조별로 접어 둔다
   const vis=()=>COLS.map((c,i)=>[c,i]).filter(([c])=>GR.cols.has(c.h));
+  const gk=d=>d._alt&&d._mi?d._mi.g:d.g;     // 조별 묶음에서 부계정은 본계의 조에 둔다
   const render=()=>{
     view=rows.filter(d=>(!M.q||d.n.toLowerCase().includes(M.q))&&(!M.j||d.j===M.j)&&(!M.g||d.g===M.g)&&(!M.ac||d.ac===M.ac)&&(M.t===''||String(d.t)===M.t)&&(M.a===''||(M.a==='no'?!d._alt:!!d._alt)));
-    view.sort((a,b)=>{const x=cellS(COLS[col],a),y=cellS(COLS[col],b);return (x>y?1:x<y?-1:0)*dir});
+    {const cmp=(a,b)=>{const x=cellS(COLS[col],a),y=cellS(COLS[col],b);return (x>y?1:x<y?-1:0)*dir};      // 본계만 정렬하고, 부계정 줄은 항상 자기 본계 바로 아래에 붙인다
+     const mains=view.filter(d=>!d._alt).sort(cmp),inv=new Set(mains),sub=new Map(),lone=[];
+     view.filter(d=>d._alt).forEach(a=>{if(a._mi&&inv.has(a._mi)){if(!sub.has(a._mi))sub.set(a._mi,[]);sub.get(a._mi).push(a)}else lone.push(a)});
+     lone.sort((a,b)=>cmp(a._mi||a,b._mi||b)||String(a.main).localeCompare(String(b.main),'ko')||String(a.n).localeCompare(String(b.n),'ko'));
+     view=[];mains.forEach(m=>{view.push(m);(sub.get(m)||[]).sort((a,b)=>String(a.n).localeCompare(String(b.n),'ko')).forEach(a=>view.push(a))});view.push(...lone)}
     const off=0,page=view,V=vis(),flt=!!(M.q||M.j||M.g||M.ac||M.t!==''||M.a!==''),isShut=g=>GR.grp&&!flt&&GR.shut.has(g);      // 쪽 나눔 없이 전체를 스크롤로 보여 준다(200명 규모)
         document.querySelector('#rtab thead').innerHTML=`<tr><th class="ck"></th>${V.map(([c,i])=>`<th class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}${i===col?' sorted':''}" data-i="${i}" tabindex="0" aria-sort="${i===col?(dir<0?'descending':'ascending'):'none'}">${c.h}<span class="hr-sort">${i===col?(dir<0?'↓':'↑'):'↕'}</span></th>`).join('')}<th></th></tr>`;
     let html='',last=null,ri=0;
     let rerr='';
     page.forEach((d,j)=>{try{const k=off+j;
-      if(GR.grp&&d.g!==last){last=d.g;const n=view.filter(x=>x.g===d.g).length,sh=isShut(d.g);html+=`<tr class="grp" data-g="${esc(d.g)}"><td colspan="${V.length+2}">${sh?'▸':'▾'} ${esc(d.g||'조 없음')} · ${n}명</td></tr>`}
-      if(isShut(d.g))return;
+      const gg=gk(d);
+      if(GR.grp&&gg!==last){last=gg;const n=view.filter(x=>gk(x)===gg).length,sh=isShut(gg);html+=`<tr class="grp" data-g="${esc(gg)}"><td colspan="${V.length+2}">${sh?'▸':'▾'} ${esc(gg||'조 없음')} · ${n}명</td></tr>`}
+      if(isShut(gg))return;
       const cls=['hr-grid-row',(ri++)%2?'hr-grid-row--alt':'',d._alt?'altr':'',GR.sel.has(rkey(d))?'hr-grid-row--selected':'',d.ac==='주의'?'hr-row--warning':d.ac==='저조'?'hr-row--low':d.ac==='쟁 미참여'?'hr-row--war':''].filter(Boolean).join(' ');
       html+=`<tr data-k="${k}" class="${cls}"><td class="ck">${d._alt?'':`<input type="checkbox" data-s="${k}" aria-label="${esc(d.n)} 선택"${GR.sel.has(rkey(d))?' checked':''}>`}</td>${V.map(([c])=>`<td class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}">${cellH(c,d)}</td>`).join('')}<td><button class="btn sm" data-d="${k}">상세</button></td></tr>`}catch(e){console.error('명부 행 오류',d&&d.n,e);rerr=rerr||String(e&&e.message||e)}});
     document.getElementById('rb').innerHTML=html||`<tr><td colspan="${V.length+2}"><div class="hr-empty"><b>${D.length?(rerr?'명단을 그리는 중 오류가 났습니다':'검색 결과가 없습니다'):'표시할 명단이 없습니다'}</b><span>${rerr?esc(rerr):D.length?'검색어나 필터를 지워 보세요.':'명단 엑셀을 반영하면 표시됩니다.'}</span></div></td></tr>`;
