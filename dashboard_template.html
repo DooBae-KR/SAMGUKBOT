@@ -962,7 +962,7 @@ async function talkDo(body,ok){
   catch(e){TMSG='❌ '+e.message;tabTalk()}}
 function tabTalk(){
   const have=new Set(D.map(d=>d.n)),dc=new Set(D.filter(d=>d.dc).map(d=>d.n)),all=[...(TALK||[])].sort(kcmp),ghost=all.filter(n=>!have.has(n));
-  const q=TQ.trim().toLowerCase(),list=all.filter(n=>!q||n.toLowerCase().includes(q)||knorm(n).includes(knorm(q)));
+  const list=all;                                        // 검색은 다시 그리지 않고 줄을 숨겨서 한다(다시 그리면 한글 입력 조합이 깨진다)
   const R=kmap(KTEXT.split(/\n/)),fz=R.fuzzy.filter(f=>!KACC.has(f.k)),unm=R.none.filter(x=>!KIGN.has(x.k));
   const accepted=[...R.exact,...R.fuzzy.filter(f=>KACC.has(f.k))],hit=new Set(accepted.map(x=>x.n));
   const notin=KTEXT.trim()?D.filter(d=>!hit.has(d.n)&&TALK&&TALK.has(d.n)).map(d=>d.n).sort(kcmp):[];
@@ -1000,7 +1000,7 @@ function tabTalk(){
    <button class="btn" id="tadd_b" style="background:var(--gold);color:#17201e;border-color:var(--gold);font-weight:700">추가</button></div>
   <div class="filters"><input id="tq" placeholder="목록에서 검색" size="16" value="${esc(TQ)}"><button class="btn" id="tclean"${ghost.length?'':' disabled'}>명단에 없는 이름 ${ghost.length}명 정리</button>
    <button class="btn" id="tclear"${all.length?'':' disabled'}>전체 비우기</button><span class="lead" style="margin:0" id="tm">${esc(TMSG)}</span></div>
-  <p class="lead" style="margin:4px 0">가나다순(한글 → 영문·숫자)${q?` · 검색 결과 ${list.length}명`:''}</p>
+  <p class="lead" style="margin:4px 0">가나다순(한글 → 영문·숫자)<span id="tqn"></span></p>
   <div class="tw"><table><thead><tr><th style="cursor:default">닉네임</th><th style="cursor:default">명단</th><th style="cursor:default;width:150px">관리</th></tr></thead><tbody>
   ${list.map(n=>`<tr data-n="${esc(n)}"><td>${TEDIT===n?`<input class="ren" value="${esc(n)}" maxlength="40" size="18">`:esc(n)}${dc.has(n)?' <span class="pill" style="font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--jade);color:var(--jade)">디코</span>':''}</td>
    <td>${have.has(n)?'<span style="color:var(--jade)">명단 있음</span>':'<span style="color:var(--verm)">명단에 없음</span>'}</td>
@@ -1011,7 +1011,8 @@ function tabTalk(){
   if($('tcmpall'))$('tcmpall').onclick=async()=>{const L=(TCMP==='talk'?onlyT:onlyR.map(d=>d.n)).filter(n=>!USC.has(n)).slice(0,40);$('tcmpall').disabled=true;
     for(let i=0;i<L.length;i++){$('tcmpm').textContent=`유저검색 확인 중 ${i+1}/${L.length}…`;try{await usFind(L[i])}catch(e){USC.set(L[i],[])}}tabTalk();if($('tcmpm'))$('tcmpm').textContent=L.length?`✅ ${L.length}명 확인했습니다. 🔎를 다시 누르면 유저검색 탭에서 자세히 봅니다.`:'이미 모두 확인했습니다.'};
   $('tcmpcopy').onclick=async()=>{try{await navigator.clipboard.writeText(cmpCopy);$('tcmpm').textContent='✅ 복사했습니다.'}catch(e){$('tcmpm').textContent='복사하지 못했습니다. 브라우저 권한을 확인해 주세요.'}};
-  $('tq').oninput=e=>{TQ=e.target.value;const pos=e.target.selectionStart;tabTalk();const q=$('tq');q.focus();q.setSelectionRange(pos,pos)};
+  const tqApply=()=>{const q=TQ.trim().toLowerCase(),kq=knorm(q);let n=0;document.querySelectorAll('#t6 tr[data-n]').forEach(tr=>{const v=tr.dataset.n,ok=!q||v.toLowerCase().includes(q)||(kq&&knorm(v).includes(kq));tr.style.display=ok?'':'none';if(ok)n++});$('tqn').textContent=q?` · 검색 결과 ${n}명`:''};
+  $('tq').oninput=e=>{TQ=e.target.value;tqApply()};tqApply();
   $('ktext').onchange=e=>{KTEXT=e.target.value;KIGN.clear();KACC.clear();setTimeout(tabTalk,0)};
   $('kread').onclick=async()=>{const f=[...$('kimg').files];if(!f.length){TMSG='캡처 이미지를 먼저 선택해 주세요.';return tabTalk()}
     try{const L=await kread(f);KTEXT=(KTEXT.trim()?KTEXT.trim()+'\n':'')+[...new Set(L)].join('\n');KIGN.clear();KACC.clear();KBUSY='';TMSG='✅ '+L.length+'줄을 읽었습니다. 잘못 읽은 글자는 위 칸에서 고쳐 주세요.'}catch(e){KBUSY='';TMSG='❌ '+e.message}tabTalk()};
