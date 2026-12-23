@@ -978,7 +978,8 @@ function tabTalk(){
   const cmpCopy=(TCMP==='talk'?onlyT:(TCMP==='both'?both:onlyR).map(d=>d.n)).join('\n');
   $('t6').innerHTML=`<section class="blk"><h2>명단 ↔ 톡방 비교</h2>
   <p class="lead">${esc(CFG.rosterDate||'')} 명단 ${D.length}명(본계 기준)과 톡방 ${all.length}명을 이름으로 맞춰 봤습니다.${altT.length?` 톡방에 있는 부계정 ${altT.length}명은 본계 쪽으로 보고 비교에서 뺐습니다.`:''}</p>
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0">${CT.map(([k,l,n,sub])=>`<button class="btn" data-cmp="${k}" aria-pressed="${TCMP===k}" style="display:block;text-align:center;padding:10px 4px;${TCMP===k?'background:var(--gold);color:#17201e;border-color:var(--gold)':''}"><b style="font-size:20px;display:block">${n}</b><span style="font-size:12px">${l}</span><small style="display:block;font-size:11px;opacity:.75">${sub}</small></button>`).join('')}</div>
+  <p class="lead" style="margin:10px 0 4px">아래 칸을 눌러 목록을 바꿔 보세요.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 10px">${CT.map(([k,l,n,sub])=>`<button class="btn" data-cmp="${k}" aria-pressed="${TCMP===k}" style="display:block;text-align:left;padding:10px 12px;border:1px solid ${TCMP===k?'var(--gold)':'var(--line)'};border-radius:14px;${TCMP===k?'background:var(--gold);color:#17201e':''}"><span style="font-size:13px;font-weight:700;display:block">${l}</span><b style="font-size:20px">${n}명</b><small style="display:block;font-size:11px;opacity:.75">${sub}</small></button>`).join('')}</div>
   ${cmpBody}
   <div class="filters" style="margin-top:6px">${usOn()&&TCMP!=='both'?`<button class="btn" id="tcmpall">이 목록 모두 유저검색으로 확인</button>`:''}<button class="btn" id="tcmpcopy"${cmpCopy?'':' disabled'}>이 목록 닉네임 복사</button><span class="lead" style="margin:0" id="tcmpm"></span></div>
   </section>
