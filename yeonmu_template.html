@@ -159,7 +159,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .wt,.pt,.ln{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 </style>
 <script>
-const HDM=__HD__,SKDM=__SKD__;
+const HDM=__HD__,SKDM=__SKD__,OWN=__OWN__;   // OWN: /추천에서 등록한 내 보유 장수(h)·전법(s)
 const SIMHD={},SIMSKD={};
 Object.entries(HDM).forEach(([n,h])=>{SIMHD[n]={nation:h.nation||'',troop:h.troop||'',sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.desc||'',st:(h.st&&h.st.length)?h.st:[0,0,0,0]}});
 Object.entries(SKDM).forEach(([n,v])=>{SIMSKD[n]={type:v.type||'',rate:v.rate||'',desc:v.desc||''}});
@@ -588,7 +588,7 @@ let IMPOPEN=false;
 function pImp(emb){const m=S.imp.mode,base=entries(true),opts=m==='hero'?base.h:m==='tac'?base.t:[];
   const card=(k,ico,tt,ds)=>`<button class="mode ${m===k?'on':''}" onclick="setMode('${k}')"><b>${ico} ${tt}</b><small>${ds}</small></button>`;
   const body=`<div class="note">목요일 전투 중에는 <b>언제든</b> 내 보유 장수·전법을 가져올 수 있습니다. 아래 세 가지 중 <b>하나</b>를 고르고, 가져올 카드는 인게임에서 확인해 입력하세요. 다시 눌러 바꿀 수도 있습니다.</div>
-<div class="modes">${card('hero','🧑','장수 교체','연무 풀의 장수 1명을 내 보유 장수로 바꿉니다')}${card('tac','📜','전법 교체','연무 풀의 전법 1개를 내 보유 전법으로 바꿉니다')}${card('purple','🟣','보라 전법 추가','내 보유 보라(영웅) 전법 1개를 풀에 추가합니다')}</div>
+${impRecoHtml()}<div class="modes">${card('hero','🧑','장수 교체','연무 풀의 장수 1명을 내 보유 장수로 바꿉니다')}${card('tac','📜','전법 교체','연무 풀의 전법 1개를 내 보유 전법으로 바꿉니다')}${card('purple','🟣','보라 전법 추가','내 보유 보라(영웅) 전법 1개를 풀에 추가합니다')}</div>
 ${m?`<div class="row2" style="margin-top:12px">${m==='purple'?'':`<div><h3>빼는 ${m==='hero'?'장수':'전법'} (연무 풀에서)</h3><select onchange="setOut(this.value)"><option value="">— 선택 —</option>${[...new Set(opts.map(x=>x.n))].map(n=>`<option ${S.imp.out===n?'selected':''}>${n}</option>`).join('')}</select></div>`}
 <div><h3>${m==='hero'?'가져올 보유 장수':m==='tac'?'가져올 보유 전법':'추가할 보라 전법'}</h3>${inBox('imp','inn',0,m==='hero'?'보유 장수 이름':'전법 이름')}${m==='purple'?'<div class="note" style="margin:4px 0 0">보라(영웅) 등급 전법만 추가할 수 있습니다.</div>':''}</div></div>`:'<div class="note" style="margin-top:10px">방식을 먼저 골라 주세요.</div>'}
 `;return emb?`<details class="panel" ${IMPOPEN?'open':''} ontoggle="IMPOPEN=this.open"><summary><b>🔁 목요일 전투 중 — 보유 장수·전법 가져오기</b> <span class="note">(언제든 가능)</span></summary>${body}</details>`:`<div class="panel"><h2>목요일 — 전투 중 내 보유 가져오기</h2>${body}</div>`}/* 편성 — 무장 창고 / 전법 창고 / 나의 조합 */
@@ -632,7 +632,7 @@ function pDeck(){const hl=owned('h'),tl=owned('t'),ok=S.decks.map(d=>d.s.every(s
   return`<div class="panel dkp">${schedBanner()}<div class="ttl">조합 편성 <small>*무장은 연무에서 병법을 연구할 수 없습니다.</small></div>
 <div class="bar" style="justify-content:center;margin:6px 0;gap:8px"><button class="btn pri" ${RUN?'disabled':''} onclick="simReco()">덱추천받기</button></div>
 ${RUN?`<div id="simpg" class="note"><div class="pgb"><i style="width:${Math.round(RUN.p*100)}%"></i></div>${RUN.m}</div>`:''}
-${RN&&RN.err?`<div class="note" style="color:var(--red)">${RN.err}</div>`:RN&&RN.sim?`<div class="note">시즌 ${CFG.season} 기준, 봇 시뮬레이션 엔진으로 연무 규칙(스탯·전법·국가/병종/진형 버프만)에 맞춰 <b>무작위 50덱</b>과 대전시켜 고른 3덱입니다. 평균 승률 <b>${Math.round(RN.total*100)}%</b>. 칸을 눌러 자유롭게 수정할 수 있습니다.${RN.left?` (쓰지 않은 전법 ${RN.left}개)`:''}${RN.skip&&RN.skip.length?`<br>※ 스탯 정보가 없는 장수 ${RN.skip.length}명(${RN.skip.join(', ')})은 추천에서 제외했습니다.`:''}</div>`:RN&&RN.notes?`<div class="note">보유 장수·전법을 기준으로 3덱을 짰습니다. 칸을 눌러 자유롭게 수정할 수 있습니다.${RN.left?` (쓰지 않은 전법 ${RN.left}개)`:''}</div>`:'<div class="note">연무 풀(월·화·수·뽑기권·보유 가져오기)에서 국가·병종 버프, 역할, 전법 궁합을 따져 3덱을 자동으로 짜고, 진형도 장수 배치에 맞게 고릅니다.</div>'}
+${RN&&RN.err?`<div class="note" style="color:var(--red)">${RN.err}</div>`:RN&&RN.sim?`<div class="note">시즌 ${CFG.season} 기준, 봇 시뮬레이션 엔진으로 연무 규칙(스탯·전법·국가/병종/진형 버프만)에 맞춰 <b>무작위 50덱</b>과 대전시켜 고른 3덱입니다. 3판 2선승 기준으로 <b>센 2덱</b>을 먼저 맞춰 고른 3덱입니다. 2판 이상 이길 확률 <b>${Math.round((RN.w2!=null?RN.w2:RN.total)*100)}%</b> (덱 평균 승률 ${Math.round(RN.total*100)}%). 칸을 눌러 자유롭게 수정할 수 있습니다.${RN.left?` (쓰지 않은 전법 ${RN.left}개)`:''}${RN.skip&&RN.skip.length?`<br>※ 스탯 정보가 없는 장수 ${RN.skip.length}명(${RN.skip.join(', ')})은 추천에서 제외했습니다.`:''}</div>`:RN&&RN.notes?`<div class="note">보유 장수·전법을 기준으로 3덱을 짰습니다. 칸을 눌러 자유롭게 수정할 수 있습니다.${RN.left?` (쓰지 않은 전법 ${RN.left}개)`:''}</div>`:'<div class="note">연무 풀(월·화·수·뽑기권·보유 가져오기)에서 국가·병종 버프, 역할, 전법 궁합을 따져 3덱을 자동으로 짜고, 진형도 장수 배치에 맞게 고릅니다.</div>'}
 ${pImp(true)}
 ${wh('무장 창고','h',hl,htile)}${wh('전법 창고','t',tl,ttile)}
 <div class="mine"><div class="whh"><span>나의 조합</span><button onclick="rotateDecks()">부대 교체</button></div>
@@ -685,7 +685,7 @@ function recommend(){
   for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)for(let c=b+1;c<N;c++)tr.push({m:(1<<a)|(1<<b)|(1<<c),i:[a,b,c],s:deckScore([pool[a],pool[b],pool[c]])});
   let best=null,bs=-1;
   for(let x=0;x<tr.length;x++){const A=tr[x];for(let y=x+1;y<tr.length;y++){const B=tr[y];if(A.m&B.m)continue;const ab=A.m|B.m;
-    for(let z=y+1;z<tr.length;z++){const C=tr[z];if(ab&C.m)continue;const mn=Math.min(A.s,B.s,C.s),sc=A.s+B.s+C.s+mn*.4;if(sc>bs){bs=sc;best=[A,B,C]}}}}
+    for(let z=y+1;z<tr.length;z++){const C=tr[z];if(ab&C.m)continue;const sc=top2(A.s,B.s,C.s);if(sc>bs){bs=sc;best=[A,B,C]}}}}
   const decks=best.map(d=>d.i.map(i=>pool[i]).sort((a,b)=>(POSO[a.pos]??1)-(POSO[b.pos]??1)));
   // 전법 배정 (장수당 2개, 중복 불가)
   const slots=[];decks.forEach((d,di)=>d.forEach((h,si)=>slots.push({di,si,h,t:[]})));
@@ -708,6 +708,8 @@ function ymForm(f,i,b,fx){const D=FMD[f];if(!D)return{o:0,d:0};const fr=i<D.fs;l
   D.e.forEach(([k,p])=>{const q=p/100;if(k==='fd'&&fr)d+=q;else if(k==='bd'&&!fr)d+=q;else if(k==='bo'&&!fr)o+=q;else if(k==='fo'&&fr)o+=q;
     else if(k==='st'&&fr)b.통솔+=p;else if(k==='cc'&&!fr)fx.norm+=q*.5;else if(k==='ev'&&fr)fx.dodge+=q;else if(k==='cr'&&!fr)fx.crit+=q});
   return{o,d}}
+const win2=(a,b,c)=>a*b+a*c+b*c-2*a*b*c;          // 3판 2선승: 세 덱 승률로 2판 이상 이길 확률
+const top2=(a,b,c)=>{const v=[a,b,c].sort((x,y)=>y-x);return v[0]+v[1]+v[2]*.25};   // 휴리스틱 점수: 센 2덱 위주
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let OPPC={},RUN=null;
 const pause=()=>new Promise(r=>setTimeout(r,0));
@@ -738,19 +740,25 @@ async function simReco(){
   try{
     const opps=opponents(),pool=hn.map(n=>HM[n]).sort((a,b)=>hPower(b)-hPower(a)).slice(0,16),N=pool.length,tr=[];
     for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)for(let c=b+1;c<N;c++)tr.push({h:[pool[a],pool[b],pool[c]],s:deckScore([pool[a],pool[b],pool[c]])});
-    tr.sort((x,y)=>y.s-x.s);const rnd=mulberry(77),cand=tr.slice(0,20);for(let i=0;i<5;i++)cand.push(tr[20+Math.floor(rnd()*Math.max(1,tr.length-20))]);
-    const decks=[];cand.filter(Boolean).forEach(c=>{const base=oneDeck(c.h,tn),srt=c.h.slice().sort((a,b)=>(POSO[a.pos]??1)-(POSO[b.pos]??1));
-      const fl=Object.keys(FMD).map(f=>({f,sc:formScore(f,srt).sc})).sort((a,b)=>b.sc-a.sc).slice(0,2);fl.forEach(x=>decks.push({...base,f:x.f}))});
+    tr.sort((x,y)=>y.s-x.s);const rnd=mulberry(77),cand=tr.slice(0,45);for(let i=0;i<10&&tr.length>45;i++)cand.push(tr[45+Math.floor(rnd()*(tr.length-45))]);   // 센 2덱을 찾으려고 장수 조합을 넓게 본다
+    const decks=[];cand.filter(Boolean).forEach((c,ci)=>{const base=oneDeck(c.h,tn),srt=c.h.slice().sort((a,b)=>(POSO[a.pos]??1)-(POSO[b.pos]??1));
+      const fl=Object.keys(FMD).map(f=>({f,sc:formScore(f,srt).sc})).sort((a,b)=>b.sc-a.sc).slice(0,ci<12?2:1);fl.forEach(x=>decks.push({...base,f:x.f}))});
     // 1차: 후보 덱 × 50덱 × 1판
     for(let i=0;i<decks.length;i++){decks[i].r1=evalDeck(decks[i],opps,1,1000+i).rate;setPg(.05+.35*(i+1)/decks.length,`1차 대전 ${i+1}/${decks.length} 덱 × 상대 50덱`);await pause()}
-    decks.sort((a,b)=>b.r1-a.r1);const top=decks.slice(0,12);
+    decks.sort((a,b)=>b.r1-a.r1);const top=decks.slice(0,16);
     // 2차: 상위 12덱 × 50덱 × 5판
     for(let i=0;i<top.length;i++){const r=evalDeck(top[i],opps,5,5000+i);top[i].ev=r;top[i].rate=r.rate;setPg(.4+.3*(i+1)/top.length,`2차 정밀 대전 ${i+1}/${top.length}`);await pause()}
     top.sort((a,b)=>b.rate-a.rate);
     // 장수가 겹치지 않는 3덱 조합 중 승률 합이 가장 높은 것
     const key=d=>d.h.join('|'),uniq=[];const seen=new Set();top.forEach(d=>{if(!seen.has(key(d))){seen.add(key(d));uniq.push(d)}});
-    let best=null,bs=-1;for(let a=0;a<uniq.length;a++)for(let b=a+1;b<uniq.length;b++)for(let c=b+1;c<uniq.length;c++){
-      const hs=[...uniq[a].h,...uniq[b].h,...uniq[c].h];if(new Set(hs).size<9)continue;const sc=uniq[a].rate+uniq[b].rate+uniq[c].rate+Math.min(uniq[a].rate,uniq[b].rate,uniq[c].rate)*.3;if(sc>bs){bs=sc;best=[uniq[a],uniq[b],uniq[c]]}}
+    // 3판 2선승: 먼저 장수가 겹치지 않는 '센 2덱'(둘 다 강하게)을 고르고, 남은 장수로 3번째 덱을 짠다
+    let best=null,bs=-1;const dj=(x,y)=>x.h.every(n=>!y.h.includes(n));
+    for(let a=0;a<uniq.length;a++)for(let b=a+1;b<uniq.length;b++){if(!dj(uniq[a],uniq[b]))continue;const A=uniq[a].rate,B=uniq[b].rate,sc=A+B+Math.min(A,B);if(sc>bs){bs=sc;best=[uniq[a],uniq[b]]}}
+    if(best){const usedH=new Set([...best[0].h,...best[1].h]);let third=[...decks].filter(d=>d.h.every(n=>!usedH.has(n))).sort((x,y)=>(y.rate||y.r1)-(x.rate||x.r1))[0];
+      if(!third){const rest=hn.filter(n=>!usedH.has(n)).map(n=>HM[n]).sort((x,y)=>hPower(y)-hPower(x)).slice(0,8),tt=[];
+        for(let a=0;a<rest.length;a++)for(let b=a+1;b<rest.length;b++)for(let c=b+1;c<rest.length;c++)tt.push([rest[a],rest[b],rest[c]]);
+        tt.sort((x,y)=>deckScore(y)-deckScore(x));let tb=null;for(let i=0;i<Math.min(6,tt.length);i++){const d=oneDeck(tt[i],tn);d.rate=evalDeck(d,opps,1,7000+i).rate;if(!tb||d.rate>tb.rate)tb=d}third=tb}
+      if(third)best.push(third);else best=null}
     if(!best){const used=new Set(),pick=[];[...decks].sort((a,b)=>(b.rate||b.r1)-(a.rate||a.r1)).forEach(d=>{if(pick.length<3&&d.h.every(n=>!used.has(n))){pick.push(d);d.h.forEach(n=>used.add(n))}});
       if(pick.length<3){const rest=hn.filter(n=>!used.has(n)).map(n=>HM[n]).sort((a,b)=>hPower(b)-hPower(a));while(pick.length<3){const t3=rest.splice(0,3);pick.push(oneDeck(t3,tn))}}best=pick}
     // 전법은 덱 간 겹치지 않게 강한 덱부터 다시 배정
@@ -769,10 +777,68 @@ async function simReco(){
     const res=[];for(let i=0;i<3;i++){res.push(evalDeck(fin[i],opps,12,9000+i));setPg(.9+.1*(i+1)/3,`최종 검증 ${i+1}/3 (50덱 × 12판)`);await pause()}
     S.decks=fin.map((d,di)=>({f:d.f,s:[0,1,2].map(si=>({h:d.h[si],t:E(d.t[si],2)}))}));
     const cnt=(L,f)=>{const m={};L.forEach(x=>{const v=f(x);if(v)m[v]=(m[v]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ')};
-    RN={skip,sim:res.map(r=>({w:r.w,l:r.l,d:r.d,rate:r.rate})),notes:fin.map((d,di)=>{const hs=d.h.map(n=>HM[n]),fb=formScore(d.f,hs);return`진형 ${d.f}(전열 ${fb.fs}·후열 ${3-fb.fs}) · 국가 ${cnt(hs,h=>h.nat==='군'?'':h.nat)||'-'} · 병종 ${cnt(hs,h=>h.troop)||'-'}`}),left:left.size,total:res.reduce((a,r)=>a+r.rate,0)/3};
+    RN={skip,sim:res.map(r=>({w:r.w,l:r.l,d:r.d,rate:r.rate})),notes:fin.map((d,di)=>{const hs=d.h.map(n=>HM[n]),fb=formScore(d.f,hs);return`진형 ${d.f}(전열 ${fb.fs}·후열 ${3-fb.fs}) · 국가 ${cnt(hs,h=>h.nat==='군'?'':h.nat)||'-'} · 병종 ${cnt(hs,h=>h.troop)||'-'}`}),left:left.size,total:res.reduce((a,r)=>a+r.rate,0)/3,w2:win2(res[0].rate,res[1].rate,res[2].rate)};
     S.final='';SEL=ACT=null;save()
   }catch(e){RN={err:'시뮬레이션 중 오류가 났습니다: '+e.message}}
   RUN=null;draw()}
+
+/* ---- 내 보유에서 가져올 카드 추천: 월~수 지급 + 뽑기권 풀에 내 보유 장수·전법을 하나씩 넣어 보고 50덱 대전 승률이 가장 오르는 것을 고른다 ---- */
+let IR=null,IRUN=null;
+function ownList(){const o=(OWN&&typeof OWN==='object')?OWN:{};return{h:[...new Set((o.h||[]).map(n=>resolve('h',n)).filter(Boolean))],t:[...new Set((o.s||[]).map(n=>resolve('t',n)).filter(Boolean))]}}
+function planDecks(hn,tn){const pool=[...new Set(hn)].map(n=>HM[n]).filter(h=>h&&simOk(h)).sort((a,b)=>hPower(b)-hPower(a)).slice(0,14),N=pool.length;if(N<9)return null;
+  const tr=[];for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)for(let c=b+1;c<N;c++)tr.push({m:(1<<a)|(1<<b)|(1<<c),i:[a,b,c],s:deckScore([pool[a],pool[b],pool[c]])});
+  tr.sort((x,y)=>y.s-x.s);const top=tr.slice(0,70);let best=null,bs=-1;
+  for(let x=0;x<top.length;x++){const A=top[x];if(A.s*2.25<bs-1)break;for(let y=x+1;y<top.length;y++){const B=top[y];if(A.m&B.m)continue;const ab=A.m|B.m;
+    for(let z=y+1;z<top.length;z++){const C=top[z];if(ab&C.m)continue;const sc=top2(A.s,B.s,C.s);if(sc>bs){bs=sc;best=[A,B,C]}}}}
+  if(!best)return null;
+  const hs=best.map(d=>d.i.map(i=>pool[i]).sort((a,b)=>(POSO[a.pos]??1)-(POSO[b.pos]??1)));
+  return{hs,...tacPlan(hs,tn),hsc:bs}}
+function tacPlan(hs,tn){const slots=[];hs.forEach((d,di)=>d.forEach((h,si)=>slots.push({di,si,h,t:[]})));greedyTac(slots,new Set(tn.filter(n=>TM[n])));
+  let ts=0;slots.forEach(sl=>sl.t.forEach(n=>ts+=tacScore(TM[n],sl.h)));
+  return{ts,decks:hs.map((d,di)=>({h:d.map(h=>h.n),t:[0,1,2].map(si=>slots.find(x=>x.di===di&&x.si===si).t),f:pickForm(d).f}))}}
+// 풀 하나의 실력: 장수 3명 조합 상위 16개를 50덱과 1판씩 겨뤄 본 뒤, 장수가 겹치지 않는 3덱 중 2판 이상 이길 확률이 가장 높은 것을 고르고(전법은 센 덱부터 겹치지 않게) 2판씩 다시 잰다
+function poolWin(hn,tn,opps,seed){const pool=[...new Set(hn)].map(n=>HM[n]).filter(h=>h&&simOk(h)).sort((a,b)=>hPower(b)-hPower(a)).slice(0,14),N=pool.length;if(N<9)return null;
+  const tr=[];for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)for(let c=b+1;c<N;c++)tr.push({h:[pool[a],pool[b],pool[c]],m:(1<<a)|(1<<b)|(1<<c),s:deckScore([pool[a],pool[b],pool[c]])});
+  tr.sort((x,y)=>y.s-x.s);const top=tr.slice(0,16);top.forEach((c,i)=>{c.d=oneDeck(c.h,tn);c.r=evalDeck(c.d,opps,1,seed+i).rate});
+  let best=null,bs=-1;for(let a=0;a<top.length;a++)for(let b=a+1;b<top.length;b++){if(top[a].m&top[b].m)continue;for(let c=b+1;c<top.length;c++){if((top[a].m|top[b].m)&top[c].m)continue;const v=win2(top[a].r,top[b].r,top[c].r);if(v>bs){bs=v;best=[top[a],top[b],top[c]]}}}
+  const hs=best?best.sort((x,y)=>y.r-x.r).map(c=>c.d.h.map(n=>HM[n])):(planDecks(hn,tn)||{}).hs;if(!hs)return null;
+  const left=new Set(tn.filter(n=>TM[n])),decks=hs.map(d=>{const sl=d.map((h,si)=>({di:0,si,h,t:[]}));greedyTac(sl,left);return{h:d.map(h=>h.n),t:sl.map(x=>x.t),f:pickForm(d).f}});
+  const r=decks.map((d,i)=>evalDeck(d,opps,2,seed+500+i).rate);return{w:win2(r[0],r[1],r[2]),r,decks}}
+function impApply(i){const c=IR&&IR.list&&IR.list[i];if(!c)return;S.imp={mode:c.mode,out:c.out||'',inn:c.inn};IMPOPEN=true;draw()}
+function impRecoHtml(){const ow=ownList();
+  const btn=`<div class="bar" style="margin:6px 0 8px"><button class="btn pri" ${IRUN?'disabled':''} onclick="impReco()">🤖 내 보유에서 가져올 카드 추천</button><span class="note" style="margin:0">/추천에 등록한 보유 장수 ${ow.h.length}명 · 전법 ${ow.t.length}개 중에서, 넣었을 때 3판 2선승 승률(센 2덱 기준)이 가장 오르는 것을 찾습니다.</span></div>`;
+  if(IRUN)return btn+`<div id="irpg" class="note"><div class="pgb"><i style="width:${Math.round(IRUN.p*100)}%"></i></div>${IRUN.m}</div>`;
+  if(!IR)return btn;if(IR.err)return btn+`<div class="note" style="color:var(--red)">${IR.err}</div>`;
+  const pc=v=>Math.round(v*1000)/10+'%',lab={hero:'🧑 장수 교체',tac:'📜 전법 교체',purple:'🟣 보라 전법 추가'};
+  return btn+`<div class="note">지금 풀로 짠 3덱으로 <b>3판 중 2판 이상 이길 확률 ${pc(IR.base)}</b> (센 2덱 위주 편성 · 시즌 ${CFG.season} · 무작위 50덱과 대전한 빠른 계산이라 ⑤의 덱추천받기 결과와 조금 다를 수 있음). 아래 중 하나만 고를 수 있습니다.</div>
+<table class="t"><tr><th>방식</th><th>가져오기</th><th>빼기</th><th>2판 이상 이길 확률</th><th></th></tr>${IR.list.map((c,i)=>`<tr${i===0?' style="font-weight:700"':''}><td>${lab[c.mode]}</td><td>${c.inn}</td><td>${c.out||'—'}</td><td>${pc(c.rate)} <span style="color:${c.rate>=IR.base?'var(--grn)':'var(--red)'}">(${c.rate>=IR.base?'+':''}${Math.round((c.rate-IR.base)*1000)/10}%p)</span></td><td><button class="btn sm" onclick="impApply(${i})">${S.imp.mode===c.mode&&S.imp.inn===c.inn&&(S.imp.out||'')===(c.out||'')?'적용됨':'적용'}</button></td></tr>`).join('')}</table>
+${IR.list.length&&IR.list[0].rate<=IR.base?'<div class="note">보유 카드로 바꿔도 승률이 오르지 않았습니다. 지금 풀 그대로 두는 것도 방법입니다.</div>':''}<div class="note">적용한 뒤 ⑤ 3덱 편성에서 <b>덱추천받기</b>를 누르면 바뀐 풀로 다시 정밀하게 짭니다.</div>`}
+function setIr(p,m){if(IRUN){IRUN.p=p;IRUN.m=m}const e=document.getElementById('irpg');if(e)e.innerHTML=`<div class="pgb"><i style="width:${Math.round(p*100)}%"></i></div>${m}`}
+async function impReco(){if(IRUN)return;const ow=ownList(),b=entries(true),bh=[...new Set(b.h.map(x=>x.n))],bt=[...new Set(b.t.map(x=>x.n))];
+  if(!ow.h.length&&!ow.t.length){IR={err:'등록된 보유 장수·전법이 없습니다. /추천의 장수·전법 등록에서 보유를 먼저 체크해 주세요.'};draw();return}
+  const base=planDecks(bh,bt);if(!base){IR={err:`월~수 지급과 뽑기권으로 받은 장수가 ${bh.filter(n=>simOk(HM[n])).length}명입니다. 3덱(9명)을 짜려면 수요일 세트까지 입력해 주세요.`};draw();return}
+  IRUN={p:0,m:'후보 고르는 중…'};IMPOPEN=true;draw();await pause();
+  try{const cand=[],ph=new Set(bh),pt=new Set(bt);
+    // 장수 교체: 보유 장수(풀에 없는 것, 강한 순 12명) × 뺄 풀 장수
+    const hin=ow.h.filter(n=>!ph.has(n)&&simOk(HM[n])).sort((x,y)=>hPower(HM[y])-hPower(HM[x])).slice(0,12),hc=[];
+    hin.forEach(n=>{bh.forEach(o=>{const r=planDecks(bh.filter(x=>x!==o).concat(n),bt);if(r)hc.push({mode:'hero',inn:n,out:o,h:r.hsc+r.ts*2})})});
+    // 전법 교체·보라 추가: 지금 3덱 장수는 그대로 두고 전법 배정 점수로 고른다
+    const tin=ow.t.filter(n=>!pt.has(n)&&SIMSKD[n]),tc=[],pc=[];
+    tin.forEach(n=>{bt.forEach(o=>{const r=tacPlan(base.hs,bt.filter(x=>x!==o).concat(n));tc.push({mode:'tac',inn:n,out:o,h:r.ts})});
+      if((TM[n]||{}).grade==='영웅'){const r=tacPlan(base.hs,bt.concat(n));pc.push({mode:'purple',inn:n,out:'',h:r.ts})}});
+    const pick=(L,k)=>{const seen=new Set(),o=[];L.sort((a,b)=>b.h-a.h).forEach(c=>{if(o.length<k&&!seen.has(c.inn)){seen.add(c.inn);o.push(c)}});return o};
+    const short=[...pick(hc,3),...pick(tc,2),...pick(pc,2)];
+    if(!short.length){IRUN=null;IR={err:'풀에 없는 보유 장수·전법이 없어 가져올 후보가 없습니다.'};draw();return}
+    const opps=opponents();
+    setIr(.05,'지금 풀 승률 계산 중…');await pause();const b0=(poolWin(bh,bt,opps,4000)||{w:0}).w;
+    for(let i=0;i<short.length;i++){const c=short[i];let p;
+      if(c.mode==='hero')p=poolWin(bh.filter(x=>x!==c.out).concat(c.inn),bt,opps,4000);
+      else if(c.mode==='tac')p=poolWin(bh,bt.filter(x=>x!==c.out).concat(c.inn),opps,4000);
+      else p=poolWin(bh,bt.concat(c.inn),opps,4000);
+      c.rate=p?p.w:0;c.r=p&&p.r;setIr(.1+.9*(i+1)/short.length,`후보 ${i+1}/${short.length} 대전 중 (${c.inn})`);await pause()}
+    short.sort((a,b)=>b.rate-a.rate);IR={base:b0,list:short}
+  }catch(e){IR={err:'추천 계산 중 오류가 났습니다: '+e.message}}
+  IRUN=null;draw()}
 
 
 /* ---- 드래그로 편성 변경 (마우스 · 터치 길게 누르기) ---- */

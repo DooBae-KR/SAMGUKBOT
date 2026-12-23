@@ -4398,7 +4398,9 @@ async def web_yeonmu(request):
     if not _YM_TPL: _YM_TPL.append((Path(__file__).parent / "yeonmu_template.html").read_text("utf-8"))
     dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     hj, sj = dump(hd), dump(skd)
-    return gz_html_response(request, _YM_TPL[0].replace("__HD__", hj).replace("__SKD__", sj), ("yeonmu", len(hj), len(sj), hash(hj), hash(sj)))
+    dex = await asyncio.to_thread(store_get, f"dex_{pr[1]}", dex_path(pr[1]), {})      # 내 보유 장수·전법(/추천에서 등록) → '보유에서 가져올 카드 추천'
+    oj = dump({"h": [str(x) for x in (dex.get("own") or [])], "s": [str(x) for x in (dex.get("ownsk") or [])]})
+    return gz_html_response(request, _YM_TPL[0].replace("__HD__", hj).replace("__SKD__", sj).replace("__OWN__", oj), ("yeonmu", len(hj), len(sj), hash(hj), hash(sj), hash(oj)))
 
 
 _JC_TPL = []
