@@ -863,7 +863,7 @@ function tabReg(){
 async function pApi(body){
   const r=await fetch('/api/hrpeople?t='+encodeURIComponent(CFG.tok),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('오류 '+r.status));return j}
-const altShort=n=>{n=String(n||'');const c=[...n];return c.length>=3?c.slice(0,2).join('')+'…':n};  // 부캐 닉: 3글자 이상이면 앞 2글자+…
+function altShort(n){n=String(n||'');const c=[...n];return c.length>=3?c.slice(0,2).join('')+'…':n}  // 부캐 닉: 3글자 이상이면 앞 2글자+… (function 선언: 페이지를 처음 그릴 때 명부보다 아래에 있어도 쓸 수 있게)
 const nf=v=>v==null?'-':Number(v).toLocaleString();
 const SIDEN={ally:'아군',enemy:'적',neutral:'중립'},SIDEC={ally:'#1f7a5a',enemy:'#b3261e',neutral:'#6b6f76'};
 function tabPeople(){
