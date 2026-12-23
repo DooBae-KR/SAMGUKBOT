@@ -3791,6 +3791,16 @@ def render_html(tok=None, snap=None):
             m.setdefault("altd", []).append({"n": d["n"], "j": d.get("j", ""), "r": d.get("r", ""), "g": d.get("g", ""), "p": d.get("p", 0), "m": d.get("m", 0), "c": d.get("c", 0), "s": d.get("s", 0),
                                               "reg": d.get("reg", ""), "t": d.get("t", 0), "idle": ai.get("idle"), "since": ai.get("since", ""), "gap": ai.get("gap", 0)})
     D = [d for d in D if not (d.get("_c") in alts and alts[d["_c"]] in cn and alts[d["_c"]] != d["_c"])]
+    orph = {d["_c"]: alts[d["_c"]] for d in D if d.get("_c") in alts and alts[d["_c"]] not in cn and alts[d["_c"]] != d["_c"]}
+    if orph:                                                # 본계가 동맹을 나갔는데 남아 있는 부계정 → '추방 권고' 표시(본계 닉네임은 이탈자 표에서)
+        mn = {}
+        try:
+            ids = sorted(set(orph.values()))
+            for i in range(0, len(ids), 100):
+                for x in _sb_req("GET", f"sam_emp_left?guild_id=eq.{gid}&cid=in.({','.join(ids[i:i + 100])})&select=cid,name", cache=SB_CACHE_SEC) or []: mn[x["cid"]] = x.get("name") or ""
+        except Exception: log.exception("탈퇴한 본계 닉네임 조회 실패")
+        for d in D:
+            if d.get("_c") in orph: d["ak"] = mn.get(orph[d["_c"]]) or orph[d["_c"]]
     try:
         rd = _hr_stat_cached(("rank", stat_key), lambda: member_rank_data(gid, [d["_c"] for d in D if d.get("_c")]))
         for d in D:
@@ -5452,10 +5462,11 @@ def people_sync(gid, season=None):
     except Exception: log.warning("사람 표 동기화 실패 (migrations/002_people.sql 실행 여부를 확인하세요)", exc_info=True); return 0
 
 
-def hr_import(now=None, rows=None, gid=GUILD_ID, reset=False, with_stat=True):
+def hr_import(now=None, rows=None, gid=GUILD_ID, reset=False, with_stat=True, notes=None):
     """인사 탭을 읽어 중복(같은 CID)을 하나로 묶고, 사람 정보와 주간 수치를 나눠 저장한다.
     sam_emp: CID·멤버·직업·조별 / sam_emp_stat: 직위·번영·주간 무훈·주간 공헌·주둔지·주 공성 횟수(날짜별).
-    reset=True(새 시즌): 이번 명단에 없는 사람은 이탈자 표 없이 그냥 지우고 대량 이탈 안전장치도 건너뛴다. with_stat=False: CID·닉네임만 있는 양식이라 수치(0)는 저장하지 않는다."""
+    reset=True(새 시즌): 이번 명단에 없는 사람은 이탈자 표 없이 그냥 지우고 대량 이탈 안전장치도 건너뛴다. with_stat=False: CID·닉네임만 있는 양식이라 수치(0)는 저장하지 않는다.
+    notes(list)를 주면 #인사관리에 보낼 알림 문장(본계 탈퇴 → 부계정 추방 권고·정리)을 담아 돌려준다."""
     now = now or datetime.datetime.now(datetime.timezone.utc).isoformat()
     snap = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")   # KST 날짜
     if rows is None: raise RuntimeError("명단은 엑셀 업로드(/명단업데이트)로만 반영합니다.")
@@ -5511,6 +5522,24 @@ def hr_import(now=None, rows=None, gid=GUILD_ID, reset=False, with_stat=True):
     if gone and len(old) >= 10 and len(gone) > len(old) * 0.5:      # 파일이 잘못 올라온 경우 전원이 이탈 처리되는 사고 방지
         warn.append(f"이번 명단에서 빠진 사람이 {len(gone)}/{len(old)}명으로 너무 많아 이탈 처리를 건너뛰었습니다. 명단 파일을 확인해 주세요.")
         gone = []
+    # 본계 탈퇴 → 남은 부계정은 추방 권고, 본계·부계가 모두 빠진 연결은 부계정 정보에서 정리(유저검색용 사람 표·이탈자 표는 그대로)
+    akick, aunl, anm = [], [], {}
+    if not reset:
+        try:
+            links = _sb_req("GET", f"sam_emp_alt?guild_id=eq.{gid}&select=alt_cid,alt_name,main_cid&limit=100000") or []
+            gone_ids = {r["cid"] for r in gone}
+            present = set(merged) | ({r["cid"] for r in old} - gone_ids)
+            akick, aunl = people.alt_plan(links, present, gone_ids)
+            anm = {r["cid"]: r.get("name") or "" for r in old}
+            anm.update({c: g.get("멤버", "") for c, g in merged.items() if g.get("멤버")})
+            miss = sorted({c for l in akick + aunl for c in (l["alt_cid"], l["main_cid"]) if not anm.get(c)})
+            for i in range(0, len(miss), 100):
+                for x in _sb_req("GET", f"sam_emp_left?guild_id=eq.{gid}&cid=in.({','.join(miss[i:i + 100])})&select=cid,name") or []: anm.setdefault(x["cid"], x.get("name") or "")
+            for l in akick + aunl:
+                if not anm.get(l["alt_cid"]) and l.get("alt_name"): anm[l["alt_cid"]] = l["alt_name"]
+        except Exception: log.warning("부계정 추방 권고·정리 계산 실패", exc_info=True); akick, aunl = [], []
+    aname = lambda c: anm.get(c) or c
+    alt_of = {l["alt_cid"]: l["main_cid"] for l in aunl}
     _sb_rows("sam_emp", ro); _sb_rows("sam_emp_stat", st if with_stat else [], conflict="guild_id,cid,snap_date")
     for i in range(0, len(purged), 100):
         _sb_req("DELETE", f"sam_emp?guild_id=eq.{gid}&cid=in.({','.join(r['cid'] for r in purged[i:i + 100])})", prefer="return=minimal")
@@ -5527,11 +5556,23 @@ def hr_import(now=None, rows=None, gid=GUILD_ID, reset=False, with_stat=True):
         al = (_sb_req("GET", f"sam_alli?guild_id=eq.{gid}&select=name,game_server") or [{}])[0]      # 서버 번호 + 동맹명으로 sam_alli에 FK
         fk = {"game_server": al["game_server"], "ally_name": al["name"]} if al.get("game_server") and al.get("name") else {}
         lf = [{"guild_id": gid, "cid": r["cid"], "name": r.get("name") or "", "job": r.get("job") or "", "left_date": snap, "left_at": now,
-               "extra": r.get("extra") or {}, "last_stat": last.get(r["cid"]), **{"game_server": None, "ally_name": None, **fk}} for r in gone]
+               "extra": {**(r.get("extra") or {}), **({"alt_of": aname(alt_of[r["cid"]]), "alt_of_cid": alt_of[r["cid"]]} if r["cid"] in alt_of else {})},   # 정리되는 부계정은 '부계정이었음'을 남겨 이탈 통계에서 계속 뺀다
+               "last_stat": last.get(r["cid"]), **{"game_server": None, "ally_name": None, **fk}} for r in gone]
         _sb_rows("sam_emp_left", lf)
         for i in range(0, len(gone), 100):
             _sb_req("DELETE", f"sam_emp?guild_id=eq.{gid}&cid=in.({','.join(r['cid'] for r in gone[i:i + 100])})", prefer="return=minimal")
         moved = len(gone)
+    if aunl:
+        try:
+            gone_ids = {r["cid"] for r in gone}
+            older = [c for c in alt_of if c not in gone_ids]                  # 예전에 이미 이탈자 표에 있던 부계: extra에 표시만 더한다
+            for i in range(0, len(older), 100):
+                for x in _sb_req("GET", f"sam_emp_left?guild_id=eq.{gid}&cid=in.({','.join(older[i:i + 100])})&select=cid,extra") or []:
+                    _sb_req("PATCH", f"sam_emp_left?guild_id=eq.{gid}&cid=eq.{x['cid']}", {"extra": {**(x.get("extra") or {}), "alt_of": aname(alt_of[x["cid"]]), "alt_of_cid": alt_of[x["cid"]]}}, "return=minimal")
+            ids = sorted(alt_of)
+            for i in range(0, len(ids), 100):
+                _sb_req("DELETE", f"sam_emp_alt?guild_id=eq.{gid}&alt_cid=in.({','.join(ids[i:i + 100])})", prefer="return=minimal")
+        except Exception: log.warning("부계정 정리 실패", exc_info=True); aunl = []
     back = [r["cid"] for r in (_sb_req("GET", f"sam_emp_left?guild_id=eq.{gid}&select=cid&limit=100000") or []) if r["cid"] in merged]
     for i in range(0, len(back), 100):                              # 다시 명단에 나타난 사람은 이탈자 표에서 뺀다
         _sb_req("DELETE", f"sam_emp_left?guild_id=eq.{gid}&cid=in.({','.join(back[i:i + 100])})", prefer="return=minimal")
@@ -5549,6 +5590,9 @@ def hr_import(now=None, rows=None, gid=GUILD_ID, reset=False, with_stat=True):
     if moved: out.append(f"이탈자(sam_emp_left): {moved}명을 이탈 처리했습니다 — " + ", ".join(f"{r.get('name') or '-'}({r['cid']})" for r in gone[:8]) + (" 외" if moved > 8 else ""))
     if kept: out.append(f"수동 추가 {len(kept)}명은 아직 엑셀에 없어 유지했습니다: " + ", ".join(r.get('name') or r['cid'] for r in kept[:8]))
     if back: out.append(f"복귀: 이탈자 표에 있던 {len(back)}명이 다시 명단에 있어 이탈 해제했습니다.")
+    if akick: out.append(f"부계정 추방 권고: 본계가 나갔는데 남아 있는 부계정 {len(akick)}명 — " + ", ".join(aname(l["alt_cid"]) for l in akick[:8]) + (" 외" if len(akick) > 8 else "") + " (#인사관리에 알림)")
+    if aunl: out.append(f"부계정 정리: 본계·부계가 모두 나간 연결 {len(aunl)}건을 부계정 정보에서 뺐습니다(유저검색에는 남음).")
+    if notes is not None: notes.extend(people.alt_notices(akick, aunl, aname))
     if not reset: people_sync(gid)                          # 새 시즌 시작(reset)은 시즌 번호가 정해진 뒤 따로 동기화
     return out, warn
 
@@ -5748,10 +5792,10 @@ def season_stats(gid, start=None):
             else: streak = 0
         pg = (L[-1]["prosperity"] or 0) - (L[0]["prosperity"] or 0) if len(L) > 1 else 0
         per.append({"c": cid, "n": emp[cid].get("name") or "", "j": emp[cid].get("job") or "", "wm": wm, "ct": ct, "sg": sg, "days": days, "streak": best, "pg": pg, "p": L[-1]["prosperity"] or 0, "first": L[0]["snap_date"]})
-    leftrows = _sb_req("GET", f"sam_emp_left?guild_id=eq.{gid}&select=cid,name,job,last_stat&limit=100000") or []
+    leftrows = _sb_req("GET", f"sam_emp_left?guild_id=eq.{gid}&select=cid,name,job,last_stat,extra&limit=100000") or []
     nleft = 0
     for r in leftrows:                                      # 이탈자가 했던 무훈·공헌도 합계·랭킹에 포함(이탈 시 보관한 시즌 합계, 없으면 마지막 수치)
-        if r["cid"] in alts or r["cid"] in by: continue
+        if r["cid"] in alts or people.was_alt(r.get("extra")) or r["cid"] in by: continue     # 부계정(정리된 부계 포함)은 제외
         ls = r.get("last_stat") or {}
         if start and (ls.get("snap_date") or "9") < start: continue            # 지난 시즌에 이미 떠난 사람은 제외
         wm = ls.get("sw", ls.get("war_merit") or 0); ct = ls.get("sc", ls.get("contribution") or 0); sg = ls.get("ss", ls.get("siege_count") or 0)
@@ -6124,7 +6168,8 @@ async def update_roster_tenant(it, 파일):
             try: await it.channel.send(f"🎌 **시즌 {st['no']}가 시작되었습니다!** 동맹원 {n}명 · 인사 기록을 새로 집계합니다.")
             except Exception: pass
             return
-        out, warn = await asyncio.to_thread(lambda: hr_import(None, rows, gid, with_stat=(kind == "week")))
+        hrn = []
+        out, warn = await asyncio.to_thread(lambda: hr_import(None, rows, gid, with_stat=(kind == "week"), notes=hrn))
         if kind == "simple": out.insert(0, "CID·닉네임 양식으로 인식했습니다 (무훈·공헌 등 수치는 게임 MemberWeek 파일을 올려야 쌓입니다)")
         await asyncio.to_thread(roster_load_db, gid)
     except Exception as e:
@@ -6135,6 +6180,7 @@ async def update_roster_tenant(it, 파일):
     await it.followup.send("✅ 명단을 반영했습니다.\n" + "\n".join("• " + x for x in out)
                            + f"\n• 역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명"
                            + ("\n⚠️ " + "\n⚠️ ".join(warn) if warn else "") + blm, ephemeral=True)
+    for x in hrn: await hr_notify(it.guild, x)                    # 본계 탈퇴 → 부계정 추방 권고·정리 알림(#인사관리)
 
 
 class MemberAddModal(CtxModal, title="동맹원 추가"):
