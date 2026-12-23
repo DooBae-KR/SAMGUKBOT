@@ -457,7 +457,7 @@ def left_mark(req, gid, cid, typ, season, alliance, by):
 def member_flow(req, gid, who, alt_cids, today):
     """이번 주(월요일~오늘)·지난주(월~일)에 들어온 사람과 나간 사람. who = {cid: {n, j, t}}(현재 명단의 본계정).
     입장 = 처음 확인일(sam_person.first_seen, 명단을 반영한 날) 기준. 기록을 시작한 날 이전부터 있던 사람은 신규로 세지 않는다.
-    이탈 = sam_emp_left.left_date 기준(부계정 제외). 읽기에 실패한 쪽은 None."""
+    이탈 = sam_emp_left.left_date 기준(부계정 제외: 지금 연결된 부계 + 정리되며 extra.alt_of가 남은 부계). 읽기에 실패한 쪽은 None."""
     D = datetime.date.fromisoformat
     td = D(today); mon = td - datetime.timedelta(days=td.weekday()); prev = mon - datetime.timedelta(days=7)
     wk = lambda d: 0 if d >= mon.isoformat() else 1 if d >= prev.isoformat() else None
@@ -474,14 +474,52 @@ def member_flow(req, gid, who, alt_cids, today):
     except Exception: pass
     try:
         outs = []
-        for r in req("GET", f"sam_emp_left?guild_id=eq.{gid}&left_date=gte.{prev.isoformat()}&select=cid,name,job,left_date,last_stat&order=left_date.desc&limit=5000") or []:
+        for r in req("GET", f"sam_emp_left?guild_id=eq.{gid}&left_date=gte.{prev.isoformat()}&select=cid,name,job,left_date,last_stat,extra&order=left_date.desc&limit=5000") or []:
             d = str(r.get("left_date") or "")[:10]; w = wk(d) if d else None
-            if w is None or r["cid"] in alt_cids: continue
+            if w is None or r["cid"] in alt_cids or was_alt(r.get("extra")): continue
             ls = r.get("last_stat") or {}
             outs.append({"n": r.get("name") or "", "j": r.get("job") or "", "t": ls.get("title") or "", "d": d, "w": w, "m": ls.get("war_merit") or 0, "g": ls.get("contribution") or 0})
         out["out"] = outs
     except Exception: pass
     return out
+
+
+# ---------- 본계 탈퇴 → 부계정 추방 권고·정리 ----------
+def alt_plan(links, present, gone):
+    """명단을 반영할 때 부계정 연결(sam_emp_alt) 처리 계획.
+    links = [{alt_cid, alt_name, main_cid}], present = 반영 후 명단에 있는 CID, gone = 이번에 이탈 처리되는 CID.
+    → (kick, unlink)
+      kick: 이번에 본계가 동맹을 나갔는데 부계는 아직 명단에 있는 연결(추방 권고 알림 대상)
+      unlink: 본계·부계가 모두 명단에 없는 연결(부계정 정보에서 뺀다. 사람 표·이탈자 표는 그대로라 유저검색에는 남는다)"""
+    present, gone = set(present), set(gone)
+    kick, unlink = [], []
+    for l in links or []:
+        a, m = str(l.get("alt_cid") or ""), str(l.get("main_cid") or "")
+        if not a or not m or a == m or m in present: continue
+        if a in present:
+            if m in gone: kick.append(l)
+        else: unlink.append(l)
+    return kick, unlink
+
+
+def alt_notices(kick, unlink, name):
+    """#인사관리 알림 문장. name(cid) → 표시할 닉네임."""
+    out = []
+    if kick:
+        out.append("⚠️ **부계정 추방 권고** — 본계가 동맹을 나갔는데 부계정이 아직 동맹에 남아 있습니다. 추방을 검토해 주세요.\n"
+                   + "\n".join(f"• 부계 **{name(l['alt_cid'])}** (CID `{l['alt_cid']}`) ← 본계 **{name(l['main_cid'])}** 탈퇴" for l in kick[:20])
+                   + (f"\n…외 {len(kick) - 20}명" if len(kick) > 20 else "")
+                   + "\n추방되어 명단에서 빠지면 부계정 정보에서 자동으로 정리됩니다(유저검색에는 남아요).")
+    if unlink:
+        out.append("🧹 **부계정 정리** — 본계·부계가 모두 동맹을 나가 부계정 정보에서 뺐습니다. 유저검색에서는 계속 찾을 수 있어요.\n"
+                   + "\n".join(f"• **{name(l['alt_cid'])}** (본계 {name(l['main_cid'])})" for l in unlink[:20])
+                   + (f"\n…외 {len(unlink) - 20}명" if len(unlink) > 20 else ""))
+    return out
+
+
+def was_alt(extra):
+    """이탈자 표(sam_emp_left)의 extra에 '부계정이었음' 표시가 있으면 본계 닉네임, 없으면 ''."""
+    return str((extra or {}).get("alt_of") or "") if isinstance(extra, dict) else ""
 
 
 # ---------- 비고(서버별 메모) ----------
@@ -639,6 +677,14 @@ def search(req, gid, q, limit=15):
         if r["cid"] not in tms: tms[r["cid"]] = {"v": r["total_merit"], "at": r.get("snap_date")}
     hist = season_history(req, gid, real)
     nts = notes_for(req, gid, cids)
+    alt = {}                                                   # 부계정 표시: 지금 연결된 부계(본계 닉네임) · 본계 탈퇴 뒤 정리된 전 부계(이탈자 표 extra.alt_of)
+    try:
+        now = {r["alt_cid"]: r["main_cid"] for r in _fetch_in(req, "sam_emp_alt", "alt_cid", real, "alt_cid,main_cid", f"&guild_id=eq.{gid}")}
+        mn = {r["cid"]: r.get("name") or "" for r in _fetch_in(req, "sam_emp", "cid", sorted(set(now.values())), "cid,name", f"&guild_id=eq.{gid}")} if now else {}
+        for r in _fetch_in(req, "sam_emp_left", "cid", real, "cid,extra", f"&guild_id=eq.{gid}"):
+            if was_alt(r.get("extra")): alt[r["cid"]] = {"main": was_alt(r.get("extra")), "now": False}
+        for a, m in now.items(): alt[a] = {"main": mn.get(m) or m, "now": True}
+    except Exception: alt = {}
     out = []
     for cid in cids:
         p = pers.get(cid) or {"cid": cid}
@@ -650,7 +696,7 @@ def search(req, gid, q, limit=15):
             stat = (req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=snap_date,title,prosperity,war_merit,contribution,siege_count,total_merit,total_contribution&order=snap_date.desc&limit=1") or [None])[0]
         out.append({"cid": cid, "nick": p.get("nick") or (last or {}).get("nick") or bl_nick, "nick_from_bl": not (p.get("nick") or (last or {}).get("nick")) and bool(bl_nick), "side": (last or {}).get("side") or "", "pending": str(cid).startswith("N:"), "first": p.get("first_seen"), "last": p.get("last_seen"),
                     "nicks": [{"nick": n["nick"], "first": n.get("first_seen"), "last": n.get("last_seen")} for n in nicks.get(cid, [])],
-                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"nick": bl_nick, "main_nick": bl.get("main_nick") or "", "reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid, "merit": bl.get("merit")} if bl else None), "stat": stat, "tm": tms.get(cid), "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", "")})
+                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"nick": bl_nick, "main_nick": bl.get("main_nick") or "", "reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid, "merit": bl.get("merit")} if bl else None), "stat": stat, "tm": tms.get(cid), "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", ""), "alt": alt.get(cid)})
     mm = memos_for(req, gid, cids)
     for o in out: o["memos"] = mm.get(o["cid"], [])
     return out
