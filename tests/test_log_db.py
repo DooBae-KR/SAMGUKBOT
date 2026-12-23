@@ -44,3 +44,16 @@ def test_daily_flush_uses_log_db(monkeypatch):
     monkeypatch.setattr(bot.MON, "take_daily", lambda: {})
     assert bot.daily_flush("2026-12-21") is True
     assert ("GET", "sam_daily?day=eq.2026-12-21&select=*") in paths and any(m == "POST" and p.startswith("sam_daily") for m, p in paths)
+
+
+def test_daily_row_integer_columns_are_ints(monkeypatch):
+    """sam_daily 의 정수 열(mem_max·lag_max_ms·lag_p95_max_ms)에 0.0 같은 실수를 보내면 Supabase 가 400으로 거부한다."""
+    import bot
+    sent = []
+    old = {"mem_max": 120.0, "lag_max_ms": "35.0", "lag_p95_max_ms": 7}
+    monkeypatch.setattr(bot, "_log_req", lambda m, p, b=None, *a, **k: sent.append(b) if m == "POST" else [old])
+    monkeypatch.setattr(bot.MON, "take_daily", lambda: {})
+    assert bot.daily_flush("2026-12-21") is True
+    row = sent[-1][0]
+    for k in ("mem_max", "lag_max_ms", "lag_p95_max_ms", "cmd_max_ms", "web_max_ms", "cmd_avg_ms", "web_avg_ms"):
+        assert isinstance(row[k], int), (k, row[k])
