@@ -362,9 +362,10 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _where(frame):
-    """정지 순간 이벤트 루프 스레드의 호출 경로(우리 코드 안쪽 5단계 + 가장 안쪽 한 줄)."""
+    """정지 순간 이벤트 루프 스레드의 호출 경로(우리 코드 안쪽 9단계 + 가장 안쪽 한 줄).
+    저장소 읽기(store_get > _sb_get > _sb_req > _sb_one > _sb_http)만 5단계라 부른 쪽이 잘려 보이지 않던 문제로 9단계까지 남긴다."""
     fs = traceback.extract_stack(frame)
-    mine = [f for f in fs if f.filename.startswith(_HERE)][-5:]
+    mine = [f for f in fs if f.filename.startswith(_HERE)][-9:]
     out = [f"{os.path.basename(f.filename)}:{f.lineno} {f.name}" for f in mine]
     last = fs[-1] if fs else None
     if last is not None:
