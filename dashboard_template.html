@@ -242,9 +242,9 @@ input:focus-visible,select:focus-visible,button:focus-visible,[tabindex]:focus-v
 @media(max-width:767px){.hr-grid-wrapper{max-height:calc(100vh - 300px)}.ovl .hr-drawer{width:100%}.hr-detail-grid{grid-template-columns:1fr 1fr}}
 tbody th{position:static;background:transparent;color:var(--text-primary);font-weight:600;font-size:13px;cursor:default}
 /* 상세 패널·비교 창 모션: 부드럽게 열고 닫고, 내용은 순서대로 떠오른다 */
-.ovl{animation:ovIn .22s ease-out both;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.ovl{animation:ovIn .22s ease-out both}   /* 배경 흐림(backdrop-filter)은 상세 창 글자까지 흐리게 그리는 브라우저가 있어 쓰지 않는다 */
 .ovl.out{animation:ovOut .18s ease-in both;pointer-events:none}
-.ovl .hr-drawer,.ovl .drw{animation:drIn .32s cubic-bezier(.22,1,.36,1) both;box-shadow:-12px 0 32px rgba(23,60,48,.18);will-change:transform}
+.ovl .hr-drawer,.ovl .drw{animation:drIn .32s cubic-bezier(.22,1,.36,1) both;box-shadow:-12px 0 32px rgba(23,60,48,.18)}
 .ovl.out .hr-drawer,.ovl.out .drw{animation:drOut .2s cubic-bezier(.4,0,1,1) both}
 .ovl .mdl{animation:mdIn .26s cubic-bezier(.22,1,.36,1) both}
 .ovl.out .mdl{animation:mdOut .16s ease-in both}
