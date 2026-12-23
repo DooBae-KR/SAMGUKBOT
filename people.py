@@ -712,11 +712,13 @@ def search(req, gid, q, limit=15):
         if r["cid"] not in tms: tms[r["cid"]] = {"v": r["total_merit"], "at": r.get("snap_date")}
     hist = season_history(req, gid, real)
     nts = notes_for(req, gid, cids)
-    alt, left = {}, {}                                         # 부계정 표시 + 이 서버 동맹 탈퇴 기록(이탈자 표 sam_emp_left)
+    alt, left, gil = {}, {}, set()                             # 부계정 표시 + 이 서버 동맹 탈퇴 기록(이탈자 표 sam_emp_left)
     try:
         try: lrows = _fetch_in(req, "sam_emp_left", "cid", real, "cid,name,job,left_date,last_stat,extra,leave_type,to_season,to_alliance", f"&guild_id=eq.{gid}")
         except Exception: lrows = _fetch_in(req, "sam_emp_left", "cid", real, "cid,name,job,left_date,last_stat,extra", f"&guild_id=eq.{gid}")   # 이탈 종류 칸이 아직 없는 DB
         for r in lrows: left[r["cid"]] = left_info(r)
+        for r in _fetch_in(req, "sam_emp", "cid", real, "cid,extra", f"&guild_id=eq.{gid}"):
+            if (r.get("extra") or {}).get("gil"): gil.add(r["cid"])
         now = {r["alt_cid"]: r["main_cid"] for r in _fetch_in(req, "sam_emp_alt", "alt_cid", real, "alt_cid,main_cid", f"&guild_id=eq.{gid}")}
         mn = {r["cid"]: r.get("name") or "" for r in _fetch_in(req, "sam_emp", "cid", sorted(set(now.values())), "cid,name", f"&guild_id=eq.{gid}")} if now else {}
         for r in lrows:
@@ -734,7 +736,7 @@ def search(req, gid, q, limit=15):
             stat = (req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=snap_date,title,prosperity,war_merit,contribution,siege_count,total_merit,total_contribution&order=snap_date.desc&limit=1") or [None])[0]
         out.append({"cid": cid, "nick": p.get("nick") or (last or {}).get("nick") or bl_nick, "nick_from_bl": not (p.get("nick") or (last or {}).get("nick")) and bool(bl_nick), "side": (last or {}).get("side") or "", "pending": str(cid).startswith("N:"), "first": p.get("first_seen"), "last": p.get("last_seen"),
                     "nicks": [{"nick": n["nick"], "first": n.get("first_seen"), "last": n.get("last_seen")} for n in nicks.get(cid, [])],
-                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"nick": bl_nick, "main_nick": bl.get("main_nick") or "", "reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid, "merit": bl.get("merit")} if bl else None), "stat": stat, "tm": tms.get(cid), "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", ""), "alt": alt.get(cid), "left": left.get(cid)})
+                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"nick": bl_nick, "main_nick": bl.get("main_nick") or "", "reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid, "merit": bl.get("merit")} if bl else None), "stat": stat, "tm": tms.get(cid), "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", ""), "alt": alt.get(cid), "left": left.get(cid), "gil": cid in gil})
     mm = memos_for(req, gid, cids)
     for o in out: o["memos"] = mm.get(o["cid"], [])
     return out
