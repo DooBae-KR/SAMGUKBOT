@@ -7940,7 +7940,7 @@ async def web_reco_api(request):
         if isinstance(items, dict): await asyncio.to_thread(simc_put, did, items)
         return web.json_response({"ok": True})
     if op == "opp":                                               # 내 추천(PvP) 시뮬레이션 상대 티어덱 — 계정(본계·부계)·시즌별 저장, decks=None이면 기본값으로
-        hd, skd = reco_defs()
+        hd, skd = await asyncio.to_thread(reco_defs)                # 시트 탭 읽기(네트워크)가 섞여 있어 이벤트 루프 밖에서
         decks, err = opp_clean(b.get("decks"), hd, skd, formations.FORMS)
         if err: return web.json_response({"ok": False, "error": err}, status=400)
         dk = f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)
@@ -8028,7 +8028,7 @@ async def web_reco_api(request):
         if any("없는" in l and "이름" in l for l in lines): return web.json_response({"ok": False, "error": "없는 이름입니다"}, status=400)
         return web.json_response({"ok": True})
     elif op in ("mk_post", "mk_del", "mk_like", "mk_dis", "bd_post", "bd_del", "bd_com", "bd_cdel", "mk_list", "draft", "dsave", "ddel", "rq_post", "rq_del", "ans_post", "ans_del", "rq_adopt"):
-        hd, skd = reco_defs()
+        hd, skd = await asyncio.to_thread(reco_defs)                # 시트 탭 읽기(네트워크)가 섞여 있어 이벤트 루프 밖에서
         if op == "mk_post": err = await asyncio.to_thread(mk_post, did, b, hd, skd)
         elif op == "mk_del": err = await asyncio.to_thread(mk_del, did, str(b.get("id", "")))
         elif op == "mk_like": err = await asyncio.to_thread(mk_like, did, str(b.get("id", "")))
@@ -8073,7 +8073,8 @@ async def web_reco_api(request):
         else: err = None
         if err: return web.json_response({"ok": False, "error": err}, status=400)
         if op in ("mk_post", "mk_like", "mk_del", "ans_post", "ans_del", "rq_adopt", "rq_del"): asyncio.create_task(strat_sync())
-        return web.json_response({"ok": True, "mk": await asyncio.to_thread(mk_data, _my_cid(did)), "saved": ((pref_get(did).get("saved") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or [])})
+        saved = await asyncio.to_thread(lambda: (pref_get(did).get("saved") or {}).get(f"{season}:{RECO_CID.get()}" if RECO_CID.get() else str(season)) or [])   # pref_get 의 deepcopy 가 커서 루프 밖에서
+        return web.json_response({"ok": True, "mk": await asyncio.to_thread(mk_data, _my_cid(did)), "saved": saved})
     elif op == "pin":
         name = str(b.get("deck", "")); names = {d["name"] for d in tier_data()["S%d" % reco_season(season, 2)]}
         if name not in names: return web.json_response({"ok": False, "error": "없는 덱"}, status=400)
