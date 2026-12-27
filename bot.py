@@ -633,7 +633,12 @@ class VerifyModal(CtxModal, title="연맹 인증"):
             db["tries"][did] = tries + 1; db.setdefault("tried", {})[did] = uid; db_save(db)     # 어떤 CID로 실패했는지 기록(관리자가 CID로 초기화할 수 있게)
             return await it.response.send_message(f"❌ {err} (남은 시도 {MAX_TRIES - tries - 1}회)", ephemeral=True)
         await it.response.defer(ephemeral=True)
-        try: role, notes = await apply_verification(it.user, uid, job, nick, info)
+        member = it.user
+        if not isinstance(member, discord.Member) and it.guild_id:      # 길드 캐시 미스 등으로 User가 오면 Member로 조회(없으면 기존 오류 처리로)
+            g = it.guild or bot.get_guild(it.guild_id)
+            try: member = (g.get_member(it.user.id) or await g.fetch_member(it.user.id)) if g else member
+            except Exception: log.warning("인증 대상 멤버 조회 실패", exc_info=True)
+        try: role, notes = await apply_verification(member, uid, job, nick, info)
         except Exception as e:
             log.exception("역할 부여 실패"); return await it.followup.send(f"처리 중 오류: {e}", ephemeral=True)
         db = db_load()                                                  # 역할 부여(await) 중에 다른 사람의 실패 기록이 바뀌었을 수 있으니 최신본에 반영(덮어쓰기 방지)
