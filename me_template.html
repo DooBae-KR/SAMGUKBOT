@@ -60,6 +60,12 @@
 .mvbox{background:#1c2b25;border-radius:28px;padding:12px 12px 16px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .mvbar{display:flex;align-items:center;gap:8px;color:#fff;padding:0 6px 10px;font-size:12px}.mvbar span{color:#B8D0C0;flex:1}
 .mvbox iframe{display:block;width:390px;height:min(780px,calc(100vh - 110px));border:0;border-radius:18px;background:#fff}
+.tdl{display:grid;gap:8px}.tdr{margin:0;padding:0}.tdr.full{border-color:var(--success)}
+.tdh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;border:0;background:none;padding:10px 12px;text-align:left;font:inherit;cursor:pointer}.tdh .rk{font-weight:700;color:var(--text-muted);width:22px}.tdh .ar{color:var(--text-muted);font-size:11px}
+.hr-chip.ok{background:var(--success);color:#fff;border-color:var(--success)}
+.tdg{display:grid;grid-template-columns:repeat(3,minmax(0,92px));gap:8px;padding:0 12px 12px;text-align:center;font-size:12px}.tdg img,.tdg i{display:grid;place-items:center;width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:8px;margin-bottom:3px;font:700 18px var(--hr-font);font-style:normal;color:#fff}
+.tdg b{display:block}.tdg small{display:block;color:var(--danger);font-size:10.5px;line-height:1.3}.tdg .no img,.tdg .no i{filter:grayscale(1);opacity:.45}
+.tdd{border-top:1px solid var(--border-light);padding:10px 12px}.tdd .note{margin:6px 0;font-size:12px;color:var(--text-secondary)}.tdd .kv2{display:grid;grid-template-columns:76px 1fr;gap:4px 8px;font-size:12.5px}.tdd .kv2>span:nth-child(odd){color:var(--text-muted)}.tdd b.miss{color:var(--danger)}.tdd small{color:var(--text-muted)}
 .tier{font:700 11px var(--hr-font);padding:2px 7px;border-radius:4px;background:var(--primary);color:#fff}
 .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;counter-reset:s}
 .flow div{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface)}
@@ -157,11 +163,11 @@ const COLS=['#173C30','#28774C','#347DA1','#7952A0','#A56B16','#BD4141','#52685A
 const hcol=s=>COLS[[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLS.length];
 async function api(op,extra={}){const r=await fetch('/api/me',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,csrf:CFG.csrf,...extra})});let j={};try{j=await r.json()}catch(e){}if(!r.ok||!j.ok)throw new Error(j.err||'잠시 후 다시 시도해 주세요.');return j}
 
-let alv='s2',dsel=-1,dxv='dogam',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
+let TD={},tdOpen='',dsel=-1,dxv='s3',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
 try{instHide=localStorage.getItem('me:inst')==='off'}catch(e){}
 const cur=()=>D.acc[ai]||D.acc[0];
 
-function navItems(){return [['dash','🏠','대시보드',1],['act','📈','활동·랭킹',1],...(cur().tier?[['ally','⚔️','동맹 시즌',1]]:[]),
+function navItems(){return [['dash','🏠','대시보드',1],['act','📈','활동·랭킹',1],...(cur().tier?[['ally','⚔️','티어덱',1],...(peek?[]:[['dex','📖','도감 등록',1]])]:[]),
  ...(CFG.kakaoOn&&!MY.kakao&&!peek?[['kakao','💬','카카오 연결',0]]:[]),...(MY.canLog?[['log','🔐','접근 기록',0]]:[]),...(MY.canPeek?[['peek','🔎','동맹원 보기',0]]:[])]}
 function nav(){const it=navItems();
  $('nav').innerHTML=it.map(([k,ic,n,mob])=>`<button data-t="${k}" class="${mob?'':'xp'}${k===tab?' on':''}"><span class="pl">${ic}</span>${n}</button>`).join('')+`<button class="mo${it.some(x=>!x[3]&&x[0]===tab)?' on':''}" data-more="1"><span class="pl">⋯</span>더보기</button>`;
@@ -268,19 +274,27 @@ function deck(){
  himgFix($('t-deck'));
 }
 function dexv(){
- const a=cur();
- $('t-dex').innerHTML=head('도감 등록',`${esc(a.n)} 계정이 가진 장수와 전법을 눌러 켜요. 켜는 즉시 저장되고, 덱 구성·/추천·/랭킹에 같이 쓰여요.`,`<div class="hr-heading-meta"><small>${D.acc.length>1?'위에서 계정을 바꿔 부계정 도감도 등록해요':'사진은 도감과 같은 장수 사진이에요'}</small></div>`)+
- `<div class="dxbar">${[['dogam','장수 도감'],['skdex','전법 도감']].map(([k,l])=>`<button class="btn${dxv===k?' on':''}" data-dxv="${k}">${l}</button>`).join('')}<span class="sp"></span>${dexDirty?'<button class="btn sm" id="rl">새로고침해서 덱에 반영</button>':''}</div>
- <iframe class="tframe" title="${esc(a.n)} 도감 등록" src="/tier?t=${encodeURIComponent(a.tier)}&s=${D.allySeason||''}&embed=1#${dxv}"></iframe>`;
+ const a=cur(),mn=D.acc.find(x=>x.main)||D.acc[0],sea=tsea||D.recoSeason||D.allySeason||'';
+ $('t-dex').innerHTML=head('도감 등록',`${esc(a.n)} 계정이 가진 장수와 전법을 등록해요. /추천 화면 그대로이고, 등록하면 티어덱 완성도·/랭킹에 같이 쓰여요.`,`<div class="hr-heading-meta"><small>${D.acc.length>1?'위에서 계정을 바꿔 부계정 도감도 등록해요':'/추천 화면 그대로예요'}</small></div>`)+
+ `<div class="dxbar">${[['s3','장수·전법 등록'],['s5','도감']].map(([k,l])=>`<button class="btn${dxv===k?' on':''}" data-dxv="${k}">${l}</button>`).join('')}<span class="sp"></span><button class="btn sm" data-t="ally">등록 끝나면 티어덱 보기</button></div>
+ <iframe class="tframe" title="${esc(a.n)} 도감 등록" src="/reco?t=${encodeURIComponent(mn.tier)}&s=${sea}${a.main?'':'&acct='+encodeURIComponent(a.id)}#${dxv}"></iframe>`;
 }
 const kicon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191600" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>';
 function ally(){
- const a=cur(),mn=D.acc.find(x=>x.main)||D.acc[0],S=D.tierSeasons||[1,2,3,5],as=D.allySeason||1,def=S.includes(as)?as:S.filter(x=>x<=as).pop()||S[0];
+ const a=cur(),S=D.tierSeasons||[1,2,3,5],as=D.allySeason||1,def=S.includes(as)?as:S.filter(x=>x<=as).pop()||S[0];
  if(!tsea)tsea=S.includes(D.recoSeason)?D.recoSeason:def;
- $('t-ally').innerHTML=head('동맹 시즌',`우리 동맹은 지금 시즌 ${esc(as)}이에요. /추천 페이지와 같은 티어덱을 보고, ${esc(a.n)} 계정의 장수·전법을 등록해요.`,`<div class="hr-heading-meta"><small>/추천 화면 그대로예요 · 등록한 도감은 /랭킹에도 같이 쓰여요</small></div>`)+
- `<div class="acc">${S.map(n=>`<button class="btn${n===tsea?' on':''}" data-sea="${n}">시즌 ${n}${n===def?'<small>우리 동맹</small>':n===D.recoSeason?'<small>내 /추천</small>':''}</button>`).join('')}</div>
- <div class="dxbar">${[['s2','티어덱'],...(peek?[]:[['s3','장수·전법 등록'],['s5','도감']])].map(([k,l])=>`<button class="btn sm${alv===k?' on':''}" data-alv="${k}">${l}</button>`).join('')}<span class="sp"></span>${dexDirty?'<button class="btn sm" id="rl">새로고침</button>':''}</div>
- <iframe class="tframe" title="시즌 ${esc(tsea)} 티어덱과 도감" src="/reco?t=${encodeURIComponent(mn.tier)}&s=${tsea}${a.main?'':'&acct='+encodeURIComponent(a.id)}#${alv}" loading="lazy"></iframe>`;
+ const key=a.id+':'+tsea,R=TD[key];
+ const sum=R&&R.decks?(()=>{const full=R.decks.filter(d=>d.th&&d.hh===d.th).length;return `<div class="hr-summary">${[['바로 짤 수 있는 덱',full+'개','장수 3명 모두 보유'],['전체 티어덱',R.decks.length+'개','시즌 '+R.s],['정렬','완성 덱 먼저','나머지는 티어 순']].map(([x,y,z])=>`<div class="hr-summary-item"><span class="hr-summary-label">${x}</span><span class="hr-summary-value">${y}</span><em>${z}</em></div>`).join('')}</div>`})():'';
+ $('t-ally').innerHTML=head('티어덱',`/추천과 같은 시즌 ${esc(tsea)} 티어덱을 ${esc(a.n)} 도감으로 얼마나 채우는지 보여 줘요. 장수를 모두 가진 덱이 먼저 나오고, 장수가 하나라도 빈 덱은 그 아래에 티어 순으로 나와요.`,`<div class="hr-heading-meta"><small>도감은 도감 등록 탭에서 고쳐요</small></div>`)+
+ `<div class="acc">${S.map(n=>`<button class="btn${n===tsea?' on':''}" data-sea="${n}">시즌 ${n}${n===D.recoSeason?'<small>내 /추천</small>':n===def?'<small>우리 동맹</small>':''}</button>`).join('')}</div>`+sum+
+ (!R?'<div class="panel"><p class="lead" style="margin:0">티어덱을 불러오는 중이에요…</p></div>':R.err?`<div class="panel"><p class="lead" style="margin:0">${esc(R.err)} <button class="btn sm" data-sea="${tsea}">다시 불러오기</button></p></div>`:
+  !R.decks.length?'<div class="panel"><div class="hr-empty"><b>이 시즌 티어덱이 없어요</b></div></div>':
+  `${R.dex?'':'<div class="banner info">도감이 비어 있어 모든 덱이 0/3으로 보여요. 도감 등록 탭에서 가진 장수·전법을 먼저 켜 주세요.</div>'}<div class="tdl">${R.decks.map((d,i)=>{const full=d.th&&d.hh===d.th,op=tdOpen===d.n;
+   return `<div class="panel tdr${full?' full':''}"><button type="button" class="tdh" data-td="${esc(d.n)}" aria-expanded="${op}"><span class="rk">${i+1}</span>${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><span class="sp"></span><span class="hr-chip${full?' ok':''}">${full?'✓ 바로 편성 가능':'장수 '+d.hh+'/'+d.th}</span><span class="hr-chip">전법 ${d.ht}/${d.tt}</span><span class="ar">${op?'▲':'▼'}</span></button>
+   <div class="tdg">${d.hs.map(h=>`<div class="${h.own?'':'no'}">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${h.own?'':`<small>없음${h.alt.length?' · 대체 '+esc(h.alt.join(', ')):''}</small>`}</div>`).join('')}</div>
+   ${op?`<div class="tdd">${d.form?`<p><span class="hr-chip">진형 ${esc(d.form)}</span></p>`:''}${d.note?`<p class="note">${esc(d.note)}</p>`:''}<div class="kv2">${d.hs.map((h,k)=>`<span>${esc(h.n)}</span><span>${(d.tac[k]||[]).map(c=>`<b class="${c.own?'':'miss'}">${esc(c.n)}</b>${c.own?'':' <small>없음'+(c.alt.length?' · 대체 '+esc(c.alt.join(', ')):'')+'</small>'}`).join(' · ')||'—'}</span>`).join('')}</div></div>`:''}</div>`}).join('')}</div>`);
+ himgFix($('t-ally'));
+ if(!R){TD[key]={pending:1};api('tierdecks',{c:a.id,s:tsea}).then(r=>{TD[key]=r}).catch(e=>{TD[key]={err:e.message}}).finally(()=>{if(tab==='ally')ally()})}
 }
 function kk(){
  $('t-kakao').innerHTML=head('카카오 연결','한 번 연결하면 디스코드 링크 없이 주소로 바로 들어와요. 연결하면 이 메뉴는 사라져요.')+
@@ -365,11 +379,11 @@ document.addEventListener('click',async e=>{
  if(g('#sbg')){$('sheet').classList.remove('on');$('sbg').classList.remove('on');return}
  if(b=g('[data-a]')){ai=+b.dataset.a;dsel=-1;if(b.dataset.go)tab=b.dataset.go;show();return}
  if(b=g('.day')){sel=b.dataset.d;cal();return}
- if(b=g('[data-sea]')){tsea=+b.dataset.sea;ally();return}
+ if(b=g('[data-sea]')){tsea=+b.dataset.sea;const k=cur().id+':'+tsea;if(TD[k]&&TD[k].err)delete TD[k];tdOpen='';ally();return}
  if(g('#mvopen')){$('mvf').src=location.pathname+'?mv=1';$('mvov').hidden=false;return}
  if(g('#mvx')||e.target===$('mvov')){$('mvov').hidden=true;$('mvf').src='about:blank';return}
  if(b=g('[data-dk]')){const i=+b.dataset.dk;dsel=dsel===i?-1:i;deck();const el=$('ddet');if(el&&dsel>=0&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return}
- if(b=g('[data-alv]')){alv=b.dataset.alv;ally();return}
+ if(b=g('[data-td]')){tdOpen=tdOpen===b.dataset.td?'':b.dataset.td;ally();return}
  if(b=g('[data-dxv]')){dxv=b.dataset.dxv;dexv();return}
  if(b=g('#rl')){location.reload();return}
  if(g('#prev')){view.m--;if(view.m<0){view.m=11;view.y--}cal();return}
