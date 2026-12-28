@@ -1446,11 +1446,16 @@ class GuildTree(app_commands.CommandTree):
     async def _ic(self, it: discord.Interaction):
         set_gid(it.guild_id)
         if SB_ON and (GUILD_ID not in _WARM or (it.guild_id and it.guild_id not in _WARM)):
-            try:
-                for g_ in {GUILD_ID, it.guild_id} - {None, *_WARM}: await asyncio.to_thread(store_warm, g_)       # 첫 명령에서 저장소를 한꺼번에 읽어 둠
+            try:                                                        # 첫 명령에서 저장소를 한꺼번에 읽어 둠. 디스코드는 3초 안에 답해야 하므로 1.2초까지만 기다리고 나머지는 뒤에서 마저 읽는다
+                jobs = [asyncio.to_thread(store_warm, g_) for g_ in {GUILD_ID, it.guild_id} - {None, *_WARM}]
+                if jobs: await asyncio.wait_for(asyncio.shield(asyncio.gather(*jobs, return_exceptions=True)), 1.2)
+            except asyncio.TimeoutError: log.warning("저장소 미리 읽기가 늦어 기다리지 않고 명령을 처리합니다")
             except Exception: log.warning("저장소 미리 읽기 실패", exc_info=True)
-        if it.user.id != OWNER_ID and svbl_has(it.user.id):
-            await it.response.send_message("이용할 수 없는 계정입니다.", ephemeral=True); return False
+        if it.user.id != OWNER_ID:
+            try: blocked = await asyncio.wait_for(asyncio.to_thread(svbl_has, it.user.id), 1.0)   # 차단 목록을 처음 읽을 때 네트워크를 기다리며 봇 전체가 멈추던 문제(정지 기록) 방지
+            except asyncio.TimeoutError: blocked = False; log.warning("차단 목록 확인이 늦어 이번 명령은 통과시킵니다")
+            except Exception: blocked = False; log.warning("차단 목록 확인 실패", exc_info=True)
+            if blocked: await it.response.send_message("이용할 수 없는 계정입니다.", ephemeral=True); return False
         if it.guild_id is None:
             await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True); return False
         if it.guild_id in RECO_SERVERS and not (it.command and it.command.name in ("추천", "명령어")):
@@ -1999,7 +2004,7 @@ async def dip_remove(it: discord.Interaction, cid: str):
 
 @bot.tree.command(name="인증", description="CID 인증 창을 엽니다(나에게만 보임)")
 async def cmd_verify(it: discord.Interaction):
-    if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
+    if not it.guild_id: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
     await it.response.send_message("**연맹 인증**\n버튼을 눌러 CID · 직업 · 닉네임을 입력하면 별명과 역할이 자동으로 설정됩니다.", view=VerifyView(), ephemeral=True)
 
 
