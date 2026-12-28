@@ -129,7 +129,10 @@ body.inmv .accbox{position:static}
 .bug{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.buc{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}.buc img,.buc i{display:grid;place-items:center;width:40px;height:40px;object-fit:cover;object-position:top;border-radius:6px;font:700 14px var(--hr-font);font-style:normal;color:#fff}.buc>b{font-size:11.5px}
 .bt{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;font-size:10.5px;padding:1px 4px;border-radius:4px;background:var(--primary-soft);color:var(--primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bt em{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bt .si{flex:none;width:18px;height:18px;border-radius:3px;object-fit:cover}.bt.no .si{filter:grayscale(1);opacity:.5}
 .bt{border:0;font-family:inherit}button.bt{cursor:pointer}button.bt:hover{outline:1px solid var(--primary)}.bt.add{color:var(--primary)!important;background:var(--surface)!important;outline:1px dashed var(--primary-hover)}
-.tpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:min(52vh,420px);overflow:auto}.tpo{display:flex;align-items:center;gap:6px;text-align:left;font:inherit;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:5px 7px;cursor:pointer;min-width:0}.tpo:hover{border-color:var(--primary)}.tpo.on{border-color:var(--primary);background:var(--primary-soft)}.tpo .si{width:26px;height:26px;border-radius:4px;flex:none}.tpo b{display:block;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tpo small{display:block;font-size:10.5px;color:var(--text-muted)}.tpo.used{background:#E4E7E5;border-color:#C9CFCB;opacity:.6}.tpo.used .si{filter:grayscale(1)}.tpo.used b{color:var(--text-muted);text-decoration:line-through}.tpo.used small{color:#6B5A3A;font-weight:700}.tpo.used:hover{opacity:.9}
+.tpcat{display:flex;gap:5px;flex-wrap:wrap}.tpcat .btn.on{background:var(--primary);color:#fff;border-color:var(--primary)}.tpcat .btn.on small{color:#fff}.tpcat small{color:var(--text-muted)}
+.tpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:min(52vh,420px);overflow:auto}.tpo{display:flex;align-items:center;gap:6px;text-align:left;font:inherit;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:5px 7px;cursor:pointer;min-width:0}.tpo:hover{border-color:var(--primary)}.tpo.on{border-color:var(--primary);background:var(--primary-soft)}.tpo .si{width:26px;height:26px;border-radius:4px;flex:none}.tpo b{display:block;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tpo small{display:block;font-size:10.5px;color:var(--text-muted)}.tpo.g1{border-left:4px solid #D9822B}.tpo.g2{border-left:4px solid #8B5CC7}.tpo.g1 .si{box-shadow:0 0 0 2px #D9822B}.tpo.g2 .si{box-shadow:0 0 0 2px #8B5CC7}
+.tpo small.hit{color:var(--primary);white-space:normal;line-height:1.35}
+.tpo.used{background:#E4E7E5;border-color:#C9CFCB;opacity:.6}.tpo.used .si{filter:grayscale(1)}.tpo.used b{color:var(--text-muted);text-decoration:line-through}.tpo.used small{color:#6B5A3A;font-weight:700}.tpo.used:hover{opacity:.9}
 .bt.tu{background:#E4E7E5!important;color:#7A827E!important}.bt.tu .si{filter:grayscale(1);opacity:.6}
 .bt.no{background:var(--surface-alt);color:var(--text-muted)}
 .bldov .mvbox{background:var(--surface);border-radius:12px;padding:10px;width:min(1180px,calc(100vw - 24px))}.bldov .mvbar{color:var(--text-primary)}.bldov .mvbar span{color:var(--text-secondary)}.bldov iframe{display:block;width:100%;height:calc(100vh - 90px);border:0;border-radius:8px;background:#fff}.itodo{margin-top:12px;border-top:1px solid var(--border-light);padding-top:10px}.ith{display:flex;align-items:center;gap:6px;margin-bottom:6px}.ith b{font-size:13px}.c-act{grid-area:act}.c-day{grid-area:day}.c-td{grid-area:td}
@@ -214,8 +217,8 @@ body.inmv .accbox{position:static}
 <div class="sheetbg" id="sbg"></div><div class="msheet" id="sheet"></div>
 <div class="ovl" id="tpm" hidden><div class="mdl" role="dialog" aria-labelledby="tpmT" style="width:min(720px,100%)">
   <div class="ovh"><h3 id="tpmT">전법 넣기</h3><button class="btn sm" type="button" id="tpx">닫기</button></div>
-  <div class="ovb"><div style="display:flex;gap:6px;flex-wrap:wrap"><input id="tpq" placeholder="전법 이름으로 찾기" style="flex:1;min-width:160px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:6px;font:inherit"><button class="btn sm" type="button" id="tpnone">이 칸 비우기</button></div>
-  <p class="lead" id="tpmsg" style="margin:0;font-size:12px"></p><div class="tpl" id="tpl"></div></div></div></div>
+  <div class="ovb"><div style="display:flex;gap:6px;flex-wrap:wrap"><input id="tpq" placeholder="전법 이름이나 설명 글로 찾기 (예: 회복, 혼란, 선공)" style="flex:1;min-width:160px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:6px;font:inherit"><button class="btn sm" type="button" id="tpnone">이 칸 비우기</button></div>
+  <div class="tpcat" id="tpcat" role="group" aria-label="전법 분류"></div><p class="lead" id="tpmsg" style="margin:0;font-size:12px"></p><div class="tpl" id="tpl"></div></div></div></div>
 <div class="ovl" id="evm" hidden><div class="mdl" role="dialog" aria-labelledby="evmT">
   <div class="ovh"><h3 id="evmT">일정 추가</h3><button class="btn sm" id="evx">닫기</button></div>
   <form class="ovb" id="evf">
@@ -365,14 +368,19 @@ function blPut(dn,si){const R=TD[cur().id+':'+(tsea||seaDef())],B=BL[cur().id+':
  if(cf.length&&!confirm(`${cf.join(', ')}이(가) 다른 부대에 이미 있어요. 그 부대에서 빼고 ${si+1}부대에 넣을까요?`))return;
  U.forEach((u,i)=>{if(i===si)return;u.h.forEach((h,k)=>{if(h&&hs.has(h)){u.h[k]='';u.t[k]=[];if(u.a)u.a[k]=[0,0,0,0]}else u.t[k]=u.t[k].filter(t=>!ts.has(t))});if(cf.length)u.src=''});
  U[si]=nu;bpick=-1;blSave(U,`${si+1}부대에 ${d.n}을(를) 넣었어요.`)}
-let TP=null;      // 전법 고르는 칸 {i(부대),k(장수),j(전법 칸)}
+let TP=null,TPC='';      // TPC = 전법 창 분류(''=전체)
+const TCATS=['병기','책략','패시브','치유','기타'],GRD=t=>({'전설':0,'영웅':1}[t.g]??2);      // 전법 고르는 칸 {i(부대),k(장수),j(전법 칸)}
 function tpOpen(i,k,j){const B=BL[cur().id+':'+(tsea||seaDef())];if(!B||!B.u)return;const U=blUnits(B);if(!U[i].h[k])return;TP={i,k,j};
- $('tpmT').textContent=`${i+1}부대 ${U[i].h[k]} · 전법 ${j+1}`;$('tpq').value='';tpList();$('tpm').hidden=false;setTimeout(()=>$('tpq').focus(),30)}
+ $('tpmT').textContent=`${i+1}부대 ${U[i].h[k]} · 전법 ${j+1}`;$('tpq').value='';TPC='';tpList();$('tpm').hidden=false;setTimeout(()=>$('tpq').focus(),30)}
 function tpList(){const B=BL[cur().id+':'+(tsea||seaDef())],U=blUnits(B),q=$('tpq').value.trim(),own=B.own||[],curT=U[TP.i].t[TP.k][TP.j]||'';
  const where={};U.forEach((u,i)=>u.t.forEach((L,k)=>L.forEach((t,j)=>{if(t)where[t]={i,k,j,h:u.h[k]}})));
- const L=own.filter(t=>!q||t.n.includes(q)).sort((a,b)=>(!!where[a.n]&&a.n!==curT)-(!!where[b.n]&&b.n!==curT));      // 안 쓴 전법 먼저, 쓴 전법은 회색으로 뒤에
+ const cnt={};own.forEach(t=>cnt[t.c||'기타']=(cnt[t.c||'기타']||0)+1);
+ $('tpcat').innerHTML=[['','전체',own.length],...TCATS.filter(c=>cnt[c]).map(c=>[c,c,cnt[c]])].map(([k,l,n])=>`<button type="button" class="btn sm${TPC===k?' on':''}" data-tpc="${k}">${l} <small>${n}</small></button>`).join('');
+ const nq=q.replace(/\s+/g,''),hitD=t=>nq&&!t.n.replace(/\s+/g,'').includes(nq)&&(t.d||'').replace(/\s+/g,'').includes(nq);
+ const snip=t=>{const d=t.d||'',i=d.indexOf(q.trim().split(/\s+/)[0]);return '…'+d.slice(Math.max(0,i-12),i+28)+'…'};
+ const L=own.filter(t=>(!nq||t.n.replace(/\s+/g,'').includes(nq)||(t.d||'').replace(/\s+/g,'').includes(nq))&&(!TPC||(t.c||'기타')===TPC)).sort((a,b)=>(!!where[a.n]&&a.n!==curT)-(!!where[b.n]&&b.n!==curT)||GRD(a)-GRD(b)||a.n.localeCompare(b.n,'ko'));      // 안 쓴 전법 먼저(그 안에서 전설 → 보라 → 나머지), 쓴 전법은 회색으로 뒤에
  $('tpmsg').textContent=own.length?`도감에 켠 전법 ${own.length}개예요. 다른 부대에 쓴 전법을 고르면 그 부대에서 빼고 여기에 넣어요.`:'도감에 켠 전법이 없어요. 도감 등록 탭에서 전법을 먼저 켜 주세요.';
- $('tpl').innerHTML=L.map(t=>{const w=where[t.n],me=t.n===curT;return `<button type="button" class="tpo${me?' on':''}${w&&!me?' used':''}" data-tpo="${esc(t.n)}">${simg(t.n)}<span style="min-width:0"><b>${esc(t.n)}</b><small>${me?'지금 이 칸':w?`사용 중 · ${w.i+1}부대 ${esc(w.h)}`:esc([t.k,t.ty].filter(Boolean).join(' · '))}</small></span></button>`}).join('')||(own.length?'<p class="mut">찾는 전법이 없어요.</p>':'')}
+ $('tpl').innerHTML=L.map(t=>{const w=where[t.n],me=t.n===curT;return `<button type="button" class="tpo${me?' on':''}${w&&!me?' used':''}${t.g==='전설'?' g1':t.g==='영웅'?' g2':''}" data-tpo="${esc(t.n)}" title="${esc(t.d||'')}">${simg(t.n)}<span style="min-width:0"><b>${esc(t.n)}</b><small>${me?'지금 이 칸':w?`사용 중 · ${w.i+1}부대 ${esc(w.h)}`:esc([t.ty,t.tr].filter(Boolean).join(' · '))}</small>${hitD(t)?`<small class="hit">${esc(snip(t))}</small>`:''}</span></button>`}).join('')||(own.length?'<p class="mut">찾는 전법이 없어요.</p>':'')}
 function tpPut(name){const B=BL[cur().id+':'+(tsea||seaDef())],U=blUnits(B),{i,k,j}=TP;
  if(name){U.forEach(u=>u.t.forEach((L,kk)=>{const x=L.indexOf(name);if(x>=0)L.splice(x,1)}))}
  const L=U[i].t[k].filter(Boolean);if(name){if(j<L.length)L[j]=name;else L.push(name)}else if(j<L.length)L.splice(j,1);
@@ -607,6 +615,7 @@ document.addEventListener('click',async e=>{
  if(b=g('[data-dgo]')){sel=b.dataset.dgo;view={y:+sel.slice(0,4),m:+sel.slice(5,7)-1};cal();const el=$('detail');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'nearest'});return}
  if(b=g('[data-bsea]')){tsea=+b.dataset.bsea;bpick=-1;bmsg='';bldv();return}
  if(b=g('[data-tpick]')){const [i,k,j]=b.dataset.tpick.split(':').map(Number);tpOpen(i,k,j);return}
+ if(b=g('[data-tpc]')){TPC=b.dataset.tpc;tpList();return}
  if(b=g('[data-tpo]')){tpPut(b.dataset.tpo);return}
  if(g('#tpnone')){tpPut('');return}
  if(g('#tpx')||e.target===$('tpm')){$('tpm').hidden=true;TP=null;return}
