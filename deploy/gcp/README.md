@@ -1,0 +1,69 @@
+# GCP(Compute Engine e2-micro)에서 삼국지봇 돌리기
+
+설계 문서: "삼국지봇 GCP 이전 설계"(2026-12-23). 이 폴더는 그 설계대로 VM에 올리는 파일이다.
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `cloudshell.sh` | Cloud Shell에서 한 번: 서비스 계정, 고정 IP(Standard 등급), 방화벽(80·443, IAP SSH), e2-micro VM(us-west1-b) 만들기 |
+| `setup-vm.sh` | VM 안에서 한 번: 패키지·스왑·사용자·저장소·venv·systemd·Caddy 설치 |
+| `fetch-env.sh` | 봇이 시작할 때마다 Secret Manager 비밀(.env 전체)을 `/run/samgukbot/env` 로 받기 |
+| `run.py` | 그 env를 환경변수로 넣고 `bot.py` 실행 |
+| `deploy.sh` | 2분마다: 추적 브랜치에 새 커밋이 있으면 받아서 재시작, `/health` 실패 시 이전 커밋으로 되돌림 |
+| `health.sh` | 1분마다: `/health` 3번 연속 실패 시 재시작 |
+| `systemd/` | 위 스크립트를 돌리는 서비스·타이머 |
+| `Caddyfile.template` | HTTPS(자동 인증서) → `127.0.0.1:8080` |
+
+## 순서
+
+1. GCP 프로젝트·결제 계정·예산 알림(월 5달러)을 만든다.
+2. Cloud Shell에서 저장소를 받아 실행한다.
+   ```bash
+   git clone -b bot_server https://github.com/DooBae-KR/SAMGUKBOT.git && cd SAMGUKBOT/deploy/gcp
+   PROJECT_ID=내프로젝트ID bash cloudshell.sh
+   ```
+3. 출력된 고정 IP로 도메인 A 레코드를 연결한다.
+4. 테스트용 env 파일을 Cloud Shell 편집기로 만든다(`samgukbot-test.env`). Render 환경변수를 옮기되
+   `DISCORD_TOKEN`·`GUILD_ID` 는 **테스트 봇·테스트 서버 값**으로, 그리고 아래 두 줄을 더한다.
+   ```
+   PUBLIC_URL=https://도메인
+   WEB_PORT=8080
+   ```
+   올린 뒤 파일은 지운다(`cloudshell.sh` 끝에 나오는 두 명령).
+5. VM에 접속해 설치한다(테스트는 bot_server 브랜치 + 테스트 비밀).
+   ```bash
+   gcloud compute ssh samgukbot-1 --zone=us-west1-b --tunnel-through-iap
+   git clone -b bot_server https://github.com/DooBae-KR/SAMGUKBOT.git /tmp/sg
+   sudo bash /tmp/sg/deploy/gcp/setup-vm.sh 도메인 bot_server samgukbot-env-test
+   ```
+6. `https://도메인/health` 가 `ok` 이고, 테스트 서버에서 명령이 되면 전환한다.
+
+## 전환 (Render → GCP)
+
+같은 봇 토큰을 두 곳에서 동시에 켜면 명령에 두 번 답한다. 꼭 이 순서로.
+
+1. 운영 비밀 `samgukbot-env` 를 만든다(4번과 같되 운영 토큰·GUILD_ID). 서비스 계정에 접근 권한을 준다.
+2. Render `sangukji-bot` 자동 배포를 끄고 서비스를 일시 중지한다.
+3. VM에서:
+   ```bash
+   echo samgukbot-env | sudo tee /etc/samgukbot/secret-name
+   echo main | sudo tee /etc/samgukbot/branch
+   sudo samgukbot-deploy --force
+   ```
+4. 외부 핑(UptimeRobot 등)을 새 주소로 바꾸거나 끈다. GitHub 저장소 변수 `BOT_URL` 에 새 주소를 넣는다.
+
+## 되돌리기 (GCP → Render)
+
+```bash
+sudo systemctl disable --now samgukbot-deploy.timer samgukbot-health.timer
+sudo systemctl stop samgukbot
+```
+그다음 Render 서비스를 재개하고 자동 배포를 켠다. `BOT_URL` 은 지우면 Render 주소로 돌아간다.
+
+## 자주 쓰는 명령
+
+```bash
+sudo journalctl -u samgukbot -f            # 봇 로그
+sudo journalctl -u samgukbot-deploy -n 50  # 배포 기록
+sudo systemctl restart samgukbot           # 재시작(비밀도 다시 받음)
+sudo samgukbot-deploy --force              # 지금 바로 배포
+```

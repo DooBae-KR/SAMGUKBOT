@@ -1,0 +1,7 @@
+[Unit]
+Description=SAMGUKBOT pull deploy
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/samgukbot-deploy
