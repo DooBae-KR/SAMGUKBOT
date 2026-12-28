@@ -70,10 +70,15 @@
 @media(max-width:599px){.mini4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .spark{display:flex;align-items:flex-end;gap:6px;height:70px;margin-top:12px}.spark>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.spark i{display:block;width:100%;background:var(--primary);border-radius:4px 4px 0 0}.spark small{font-size:10px;color:var(--text-muted);margin-top:2px}
 .mut{margin:6px 0 0;font-size:11.5px;color:var(--text-muted)}
-.tdm{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.tdmc{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:8px;text-align:left;font:inherit;cursor:pointer}.tdmc.full{border-color:var(--success)}.tdmc:hover{border-color:var(--primary-hover)}
-.tdmc .h{display:flex;gap:6px;align-items:center;font-size:12.5px;margin-bottom:6px}.tdmc .h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tdmc .g{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-.tdmc .g img,.tdmc .g i{display:grid;place-items:center;width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:6px;font:700 14px var(--hr-font);font-style:normal;color:#fff}.tdmc .g .no img,.tdmc .g .no i{filter:grayscale(1);opacity:.45}
-.tdmc em{display:block;font-style:normal;font-size:11px;color:var(--text-secondary);margin-top:6px}.tdmc em.ok{color:var(--success);font-weight:700}
+.tdm{display:grid;gap:6px}.tdmc{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:6px 8px;text-align:left;font:inherit;cursor:pointer;width:100%}.tdmc.full{border-color:var(--success)}.tdmc:hover{border-color:var(--primary-hover)}
+.tdmc .h{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:12.5px}.tdmc .h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.tdmc .g{display:flex;gap:3px;flex:none}.tdmc .g img,.tdmc .g i{display:grid;place-items:center;width:34px;height:34px;object-fit:cover;object-position:top;border-radius:6px;font:700 13px var(--hr-font);font-style:normal;color:#fff}.tdmc .g .no img,.tdmc .g .no i{filter:grayscale(1);opacity:.45}
+.tdmc em{display:block;width:100%;font-style:normal;font-size:11px;color:var(--text-secondary)}.tdmc em.ok{color:var(--success);font-weight:700}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px;align-items:start}.dgrid>#tdmini{grid-column:1/-1}
+@media(min-width:1200px){.dgrid{grid-template-columns:minmax(280px,1fr) minmax(0,1.7fr) minmax(260px,.95fr)}.dgrid>#tdmini{grid-column:auto}
+ .dgrid .day{min-height:58px}.dgrid #detail{max-height:150px;overflow:auto}.dgrid .panel{margin-bottom:10px}.dgrid .panel .bd{padding:10px 14px}
+ .dgrid .spark{height:52px;margin-top:8px}.dgrid .mini4{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid .mini4 b{font-size:15px}.dgrid .next{padding:8px 12px}}
+@media(max-width:899px){.dgrid{grid-template-columns:minmax(0,1fr)}}
 .tier{font:700 11px var(--hr-font);padding:2px 7px;border-radius:4px;background:var(--primary);color:#fff}
 .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;counter-reset:s}
 .flow div{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface)}
@@ -207,8 +212,7 @@ function dash(){
  const a=cur(),w=sum7(a),nx=items().find(x=>x.sg&&!x.e.s&&x.full>=N.s),R=D.rank,main=a.main;
  const sn=D.season||{};
  $('t-dash').innerHTML=(peek||!sn.recap?'':`<button class="recap-btn" id="rcopen"><span style="font-size:24px">🎌</span><span><b>시즌 ${esc(sn.no||'')} 결산</b><span>${esc(MY.acc[0].n)} 님의 이번 시즌을 돌아봐요</span></span><span class="go">시즌결산 보기</span></button>`)+inst()+
- head('대시보드','나와 내 부계정 정보만 모아 보여 줘요.')+
- `<div class="cols"><div><div class="panel"><h3>내 정보</h3><div class="bd">
+ `<div class="dgrid"><div><div class="panel"><h3>내 정보</h3><div class="bd">
    <div class="prof"><div class="av">${esc((a.n||'?')[0])}</div><div><div class="nm"><b>${esc(a.n)}</b>${main&&R?`<span class="nd">종합 <b>${R.pos}위</b>/${R.of}명</span>`:''}<span class="nd">7일 무훈 <b>${f(w)}</b></span>${a.p?`<span class="nd">번영 <b>${f(a.p)}</b></span>`:''}</div><span>${main?'본계정':'부계정'}${a.j?' · '+esc(a.j):''}${a.r?' · '+esc(a.r):''}${a.g?' · '+esc(a.g):''}</span></div></div>
    <div class="tags">${badge(a.st)}${!main&&a.idle?`<span class="hr-chip">${a.idle}일째 변화 없음</span>`:''}${main&&R&&R.talk?'<span class="hr-chip">톡방 참여</span>':''}${main?'':'<span class="hr-chip">랭킹 제외</span>'}</div>
    <div class="hr-summary hs2" style="margin:0"><div class="hr-summary-item"><span class="hr-summary-label">인사 점수</span><span class="hr-summary-value">${main&&R&&R.sc!=null?R.sc+'점':'—'}</span><em>${main?(R?'인사 상황판과 같은 기준':'집계 중'):'부계정은 본계정 점수에 포함'}</em></div>
@@ -218,7 +222,7 @@ function dash(){
   </div></div>${actMini(a)}</div><div>
   <div class="panel"><h3>일정<span class="sp"></span>${peek?'':'<button class="btn sm" id="evadd">+ 일정 추가</button>'}<span class="calbar"><button class="btn" id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button class="btn" id="next" aria-label="다음 달">›</button></span></h3>
    <div class="bd"><div class="cal" id="cal"></div><div id="detail" style="margin-top:10px"></div></div></div>
- </div></div>${a.tier&&!peek?'<div id="tdmini"></div>':''}`;
+ </div>${a.tier&&!peek?'<div id="tdmini"></div>':''}</div>`;
  cal();tdMini();
 }
 function actMini(a){
@@ -230,9 +234,9 @@ function actMini(a){
 function tdMini(){
  const el=$('tdmini');if(!el)return;const R=tdLoad();const sea=tsea||seaDef();
  const top=R&&R.decks?R.decks.slice(0,6):[],full=R&&R.decks?R.decks.filter(d=>d.th&&d.hh===d.th).length:0;
- el.innerHTML=`<div class="panel" style="margin-top:12px"><h3>티어덱 한눈에 · 시즌 ${esc(sea)}<span class="sp"></span>${R&&R.decks?`<span class="hr-chip${full?' ok':''}">바로 짤 수 있는 덱 ${full}개</span>`:''}<button class="btn sm" data-t="ally">전체 보기</button></h3><div class="bd">`+
+ el.innerHTML=`<div class="panel"><h3>티어덱 · 시즌 ${esc(sea)}<span class="sp"></span><button class="btn sm" data-t="ally">전체 보기</button></h3><div class="bd">${R&&R.decks?`<p class="mut" style="margin:0 0 8px">바로 짤 수 있는 덱 <b>${full}개</b> · 완성 덱 먼저, 나머지는 티어 순</p>`:''}`+
   (R.pending?'<p class="mut">티어덱을 불러오는 중이에요…</p>':R.err?`<p class="mut">${esc(R.err)}</p>`:!top.length?'<p class="mut">이 시즌 티어덱이 없어요.</p>':
-  `<div class="tdm">${top.map(d=>{const ok=d.th&&d.hh===d.th;return `<button type="button" class="tdmc${ok?' full':''}" data-tdgo="${esc(d.n)}"><div class="h">${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b></div><div class="g">${d.hs.map(h=>`<span class="${h.own?'':'no'}">${himg(h.n,hcol(h.n))}</span>`).join('')}</div><em class="${ok?'ok':''}">${ok?'✓ 바로 편성 가능':'장수 '+d.hh+'/'+d.th}</em></button>`}).join('')}</div>`)+
+  `<div class="tdm">${top.map(d=>{const ok=d.th&&d.hh===d.th;return `<button type="button" class="tdmc${ok?' full':''}" data-tdgo="${esc(d.n)}"><div class="h">${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><em class="${ok?'ok':''}">${ok?'✓ 바로 편성 가능':'장수 '+d.hh+'/'+d.th}</em></div><div class="g">${d.hs.map(h=>`<span class="${h.own?'':'no'}">${himg(h.n,hcol(h.n))}</span>`).join('')}</div></button>`}).join('')}</div>`)+
   `</div></div>`;
  himgFix(el);
 }
