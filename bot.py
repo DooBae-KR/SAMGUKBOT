@@ -5696,6 +5696,13 @@ def _me_login_page(why=""):
     return web.Response(status=200 if not why or why == "expired" else 403, text=h, content_type="text/html", headers={"Cache-Control": "no-store"})
 
 
+def _me_imgv():
+    """장수 사진(/img/H) 캐시 버전. 도감·티어덱과 같은 사진(구글 드라이브 장수 폴더에서 받은 것)을 쓴다."""
+    try:
+        import reco_img; return reco_img._IMGV
+    except Exception: return "0"
+
+
 async def web_me(request):
     t = request.query.get("t")
     if t:                                                                        # /내정보 링크 → 30일 로그인 쿠키로 바꾸고 토큰 없는 주소로(앱 설치 시작 주소와 같게)
@@ -5712,7 +5719,7 @@ async def web_me(request):
     except asyncio.TimeoutError: return notice_page("잠시 후 다시 열어 주세요", "서버가 바빠 내정보를 다 모으지 못했어요.", 503)
     nick = (d["acc"][0]["n"] if d.get("acc") else "")
     await asyncio.to_thread(me_log, a["gid"], hr_agent.log_entry(a["cid"], nick, "", "카카오" if a["s"].get("k") == "k" else "디스코드 링크", "대시보드"))
-    cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
+    cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "imgv": _me_imgv(), "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
     if not _ME_TPL: _ME_TPL.append((Path(__file__).parent / "me_template.html").read_text("utf-8"))
     j = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
     return web.Response(text=_ME_TPL[0].replace("__D__", j(d)).replace("__CFG__", j(cfg)), content_type="text/html",
