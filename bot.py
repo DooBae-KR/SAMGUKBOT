@@ -5601,17 +5601,24 @@ def me_siege(gid):
     out.sort(key=lambda e: e["t"]); return out[-200:]
 
 
-def me_events(gid, cid):
-    """동맹 일정(모두에게 보임) + 이 사람의 내 일정(본인에게만)"""
+def me_groups(gid, cid):
+    """이 사람(본계 + 부계)의 조 이름들"""
+    set_gid(gid); mem = {m["_c"]: m for m in roster.members if m.get("_c")}
+    return {str(mem.get(c, {}).get("g") or "").strip() for c in [cid] + [a for a, _n in my_alts(gid, cid)]} - {""}
+
+
+def me_events(gid, cid, staff=False):
+    """동맹 일정(간부·조별 일정은 볼 수 있는 사람만) + 이 사람의 내 일정(본인에게만)"""
     set_gid(gid); d = store_get("me_events", EV_PATH, {}) or {}
-    return hr_agent.event_prune(list(d.get("shared") or [])) + [dict(e, mine=1) for e in hr_agent.event_prune(list((d.get("mine") or {}).get(cid) or []), cap=hr_agent.EV_MAX_MINE)]
+    gs = me_groups(gid, cid)
+    return [e for e in hr_agent.event_prune(list(d.get("shared") or [])) if hr_agent.event_visible(e, staff, gs)] + [dict(e, mine=1) for e in hr_agent.event_prune(list((d.get("mine") or {}).get(cid) or []), cap=hr_agent.EV_MAX_MINE)]
 
 
 _EV_LOCK = threading.Lock()                                             # 일정 추가·삭제와 10분 전 알림 표시가 서로 덮어쓰지 않게
 
 
-def me_event_edit(gid, cid, op, raw, can_shared):
-    with _EV_LOCK: return _me_event_edit(gid, cid, op, raw, can_shared)
+def me_event_edit(gid, cid, op, raw, can_shared, staff=False):
+    with _EV_LOCK: return _me_event_edit(gid, cid, op, raw, can_shared, staff)
 
 
 def me_event_alarm_work(gid):
@@ -5626,7 +5633,7 @@ def me_event_alarm_work(gid):
     return [(k, e, (uid.get(c) if k == "mine" else None)) for k, c, e in due]
 
 
-def _me_event_edit(gid, cid, op, raw, can_shared):
+def _me_event_edit(gid, cid, op, raw, can_shared, staff=False):
     """일정 추가·삭제 → (일정 목록, 오류문). 동맹 일정은 /일정등록 권한자만, 내 일정은 본인만."""
     set_gid(gid); d = dict(store_get("me_events", EV_PATH, {}) or {}); sh = list(d.get("shared") or []); mine = dict(d.get("mine") or {}); my = list(mine.get(cid) or [])
     raw = raw if isinstance(raw, dict) else {}
@@ -5647,7 +5654,7 @@ def _me_event_edit(gid, cid, op, raw, can_shared):
     mine[cid] = my
     if not my: mine.pop(cid, None)
     d["shared"] = sh; d["mine"] = mine; store_set("me_events", EV_PATH, d)
-    return me_events(gid, cid), ""
+    return me_events(gid, cid, staff), ""
 
 
 def me_data(gid, cid, secs):
@@ -5692,7 +5699,7 @@ def me_data(gid, cid, secs):
                 "talk": bool(me.get("talk")), "deckPct": r2[2] if r2 else None, "heat": [(x or {}).get("m", 0) if x else None for x in me.get("days") or []], "dates": R.get("dates") or []}
     sg = me_siege(gid)
     st = season_get()
-    d = {"gid": str(gid), "acc": acc, "rank": rank, "siege": sg, "events": me_events(gid, cid), "evKinds": hr_agent.EVENT_KINDS,
+    d = {"gid": str(gid), "acc": acc, "rank": rank, "siege": sg, "events": me_events(gid, cid, "event_staff" in secs), "evKinds": hr_agent.EVENT_KINDS, "evLimited": hr_agent.EVENT_LIMITED,
          "tierSeasons": list(RECO_SEASONS), "allySeason": sno, "recoSeason": reco_season(pref_get((db_load().get("uid") or {}).get(cid)).get("season"), 0) if (db_load().get("uid") or {}).get(cid) else 0, "season": {"no": st.get("no"), "ended": st.get("ended") or "", "start": st.get("start") or "", "recap": me_recap_open(st)},
          "kakao": bool(kakao_of(gid, cid)), "talk": any(a["n"] in tset for a in acc[:1])}
     if "siege_jc" in secs:
@@ -5702,7 +5709,7 @@ def me_data(gid, cid, secs):
             d["jc"] = 1
         except Exception: log.warning("정철 보유량 계산 실패", exc_info=True)
     if "siege_add" in secs: d["jcUrl"] = f"{PUBLIC_URL}/jungchul?t={tier_token(cid, gid)}"
-    if "event_add" in secs: d["canEvent"] = 1
+    if "event_add" in secs: d["canEvent"] = 1; d["groups"] = sorted({str(m.get("g") or "").strip() for m in roster.members} - {""})
     if "log" in secs: d["canLog"] = 1
     if "peek" in secs:
         d["canPeek"] = 1; d["members"] = sorted(({"c": m["_c"], "n": m.get("n") or "", "j": m.get("j") or "", "g": m.get("g") or ""} for m in roster.members if m.get("_c")), key=lambda x: x["n"])
@@ -5884,7 +5891,7 @@ async def web_me_api(request):
         L = await asyncio.to_thread(me_log_read, gid)
         return web.json_response({"ok": True, "rows": L[-300:][::-1]})
     if op in ("ev_add", "ev_del"):
-        L, err = await asyncio.to_thread(me_event_edit, gid, cid, op, b.get("e"), "event_add" in a["secs"])
+        L, err = await asyncio.to_thread(me_event_edit, gid, cid, op, b.get("e"), "event_add" in a["secs"], "event_staff" in a["secs"])
         if err: return web.json_response({"ok": False, "err": err}, status=400)
         if op == "ev_add" and not (b.get("e") or {}).get("mine"): await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "동맹 일정 등록"))
         return web.json_response({"ok": True, "events": L})
@@ -6026,8 +6033,34 @@ async def me_event_alarm(g, kind, e, did):
             await u.send(body + f"\n_{g.name} · /내정보에서 넣은 내 일정이에요._")
         except Exception: log.info("내 일정 알림 DM 실패 %s", did)
         return
+    if e.get("k") == "staff":                                       # 간부 일정: 동맹원이 보는 채널 대신 간부 역할인 사람에게 DM(#인사관리는 관리자만 봄)
+        role = discord.utils.get(g.roles, name=OFFICER_ROLE)
+        for m in (role.members if role else [])[:60]:
+            if m.bot: continue
+            try: await m.send(body + f"\n_{g.name} · 간부만 보는 일정이에요._")
+            except Exception: log.info("간부 일정 DM 실패 %s", m.id)
+        return
     ch = await siege_info_channel(g)
     if ch is None: return
+    if e.get("k") == "group":                                       # 조별 일정: 그 조 사람(본계·부계 주인)만 불러서
+        def who():
+            set_gid(g.id); uid = db_load().get("uid") or {}; gn = e.get("g", ""); ds = set()
+            cs = [m["_c"] for m in roster.members if m.get("_c") and str(m.get("g") or "").strip() == gn]
+            miss = [c for c in cs if not uid.get(c)]                    # 부계는 인증 기록이 없으니 본계 주인을 부른다
+            owner = {}
+            if miss and SB_ON:
+                for i in range(0, len(miss), 100):
+                    for r in _sb_req("GET", f"sam_emp_alt?guild_id=eq.{g.id}&alt_cid=in.({','.join(miss[i:i + 100])})&select=alt_cid,main_cid") or []: owner[r["alt_cid"]] = r["main_cid"]
+            for c in cs:
+                d0 = uid.get(c) or uid.get(owner.get(c, ""))
+                if d0: ds.add(str(d0))
+            return sorted(ds)
+        try: ids = await asyncio.to_thread(who)
+        except Exception: ids = []; log.warning("조별 일정 대상 찾기 실패", exc_info=True)
+        tags = " ".join(f"<@{i}>" for i in ids)[:1700]
+        try: await ch.send((f"**{e.get('g', '')}** " + tags + "\n" if tags else f"**{e.get('g', '')}**\n") + body, allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False))
+        except Exception: log.warning("조별 일정 알림 실패 %s", g.id, exc_info=True)
+        return
     roles = [r for r in (discord.utils.get(g.roles, name=n) for n in (MEMBER_ROLE, OFFICER_ROLE)) if r]
     try: await ch.send((" ".join(r.mention for r in roles) + "\n" if roles else "") + body, allowed_mentions=discord.AllowedMentions(roles=True, users=False, everyone=False))
     except Exception: log.warning("동맹 일정 알림 실패 %s", g.id, exc_info=True)
