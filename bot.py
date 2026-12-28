@@ -5702,8 +5702,10 @@ def me_tierdecks(gid, cid, season):
             tac.append(cells)
         hh, th = sum(h["own"] for h in hs), len(hs); ht, tt = sum(c["own"] for L in tac for c in L), sum(len(L) for L in tac)
         tv = ranking.tier_value(d.get("tier")); tv = 99 if tv is None else tv
+        unit = [({"n": h["n"], "slot": i}, [(c["n"], "") for c in (tac[i] if i < len(tac) else []) if c["n"] in skd]) for i, h in enumerate(hs) if h["n"]]
+        x = deck_detail(d, unit, hd, skd)                                   # 장수 정보·전법 설명·추천 장비·티어덱 표 칸(덱 구성 상세와 같은 내용)
         out.append({"n": d["name"], "t": d.get("tier", ""), "form": d.get("form", ""), "note": re.sub(r"\s+", " ", d.get("note", "") or "")[:200],
-                    "hs": hs, "tac": tac, "hh": hh, "th": th, "ht": ht, "tt": tt, "_k": (0 if th and hh == th else 1, tv, k)})
+                    "hs": hs, "tac": tac, "x": x, "hh": hh, "th": th, "ht": ht, "tt": tt, "_k": (0 if th and hh == th else 1, tv, k)})
     out.sort(key=lambda x: x.pop("_k"))
     return {"s": season, "decks": out, "dex": bool(own_h or own_s)}
 
