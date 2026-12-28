@@ -43,7 +43,8 @@ body.inmv .accbox{position:static}
 .day{min-height:72px;border:1px solid var(--border-light);border-radius:6px;background:var(--surface);padding:4px 5px;text-align:left;display:flex;flex-direction:column;gap:3px;font:inherit}
 .day:hover{border-color:var(--primary)}.day.out{opacity:.4}.day.past{background:var(--surface-alt)}
 .day.today{border:2px solid var(--primary)}.day.sel{background:var(--primary-soft)}
-.day .n{font-size:12px;font-weight:700}
+.day .ev.gone{opacity:.45}.ecard.gone{opacity:.6}
+.day .n{font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px}.day .n .cnt{font-style:normal;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--primary);color:#fff;font:700 10px/16px var(--hr-font);text-align:center}
 .ev{font-size:11px;line-height:1.3;border-radius:3px;padding:1px 4px;background:#E8F2F8;color:#347DA1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.done{background:#E6F3E9;color:#28774C}.ev.fail{background:#FBE9E9;color:#B63F3F;text-decoration:line-through}
 .ev.k-meet{background:#FFF3DC;color:#8a5a00}.ev.k-event{background:#F0E9F8;color:#7952A0}.ev.k-war{background:#FBE9E9;color:#B63F3F}.ev.k-etc{background:#EDF0EE;color:#52685A}.ev.k-staff{background:#E3ECF6;color:#2F5F8A}.ev.k-group{background:#E8F4F2;color:#1F6E62}.ev.k-mine{background:#E1EEE5;color:#173C30}
@@ -98,15 +99,15 @@ body.inmv .accbox{position:static}
 .tdmc .h{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:12.5px}.tdmc .h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .tdmc .g{display:flex;gap:3px;flex:none}.tdmc .g img,.tdmc .g i{display:grid;place-items:center;width:34px;height:34px;object-fit:cover;object-position:top;border-radius:6px;font:700 13px var(--hr-font);font-style:normal;color:#fff}.tdmc .g .no img,.tdmc .g .no i{filter:grayscale(1);opacity:.45}
 .tdmc em{display:block;width:100%;font-style:normal;font-size:11px;color:var(--text-secondary)}.tdmc em.ok{color:var(--success);font-weight:700}
-.dgrid{display:grid;gap:12px;align-items:stretch;grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "cal" "day" "todo" "act" "td"}
-.dgrid>.dc{margin:0;min-width:0}.c-info{grid-area:info}.c-cal{grid-area:cal}.c-todo{grid-area:todo}.c-act{grid-area:act}.c-day{grid-area:day}.c-td{grid-area:td}
+.dgrid{display:grid;gap:12px;align-items:stretch;grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "cal" "day" "bld" "act" "td"}
+.dgrid>.dc{margin:0;min-width:0}.c-info{grid-area:info}.c-cal{grid-area:cal}.c-bld{grid-area:bld}.itodo{margin-top:12px;border-top:1px solid var(--border-light);padding-top:10px}.ith{display:flex;align-items:center;gap:6px;margin-bottom:6px}.ith b{font-size:13px}.c-act{grid-area:act}.c-day{grid-area:day}.c-td{grid-area:td}
 .dgrid>.c-act>.panel,.dgrid>.c-td>.panel{margin:0;height:100%}
 .todo{list-style:none;margin:0;padding:0;display:grid;gap:6px}.todo li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;border:1px solid var(--border-light);border-left:3px solid var(--primary);border-radius:6px;padding:7px 9px;background:var(--surface-alt)}
 .todo li b{font-size:12.5px}.todo li span{grid-column:1;font-size:11.5px;color:var(--text-secondary)}.todo li .btn{grid-column:2;grid-row:1/3}.todo li .btn+.btn{grid-row:auto}
 .todo li.hot{border-left-color:#A56B16;background:#FFF8EC}.todo li.sg{border-left-color:#B63F3F}
-@media(min-width:900px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"info cal" "todo day" "act td"}}
+@media(min-width:900px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"info cal" "day bld" "act td"}}
 @media(min-width:1200px){
- .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"info cal todo" "act day td";grid-template-rows:repeat(2,minmax(300px,calc((100vh - 56px)/2)))}
+ .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"info cal day" "act bld td";grid-template-rows:repeat(2,minmax(300px,calc((100vh - 56px)/2)))}
  .dgrid>.dc,.dgrid>.c-act>.panel,.dgrid>.c-td>.panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
  .dgrid>.dc>.bd,.dgrid>.c-act>.panel>.bd,.dgrid>.c-td>.panel>.bd{flex:1;min-height:0;overflow:auto;padding:10px 14px}
  .c-cal>.bd{display:flex;flex-direction:column;overflow:hidden!important;padding:8px 10px!important}.c-cal .cal{flex:1;min-height:0;grid-template-rows:auto;grid-auto-rows:minmax(0,1fr)}.c-cal .day{min-height:0;overflow:hidden;padding:3px 5px;gap:2px}.c-cal .day .ev{font-size:10.5px}
@@ -257,15 +258,16 @@ function dash(){
    <div class="hr-summary hs2" style="margin:0"><div class="hr-summary-item"><span class="hr-summary-label">인사 점수</span><span class="hr-summary-value">${main&&R&&R.sc!=null?R.sc+'점':'—'}</span><em>${main?(R?'인사 상황판과 같은 기준':'집계 중'):'부계정은 본계정 점수에 포함'}</em></div>
    <div class="hr-summary-item"><span class="hr-summary-label">인사 등급</span><span class="hr-summary-value">${main&&R?esc(R.gr):'—'}</span><em>${main&&R?'종합 '+R.tot+'점':main?'집계 중':'부계정은 제외'}</em></div></div>
    ${nx?`<div class="next"><small>다음 공성</small><b>${+nx.k.slice(5,7)}월 ${+nx.k.slice(8)}일 ${nx.t} · ${nx.lab}</b><span>${left(nx.full)}</span></div>`:''}
+   <div class="itodo"><div class="ith"><b>할 일</b><span class="hr-chip" id="tdcnt"></span></div><div id="todo"></div></div>
  </div></section>
  <section class="panel dc c-cal"><h3>일정<span class="sp"></span>${peek?'':`${D.jcUrl?`<a class="btn sm pri" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(D.jcUrl)}">공성 등록</a>`:''}<button class="btn sm" id="evadd">+ 일정 추가</button>`}<span class="calbar"><button class="btn" id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button class="btn" id="next" aria-label="다음 달">›</button></span></h3>
    <div class="bd"><div class="cal" id="cal"></div></div></section>
- <section class="panel dc c-todo"><h3>할 일<span class="sp"></span><span class="hr-chip" id="tdcnt"></span></h3><div class="bd" id="todo"></div></section>
  <section class="dc c-act">${actMini(a)}</section>
  <section class="panel dc c-day"><div class="bd" id="detail"></div></section>
+ <section class="panel dc c-bld">${bldMini(a)}</section>
  ${a.tier&&!peek?'<section class="dc c-td" id="tdmini"></section>':'<section class="panel dc c-td"><h3>티어덱</h3><div class="bd"><p class="mut">관리자 보기에서는 티어덱을 보여 주지 않아요.</p></div></section>'}
  </div>`;
- cal();tdMini();todo();
+ cal();tdMini();todo();{const bq=document.querySelector('.c-bld');if(bq)himgFix(bq)}
 }
 function todo(){
  const el=$('todo');if(!el)return;const a=cur(),sn=D.season||{},T=[],now=N.s;
@@ -287,6 +289,12 @@ function actMini(a){
   <div class="mini4">${[['종합 순위',main&&R?R.pos+'위':'—',main&&R?'상위 '+R.pct+'% · '+R.of+'명':main?'집계 중':'부계정 제외'],['7일 무훈',f(w),'최근 7일 합계'],['7일 공헌',f(cw),'최근 7일 합계'],['덱·무훈 점수',main&&R?R.deck+' · '+R.merit:'—',main&&R?'덱 40% · 무훈 60%':'']].map(([x,y,z])=>`<div><span>${x}</span><b>${y}</b><em>${z}</em></div>`).join('')}</div>
   ${ds.length?`<div class="spark" aria-label="최근 7일 무훈">${ds.map(x=>`<div title="${esc(x.d)} 무훈 ${f(x.m)}"><i style="height:${Math.max(4,(x.m||0)/mx*100)}%"></i><small>${esc(x.d.slice(-2))}</small></div>`).join('')}</div><p class="mut">날짜별 무훈(매일 오전 8시 기준)</p>`:'<p class="mut">아직 쌓인 기록이 없어요.</p>'}
  </div></div>`}
+function bldMini(a){
+ const L=(a.decks||[]).slice(0,4),sea=tsea||D.recoSeason||D.allySeason||'';
+ const go=a.tier&&!peek?`<a class="btn sm pri" style="display:inline-flex;align-items:center;text-decoration:none" href="/reco?t=${encodeURIComponent(a.tier)}${sea?'&s='+encodeURIComponent(sea):''}&tab=build">편성기 열기</a>`:'';
+ return `<h3>내 편성 만들기<span class="sp"></span>${go}</h3><div class="bd">`+(L.length?`<div class="tdm">${L.map((d,i)=>`<button type="button" class="tdmc full" data-dkgo="${i}"><div class="h">${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${i+1}부대${d.n?' · '+esc(d.n):''}</b><em class="ok">내 도감으로 짤 수 있어요</em></div><div class="g">${(d.h||[]).map(g=>`<span>${himg(g,hcol(g))}</span>`).join('')}</div></button>`).join('')}</div>`
+  :`<p class="mut" style="margin:0">${a.dex?'아직 장수가 겹치지 않는 완성 부대가 없어요.':'도감이 비어 있어서 짤 수 있는 부대가 없어요.'}</p>${a.tier&&!peek?'<p style="margin:8px 0 0"><button class="btn sm" data-t="dex">도감 등록하러 가기</button></p>':''}`)+`</div>`;
+}
 function tdMini(){
  const el=$('tdmini');if(!el)return;const R=tdLoad();const sea=tsea||seaDef();
  const top=R&&R.decks?R.decks.slice(0,6):[],full=R&&R.decks?R.decks.filter(d=>d.th&&d.hh===d.th).length:0;
@@ -301,15 +309,17 @@ function cal(){
  if(!$('cal'))return;
  $('mon').textContent=`${view.y}.${pad(view.m+1)}`;
  const first=new Date(Date.UTC(view.y,view.m,1)),off=(first.getUTCDay()+6)%7,by={};items().forEach(x=>(by[x.k]=by[x.k]||[]).push(x));
+ const gone=x=>x.full<N.s||x.e.s==='done'||x.e.s==='fail';      // 지난 일정(시간 지남·점령·실패)은 뒤로, 다가오는 일정을 먼저
+ Object.values(by).forEach(L=>L.sort((p,q)=>(gone(p)-gone(q))||(p.full<q.full?-1:p.full>q.full?1:0)));
  let h=['월','화','수','목','금','토','일'].map(x=>`<div class="wd">${x}</div>`).join('');
  for(let i=0;i<42;i++){const k=ymd(view.y,view.m,1-off+i),inM=+k.slice(5,7)===view.m+1;if(i>=35&&!inM)break;
-  h+=`<button class="day${inM?'':' out'}${k<TODAY?' past':''}${k===TODAY?' today':''}${k===sel?' sel':''}" data-d="${k}" aria-label="${+k.slice(5,7)}월 ${+k.slice(8)}일 일정 ${(by[k]||[]).length}건"><span class="n">${+k.slice(8)}</span>${(by[k]||[]).slice(0,3).map(x=>`<span class="ev ${x.cls}">${x.t} ${x.lab}</span>`).join('')}${(by[k]||[]).length>3?`<span class="ev">+${by[k].length-3}</span>`:''}</button>`}
+  h+=`<button class="day${inM?'':' out'}${k<TODAY?' past':''}${k===TODAY?' today':''}${k===sel?' sel':''}" data-d="${k}" aria-label="${+k.slice(5,7)}월 ${+k.slice(8)}일 일정 ${(by[k]||[]).length}건"><span class="n">${+k.slice(8)}${(by[k]||[]).length?`<i class="cnt">${by[k].length}</i>`:''}</span>${(by[k]||[]).slice(0,2).map(x=>`<span class="ev ${x.cls}${gone(x)?' gone':''}">${x.t} ${x.lab}</span>`).join('')}</button>`}
  $('cal').innerHTML=h;
  const L=by[sel]||[];
  const kn=e=>e.mine?'내 일정':e.k==='group'?(e.g||'조별'):(D.evKinds||{})[e.k]||'일정';
  $('detail').innerHTML=`<div class="ech"><b>${+sel.slice(5,7)}월 ${+sel.slice(8)}일 일정</b><span class="hr-chip">${L.length}건</span>${sel===TODAY?'<span class="hr-chip ok">오늘</span>':''}</div>`+(L.length?`<div class="ecards">${L.map(x=>x.sg
    ?`<div class="ecard sg${x.e.s?' '+x.e.s:''}"><div class="et">${x.t}</div><div class="eb"><div class="ek"><span class="ev">${x.e.lv?'Lv'+x.e.lv:'공성'}</span><span class="ev k-war">공성</span>${x.e.s==='done'?'<span class="ev done">점령</span>':x.e.s==='fail'?'<span class="ev fail">실패</span>':''}</div><b>${esc(x.e.n)}</b>${x.e.r?`<small>${esc(x.e.r)}</small>`:''}${!x.e.s&&x.full>=N.s?`<small class="lf">${left(x.full)}</small>`:''}</div></div>`
-   :`<div class="ecard"><div class="et">${x.t}</div><div class="eb"><div class="ek"><span class="ev ${x.cls}">${esc(kn(x.e))}</span>${(D.evLimited||{})[x.e.k]&&!x.e.mine?`<small>${esc(D.evLimited[x.e.k])}</small>`:''}</div><b>${esc(x.e.ti)}</b>${x.e.no?`<small>${esc(x.e.no)}</small>`:''}${x.full>=N.s?`<small class="lf">${left(x.full)}</small>`:''}</div>${!peek&&(x.e.mine||D.canEvent)?`<div class="ea"><button class="btn sm" data-evedit="${esc(x.e.id)}">수정</button><button class="btn sm" data-evdel="${esc(x.e.id)}">삭제</button></div>`:''}</div>`).join('')}</div>`:'<p class="lead" style="margin:6px 0 0">이날은 잡힌 일정이 없어요.</p>');
+   :`<div class="ecard${gone(x)?' gone':''}"><div class="et">${x.t}</div><div class="eb"><div class="ek"><span class="ev ${x.cls}">${esc(kn(x.e))}</span>${(D.evLimited||{})[x.e.k]&&!x.e.mine?`<small>${esc(D.evLimited[x.e.k])}</small>`:''}</div><b>${esc(x.e.ti)}</b>${x.e.no?`<small>${esc(x.e.no)}</small>`:''}${x.full>=N.s?`<small class="lf">${left(x.full)}</small>`:''}</div>${!peek&&(x.e.mine||D.canEvent)?`<div class="ea"><button class="btn sm" data-evedit="${esc(x.e.id)}">수정</button><button class="btn sm" data-evdel="${esc(x.e.id)}">삭제</button></div>`:''}</div>`).join('')}</div>`:'<p class="lead" style="margin:6px 0 0">이날은 잡힌 일정이 없어요.</p>');
 }
 /* ---------- 내 활동 ---------- */
 function act(){
@@ -417,7 +427,7 @@ function pk(){
  draw('');$('pq').addEventListener('input',e=>draw(e.target.value.trim()));
 }
 function show(){
- if(!navItems().some(x=>x[0]===tab))tab='dash';
+ if(!navItems().some(x=>x[0]===tab)&&!(tab==='deck'&&cur()))tab='dash';      // 덱 구성은 메뉴에 없지만 대시보드 '내 편성 만들기'에서 연다
  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+tab));
  nav();top();({dash,act,alt,rank,deck,ally,dex:dexv,kakao:kk,log:logv,peek:pk})[tab]();
 }
@@ -492,6 +502,7 @@ document.addEventListener('click',async e=>{
  if(b=g('[data-sea]')){tsea=+b.dataset.sea;const k=cur().id+':'+tsea;if(TD[k]&&TD[k].err)delete TD[k];tdOpen='';ally();return}
  if(g('#mvopen')){$('mvf').src=location.pathname+'?mv=1';$('mvov').hidden=false;return}
  if(g('#mvx')||e.target===$('mvov')){$('mvov').hidden=true;$('mvf').src='about:blank';return}
+ if(b=g('[data-dkgo]')){tab='deck';dsel=+b.dataset.dkgo;show();scrollTo(0,0);return}
  if(b=g('[data-dk]')){const i=+b.dataset.dk;dsel=dsel===i?-1:i;deck();const el=$('ddet');if(el&&dsel>=0&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return}
  if(b=g('[data-tdgo]')){tdOpen=b.dataset.tdgo;tab='ally';show();scrollTo(0,0);return}
  if(b=g('[data-td]')){tdOpen=tdOpen===b.dataset.td?'':b.dataset.td;ally();return}
