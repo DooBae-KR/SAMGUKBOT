@@ -55,6 +55,11 @@
 .hx .tc{border-left:3px solid var(--primary);padding:4px 8px;margin-bottom:6px;background:var(--surface-alt)}.hx .tc b{font-size:13px}.hx .tc em{font-style:normal;font-size:11px;color:var(--text-secondary);margin-left:6px}.hx .tc p{margin:3px 0 0;font-size:12px;color:var(--text-secondary);line-height:1.5}
 .hx .eq{font-size:12.5px;line-height:1.7}.hx .eq b{color:var(--primary)}.hx .eq small{color:var(--text-muted)}
 .hx .kv2{display:grid;grid-template-columns:76px 1fr;gap:2px 8px;font-size:12px}.hx .kv2 span:nth-child(odd){color:var(--text-muted)}
+.mvbtn{display:none}@media(min-width:900px){.mvbtn{display:inline-block}}body.inmv .mvbtn{display:none!important}
+.mvov{position:fixed;inset:0;z-index:90;background:rgba(10,25,20,.55);display:flex;align-items:center;justify-content:center}.mvov[hidden]{display:none}
+.mvbox{background:#1c2b25;border-radius:28px;padding:12px 12px 16px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.mvbar{display:flex;align-items:center;gap:8px;color:#fff;padding:0 6px 10px;font-size:12px}.mvbar span{color:#B8D0C0;flex:1}
+.mvbox iframe{display:block;width:390px;height:min(780px,calc(100vh - 110px));border:0;border-radius:18px;background:#fff}
 .tier{font:700 11px var(--hr-font);padding:2px 7px;border-radius:4px;background:var(--primary);color:#fff}
 .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;counter-reset:s}
 .flow div{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface)}
@@ -107,7 +112,8 @@
 </head>
 <body data-guide="me">
 <header><div class="wrap"><h1>내정보</h1><span class="sub" id="meta"></span>
-  <form method="post" action="/auth/logout" style="margin:0"><button class="hr-button" type="submit">로그아웃</button></form></div></header>
+  <button class="hr-button mvbtn" type="button" id="mvopen">📱 모바일로 보기</button><form method="post" action="/auth/logout" style="margin:0"><button class="hr-button" type="submit">로그아웃</button></form></div></header>
+<div class="mvov" id="mvov" hidden><div class="mvbox"><div class="mvbar"><b>모바일 화면</b><span>폰에서 보이는 그대로예요</span><button class="btn sm" type="button" id="mvx">닫기</button></div><iframe id="mvf" title="모바일 화면 미리보기"></iframe></div></div>
 <div class="ops">
   <nav class="hr-nav" aria-label="내정보 메뉴"><div class="wrap" id="nav"></div></nav>
   <main class="hr-main">
@@ -151,11 +157,11 @@ const COLS=['#173C30','#28774C','#347DA1','#7952A0','#A56B16','#BD4141','#52685A
 const hcol=s=>COLS[[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLS.length];
 async function api(op,extra={}){const r=await fetch('/api/me',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,csrf:CFG.csrf,...extra})});let j={};try{j=await r.json()}catch(e){}if(!r.ok||!j.ok)throw new Error(j.err||'잠시 후 다시 시도해 주세요.');return j}
 
-let dsel=-1,dxv='dogam',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
+let alv='tier',dsel=-1,dxv='dogam',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
 try{instHide=localStorage.getItem('me:inst')==='off'}catch(e){}
 const cur=()=>D.acc[ai]||D.acc[0];
 
-function navItems(){return [['dash','🏠','대시보드',1],['act','📈','내 활동',1],['alt','👥','부계정',1],['rank','🏆','랭킹',1],['deck','🛡️','덱 구성',0],...(cur().tier&&!peek?[['dex','📖','도감 등록',0]]:[]),...(cur().tier?[['ally','⚔️','동맹 시즌',0]]:[]),
+function navItems(){return [['dash','🏠','대시보드',1],['act','📈','활동·랭킹',1],...(cur().tier?[['ally','⚔️','동맹 시즌',1]]:[]),
  ...(CFG.kakaoOn&&!MY.kakao&&!peek?[['kakao','💬','카카오 연결',0]]:[]),...(MY.canLog?[['log','🔐','접근 기록',0]]:[]),...(MY.canPeek?[['peek','🔎','동맹원 보기',0]]:[])]}
 function nav(){const it=navItems();
  $('nav').innerHTML=it.map(([k,ic,n,mob])=>`<button data-t="${k}" class="${mob?'':'xp'}${k===tab?' on':''}"><span class="pl">${ic}</span>${n}</button>`).join('')+`<button class="mo${it.some(x=>!x[3]&&x[0]===tab)?' on':''}" data-more="1"><span class="pl">⋯</span>더보기</button>`;
@@ -216,6 +222,9 @@ function cal(){
 }
 /* ---------- 내 활동 ---------- */
 function act(){
+ actOnly();rank();$('t-act').insertAdjacentHTML('beforeend','<div style="margin-top:22px">'+$('t-rank').innerHTML+'</div>');$('t-rank').innerHTML='';
+}
+function actOnly(){
  const a=cur(),w=sum7(a),cw=sumc7(a);
  const bars=(k,c)=>{const mx=Math.max(1,...(a.days||[]).map(x=>x[k]||0));return (a.days||[]).map(x=>`<div class="row"><span>${esc(x.d.replace('-','/'))}</span><div class="bar ${c}"><i style="width:${(x[k]||0)/mx*100}%"></i></div><span>${f(x[k])}</span></div>`).join('')||'<p class="lead">아직 기록이 없어요.</p>'};
  $('t-act').innerHTML=head('내 활동',`${esc(a.n)} · 게임 엑셀이 반영되는 매일 오전 8시 기록이에요.`,`<div class="hr-heading-meta">판정 ${badge(a.st)}<small>인사 상황판과 같은 기준</small></div>`)+
@@ -270,7 +279,8 @@ function ally(){
  if(!tsea)tsea=def;
  $('t-ally').innerHTML=head('동맹 시즌',`우리 동맹은 지금 시즌 ${esc(as)}이에요. 고른 시즌의 티어덱을 보고, ${esc(a.n)} 도감(보유 장수·전법)을 등록해요.`,`<div class="hr-heading-meta"><small>저장한 도감은 /추천·/랭킹에도 같이 쓰여요</small></div>`)+
  `<div class="acc">${S.map(n=>`<button class="btn${n===tsea?' on':''}" data-sea="${n}">시즌 ${n}${n===def?'<small>우리 동맹</small>':''}</button>`).join('')}</div>
- <iframe class="tframe" title="시즌 ${esc(tsea)} 티어덱과 도감" src="/tier?t=${encodeURIComponent(a.tier)}&s=${tsea}&embed=1" loading="lazy"></iframe>`;
+ <div class="dxbar">${[['tier','티어덱'],...(peek?[]:[['dogam','장수 도감 등록'],['skdex','전법 도감 등록']])].map(([k,l])=>`<button class="btn sm${alv===k?' on':''}" data-alv="${k}">${l}</button>`).join('')}<span class="sp"></span>${dexDirty?'<button class="btn sm" id="rl">새로고침</button>':''}</div>
+ <iframe class="tframe" title="시즌 ${esc(tsea)} 티어덱과 도감" src="/tier?t=${encodeURIComponent(a.tier)}&s=${tsea}&embed=1#${alv}" loading="lazy"></iframe>`;
 }
 function kk(){
  $('t-kakao').innerHTML=head('카카오 연결','한 번 연결하면 디스코드 링크 없이 주소로 바로 들어와요. 연결하면 이 메뉴는 사라져요.')+
@@ -356,7 +366,10 @@ document.addEventListener('click',async e=>{
  if(b=g('[data-a]')){ai=+b.dataset.a;dsel=-1;if(b.dataset.go)tab=b.dataset.go;show();return}
  if(b=g('.day')){sel=b.dataset.d;cal();return}
  if(b=g('[data-sea]')){tsea=+b.dataset.sea;ally();return}
+ if(g('#mvopen')){$('mvf').src=location.pathname+'?mv=1';$('mvov').hidden=false;return}
+ if(g('#mvx')||e.target===$('mvov')){$('mvov').hidden=true;$('mvf').src='about:blank';return}
  if(b=g('[data-dk]')){const i=+b.dataset.dk;dsel=dsel===i?-1:i;deck();const el=$('ddet');if(el&&dsel>=0&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(b=g('[data-alv]')){alv=b.dataset.alv;ally();return}
  if(b=g('[data-dxv]')){dxv=b.dataset.dxv;dexv();return}
  if(b=g('#rl')){location.reload();return}
  if(g('#prev')){view.m--;if(view.m<0){view.m=11;view.y--}cal();return}
@@ -374,7 +387,8 @@ document.addEventListener('click',async e=>{
  if(b=g('[data-peek]')){b.disabled=true;try{const r=await api('peek',{c:b.dataset.peek});D=r.d;peek=b.dataset.pn;ai=0;tab='dash';show();scrollTo(0,0)}catch(err){b.textContent=err.message;b.disabled=false}return}
  if(g('#unpeek')){D=MY;peek=null;ai=0;show();return}
 });
-window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.dexSaved||dexDirty)return;dexDirty=true;const bar=document.querySelector('#t-dex .dxbar');if(bar&&!bar.querySelector('#rl'))bar.insertAdjacentHTML('beforeend','<button class="btn sm" id="rl">새로고침해서 덱에 반영</button>')});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.dexSaved||dexDirty)return;dexDirty=true;const bar=document.querySelector('.tab.on .dxbar');if(bar&&!bar.querySelector('#rl'))bar.insertAdjacentHTML('beforeend','<button class="btn sm" id="rl">새로고침해서 덱에 반영</button>')});
+if(window.top!==window)document.body.classList.add("inmv");
 show();
 }
 </script>
