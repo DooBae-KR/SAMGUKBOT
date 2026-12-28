@@ -43,6 +43,18 @@
 .gen img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:8px;margin-bottom:3px;background:var(--hr-bg,#eef3f1)}
 .dxbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.dxbar .sp{flex:1}
 .gen i{display:grid;place-items:center;aspect-ratio:1;border-radius:8px;font:700 18px var(--hr-font);font-style:normal;color:#fff;margin-bottom:3px}
+.dcard{cursor:pointer;text-align:left;font:inherit;width:100%;transition:box-shadow .15s,border-color .15s}.dcard:hover{border-color:var(--primary-hover)}.dcard.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary)}
+.dcard .more{display:block;margin-top:8px;font-size:12px;color:var(--primary);font-weight:700}
+.dd{margin-top:14px}.dd .dh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.dd .dh h3{margin:0}
+.dd .note{margin:8px 0 0;color:var(--text-secondary);font-size:12.5px}
+.hx{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.hx>div{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface)}
+.hx .top{display:flex;gap:10px;align-items:center}.hx .top img,.hx .top i{width:56px;height:56px;flex:none;border-radius:8px;object-fit:cover;object-position:top;display:grid;place-items:center;font:700 20px var(--hr-font);font-style:normal;color:#fff}
+.hx .top b{display:block;font-size:15px}.hx .top span{font-size:12px;color:var(--text-secondary)}
+.hx h4{margin:12px 0 6px;font-size:12px;color:var(--text-muted);font-weight:700}
+.hx .tc{border-left:3px solid var(--primary);padding:4px 8px;margin-bottom:6px;background:var(--surface-alt)}.hx .tc b{font-size:13px}.hx .tc em{font-style:normal;font-size:11px;color:var(--text-secondary);margin-left:6px}.hx .tc p{margin:3px 0 0;font-size:12px;color:var(--text-secondary);line-height:1.5}
+.hx .eq{font-size:12.5px;line-height:1.7}.hx .eq b{color:var(--primary)}.hx .eq small{color:var(--text-muted)}
+.hx .kv2{display:grid;grid-template-columns:76px 1fr;gap:2px 8px;font-size:12px}.hx .kv2 span:nth-child(odd){color:var(--text-muted)}
 .tier{font:700 11px var(--hr-font);padding:2px 7px;border-radius:4px;background:var(--primary);color:#fff}
 .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;counter-reset:s}
 .flow div{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface)}
@@ -139,7 +151,7 @@ const COLS=['#173C30','#28774C','#347DA1','#7952A0','#A56B16','#BD4141','#52685A
 const hcol=s=>COLS[[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLS.length];
 async function api(op,extra={}){const r=await fetch('/api/me',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,csrf:CFG.csrf,...extra})});let j={};try{j=await r.json()}catch(e){}if(!r.ok||!j.ok)throw new Error(j.err||'잠시 후 다시 시도해 주세요.');return j}
 
-let dxv='dogam',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
+let dsel=-1,dxv='dogam',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
 try{instHide=localStorage.getItem('me:inst')==='off'}catch(e){}
 const cur=()=>D.acc[ai]||D.acc[0];
 
@@ -228,10 +240,21 @@ function rank(){
 }
 const himg=(g,cls='')=>{const n=String(g||'');return n?`<img src="/img/H/0x0/${encodeURIComponent(n)}?v=${encodeURIComponent(CFG.imgv||'0')}" alt="" loading="lazy" data-hn="${esc(n)}" data-hc="${cls}">`:''};
 function himgFix(root){(root||document).querySelectorAll('img[data-hn]').forEach(im=>{if(im.dataset.ok)return;im.dataset.ok=1;im.onerror=()=>{const i=document.createElement('i');i.textContent=im.dataset.hn[0]||'?';if(im.dataset.hc)i.style.background=im.dataset.hc;im.replaceWith(i)}})}
+function deckDetail(d,i){
+ const x=d.x;if(!x)return `<div class="panel dd" id="ddet"><p class="lead" style="margin:0">이 부대는 상세 정보를 아직 불러오지 못했어요. 새로고침하면 다시 계산해요.</p></div>`;
+ const kv=c=>Object.entries(c||{}).map(([k,v])=>`<span>${esc(k)}</span><span>${esc(v.join(' / '))}</span>`).join('');
+ return `<div class="panel dd" id="ddet"><div class="bd"><div class="dh"><h3>${i+1}부대 상세 · ${esc(d.n||'')}</h3>${d.t?`<span class="tier">${esc(d.t)}</span>`:''}${x.form?`<span class="hr-chip">진형 ${esc(x.form)}</span>`:''}${d.f?'<span class="hr-chip">전법 6개 완성</span>':'<span class="hr-chip">전법 일부 비어 있음</span>'}</div>
+ ${x.note?`<p class="note">${esc(x.note)}</p>`:''}
+ <div class="hx">${x.hs.map(h=>`<div><div class="top">${himg(h.n,hcol(h.n))}<div><b>${esc(h.n)}</b><span>${[h.na,h.pos,h.tp,h.st].filter(Boolean).map(esc).join(' · ')}</span></div></div>
+  ${h.sk?`<h4>고유 전법</h4><div class="tc"><b>${esc(h.sk)}</b></div>`:''}
+  <h4>배정 전법</h4>${h.t.length?h.t.map(t=>`<div class="tc"><b>${esc(t.n)}</b><em>${esc([t.k,t.ty].filter(Boolean).join(' · '))}</em>${t.d?`<p>${esc(t.d)}</p>`:''}</div>`).join(''):'<p class="lead" style="margin:0">도감에 맞는 전법이 없어요.</p>'}
+  <h4>추천 장비 (${esc(h.eq.role)})</h4><div class="eq">특기 <b>${esc(h.eq.tr[0])}</b> <small>${esc(h.eq.tr[2]||'')}</small><br>대안 특기 <b>${esc(h.eq.alt[0])}</b> <small>${esc(h.eq.alt[2]||'')}</small>${h.eq.ef.map(e=>`<br>이펙트 <b>${esc(e[0])}</b> <small>${esc(e[2]||'')}</small>`).join('')}</div>
+  ${Object.keys(h.c||{}).length?`<h4>티어덱 표 추천</h4><div class="kv2">${kv(h.c)}</div>`:''}</div>`).join('')}</div>
+ <p class="lead" style="margin:10px 0 0;font-size:11.5px">장비 추천은 장수 성향과 배정 전법 종류로 고른 값이에요(중국 서버 평가 기준이라 한국 서버와 다를 수 있어요).</p></div></div>`}
 function deck(){
- const a=cur(),L=a.decks||[];
+ const a=cur(),L=a.decks||[];if(dsel>=L.length)dsel=-1;
  $('t-deck').innerHTML=head('덱 구성',`${esc(a.n)} 도감으로 장수가 겹치지 않게 짤 수 있는 0~2티어 완성 부대예요.`,`<div class="hr-heading-meta"><b>${L.length}</b>부대${a.cl?` · ${esc(a.cl)}`:''}<small>${dexDirty?'도감이 바뀌었어요. 새로고침하면 부대를 다시 짜요':'도감은 도감 등록 탭에서 고쳐요'}</small></div>`)+
- (L.length?`<div class="decks">${L.map((d,i)=>`<div class="panel" style="margin:0"><h3>${i+1}부대${d.n?' · '+esc(d.n):''}<span class="sp"></span>${d.t?`<span class="tier">${esc(d.t)}</span>`:''}</h3><div class="bd"><div class="gen">${(d.h||[]).map(g=>`<div>${himg(g,hcol(g))}${esc(g)}</div>`).join('')}</div></div></div>`).join('')}</div>`
+ (L.length?`<div class="decks">${L.map((d,i)=>`<button type="button" class="panel dcard${i===dsel?' on':''}" style="margin:0" data-dk="${i}" aria-expanded="${i===dsel}"><h3>${i+1}부대${d.n?' · '+esc(d.n):''}<span class="sp"></span>${d.t?`<span class="tier">${esc(d.t)}</span>`:''}</h3><div class="bd"><div class="gen">${(d.h||[]).map(g=>`<div>${himg(g,hcol(g))}${esc(g)}</div>`).join('')}</div><span class="more">${i===dsel?'상세 접기 ▲':'눌러서 전법·장비 보기 ▼'}</span></div></button>`).join('')}</div>${L[dsel]?deckDetail(L[dsel],dsel):''}`
  :`<div class="panel"><div class="hr-empty"><b>${a.dex?'아직 완성 부대가 없어요':'도감이 비어 있어요'}</b><span>도감 등록 탭에서 가진 장수·전법을 켜면 여기에 부대가 나와요.</span>${a.tier&&!peek?'<button class="btn sm" data-t="dex" style="margin-top:10px">도감 등록하러 가기</button>':''}</div></div>`)+(dexDirty?'<p style="margin-top:10px"><button class="btn sm" id="rl">새로고침</button></p>':'');
  himgFix($('t-deck'));
 }
@@ -330,9 +353,10 @@ document.addEventListener('click',async e=>{
  if(b=g('[data-t]')){tab=b.dataset.t;$('sheet').classList.remove('on');$('sbg').classList.remove('on');show();scrollTo(0,0);return}
  if(g('[data-more]')){$('sheet').classList.add('on');$('sbg').classList.add('on');return}
  if(g('#sbg')){$('sheet').classList.remove('on');$('sbg').classList.remove('on');return}
- if(b=g('[data-a]')){ai=+b.dataset.a;if(b.dataset.go)tab=b.dataset.go;show();return}
+ if(b=g('[data-a]')){ai=+b.dataset.a;dsel=-1;if(b.dataset.go)tab=b.dataset.go;show();return}
  if(b=g('.day')){sel=b.dataset.d;cal();return}
  if(b=g('[data-sea]')){tsea=+b.dataset.sea;ally();return}
+ if(b=g('[data-dk]')){const i=+b.dataset.dk;dsel=dsel===i?-1:i;deck();const el=$('ddet');if(el&&dsel>=0&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return}
  if(b=g('[data-dxv]')){dxv=b.dataset.dxv;dexv();return}
  if(b=g('#rl')){location.reload();return}
  if(g('#prev')){view.m--;if(view.m<0){view.m=11;view.y--}cal();return}
