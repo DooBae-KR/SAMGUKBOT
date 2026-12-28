@@ -142,6 +142,9 @@ header .wrap,.admin-layout{max-width:1160px}
  <div class="card"><h2>동맹원 직접 추가</h2><p class="lead">게임 엑셀(매일 오전 8시 반영)에 아직 없는 사람을 넣습니다. 엑셀에 나타나기 전까지 3일간 명단에 유지됩니다.</p>
   <div class="row"><input id="mc" inputmode="numeric" placeholder="CID (숫자)"><input id="mn" placeholder="닉네임"><input id="mj" placeholder="직책 (선택)"></div>
   <div class="row" style="margin-top:8px"><button class="b" id="mbtn">추가</button></div></div>
+ <div class="card" id="micard"><h2>다른 동맹 인사 파일로 한꺼번에 추가</h2><p class="lead">다른 동맹에서 받은 인사 파일(게임 MemberWeek.xlsx)을 고르면 그 명단 그대로 <b>직접 추가한 동맹원</b>에 넣습니다. 먼저 미리보기로 누가 들어가는지 확인한 뒤 추가하세요. 이미 명단에 있는 사람과 블랙리스트는 넣지 않습니다.</p>
+  <input type="file" id="mifile" accept=".xlsx"><textarea id="mitext" style="margin-top:8px;min-height:80px" placeholder="파일 대신 붙여넣기: CID와 닉네임을 한 줄에 하나씩&#10;2004105680812&#9;용감한호랑이"></textarea>
+  <div class="row" style="margin-top:8px"><button class="b" id="mipre">미리보기</button><button class="b" id="miadd" disabled>미리보기한 명단 추가</button></div><div id="miout"></div></div>
  <div class="card"><h2>직접 추가한 동맹원 <span class="mute" id="mcnt"></span></h2><ul id="mlist"></ul><p class="mute" id="mall"></p></div>
 </div>
 <div class="tab" id="alt">
@@ -348,6 +351,16 @@ $("#tlist").onclick=async e=>{const d=e.target.dataset;if(d.del&&confirm(d.del+"
  if(d.ren){const n=prompt("새 이름",d.ren);if(n&&n!==d.ren)api({op:"talk",req:{op:"rename",from:d.ren,to:n}})}};
 $("#tq").oninput=render;
 $("#mbtn").onclick=async()=>{if(await api({op:"member_add",cid:$("#mc").value,nick:$("#mn").value,job:$("#mj").value})){$("#mc").value=$("#mn").value=$("#mj").value=""}};
+let MIB=null;
+async function miBody(){const f=$("#mifile").files[0],t=$("#mitext").value.trim();if(!f&&!t){toast("인사 파일을 고르거나 CID·닉네임을 붙여넣어 주세요",1);return null}
+ const b={op:"member_import"};if(f){if(f.size>300000){toast("파일이 너무 큽니다(300KB까지)",1);return null}const u=new Uint8Array(await f.arrayBuffer());let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));b.file_b64=btoa(s)}else b.text=t;return b}
+function miShow(p){const L=(a,c)=>a.length?`<p class="mute" style="margin:8px 0 4px">${c} ${a.length}명</p><p style="margin:0;line-height:1.8">${a.slice(0,200).map(x=>`<span class="tag" style="display:inline-block;margin:2px 0">${esc(x.n)} <span class="mute">${esc(x.c)}${x.j?' · '+esc(x.j):''}${x.o?' · 같은 닉네임 CID '+esc(x.o):''}</span></span>`).join(" ")}</p>`:"";
+ $("#miout").innerHTML=`<div style="margin-top:10px">${p.add.length?`<b>${p.add.length}명을 추가합니다.</b>`:"<b>새로 넣을 사람이 없습니다.</b>"}${L(p.add,"추가할 사람")}${L(p.dup,"⚠️ 같은 닉네임이 이미 있는 사람")}${L(p.have,"이미 명단에 있어 건너뜀")}${L(p.bl,"⛔ 블랙리스트라 넣지 않음")}</div>`;
+ $("#miadd").disabled=!p.add.length}
+$("#mifile").onchange=$("#mitext").oninput=()=>{MIB=null;$("#miadd").disabled=true;$("#miout").innerHTML=""};
+$("#mipre").onclick=async()=>{const b=await miBody();if(!b)return;const j=await api(b);if(j&&j.preview){MIB=b;miShow(j.preview)}};
+$("#miadd").onclick=async()=>{if(!MIB)return;if(!confirm("미리보기한 명단을 직접 추가한 동맹원에 넣을까요?"))return;
+ $("#miadd").disabled=true;const j=await api(Object.assign({},MIB,{apply:1}));if(j){MIB=null;$("#mifile").value="";$("#mitext").value="";$("#miout").innerHTML=""}else $("#miadd").disabled=false};
 $("#seBtn").onclick=()=>api({op:"season_end"});
 const LD={on(t,d){$("#ldov").className="";$("#ldov").style.display="flex";$("#ldt").textContent=t;$("#ldd").textContent=d||"";$("#ldx").style.display="none";LD.lock=true},
  done(t,d,fn){$("#ldov").className="done";$("#ldt").textContent=t;$("#ldd").textContent=d||"";LD.lock=false;setTimeout(()=>{$("#ldov").style.display="none";fn&&fn()},1300)},
@@ -390,4 +403,5 @@ $("#rlist").onclick=e=>{const c=e.target.dataset.re,d=e.target.dataset.rd;
  if(d&&confirm("이 예비 인원을 삭제할까요? (인증된 경우 역할·별명도 정리됩니다)"))api({op:"res_del",cid:d})};
 $("#trlist").onclick=e=>{const id=e.target.dataset.tr;if(id)api({op:"tries_reset",id})};
 api({op:"state"});setInterval(()=>{if(!busy&&!document.hidden)api({op:"state"},1)},4000);
-</script></body></html>
+</script><link rel="stylesheet" href="/pg/pageguide.css"><script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="admin" defer></script>
+</body></html>
