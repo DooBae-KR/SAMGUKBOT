@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 PG = Path(__file__).resolve().parent.parent / "pageguide"
-PAGES = ("hr", "admin", "reco", "recotools", "gaecheok")
+PAGES = ("hr", "admin", "reco", "recotools", "gaecheok", "me")
 
 
 def test_guides_json_has_every_page():
