@@ -100,10 +100,14 @@ body.inmv .accbox{position:static}
 .tdmc .g{display:flex;gap:3px;flex:none}.tdmc .g img,.tdmc .g i{display:grid;place-items:center;width:34px;height:34px;object-fit:cover;object-position:top;border-radius:6px;font:700 13px var(--hr-font);font-style:normal;color:#fff}.tdmc .g .no img,.tdmc .g .no i{filter:grayscale(1);opacity:.45}
 .tdmc em{display:block;width:100%;font-style:normal;font-size:11px;color:var(--text-secondary)}.tdmc em.ok{color:var(--success);font-weight:700}
 .dgrid{display:grid;gap:12px;align-items:stretch;grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "cal" "day" "bld" "act" "td"}
-.dgrid>.dc{margin:0;min-width:0}.c-info{grid-area:info}.c-cal{grid-area:cal}.c-bld{grid-area:bld}.bul{display:grid;gap:8px}.bu{display:block;width:100%;text-align:left;font:inherit;cursor:pointer;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:7px 8px}.bu:hover{border-color:var(--primary-hover)}
+.dgrid>.dc{margin:0;min-width:0}.c-info{grid-area:info}.c-cal{grid-area:cal}.c-bld{grid-area:bld}.bwrap2{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.bwrap2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.bsrc,.bslot{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:7px 8px}.bsrc{cursor:grab}.bsrc.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}.bsrc.used{opacity:.6}
+.bslot.empty{border-style:dashed;background:var(--surface-alt)}.bslot.over,.bslot.pick{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}.bslot.pick{cursor:pointer}.bdrop{margin:2px 0;font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0}
+.buc .nohero{background:var(--surface-alt);color:var(--text-muted)!important}.bul{display:grid;gap:8px}.bu{display:block;width:100%;text-align:left;font:inherit;cursor:pointer;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:7px 8px}.bu:hover{border-color:var(--primary-hover)}
 .buh{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:12.5px}.buh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.buh small{font-size:10.5px;color:var(--text-muted)}
 .bug{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.buc{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}.buc img,.buc i{display:grid;place-items:center;width:40px;height:40px;object-fit:cover;object-position:top;border-radius:6px;font:700 14px var(--hr-font);font-style:normal;color:#fff}.buc>b{font-size:11.5px}
-.bt{display:block;width:100%;text-align:center;font-size:10.5px;padding:1px 4px;border-radius:4px;background:var(--primary-soft);color:var(--primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bt.no{background:var(--surface-alt);color:var(--text-muted)}
+.bt{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;font-size:10.5px;padding:1px 4px;border-radius:4px;background:var(--primary-soft);color:var(--primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bt em{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bt .si{flex:none;width:18px;height:18px;border-radius:3px;object-fit:cover}.bt.no .si{filter:grayscale(1);opacity:.5}
+.bt.no{background:var(--surface-alt);color:var(--text-muted)}
 .bldov .mvbox{background:var(--surface);border-radius:12px;padding:10px;width:min(1180px,calc(100vw - 24px))}.bldov .mvbar{color:var(--text-primary)}.bldov .mvbar span{color:var(--text-secondary)}.bldov iframe{display:block;width:100%;height:calc(100vh - 90px);border:0;border-radius:8px;background:#fff}.itodo{margin-top:12px;border-top:1px solid var(--border-light);padding-top:10px}.ith{display:flex;align-items:center;gap:6px;margin-bottom:6px}.ith b{font-size:13px}.c-act{grid-area:act}.c-day{grid-area:day}.c-td{grid-area:td}
 .dgrid>.c-act>.panel,.dgrid>.c-td>.panel{margin:0;height:100%}
 .todo{list-style:none;margin:0;padding:0;display:grid;gap:6px}.todo li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;border:1px solid var(--border-light);border-left:3px solid var(--primary);border-radius:6px;padding:7px 9px;background:var(--surface-alt)}
@@ -180,7 +184,7 @@ body.inmv .accbox{position:static}
     <div class="acc" id="acc" role="tablist" aria-label="볼 계정"></div>
     <section class="tab" id="t-dash"></section><section class="tab" id="t-act"></section><section class="tab" id="t-alt"></section>
     <section class="tab" id="t-rank"></section><section class="tab" id="t-deck"></section><section class="tab" id="t-kakao"></section>
-    <section class="tab" id="t-ally"></section><section class="tab" id="t-dex"></section><section class="tab" id="t-log"></section><section class="tab" id="t-peek"></section>
+    <section class="tab" id="t-ally"></section><section class="tab" id="t-bld"></section><section class="tab" id="t-dex"></section><section class="tab" id="t-log"></section><section class="tab" id="t-peek"></section>
   </main>
 </div>
 <div class="sheetbg" id="sbg"></div><div class="msheet" id="sheet"></div>
@@ -222,7 +226,7 @@ let TD={},tdOpen='',dsel=-1,dxv='dogam',dexDirty=false,tsea=0,tab='dash',ai=0,pe
 try{instHide=localStorage.getItem('me:inst')==='off'}catch(e){}
 const cur=()=>D.acc[ai]||D.acc[0];
 
-function navItems(){return [['dash','🏠','대시보드',1],['act','📈','활동·랭킹',1],...(cur().tier?[['ally','⚔️','티어덱',1],...(peek?[]:[['dex','📖','도감 등록',1]])]:[]),
+function navItems(){return [['dash','🏠','대시보드',1],['act','📈','활동·랭킹',1],...(cur().tier?[['ally','⚔️','티어덱',1],...(peek?[]:[['bld','🧩','내 편성',1]]),...(peek?[]:[['dex','📖','도감 등록',1]])]:[]),
  ...(CFG.kakaoOn&&!MY.kakao&&!peek?[['kakao','💬','카카오 연결',0]]:[]),...(MY.canLog?[['log','🔐','접근 기록',0]]:[]),...(MY.canPeek?[['peek','🔎','동맹원 보기',0]]:[])]}
 function nav(){const it=navItems();
  $('nav').innerHTML=it.map(([k,ic,n,mob])=>`<button data-t="${k}" class="${mob?'':'xp'}${k===tab?' on':''}"><span class="pl">${ic}</span>${n}</button>`).join('')+`<button class="mo${it.some(x=>!x[3]&&x[0]===tab)?' on':''}" data-more="1"><span class="pl">⋯</span>더보기</button>`;
@@ -294,13 +298,50 @@ function actMini(a){
   <div class="mini4">${[['종합 순위',main&&R?R.pos+'위':'—',main&&R?'상위 '+R.pct+'% · '+R.of+'명':main?'집계 중':'부계정 제외'],['7일 무훈',f(w),'최근 7일 합계'],['7일 공헌',f(cw),'최근 7일 합계'],['덱·무훈 점수',main&&R?R.deck+' · '+R.merit:'—',main&&R?'덱 40% · 무훈 60%':'']].map(([x,y,z])=>`<div><span>${x}</span><b>${y}</b><em>${z}</em></div>`).join('')}</div>
   ${ds.length?`<div class="spark" aria-label="최근 7일 무훈">${ds.map(x=>`<div title="${esc(x.d)} 무훈 ${f(x.m)}"><i style="height:${Math.max(4,(x.m||0)/mx*100)}%"></i><small>${esc(x.d.slice(-2))}</small></div>`).join('')}</div><p class="mut">날짜별 무훈(매일 오전 8시 기준)</p>`:'<p class="mut">아직 쌓인 기록이 없어요.</p>'}
  </div></div>`}
-function bldUrl(a){const sea=tsea||D.recoSeason||D.allySeason||'';return `/reco?t=${encodeURIComponent(a.tier)}${sea?'&s='+encodeURIComponent(sea):''}&tab=build`}
+function bldUrl(a){const sea=tsea||seaDef(),m=D.acc.find(x=>x.main&&x.tier)||a;return `/reco?t=${encodeURIComponent(m.tier)}${sea?'&s='+encodeURIComponent(sea):''}&tab=build${a.main||a===m?'':'&acct='+encodeURIComponent(a.id)}`}      // 부계정은 본계정 링크 + acct(/추천과 같은 방식)
+/* ---------- 내 편성: 티어덱에서 바로 짤 수 있는 부대를 끌어다 5부대 칸에 넣는다(/추천 편성기와 같은 초안) ---------- */
+let BL={},bdrag=-1,bpick=-1,bmsg='';
+const T0=()=>({h:['','',''],t:[[],[],[]],f:'',a:[]});
+function blLoad(){const a=cur(),sea=tsea||seaDef(),key=a.id+':'+sea;if(BL[key])return BL[key];BL[key]={pending:1};
+ api('bld_get',{c:a.id,s:sea}).then(r=>{BL[key]={u:r.units}}).catch(e=>{BL[key]={err:e.message}}).finally(()=>{if(tab==='bld')bldv()});return BL[key]}
+function blUnits(B){const u=(B.u||[]).map(x=>({h:[0,1,2].map(k=>(x.h||[])[k]||''),t:[0,1,2].map(k=>((x.t||[])[k]||[]).slice(0,2)),f:x.f||'',a:x.a||[]}));while(u.length<5)u.push(T0());return u.slice(0,5)}
+function fromTier(d){return {h:d.hs.map(h=>h.own?h.n:''),t:d.hs.map((h,k)=>h.own?((d.tac||[])[k]||[]).filter(c=>c.own).map(c=>c.n).slice(0,2):[]),f:d.form||'',a:[],src:d.n}}
+function slotHtml(u,i){const n=u.h.filter(Boolean).length,tn=u.t.flat().filter(Boolean).length;
+ return `<div class="bslot${n?'':' empty'}${bpick>=0?' pick':''}" data-slot="${i}"><div class="buh"><span class="badge">${i+1}부대</span><b>${n?(u.src?esc(u.src):'장수 '+n+'/3 · 전법 '+tn+'/6'):'비어 있어요'}</b><span class="sp"></span>${n?`<button class="btn sm" type="button" data-bclr="${i}">비우기</button>`:''}</div>
+ ${n?`<div class="bug">${u.h.map((h,k)=>h?`<div class="buc">${himg(h,hcol(h))}<b>${esc(h)}</b>${[0,1].map(j=>{const t=u.t[k][j];return t?`<span class="bt">${simg(t)}<em>${esc(t)}</em></span>`:'<span class="bt no">전법 없음</span>'}).join('')}</div>`:'<div class="buc"><i class="nohero">—</i><b>빈 칸</b></div>').join('')}</div>`:`<p class="bdrop">${bpick>=0?'여기를 눌러 넣어요':'티어덱 부대를 여기로 끌어다 놓아요'}</p>`}</div>`}
+function bldv(){
+ const a=cur(),S=D.tierSeasons||[1,2,3,5];if(!tsea)tsea=seaDef();
+ const R=tdLoad(),B=blLoad(),ok=R&&R.decks?R.decks.filter(d=>d.th&&d.hh===d.th):[],U=B.u?blUnits(B):null;
+ $('t-bld').innerHTML=head('내 편성',`${esc(a.n)} 도감으로 바로 짤 수 있는 시즌 ${esc(tsea)} 티어덱을 오른쪽 5부대 칸으로 끌어다 놓으면 내 편성에 들어가요. 폰에서는 '넣기'를 누르고 넣을 칸을 눌러요. /추천 편성기와 같은 편성이라 저장하면 거기서도 똑같이 보여요.`,
+  `<div class="hr-heading-meta">${D.acc.find(x=>x.main&&x.tier)?`<button class="btn sm" type="button" id="bldopen">편성기에서 자세히 고치기</button>`:''}<small>${esc(bmsg||'장수·전법은 한 부대에만 쓸 수 있어요')}</small></div>`)+
+  `<div class="acc">${S.map(n=>`<button class="btn${n===tsea?' on':''}" data-bsea="${n}">시즌 ${n}</button>`).join('')}</div>
+  <div class="bwrap2"><section class="panel" style="margin:0"><h3>바로 짤 수 있는 티어덱<span class="sp"></span><span class="hr-chip">${ok.length}개</span></h3><div class="bd">`+
+  (R.pending?'<p class="mut">티어덱을 불러오는 중이에요…</p>':R.err?`<p class="mut">${esc(R.err)}</p>`:!ok.length?`<p class="mut" style="margin:0">장수 3명을 모두 가진 티어덱이 아직 없어요.</p><p style="margin:8px 0 0"><button class="btn sm" data-t="dex">도감 등록하러 가기</button></p>`:
+  `<div class="bul">${ok.map((d,i)=>{const used=U&&U.some(u=>u.src===d.n);return `<div class="bsrc${bpick===i?' on':''}${used?' used':''}" draggable="true" data-tdi="${i}"><div class="buh">${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><span class="sp"></span>${used?'<small>편성에 있음</small>':''}<button class="btn sm${bpick===i?' pri':''}" type="button" data-bput="${i}">${bpick===i?'칸을 눌러요':'넣기'}</button></div>
+   <div class="bug">${d.hs.map((h,k)=>`<div class="buc">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${[0,1].map(j=>{const c=((d.tac||[])[k]||[])[j];return c?`<span class="bt${c.own?'':' no'}">${simg(c.n)}<em>${esc(c.n)}${c.own?'':' ✗'}</em></span>`:'<span class="bt no">전법 없음</span>'}).join('')}</div>`).join('')}</div></div>`}).join('')}</div>`)+
+  `</div></section><section class="panel" style="margin:0"><h3>내 편성 5부대<span class="sp"></span>${U&&U.some(u=>u.h.some(Boolean))?'<button class="btn sm" type="button" id="bclrall">모두 비우기</button>':''}</h3><div class="bd">`+
+  (B.pending?'<p class="mut">내 편성을 불러오는 중이에요…</p>':B.err?`<p class="mut">${esc(B.err)}</p>`:`<div class="bul">${U.map(slotHtml).join('')}</div>`)+`</div></section></div>`;
+ himgFix($('t-bld'));
+}
+async function blSave(U,msg){const a=cur(),sea=tsea||seaDef(),key=a.id+':'+sea,old=BL[key];
+ BL[key]={u:U.map(u=>({...u}))};bmsg='저장 중…';bldv();
+ try{const r=await api('bld_set',{c:a.id,s:sea,units:U.some(u=>u.h.some(Boolean))?U.map(u=>({h:u.h,t:u.t,f:u.f,a:u.a})):null});
+  const src=U.map(u=>u.src);BL[key]={u:r.units};(BL[key].u||[]).forEach((u,i)=>{if(src[i])u.src=src[i]});bmsg=msg||'저장했어요. /추천 편성기에도 같은 편성이 보여요.'}
+ catch(e){BL[key]=old;bmsg='저장하지 못했어요: '+e.message}
+ bldv()}
+function blPut(di,si){const R=TD[cur().id+':'+(tsea||seaDef())],B=BL[cur().id+':'+(tsea||seaDef())];if(!R||!R.decks||!B||!Array.isArray(B.u))return;
+ const ok=R.decks.filter(d=>d.th&&d.hh===d.th),d=ok[di];if(!d)return;const U=blUnits(B),nu=fromTier(d);
+ const hs=new Set(nu.h.filter(Boolean)),ts=new Set(nu.t.flat()),cf=[];
+ U.forEach((u,i)=>{if(i===si)return;u.h.forEach((h,k)=>{if(h&&hs.has(h))cf.push(`${i+1}부대 ${h}`);else if(h)u.t[k].forEach(t=>{if(ts.has(t))cf.push(`${i+1}부대 ${t}`)})})});
+ if(cf.length&&!confirm(`${cf.join(', ')}이(가) 다른 부대에 이미 있어요. 그 부대에서 빼고 ${si+1}부대에 넣을까요?`))return;
+ U.forEach((u,i)=>{if(i===si)return;u.h.forEach((h,k)=>{if(h&&hs.has(h)){u.h[k]='';u.t[k]=[];if(u.a)u.a[k]=[0,0,0,0]}else u.t[k]=u.t[k].filter(t=>!ts.has(t))});if(cf.length)u.src=''});
+ U[si]=nu;bpick=-1;blSave(U,`${si+1}부대에 ${d.n}을(를) 넣었어요.`)}
 function bldMini(a){
  const L=(a.decks||[]).slice(0,4);
- const go=a.tier&&!peek?`<button class="btn sm pri" type="button" id="bldopen">편성기 열기</button>`:'';
+ const go=a.tier&&!peek?`<button class="btn sm pri" type="button" data-t="bld">내 편성 짜기</button>`:'';
  const unit=(d,i)=>{const hs=(d.x&&d.x.hs)||[];const H=(d.h||[]).map(n=>hs.find(x=>x.n===n)||{n,t:[]});
   return `<button type="button" class="bu" data-dkgo="${i}"><div class="buh"><span class="badge">${i+1}부대</span>${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n||'')}</b><span class="sp"></span><small>${d.f?'전법까지 완성':'전법 일부 비어 있음'}</small></div>
-  <div class="bug">${H.map(h=>`<div class="buc">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${[0,1].map(j=>{const t=(h.t||[])[j];return t?`<span class="bt">${esc(t.n)}</span>`:'<span class="bt no">전법 없음</span>'}).join('')}</div>`).join('')}</div></button>`};
+  <div class="bug">${H.map(h=>`<div class="buc">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${[0,1].map(j=>{const t=(h.t||[])[j];return t?`<span class="bt">${simg(t.n)}<em>${esc(t.n)}</em></span>`:'<span class="bt no">전법 없음</span>'}).join('')}</div>`).join('')}</div></button>`};
  return `<h3>내 편성 만들기<span class="sp"></span>${go}</h3><div class="bd">`+(L.length?`<div class="bul">${L.map(unit).join('')}</div>`
   :`<p class="mut" style="margin:0">${a.dex?'아직 장수가 겹치지 않는 완성 부대가 없어요.':'도감이 비어 있어서 짤 수 있는 부대가 없어요.'}</p>${a.tier&&!peek?'<p style="margin:8px 0 0"><button class="btn sm" data-t="dex">도감 등록하러 가기</button></p>':''}`)+`</div>`;
 }
@@ -357,6 +398,7 @@ function rank(){
  <div class="cols2"><div class="panel"><h3>점수 구성</h3><div class="bd bars">${[['덱',R.deck,''],['무훈',R.merit,'c']].map(([n,v,c])=>`<div class="row"><span>${n}</span><div class="bar ${c}"><i style="width:${v}%"></i></div><span>${v}점</span></div>`).join('')}<p class="lead" style="margin:8px 0 0">덱 점수는 가장 강한 덱 70%와 겹치지 않는 5부대 평균 30%, 무훈 점수는 최근 7일 무훈 순위 70%와 크기 30%예요.</p></div></div>
  <div class="panel"><h3>최근 7일 무훈</h3><div class="bd">${hm(R.heat||[])}<p class="lead" style="margin:8px 0 0">${(R.dates||[]).length?esc(R.dates[0])+' ~ '+esc(R.dates[R.dates.length-1])+' · ':''}부계정은 랭킹에서 빠져요.</p></div></div></div>`;
 }
+const simg=t=>{const n=String(t||'');return n?`<img class="si" src="/img/S/0x0/${encodeURIComponent(n)}?v=${encodeURIComponent(CFG.imgv||'0')}" alt="" loading="lazy" onerror="this.remove()">`:''};      // 전법 사진(도감과 같은 사진), 없으면 글자만
 const himg=(g,cls='')=>{const n=String(g||'');return n?`<img src="/img/H/0x0/${encodeURIComponent(n)}?v=${encodeURIComponent(CFG.imgv||'0')}" alt="" loading="lazy" data-hn="${esc(n)}" data-hc="${cls}">`:''};
 function himgFix(root){(root||document).querySelectorAll('img[data-hn]').forEach(im=>{if(im.dataset.ok)return;im.dataset.ok=1;im.onerror=()=>{const i=document.createElement('i');i.textContent=im.dataset.hn[0]||'?';if(im.dataset.hc)i.style.background=im.dataset.hc;im.replaceWith(i)}})}
 function tierDetail(d){
@@ -398,7 +440,7 @@ function dexv(){
 const kicon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191600" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>';
 function seaDef(){const S=D.tierSeasons||[1,2,3,5],as=D.allySeason||1,def=S.includes(as)?as:S.filter(x=>x<=as).pop()||S[0];return S.includes(D.recoSeason)?D.recoSeason:def}
 function tdLoad(after){const a=cur(),sea=tsea||seaDef(),key=a.id+':'+sea;if(TD[key])return TD[key];TD[key]={pending:1};
- api('tierdecks',{c:a.id,s:sea}).then(r=>{TD[key]=r}).catch(e=>{TD[key]={err:e.message}}).finally(()=>{if(tab==='ally')ally();else if(tab==='dash')tdMini()});return TD[key]}
+ api('tierdecks',{c:a.id,s:sea}).then(r=>{TD[key]=r}).catch(e=>{TD[key]={err:e.message}}).finally(()=>{if(tab==='ally')ally();else if(tab==='bld')bldv();else if(tab==='dash')tdMini()});return TD[key]}
 function ally(){
  const a=cur(),S=D.tierSeasons||[1,2,3,5],as=D.allySeason||1,def=S.includes(as)?as:S.filter(x=>x<=as).pop()||S[0];
  if(!tsea)tsea=seaDef();
@@ -438,7 +480,7 @@ function pk(){
 function show(){
  if(!navItems().some(x=>x[0]===tab)&&!(tab==='deck'&&cur()))tab='dash';      // 덱 구성은 메뉴에 없지만 대시보드 '내 편성 만들기'에서 연다
  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+tab));
- nav();top();({dash,act,alt,rank,deck,ally,dex:dexv,kakao:kk,log:logv,peek:pk})[tab]();
+ nav();top();({dash,act,alt,rank,deck,ally,bld:bldv,dex:dexv,kakao:kk,log:logv,peek:pk})[tab]();
 }
 
 /* ---------- 시즌결산 ---------- */
@@ -490,6 +532,11 @@ function evOpen(e){
 function evKind(){const k=$('evk').value;$('evgw').hidden=k!=='group';$('evlim').textContent=k==='mine'?'':(D.evLimited||{})[k]||'동맹원 모두가 봐요.';
  if(k==='group'&&!(D.groups||[]).length)$('evlim').textContent='명단에 조 정보가 없어 조별 일정을 넣을 수 없어요.'}
 $('evk').addEventListener('change',evKind);
+document.addEventListener('dragstart',e=>{const s=e.target.closest&&e.target.closest('[data-tdi]');if(!s)return;bdrag=+s.dataset.tdi;try{e.dataTransfer.setData('text/plain',String(bdrag));e.dataTransfer.effectAllowed='copy'}catch(x){}});
+document.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('[data-slot]');if(!t||bdrag<0)return;e.preventDefault();document.querySelectorAll('.bslot.over').forEach(x=>x!==t&&x.classList.remove('over'));t.classList.add('over')});
+document.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-slot]');if(t&&!t.contains(e.relatedTarget))t.classList.remove('over')});
+document.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-slot]');if(!t||bdrag<0)return;e.preventDefault();const di=bdrag;bdrag=-1;t.classList.remove('over');blPut(di,+t.dataset.slot)});
+document.addEventListener('dragend',()=>{bdrag=-1;document.querySelectorAll('.bslot.over').forEach(x=>x.classList.remove('over'))});
 document.addEventListener('change',e=>{if(e.target.id==='altsel'&&e.target.value!==''){ai=+e.target.value;dsel=-1;show()}});
 $('evf').addEventListener('submit',async e=>{e.preventDefault();const k=$('evk').value;
  try{const r=await api(evEdit?'ev_edit':'ev_add',{e:{...(evEdit?{id:evEdit.id}:{}),mine:k==='mine',k,g:k==='group'?$('evg').value:'',t:$('evt').value,ti:$('evti').value,no:$('evno').value}});evEdit=null;MY.events=D.events=r.events;sel=$('evt').value.slice(0,10);$('evm').hidden=true;dash()}
@@ -508,10 +555,15 @@ document.addEventListener('click',async e=>{
  if(b=g('[data-a]')){ai=+b.dataset.a;dsel=-1;if(b.dataset.go)tab=b.dataset.go;show();return}
  if(b=g('.day')){sel=b.dataset.d;cal();return}
  if(b=g('[data-dgo]')){sel=b.dataset.dgo;view={y:+sel.slice(0,4),m:+sel.slice(5,7)-1};cal();const el=$('detail');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'nearest'});return}
+ if(b=g('[data-bsea]')){tsea=+b.dataset.bsea;bpick=-1;bmsg='';bldv();return}
+ if(b=g('[data-bput]')){const i=+b.dataset.bput;bpick=bpick===i?-1:i;bldv();return}
+ if(b=g('[data-bclr]')){const B=BL[cur().id+':'+(tsea||seaDef())];if(!B||!B.u)return;const U=blUnits(B),i=+b.dataset.bclr;U[i]=T0();blSave(U,`${i+1}부대를 비웠어요.`);return}
+ if(g('#bclrall')){if(!confirm('내 편성 5부대를 모두 비울까요?'))return;blSave([0,1,2,3,4].map(T0),'5부대를 모두 비웠어요.');return}
+ if(bpick>=0&&(b=g('[data-slot]'))){blPut(bpick,+b.dataset.slot);return}
  if(b=g('[data-sea]')){tsea=+b.dataset.sea;const k=cur().id+':'+tsea;if(TD[k]&&TD[k].err)delete TD[k];tdOpen='';ally();return}
  if(g('#mvopen')){$('mvf').src=location.pathname+'?mv=1';$('mvov').hidden=false;return}
  if(g('#bldopen')){const u=bldUrl(cur());$('bldf').src=u;$('bldnew').href=u;$('bldov').hidden=false;return}
- if(g('#bldx')||e.target===$('bldov')){$('bldov').hidden=true;$('bldf').src='about:blank';return}
+ if(g('#bldx')||e.target===$('bldov')){$('bldov').hidden=true;$('bldf').src='about:blank';delete BL[cur().id+':'+(tsea||seaDef())];if(tab==='bld')bldv();return}      // 편성기에서 고친 내용을 다시 읽는다
  if(g('#mvx')||e.target===$('mvov')){$('mvov').hidden=true;$('mvf').src='about:blank';return}
  if(b=g('[data-dkgo]')){tab='deck';dsel=+b.dataset.dkgo;show();scrollTo(0,0);return}
  if(b=g('[data-dk]')){const i=+b.dataset.dk;dsel=dsel===i?-1:i;deck();const el=$('ddet');if(el&&dsel>=0&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return}
