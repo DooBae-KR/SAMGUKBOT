@@ -71,3 +71,11 @@ sudo journalctl -u samgukbot-deploy -n 50  # 배포 기록
 sudo systemctl restart samgukbot           # 재시작(비밀도 다시 받음)
 sudo samgukbot-deploy --force              # 지금 바로 배포
 ```
+
+비밀(Secret Manager)에 새 값을 넣으면 **봇이 다시 켜질 때** 읽는다(새 커밋 배포 때 자동 재시작, 아니면 위 재시작 명령).
+값은 화면에 띄우지 말고 이름만 확인한다:
+
+```bash
+cat /etc/samgukbot/secret-name                                   # 이 VM이 읽는 비밀 이름
+sudo grep -oE '^(KAKAO_REST_KEY|KAKAO_CLIENT_SECRET)=.' /run/samgukbot/env | cut -d= -f1   # 받은 env에 이름이 있는지(값은 안 보임)
+```
