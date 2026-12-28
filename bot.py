@@ -1819,6 +1819,7 @@ class Bot(discord.Client):
         if not log_flush_loop.is_running(): MON.out("시작", "", "봇 시작(재시작)"); log_flush_loop.start()
         if not daily_batch_loop.is_running(): daily_batch_loop.start()
         if not me_patrol_loop.is_running(): me_patrol_loop.start()
+        if not me_event_alarm_loop.is_running(): me_event_alarm_loop.start()
         if not daily_report_loop.is_running():
             daily_report_loop.start()
             if 7 <= datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).hour < 12: asyncio.create_task(daily_report_send())      # 7시를 넘겨 켜졌으면 한 번 보정
@@ -5561,7 +5562,26 @@ def me_events(gid, cid):
     return hr_agent.event_prune(list(d.get("shared") or [])) + [dict(e, mine=1) for e in hr_agent.event_prune(list((d.get("mine") or {}).get(cid) or []), cap=hr_agent.EV_MAX_MINE)]
 
 
+_EV_LOCK = threading.Lock()                                             # 일정 추가·삭제와 10분 전 알림 표시가 서로 덮어쓰지 않게
+
+
 def me_event_edit(gid, cid, op, raw, can_shared):
+    with _EV_LOCK: return _me_event_edit(gid, cid, op, raw, can_shared)
+
+
+def me_event_alarm_work(gid):
+    """시작 10분 전이 된 일정을 골라 표시를 저장 → [(종류, 일정, 알림 받을 디스코드 ID 또는 None)]. 스레드에서 호출."""
+    with _EV_LOCK:
+        set_gid(gid); d = store_get("me_events", EV_PATH, {}) or {}
+        if not (d.get("shared") or d.get("mine")): return []
+        d = copy.deepcopy(d); due = hr_agent.event_due(d)
+        if not due: return []
+        store_set("me_events", EV_PATH, d)
+    uid = db_load().get("uid") or {}
+    return [(k, e, (uid.get(c) if k == "mine" else None)) for k, c, e in due]
+
+
+def _me_event_edit(gid, cid, op, raw, can_shared):
     """일정 추가·삭제 → (일정 목록, 오류문). 동맹 일정은 /일정등록 권한자만, 내 일정은 본인만."""
     set_gid(gid); d = dict(store_get("me_events", EV_PATH, {}) or {}); sh = list(d.get("shared") or []); mine = dict(d.get("mine") or {}); my = list(mine.get(cid) or [])
     raw = raw if isinstance(raw, dict) else {}
@@ -5628,7 +5648,7 @@ def me_data(gid, cid, secs):
     sg = me_siege(gid)
     st = season_get()
     d = {"gid": str(gid), "acc": acc, "rank": rank, "siege": sg, "events": me_events(gid, cid), "evKinds": hr_agent.EVENT_KINDS,
-         "tierSeasons": [1, 2, 3, 5], "allySeason": sno, "season": {"no": st.get("no"), "ended": st.get("ended") or "", "start": st.get("start") or ""},
+         "tierSeasons": [1, 2, 3, 5], "allySeason": sno, "season": {"no": st.get("no"), "ended": st.get("ended") or "", "start": st.get("start") or "", "recap": me_recap_open(st)},
          "kakao": bool(kakao_of(gid, cid)), "talk": any(a["n"] in tset for a in acc[:1])}
     if "siege_jc" in secs:
         try:
@@ -5644,9 +5664,15 @@ def me_data(gid, cid, secs):
     return hr_agent.scrub(d, secs)
 
 
+def me_recap_open(st):
+    """시즌결산은 관리자가 관리 페이지(또는 /시즌종료)에서 시즌결산을 눌러 이번 시즌을 마감·보관한 뒤에만 연다."""
+    return bool(st.get("ended") and any(a.get("no") == st.get("no") for a in st.get("archive") or []))
+
+
 def me_recap(gid, cid):
     """이번 시즌(끝났으면 그 시즌) 개인 결산 — /시즌종료와 같은 계산(season_stats)에서 본인 몫만. 스레드에서 호출."""
     set_gid(gid); st = season_get(); today = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+    if not me_recap_open(st): return None
     key = (int(gid), st.get("no"), today, _SB_GEN[0])
     stats = _ME_RECAP.get(key)
     if stats is None:
@@ -5747,6 +5773,8 @@ async def web_me_api(request):
     gid, cid, op = a["gid"], a["cid"], b.get("op"); set_gid(gid)
     nick = (roster.by_uid.get(cid) or {}).get("name", "")
     if op == "recap":
+        if not await asyncio.to_thread(lambda: (set_gid(gid), me_recap_open(season_get()))[1]):
+            return web.json_response({"ok": False, "err": "시즌결산은 관리자가 시즌을 마감하면 열려요."}, status=409)
         tgt = cid
         if b.get("c") and b["c"] != cid:
             if "peek" not in a["secs"]: return web.json_response({"ok": False, "err": "권한이 없습니다."}, status=403)
@@ -5895,6 +5923,37 @@ async def me_patrol_loop():
             msg = await asyncio.to_thread(me_patrol, g.id)
             if msg: await hr_notify(g, msg)
         except Exception: log.warning("내정보 순찰 실패 %s", g.id, exc_info=True)
+
+
+async def me_event_alarm(g, kind, e, did):
+    """일정 10분 전 알림: 동맹 일정은 #공성정보에 동맹원·간부 역할을 불러서, 내 일정은 본인에게 DM으로."""
+    try: ts = int(datetime.datetime.strptime(e["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp())
+    except Exception: return
+    kn = hr_agent.EVENT_KINDS.get(e.get("k"))
+    body = (f"📅 **{'동맹 일정' if kind == 'shared' else '내 일정'} 10분 전!**\n• {e.get('ti', '')}" + (f" ({kn})" if kn and kind == "shared" else "") +
+            f"\n• 시각: **<t:{ts}:t>** (<t:{ts}:R>)" + (f"\n• 메모: {e['no']}" if e.get("no") else ""))
+    if kind == "mine":
+        if not did: return
+        try:
+            u = g.get_member(int(did)) or await bot.fetch_user(int(did))
+            await u.send(body + f"\n_{g.name} · /내정보에서 넣은 내 일정이에요._")
+        except Exception: log.info("내 일정 알림 DM 실패 %s", did)
+        return
+    ch = await siege_info_channel(g)
+    if ch is None: return
+    roles = [r for r in (discord.utils.get(g.roles, name=n) for n in (MEMBER_ROLE, OFFICER_ROLE)) if r]
+    try: await ch.send((" ".join(r.mention for r in roles) + "\n" if roles else "") + body, allowed_mentions=discord.AllowedMentions(roles=True, users=False, everyone=False))
+    except Exception: log.warning("동맹 일정 알림 실패 %s", g.id, exc_info=True)
+
+
+@tasks.loop(seconds=30)
+async def me_event_alarm_loop():
+    """30초마다 시작 10분 전이 된 일정(/내정보 달력)을 알린다."""
+    for g in list(bot.guilds):
+        if g.id != GUILD_ID and not licensed(g.id): continue
+        try: due = await asyncio.to_thread(me_event_alarm_work, g.id)
+        except Exception: log.warning("일정 알림 확인 실패 %s", g.id, exc_info=True); continue
+        for kind, e, did in due: await me_event_alarm(g, kind, e, did)
 
 
 @bot.tree.command(name="내정보", description="내 활동·부계정·랭킹·덱·공성 달력·시즌결산을 한 페이지에서 보는 개인 링크(나에게만 보임)")

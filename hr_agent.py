@@ -253,3 +253,28 @@ def event_prune(L, keep_days=60, cap=EV_MAX_SHARED, now=None):
     """지난 지 keep_days일 넘은 일정은 지우고 최대 cap개만 남긴다"""
     cut = datetime.datetime.fromtimestamp((now or time.time()) - keep_days * 86400).strftime("%Y-%m-%dT%H:%M")
     return sorted([e for e in L if isinstance(e, dict) and e.get("t", "") >= cut], key=lambda e: e["t"])[-cap:]
+
+
+EV_ALARM_SEC = 600      # 일정 10분 전 알림
+
+
+def event_due(d, now=None, lead=EV_ALARM_SEC):
+    """알림 보낼 일정 고르기 → [('shared'|'mine', 주인 cid 또는 '', 일정)]. 고른 일정에는 a10 표시를 남긴다(d를 고친다).
+    시작까지 lead초 이하로 남았고 아직 시작 전인 일정만. 이미 시작 시각이 지난 일정은 알리지 않고 표시만 한다(봇이 꺼져 있던 동안 지나간 일정)."""
+    now = now or time.time(); out = []
+    def ts(e):
+        try: return datetime.datetime.strptime(e.get("t", ""), "%Y-%m-%dT%H:%M").replace(tzinfo=datetime.timezone(datetime.timedelta(hours=9))).timestamp()
+        except Exception: return None
+    def walk(L, kind, cid):
+        for e in L or []:
+            if not isinstance(e, dict) or e.get("a10"): continue
+            t = ts(e)
+            if t is None: continue
+            if t <= now:
+                if t > now - 86400 * 2: e["a10"] = 1      # 지나간 일정: 늦은 알림은 보내지 않는다
+                continue
+            if t - now <= lead: e["a10"] = 1; out.append((kind, cid, e))
+    walk(d.get("shared"), "shared", "")
+    for c, L in (d.get("mine") or {}).items(): walk(L, "mine", c)
+    return out
+
