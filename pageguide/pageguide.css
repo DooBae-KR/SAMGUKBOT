@@ -1,0 +1,75 @@
+/* 페이지 사용 안내(pageguide.js) — 인사·관리·추천·개척 페이지 공통 */
+.pg-root{--pg-gold:#c8932e;--pg-gold-d:#8a6116;--pg-ink:#1f1a12;--pg-sub:#5c5345;--pg-card:#fffaf0;--pg-line:#e2d3ae;
+  font:14px/1.6 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--pg-ink)}
+.pg-root *{box-sizing:border-box}
+.pg-root button{font:inherit;cursor:pointer}
+
+/* 왼쪽 아래 안내 버튼 */
+.pg-fab{position:fixed;left:14px;bottom:calc(14px + var(--pg-fab-bottom,0px));z-index:2147482990;display:flex;align-items:center;gap:6px;
+  padding:9px 14px 9px 11px;border-radius:999px;border:2px solid var(--pg-gold);background:#2a2217;color:#ffe2a6;font-weight:700;font-size:13.5px;
+  box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.pg-fab i{font-style:normal;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--pg-gold);color:#2a2217;font-size:13px;font-weight:900}
+.pg-fab:hover{background:#3a2f1f}
+.pg-fab.pg-pulse::after{content:"";position:absolute;inset:-6px;border-radius:999px;border:2px solid var(--pg-gold);animation:pgPulse 1.6s ease-out 3}
+@keyframes pgPulse{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.25)}}
+
+/* 공통 카드 */
+.pg-card{background:var(--pg-card);border:1px solid var(--pg-line);border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.35)}
+.pg-x{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--pg-sub);font-size:18px;line-height:1}
+.pg-x:hover{background:#f0e4c8}
+.pg-btn{border:1px solid var(--pg-line);background:#fff;color:var(--pg-ink);border-radius:9px;padding:8px 14px;font-weight:600}
+.pg-btn.pri{background:var(--pg-gold);border-color:var(--pg-gold-d);color:#fff}
+.pg-btn.pri:hover{background:var(--pg-gold-d)}
+.pg-btn:disabled{opacity:.45;cursor:default}
+
+/* 처음 온 사람 환영 카드 */
+.pg-dim{position:fixed;inset:0;z-index:2147482995;background:rgba(15,12,8,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.pg-welcome{position:relative;max-width:440px;width:100%;padding:22px 22px 18px}
+.pg-welcome .pg-kick{font-size:12px;font-weight:700;color:var(--pg-gold-d);letter-spacing:.02em}
+.pg-welcome h2{margin:2px 0 6px;font-size:20px;line-height:1.35}
+.pg-welcome p{margin:0 0 12px;color:var(--pg-sub)}
+.pg-welcome ol{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:8px}
+.pg-welcome li{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid #efe3c6;border-radius:10px;padding:8px 10px}
+.pg-welcome li b{flex:0 0 22px;height:22px;border-radius:50%;background:var(--pg-gold);color:#fff;display:grid;place-items:center;font-size:12px;margin-top:1px}
+.pg-welcome .pg-row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.pg-welcome small{display:block;margin-top:10px;color:var(--pg-sub);font-size:12px}
+
+/* 따라가기 안내: 강조 테두리 + 말풍선 */
+.pg-block{position:fixed;inset:0;z-index:2147482996}
+.pg-spot{position:fixed;z-index:2147482997;border-radius:10px;box-shadow:0 0 0 3px var(--pg-gold),0 0 0 9999px rgba(15,12,8,.58);pointer-events:none;transition:all .25s ease}
+.pg-spot.pg-none{box-shadow:0 0 0 9999px rgba(15,12,8,.58)}
+.pg-bub{position:fixed;z-index:2147482998;width:min(340px,calc(100vw - 24px));padding:14px 16px 12px}
+.pg-bub .pg-step{font-size:12px;font-weight:700;color:var(--pg-gold-d)}
+.pg-bub h3{margin:2px 0 4px;font-size:16px;line-height:1.4;padding-right:22px}
+.pg-bub p{margin:0 0 12px;color:var(--pg-ink)}
+.pg-bub .pg-row{display:flex;gap:6px;align-items:center}
+.pg-bub .pg-row .pg-sp{flex:1}
+.pg-dots{display:flex;gap:4px}
+.pg-dots span{width:6px;height:6px;border-radius:50%;background:#e2d3ae}
+.pg-dots span.on{background:var(--pg-gold)}
+
+/* 탭·장 위에 붙는 한 줄 설명 */
+.pg-tip{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fff7e3;border:1px solid #ecd9a6;
+  color:#3b3122;font:13.5px/1.6 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;text-align:left}
+.pg-tip .pg-ic{flex:0 0 auto;font-size:16px;line-height:1.4}
+.pg-tip .pg-tx{flex:1}
+.pg-tip .pg-tx b{color:#7a5410}
+.pg-tip button{flex:0 0 auto;border:0;background:transparent;color:#8a7a5c;font-size:12px;cursor:pointer;padding:2px 4px}
+.pg-tips-off .pg-tip{display:none}
+
+/* 안내 메뉴(버튼을 누르면 열림) */
+.pg-panel{position:fixed;left:14px;bottom:calc(62px + var(--pg-fab-bottom,0px));z-index:2147482994;width:min(360px,calc(100vw - 28px));max-height:min(70vh,560px);overflow:auto;padding:16px 16px 12px}
+.pg-panel h3{margin:0 0 2px;font-size:16px;padding-right:26px}
+.pg-panel .pg-who{font-size:12px;color:var(--pg-sub);margin-bottom:10px}
+.pg-panel .pg-acts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.pg-panel .pg-acts .pg-btn{padding:6px 10px;font-size:13px}
+.pg-panel h4{margin:6px 0 6px;font-size:13px;color:var(--pg-gold-d)}
+.pg-map{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.pg-map li{border-radius:8px;padding:6px 8px;background:#fff;border:1px solid #f0e6cc}
+.pg-map li.go{cursor:pointer}
+.pg-map li.go:hover{border-color:var(--pg-gold)}
+.pg-map b{display:block;font-size:13.5px}
+.pg-map span{display:block;font-size:12.5px;color:var(--pg-sub);line-height:1.5}
+
+@media (max-width:600px){.pg-fab{padding:8px 12px 8px 9px;font-size:13px}.pg-welcome{padding:18px 16px 14px}.pg-welcome h2{font-size:18px}}
+@media (prefers-reduced-motion:reduce){.pg-spot{transition:none}.pg-fab.pg-pulse::after{animation:none}}
