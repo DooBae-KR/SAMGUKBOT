@@ -5693,7 +5693,7 @@ def me_data(gid, cid, secs):
     sg = me_siege(gid)
     st = season_get()
     d = {"gid": str(gid), "acc": acc, "rank": rank, "siege": sg, "events": me_events(gid, cid), "evKinds": hr_agent.EVENT_KINDS,
-         "tierSeasons": [1, 2, 3, 5], "allySeason": sno, "season": {"no": st.get("no"), "ended": st.get("ended") or "", "start": st.get("start") or "", "recap": me_recap_open(st)},
+         "tierSeasons": list(RECO_SEASONS), "allySeason": sno, "recoSeason": reco_season(pref_get((db_load().get("uid") or {}).get(cid)).get("season"), 0) if (db_load().get("uid") or {}).get(cid) else 0, "season": {"no": st.get("no"), "ended": st.get("ended") or "", "start": st.get("start") or "", "recap": me_recap_open(st)},
          "kakao": bool(kakao_of(gid, cid)), "talk": any(a["n"] in tset for a in acc[:1])}
     if "siege_jc" in secs:
         try:
