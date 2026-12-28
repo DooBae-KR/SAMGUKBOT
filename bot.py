@@ -5730,6 +5730,17 @@ def me_data(gid, cid, secs):
     return hr_agent.scrub(d, secs)
 
 
+def me_own_tactics(cid, season):
+    """내 편성 탭 전법 고르기: 이 계정 도감에서 켠 전법 중 이 시즌에 쓸 수 있는 것 → [{n, k(종류), ty(계열)}] (이름순). 스레드에서 호출."""
+    hd, skd = reco_defs(); dx = store_get(f"dex_{cid}", dex_path(cid), {}) or {}
+    skn = {_nk(k): k for k in skd}; out, seen = [], set()
+    for x in dx.get("ownsk") or []:
+        n = skn.get(_nk(x))
+        if not n or n in seen or (skd.get(n) or {}).get("season", 1) > season: continue
+        seen.add(n); ti = tact_info(n, skd); out.append({"n": n, "k": ti.get("kind", ""), "ty": ti.get("type", "")})
+    return sorted(out, key=lambda t: t["n"])
+
+
 def me_tierdecks(gid, cid, season):
     """내정보 '티어덱' 탭: /추천과 같은 시즌 티어덱을 이 계정 도감으로 얼마나 채우는지와 함께.
     정렬 = 장수를 전부 가진 덱 먼저(그 안에서 티어 순), 장수가 하나라도 빈 덱은 티어 순(시트 순서). 스레드에서 호출."""
@@ -5889,7 +5900,8 @@ async def web_me_api(request):
             await asyncio.to_thread(lambda: pref_set(did, draft={**(pref_get(did).get("draft") or {}), dk: units}))
             _RECO_C.clear()                                                     # /추천 편성기를 열면 바로 같은 편성이 보이게
         dr = await asyncio.to_thread(lambda: (pref_get(did).get("draft") or {}).get(dk) or [])
-        return web.json_response({"ok": True, "s": season, "units": [{"h": [str(h or "") for h in (u.get("h") or [])][:3], "t": [[str(x) for x in (a or []) if x][:2] for a in (u.get("t") or [])][:3], "f": str(u.get("f") or ""), "a": u.get("a") or []} for u in dr if isinstance(u, dict)][:5]})
+        own = await asyncio.to_thread(me_own_tactics, tgt, season)
+        return web.json_response({"ok": True, "s": season, "own": own, "units": [{"h": [str(h or "") for h in (u.get("h") or [])][:3], "t": [[str(x) for x in (a or []) if x][:2] for a in (u.get("t") or [])][:3], "f": str(u.get("f") or ""), "a": u.get("a") or []} for u in dr if isinstance(u, dict)][:5]})
     if op == "tierdecks":
         tgt = str(b.get("c") or cid)
         if tgt != cid and tgt not in {x for x, _n in await asyncio.to_thread(my_alts, gid, cid)}: return web.json_response({"ok": False, "err": "내 계정이 아니에요."}, status=403)
