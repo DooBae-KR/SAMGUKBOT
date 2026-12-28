@@ -5709,6 +5709,39 @@ def me_data(gid, cid, secs):
     return hr_agent.scrub(d, secs)
 
 
+def me_tierdecks(gid, cid, season):
+    """내정보 '티어덱' 탭: /추천과 같은 시즌 티어덱을 이 계정 도감으로 얼마나 채우는지와 함께.
+    정렬 = 장수를 전부 가진 덱 먼저(그 안에서 티어 순), 장수가 하나라도 빈 덱은 티어 순(시트 순서). 스레드에서 호출."""
+    import ranking
+    set_gid(gid); season = reco_season(season, 2)
+    hd, skd = reco_defs(); dx = store_get(f"dex_{cid}", dex_path(cid), {}) or {}
+    own_h = {h for h in dx.get("own") or [] if (hd.get(h) or {}).get("season", 1) <= season}
+    own_s = {_nk(x) for x in dx.get("ownsk") or [] if (skd.get(x) or {}).get("season", 1) <= season}
+    skn = {_nk(k): k for k in skd}
+    out = []
+    for k, d in enumerate(reco_decks(season)):
+        hs = []
+        for slot in d.get("heroes") or []:
+            alts = [a for a in str(slot).split("/") if a]
+            have = next((a for a in alts if a in own_h), "")
+            hs.append({"n": have or (alts[0] if alts else ""), "alt": [a for a in alts if a != (have or (alts[0] if alts else ""))][:3], "own": bool(have)})
+        tac = []
+        for i, slot in enumerate(tier_cells(d, "전법")[:len(hs)]):
+            cells = []
+            for cell in (slot or [])[:2]:
+                toks = [skn.get(_nk(t)) or t.strip() for t in re.split(r"[/>+,]", cell or "") if t.strip()]
+                if not toks: continue
+                got = next((t for t in toks if _nk(t) in own_s), "")
+                cells.append({"n": got or toks[0], "alt": [t for t in toks if t != (got or toks[0])][:3], "own": bool(got)})
+            tac.append(cells)
+        hh, th = sum(h["own"] for h in hs), len(hs); ht, tt = sum(c["own"] for L in tac for c in L), sum(len(L) for L in tac)
+        tv = ranking.tier_value(d.get("tier")); tv = 99 if tv is None else tv
+        out.append({"n": d["name"], "t": d.get("tier", ""), "form": d.get("form", ""), "note": re.sub(r"\s+", " ", d.get("note", "") or "")[:200],
+                    "hs": hs, "tac": tac, "hh": hh, "th": th, "ht": ht, "tt": tt, "_k": (0 if th and hh == th else 1, tv, k)})
+    out.sort(key=lambda x: x.pop("_k"))
+    return {"s": season, "decks": out, "dex": bool(own_h or own_s)}
+
+
 def me_recap_open(st):
     """시즌결산은 관리자가 관리 페이지(또는 /시즌종료)에서 시즌결산을 눌러 이번 시즌을 마감·보관한 뒤에만 연다."""
     return bool(st.get("ended") and any(a.get("no") == st.get("no") for a in st.get("archive") or []))
@@ -5817,6 +5850,13 @@ async def web_me_api(request):
     if not hmac.compare_digest(str(b.get("csrf") or ""), _me_csrf(a["tok"])): return web.json_response({"ok": False, "err": "페이지를 새로 열어 주세요."}, status=403)
     gid, cid, op = a["gid"], a["cid"], b.get("op"); set_gid(gid)
     nick = (roster.by_uid.get(cid) or {}).get("name", "")
+    if op == "tierdecks":
+        tgt = str(b.get("c") or cid)
+        if tgt != cid and tgt not in {x for x, _n in await asyncio.to_thread(my_alts, gid, cid)}: return web.json_response({"ok": False, "err": "내 계정이 아니에요."}, status=403)
+        try: r = await asyncio.wait_for(asyncio.to_thread(me_tierdecks, gid, tgt, b.get("s")), timeout=30)
+        except asyncio.TimeoutError: return web.json_response({"ok": False, "err": "서버가 바빠요. 잠시 후 다시 눌러 주세요."}, status=503)
+        except Exception: log.exception("내정보 티어덱 실패"); return web.json_response({"ok": False, "err": "티어덱을 불러오지 못했어요."}, status=500)
+        return web.json_response({"ok": True, **r})
     if op == "recap":
         if not await asyncio.to_thread(lambda: (set_gid(gid), me_recap_open(season_get()))[1]):
             return web.json_response({"ok": False, "err": "시즌결산은 관리자가 시즌을 마감하면 열려요."}, status=409)
