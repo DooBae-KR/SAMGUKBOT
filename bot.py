@@ -1820,6 +1820,7 @@ class Bot(discord.Client):
         if not daily_batch_loop.is_running(): daily_batch_loop.start()
         if not me_patrol_loop.is_running(): me_patrol_loop.start()
         if not me_event_alarm_loop.is_running(): me_event_alarm_loop.start()
+        if not siege_brief_loop.is_running(): siege_brief_loop.start()
         if not daily_report_loop.is_running():
             daily_report_loop.start()
             if 7 <= datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).hour < 12: asyncio.create_task(daily_report_send())      # 7시를 넘겨 켜졌으면 한 번 보정
@@ -6043,6 +6044,20 @@ async def me_event_alarm(g, kind, e, did):
     roles = [r for r in (discord.utils.get(g.roles, name=n) for n in (MEMBER_ROLE, OFFICER_ROLE)) if r]
     try: await ch.send((" ".join(r.mention for r in roles) + "\n" if roles else "") + body, allowed_mentions=discord.AllowedMentions(roles=True, users=False, everyone=False))
     except Exception: log.warning("동맹 일정 알림 실패 %s", g.id, exc_info=True)
+
+
+@tasks.loop(time=datetime.time(8, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9))))
+async def siege_brief_loop():
+    """매일 오전 8시: 그날 공성 일정(내정보 달력과 같은 공유 공성 목록)을 #공성정보에 한 번 안내한다. 공성이 없으면 올리지 않는다."""
+    day = datetime.datetime.now(KST).strftime("%Y-%m-%d")
+    for g in list(bot.guilds):
+        if g.id != GUILD_ID and not licensed(g.id): continue
+        try:
+            txt = await asyncio.to_thread(lambda: hr_agent.siege_brief(me_siege(g.id), day))
+            if not txt: continue
+            ch = await siege_info_channel(g)
+            if ch is not None: await ch.send(txt, allowed_mentions=discord.AllowedMentions.none())
+        except Exception: log.warning("오전 공성 안내 실패 %s", g.id, exc_info=True)
 
 
 @tasks.loop(seconds=30)

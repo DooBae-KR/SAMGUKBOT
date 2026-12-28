@@ -294,3 +294,18 @@ def event_due(d, now=None, lead=EV_ALARM_SEC):
     for c, L in (d.get("mine") or {}).items(): walk(L, "mine", c)
     return out
 
+
+def siege_brief(sieges, day):
+    """오전 8시 #공성정보 안내: 그날(day='YYYY-MM-DD', 한국 시각) 공성 일정 → 글 또는 ''(없으면 안 올림).
+    시각·성지 레벨·성지명만(정철 정보는 넣지 않음). 실패 처리된 건은 뺀다."""
+    L = sorted((e for e in sieges or [] if str(e.get("t", "")).startswith(day) and e.get("s") != "fail"), key=lambda e: e["t"])
+    if not L: return ""
+    kst = datetime.timezone(datetime.timedelta(hours=9))
+    lines = []
+    for e in L:
+        ts = int(datetime.datetime.strptime(e["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=kst).timestamp())
+        lv = f"Lv{e['lv']} " if e.get("lv") else ""
+        lines.append(f"• **{e['t'][11:16]}** {lv}{e.get('n') or e.get('r') or '공성'} (<t:{ts}:R>)")
+    m, d = int(day[5:7]), int(day[8:10])
+    return f"⚔️ **오늘({m}월 {d}일) 공성 일정 {len(L)}건**\n" + "\n".join(lines)
+
