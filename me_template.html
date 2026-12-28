@@ -109,7 +109,7 @@ body.inmv .accbox{position:static}
  .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"info cal todo" "act day td";grid-template-rows:repeat(2,minmax(300px,calc((100vh - 56px)/2)))}
  .dgrid>.dc,.dgrid>.c-act>.panel,.dgrid>.c-td>.panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
  .dgrid>.dc>.bd,.dgrid>.c-act>.panel>.bd,.dgrid>.c-td>.panel>.bd{flex:1;min-height:0;overflow:auto;padding:10px 14px}
- .c-cal>.bd{display:flex;flex-direction:column}.c-cal .cal{flex:1;grid-auto-rows:minmax(64px,1fr)}.c-cal .day{min-height:64px;overflow:hidden;padding:3px 5px;gap:2px}.c-cal .day .ev{font-size:10.5px}
+ .c-cal>.bd{display:flex;flex-direction:column;overflow:hidden!important;padding:8px 10px!important}.c-cal .cal{flex:1;min-height:0;grid-template-rows:auto;grid-auto-rows:minmax(0,1fr)}.c-cal .day{min-height:0;overflow:hidden;padding:3px 5px;gap:2px}.c-cal .day .ev{font-size:10.5px}
  .dgrid .spark{height:52px;margin-top:8px}.dgrid .mini4{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid .mini4 b{font-size:15px}.dgrid .next{padding:8px 12px}
  .c-day .ecards{grid-template-columns:minmax(0,1fr)}
 }
