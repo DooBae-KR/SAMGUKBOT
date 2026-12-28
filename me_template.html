@@ -12,8 +12,21 @@
 <link rel="stylesheet" href="/pg/pageguide.css">
 <style>
 /* 내정보에만 있는 것: 계정 고르기 · 프로필 · 공성 달력 · 덱 · 카카오 · 앱 설치 · 시즌결산 */
-.hacc{display:flex;gap:4px;flex:none}.hacc .hb{height:30px;padding:0 10px;border:1px solid rgba(255,255,255,.35);border-radius:6px;background:transparent;color:#fff;font:600 12px var(--hr-font);cursor:pointer}.hacc .hb.on{background:#fff;color:var(--primary);border-color:#fff}
-@media(max-width:599px){body>header .sub{display:none}.hacc .hb{padding:0 8px}}
+/* 제목줄 없이: 계정·로그아웃은 왼쪽 아래(폰은 본문 맨 위) */
+body>header{display:none}
+.accbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.acs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:1;min-width:0}.acs:empty{display:none}
+.acs .btn.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+.acs select{height:32px;max-width:100%;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:#fff;font:500 13px var(--hr-font);color:var(--text-primary)}
+.acs select.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
+.acx{display:flex;gap:6px;align-items:center;margin-left:auto}
+@media(min-width:900px){
+ .ops nav.hr-nav{height:100vh;padding-bottom:132px}
+ .accbox{position:fixed;left:max(0px,calc((100vw - 1920px)/2));bottom:0;width:168px;z-index:31;margin:0;padding:10px;flex-direction:column;align-items:stretch;gap:8px;background:var(--surface);border-top:1px solid var(--border);border-right:1px solid var(--border)}
+ .acs{flex-direction:column;align-items:stretch;flex:none}.acs .btn,.acs select{width:100%}
+ .acx{flex-direction:column;align-items:stretch;margin:0}.acx .btn,.acx form{width:100%}
+}
+body.inmv .accbox{position:static}
 .acc{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .acc .btn small{font-weight:400;color:var(--text-muted);margin-left:4px}.acc .btn.on small{color:var(--primary)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px}
@@ -93,7 +106,7 @@
 .todo li.hot{border-left-color:#A56B16;background:#FFF8EC}.todo li.sg{border-left-color:#B63F3F}
 @media(min-width:900px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"info cal" "todo day" "act td"}}
 @media(min-width:1200px){
- .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"info cal todo" "act day td";grid-template-rows:repeat(2,minmax(300px,calc((100vh - 112px)/2)))}
+ .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"info cal todo" "act day td";grid-template-rows:repeat(2,minmax(300px,calc((100vh - 56px)/2)))}
  .dgrid>.dc,.dgrid>.c-act>.panel,.dgrid>.c-td>.panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
  .dgrid>.dc>.bd,.dgrid>.c-act>.panel>.bd,.dgrid>.c-td>.panel>.bd{flex:1;min-height:0;overflow:auto;padding:10px 14px}
  .c-cal .day{min-height:46px;max-height:52px;overflow:hidden;padding:2px 4px;gap:1px}.c-cal .day .n{font-size:11px}.c-cal .day .ev{font-size:9.5px;padding:0 3px}
@@ -151,12 +164,12 @@
 </style>
 </head>
 <body data-guide="me">
-<header><div class="wrap"><h1>내정보</h1><span class="sub" id="meta"></span>
-  <div class="hacc" id="hacc" role="tablist" aria-label="볼 계정"></div><button class="hr-button mvbtn" type="button" id="mvopen">📱 모바일로 보기</button><form method="post" action="/auth/logout" style="margin:0"><button class="hr-button" type="submit">로그아웃</button></form></div></header>
+
 <div class="mvov" id="mvov" hidden><div class="mvbox"><div class="mvbar"><b>모바일 화면</b><span>폰에서 보이는 그대로예요</span><button class="btn sm" type="button" id="mvx">닫기</button></div><iframe id="mvf" title="모바일 화면 미리보기"></iframe></div></div>
 <div class="ops">
   <nav class="hr-nav" aria-label="내정보 메뉴"><div class="wrap" id="nav"></div></nav>
   <main class="hr-main">
+    <div class="accbox" id="accbox"><div class="acs" id="hacc" aria-label="볼 계정"></div><div class="acx"><button class="btn sm mvbtn" type="button" id="mvopen">📱 모바일로 보기</button><form method="post" action="/auth/logout" style="margin:0"><button class="btn sm" type="submit">로그아웃</button></form></div></div>
     <div id="banner"></div>
     <div class="acc" id="acc" role="tablist" aria-label="볼 계정"></div>
     <section class="tab" id="t-dash"></section><section class="tab" id="t-act"></section><section class="tab" id="t-alt"></section>
@@ -209,11 +222,15 @@ function nav(){const it=navItems();
  $('nav').innerHTML=it.map(([k,ic,n,mob])=>`<button data-t="${k}" class="${mob?'':'xp'}${k===tab?' on':''}"><span class="pl">${ic}</span>${n}</button>`).join('')+`<button class="mo${it.some(x=>!x[3]&&x[0]===tab)?' on':''}" data-more="1"><span class="pl">⋯</span>더보기</button>`;
  $('sheet').innerHTML=it.filter(x=>!x[3]).map(([k,ic,n])=>`<button data-t="${k}">${ic} ${n}</button>`).join('')}
 function top(){
- const me=MY.acc[0]||{};$('meta').textContent=`${me.n||''} · ${CFG.roleName} · ${CFG.via==='k'?'카카오로 로그인':'디스코드 링크로 들어옴'} · 기록 기준 매일 오전 8시`;
  $('banner').innerHTML=(peek?`<div class="banner info">관리자 보기 · <b>${esc(peek)}</b> 님의 내정보를 그 사람 화면 그대로 보고 있어요(접근 기록에 남아요). <button class="btn sm" id="unpeek">내 화면으로</button></div>`:'')+(CFG.linked&&!peek?'<div class="banner ok">카카오를 연결했어요. 다음부터는 주소에서 카카오로 바로 들어와요.</div>':'');
  $('acc').innerHTML=D.acc.map((a,i)=>`<button class="btn${i===ai?' on':''}" role="tab" aria-selected="${i===ai}" data-a="${i}">${esc(a.n)}<small>${a.main?'본계정':'부계정'}</small></button>`).join('');
  $('acc').style.display='none';      // 계정 단추는 머리줄(로그아웃 옆)에 둔다
- $('hacc').innerHTML=D.acc.length>1?D.acc.map((x,i)=>`<button class="hb${i===ai?' on':''}" type="button" role="tab" aria-selected="${i===ai}" data-a="${i}" title="${esc(x.n)}">${x.main?'본계정':'부계정'+(D.acc.length>2?' '+i:'')}</button>`).join(''):'';
+ {const al=D.acc.map((x,i)=>[x,i]),mn=al.filter(([x])=>x.main),alt=al.filter(([x])=>!x.main);let h='';
+  if(D.acc.length>1){
+   h=mn.map(([x,i])=>`<button class="btn sm${i===ai?' on':''}" type="button" data-a="${i}" aria-pressed="${i===ai}" title="${esc(x.n)}">본계정</button>`).join('');
+   if(alt.length===1){const [x,i]=alt[0];h+=`<button class="btn sm${i===ai?' on':''}" type="button" data-a="${i}" aria-pressed="${i===ai}" title="${esc(x.n)}">부계정</button>`}
+   else if(alt.length>1){const cur=alt.some(([,i])=>i===ai);h+=`<select id="altsel" class="${cur?'on':''}" aria-label="부계정 고르기">${cur?'':'<option value="" selected>부계정 ('+alt.length+'개)</option>'}${alt.map(([x,i])=>`<option value="${i}"${i===ai?' selected':''}>${esc(x.n)}</option>`).join('')}</select>`}}
+  $('hacc').innerHTML=h}
 }
 const head=(t,l,meta='')=>`<div class="hr-page-heading"><div><h2>${t}</h2><p class="lead">${l}</p></div>${meta}</div>`;
 const sum7=a=>(a.days||[]).reduce((s,x)=>s+(x.m||0),0),sumc7=a=>(a.days||[]).reduce((s,x)=>s+(x.c||0),0);
@@ -454,6 +471,7 @@ function evOpen(e){
 function evKind(){const k=$('evk').value;$('evgw').hidden=k!=='group';$('evlim').textContent=k==='mine'?'':(D.evLimited||{})[k]||'동맹원 모두가 봐요.';
  if(k==='group'&&!(D.groups||[]).length)$('evlim').textContent='명단에 조 정보가 없어 조별 일정을 넣을 수 없어요.'}
 $('evk').addEventListener('change',evKind);
+document.addEventListener('change',e=>{if(e.target.id==='altsel'&&e.target.value!==''){ai=+e.target.value;dsel=-1;show()}});
 $('evf').addEventListener('submit',async e=>{e.preventDefault();const k=$('evk').value;
  try{const r=await api(evEdit?'ev_edit':'ev_add',{e:{...(evEdit?{id:evEdit.id}:{}),mine:k==='mine',k,g:k==='group'?$('evg').value:'',t:$('evt').value,ti:$('evti').value,no:$('evno').value}});evEdit=null;MY.events=D.events=r.events;sel=$('evt').value.slice(0,10);$('evm').hidden=true;dash()}
  catch(err){$('evmsg').textContent=err.message}});
