@@ -4512,7 +4512,7 @@ def _jc_sim_has(al): return any(a.get("rows") or a.get("hist") or a.get("occ") o
 
 
 def _jc_ledger_reset():
-    st = jc_load(); st["webded"] = {}; st.pop("snapt", None); st["webfrom"] = time.time(); jc_save(st)
+    st = jc_load(); st["webded"] = {}; st.pop("snapt", None); st.pop("snapv", None); st["webfrom"] = time.time(); jc_save(st)
 
 
 def jc_sim_archive(gid, prev_no, today):
@@ -8609,9 +8609,10 @@ def _tick_amt(n): return JC_PAT[(n - 1 + JC_PHASE) % len(JC_PAT)]   # n번째 �
 
 
 def jc_stock_now(st, now=None):
+    """지금 정철 보유량. 생산만 있는 구간이라 최대 보유량(JC_CAP)에서 멈춘다(넘친 생산은 버려짐 — 정철 페이지 계산과 같음)."""
     now = now or time.time()
     n0, n1 = _tick_n(st["at"]), _tick_n(now)
-    return st["stock"] + sum(_tick_amt(n) for n in range(n0 + 1, n1 + 1))
+    return min(max(JC_CAP, st["stock"]), st["stock"] + sum(_tick_amt(n) for n in range(n0 + 1, n1 + 1)))
 
 
 def jc_eta(st, need):               # need 개 이상이 되는 정확한 시각(timestamp)
@@ -8930,9 +8931,12 @@ def jc_web_settle(st, now):
     def _ts(t):
         try: return datetime.datetime.strptime(t, "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp()
         except Exception: return 0
-    sn = max(((_ts(x.get("t")), int(x.get("v") or 0)) for x in (al.get("snaps") or []) if x.get("t")), default=(0, 0))
-    if sn[0] and sn[0] > st.get("snapt", 0) and sn[0] <= now:      # 웹에서 정철량 기록을 새로 남기면 그 시각의 실제 보유량으로 봇 재고를 맞춘다
-        st["stock"] = sn[1]; st["at"] = sn[0]; st["snapt"] = sn[0]; led.clear(); changed = True
+    sl = [(_ts(x.get("t")), k, int(x.get("v") or 0)) for k, x in enumerate(al.get("snaps") or []) if x.get("t")]
+    sl = [x for x in sl if x[0] and x[0] <= now]                      # 아직 오지 않은 시각의 기록은 그 시각이 되면 반영
+    sn = max(sl, default=(0, 0, 0))                                   # 가장 늦은 시각의 기록, 같은 시각이면 나중에 넣은 것
+    if sn[0] and (sn[0] > st.get("snapt", 0) or (sn[0] == st.get("snapt") and sn[2] != st.get("snapv"))):
+        # 웹에서 정철량 기록을 새로 남기거나 같은 시각 기록의 값을 고치면 그 시각의 실제 보유량으로 봇 재고를 맞춘다
+        st["stock"] = sn[2]; st["at"] = sn[0]; st["snapt"] = sn[0]; st["snapv"] = sn[2]; led.clear(); changed = True
     base = st.get("snapt") or st["webfrom"]                          # 기록 시각(없으면 처음 켠 시각) 이후의 공성만 차감 — 그 전 건은 이미 기록량에 반영됨
     seen = {}
     for x in list(al.get("rows") or []) + list(al.get("hist") or []):
