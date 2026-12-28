@@ -290,7 +290,7 @@ function actMini(a){
 function tdMini(){
  const el=$('tdmini');if(!el)return;const R=tdLoad();const sea=tsea||seaDef();
  const top=R&&R.decks?R.decks.slice(0,6):[],full=R&&R.decks?R.decks.filter(d=>d.th&&d.hh===d.th).length:0;
- el.innerHTML=`<div class="panel"><h3>티어덱 · 시즌 ${esc(sea)}<span class="sp"></span><button class="btn sm" data-t="ally">전체 보기</button></h3><div class="bd">${R&&R.decks?`<p class="mut" style="margin:0 0 8px">바로 짤 수 있는 덱 <b>${full}개</b> · 완성 덱 먼저, 나머지는 티어 순</p>`:''}`+
+ el.innerHTML=`<div class="panel"><h3>티어덱 · 시즌 ${esc(sea)}<span class="sp"></span><button class="btn sm" data-t="ally">전체 보기</button></h3><div class="bd">`+
   (R.pending?'<p class="mut">티어덱을 불러오는 중이에요…</p>':R.err?`<p class="mut">${esc(R.err)}</p>`:!top.length?'<p class="mut">이 시즌 티어덱이 없어요.</p>':
   `<div class="tdm">${top.map(d=>{const ok=d.th&&d.hh===d.th;return `<button type="button" class="tdmc${ok?' full':''}" data-tdgo="${esc(d.n)}"><div class="h">${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><em class="${ok?'ok':''}">${ok?'✓ 바로 편성 가능':'장수 '+d.hh+'/'+d.th}</em></div><div class="g">${d.hs.map(h=>`<span class="${h.own?'':'no'}">${himg(h.n,hcol(h.n))}</span>`).join('')}</div></button>`}).join('')}</div>`)+
   `</div></div>`;
