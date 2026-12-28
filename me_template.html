@@ -82,13 +82,21 @@
 .tdmc .h{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:12.5px}.tdmc .h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .tdmc .g{display:flex;gap:3px;flex:none}.tdmc .g img,.tdmc .g i{display:grid;place-items:center;width:34px;height:34px;object-fit:cover;object-position:top;border-radius:6px;font:700 13px var(--hr-font);font-style:normal;color:#fff}.tdmc .g .no img,.tdmc .g .no i{filter:grayscale(1);opacity:.45}
 .tdmc em{display:block;width:100%;font-style:normal;font-size:11px;color:var(--text-secondary)}.tdmc em.ok{color:var(--success);font-weight:700}
-.dgrid{display:grid;gap:0 12px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);grid-template-areas:"info cal" "act cal" "td td"}
-.g-info{grid-area:info}.g-act{grid-area:act}.g-cal{grid-area:cal}.g-td{grid-area:td}
-@media(min-width:1200px){.dgrid{grid-template-columns:minmax(280px,1fr) minmax(0,1.7fr) minmax(260px,.95fr);grid-template-areas:"info cal td" "act cal td"}.g-td{grid-row:1/3}.g-cal{grid-row:1/3}
- .dgrid .day{min-height:58px}.dgrid #detail{max-height:230px;overflow:auto}.dgrid .panel{margin-bottom:10px}.dgrid .panel .bd{padding:10px 14px}
- .dgrid .spark{height:52px;margin-top:8px}.dgrid .mini4{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid .mini4 b{font-size:15px}.dgrid .next{padding:8px 12px}}
-@media(min-width:900px) and (max-width:1199px){.g-cal{grid-row:1/3}}
-@media(max-width:899px){.dgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "cal" "act" "td"}}
+.dgrid{display:grid;gap:12px;align-items:stretch;grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "cal" "day" "todo" "act" "td"}
+.dgrid>.dc{margin:0;min-width:0}.c-info{grid-area:info}.c-cal{grid-area:cal}.c-todo{grid-area:todo}.c-act{grid-area:act}.c-day{grid-area:day}.c-td{grid-area:td}
+.dgrid>.c-act>.panel,.dgrid>.c-td>.panel{margin:0;height:100%}
+.todo{list-style:none;margin:0;padding:0;display:grid;gap:6px}.todo li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;border:1px solid var(--border-light);border-left:3px solid var(--primary);border-radius:6px;padding:7px 9px;background:var(--surface-alt)}
+.todo li b{font-size:12.5px}.todo li span{grid-column:1;font-size:11.5px;color:var(--text-secondary)}.todo li .btn{grid-column:2;grid-row:1/3}.todo li .btn+.btn{grid-row:auto}
+.todo li.hot{border-left-color:#A56B16;background:#FFF8EC}.todo li.sg{border-left-color:#B63F3F}
+@media(min-width:900px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"info cal" "todo day" "act td"}}
+@media(min-width:1200px){
+ .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);grid-template-areas:"info cal todo" "act day td";grid-template-rows:repeat(2,minmax(300px,calc((100vh - 112px)/2)))}
+ .dgrid>.dc,.dgrid>.c-act>.panel,.dgrid>.c-td>.panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+ .dgrid>.dc>.bd,.dgrid>.c-act>.panel>.bd,.dgrid>.c-td>.panel>.bd{flex:1;min-height:0;overflow:auto;padding:10px 14px}
+ .c-cal>.bd{display:flex;flex-direction:column;overflow:hidden!important}.c-cal .cal{flex:1;grid-auto-rows:minmax(0,1fr)}.c-cal .day{min-height:0;overflow:hidden;padding:2px 4px;gap:1px}.c-cal .day .ev{font-size:10px}
+ .dgrid .spark{height:52px;margin-top:8px}.dgrid .mini4{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid .mini4 b{font-size:15px}.dgrid .next{padding:8px 12px}
+ .c-day .ecards{grid-template-columns:minmax(0,1fr)}
+}
 .tier{font:700 11px var(--hr-font);padding:2px 7px;border-radius:4px;background:var(--primary);color:#fff}
 .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;counter-reset:s}
 .flow div{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface)}
@@ -221,20 +229,38 @@ function inst(){
 function dash(){
  const a=cur(),w=sum7(a),nx=items().find(x=>x.sg&&!x.e.s&&x.full>=N.s),R=D.rank,main=a.main;
  const sn=D.season||{};
- $('t-dash').innerHTML=(peek||!sn.recap?'':`<button class="recap-btn" id="rcopen"><span style="font-size:24px">🎌</span><span><b>시즌 ${esc(sn.no||'')} 결산</b><span>${esc(MY.acc[0].n)} 님의 이번 시즌을 돌아봐요</span></span><span class="go">시즌결산 보기</span></button>`)+inst()+
- `<div class="dgrid"><div class="g-info"><div class="panel"><h3>내 정보</h3><div class="bd">
+ $('t-dash').innerHTML=`<div class="dgrid">
+ <section class="panel dc c-info"><h3>내 정보</h3><div class="bd">
    <div class="prof"><div class="av">${esc((a.n||'?')[0])}</div><div><div class="nm"><b>${esc(a.n)}</b>${main&&R?`<span class="nd">종합 <b>${R.pos}위</b>/${R.of}명</span>`:''}<span class="nd">7일 무훈 <b>${f(w)}</b></span>${a.p?`<span class="nd">번영 <b>${f(a.p)}</b></span>`:''}</div><span>${main?'본계정':'부계정'}${a.j?' · '+esc(a.j):''}${a.r?' · '+esc(a.r):''}${a.g?' · '+esc(a.g):''}</span></div></div>
    <div class="tags">${badge(a.st)}${!main&&a.idle?`<span class="hr-chip">${a.idle}일째 변화 없음</span>`:''}${main&&R&&R.talk?'<span class="hr-chip">톡방 참여</span>':''}${main?'':'<span class="hr-chip">랭킹 제외</span>'}</div>
    <div class="hr-summary hs2" style="margin:0"><div class="hr-summary-item"><span class="hr-summary-label">인사 점수</span><span class="hr-summary-value">${main&&R&&R.sc!=null?R.sc+'점':'—'}</span><em>${main?(R?'인사 상황판과 같은 기준':'집계 중'):'부계정은 본계정 점수에 포함'}</em></div>
    <div class="hr-summary-item"><span class="hr-summary-label">인사 등급</span><span class="hr-summary-value">${main&&R?esc(R.gr):'—'}</span><em>${main&&R?'종합 '+R.tot+'점':main?'집계 중':'부계정은 제외'}</em></div></div>
    ${nx?`<div class="next"><small>다음 공성</small><b>${+nx.k.slice(5,7)}월 ${+nx.k.slice(8)}일 ${nx.t} · ${nx.lab}</b><span>${left(nx.full)}</span></div>`:''}
    ${MY.kakao&&!peek?'<div class="kv" style="margin-top:8px;border:0"><span>카카오 연결됨</span><button class="btn sm" id="unl">연결 해제</button></div>':''}
-  </div></div></div><div class="g-act">${actMini(a)}</div><div class="g-cal">
-  <div class="panel"><h3>일정<span class="sp"></span>${peek?'':`${D.jcUrl?`<a class="btn sm pri" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(D.jcUrl)}">공성 등록</a>`:''}<button class="btn sm" id="evadd">+ 일정 추가</button>`}<span class="calbar"><button class="btn" id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button class="btn" id="next" aria-label="다음 달">›</button></span></h3>
-   <div class="bd"><div class="cal" id="cal"></div><div id="detail" style="margin-top:10px"></div></div></div>
- </div>${a.tier&&!peek?'<div id="tdmini" class="g-td"></div>':''}</div>`;
- cal();tdMini();
+ </div></section>
+ <section class="panel dc c-cal"><h3>일정<span class="sp"></span>${peek?'':`${D.jcUrl?`<a class="btn sm pri" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(D.jcUrl)}">공성 등록</a>`:''}<button class="btn sm" id="evadd">+ 일정 추가</button>`}<span class="calbar"><button class="btn" id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button class="btn" id="next" aria-label="다음 달">›</button></span></h3>
+   <div class="bd"><div class="cal" id="cal"></div></div></section>
+ <section class="panel dc c-todo"><h3>할 일<span class="sp"></span><span class="hr-chip" id="tdcnt"></span></h3><div class="bd" id="todo"></div></section>
+ <section class="dc c-act">${actMini(a)}</section>
+ <section class="panel dc c-day"><div class="bd" id="detail"></div></section>
+ ${a.tier&&!peek?'<section class="dc c-td" id="tdmini"></section>':'<section class="panel dc c-td"><h3>티어덱</h3><div class="bd"><p class="mut">관리자 보기에서는 티어덱을 보여 주지 않아요.</p></div></section>'}
+ </div>`;
+ cal();tdMini();todo();
 }
+function todo(){
+ const el=$('todo');if(!el)return;const a=cur(),sn=D.season||{},T=[],now=N.s;
+ const it=items(),soon=it.filter(x=>!x.e.s&&x.full>=now&&x.full<=fmtK(Date.now()+864e5)).slice(0,4);
+ if(!peek&&sn.recap)T.push(`<li class="hot"><b>시즌 ${esc(sn.no||'')} 결산이 열렸어요</b><span>이번 시즌 내 기록을 돌아봐요.</span><button class="btn sm pri" id="rcopen">시즌결산 보기</button></li>`);
+ soon.forEach(x=>T.push(`<li class="${x.sg?'sg':''}"><b>${x.k===TODAY?'오늘':'내일'} ${x.t} · ${x.sg?(x.e.lv?'Lv'+x.e.lv+' ':'')+esc(x.e.n)+' 공성':esc(x.e.ti)}</b><span>${left(x.full)}</span><button class="btn sm" data-dgo="${x.k}">일정 보기</button></li>`));
+ if(a.tier&&!peek&&!a.dex)T.push(`<li><b>${esc(a.n)} 도감이 비어 있어요</b><span>가진 장수·전법을 켜면 티어덱 완성도와 /추천·/랭킹이 맞춰져요.</span><button class="btn sm" data-t="dex">도감 등록</button></li>`);
+ if(a.main&&D.rank&&!sum7(a))T.push(`<li><b>최근 7일 무훈 기록이 없어요</b><span>공성·전투에 참여하면 다음 날 오전 8시에 반영돼요.</span></li>`);
+ D.acc.filter(x=>!x.main&&x.idle>=2).forEach(x=>T.push(`<li><b>부계정 ${esc(x.n)} ${x.idle}일째 변화 없음</b><span>무훈·공헌이 그대로면 미접으로 분류돼요.</span></li>`));
+ if(!peek&&CFG.kakaoOn&&!MY.kakao)T.push(`<li><b>카카오 연결하기</b><span>연결하면 디스코드 링크 없이 주소로 바로 들어와요.</span><button class="btn sm" data-t="kakao">연결</button></li>`);
+ if(!instHide&&!peek&&!matchMedia('(display-mode: standalone)').matches)T.push(`<li><b>내정보를 앱으로 설치하기</b><span>${/Discord/i.test(navigator.userAgent)?'디스코드 안에서는 안 돼요. ⋯ 단추에서 브라우저로 열어 주세요.':/iPhone|iPad|iPod/.test(navigator.userAgent)?'사파리 공유 단추 → 홈 화면에 추가':deferred?'홈 화면에서 바로 열려요.':'크롬 주소창 오른쪽 설치 아이콘이나 메뉴의 앱 설치를 눌러요.'}${instMsg?' '+esc(instMsg):''}</span>${deferred?'<button class="btn sm pri" id="ibtn">설치</button>':''}<button class="btn sm" id="ix">숨기기</button></li>`);
+ $('tdcnt').textContent=T.length+'개';
+ el.innerHTML=T.length?`<ul class="todo">${T.join('')}</ul>`:'<p class="mut">지금은 할 일이 없어요.</p>';
+}
+const fmtK=ms=>{const d=new Date(ms+9*36e5);return d.toISOString().slice(0,16)};
 function actMini(a){
  const R=D.rank,main=a.main,ds=a.days||[],mx=Math.max(1,...ds.map(x=>x.m||0)),w=sum7(a),cw=sumc7(a);
  return `<div class="panel"><h3>활동·랭킹<span class="sp"></span><button class="btn sm" data-t="act">자세히</button></h3><div class="bd">
@@ -441,6 +467,7 @@ document.addEventListener('click',async e=>{
  if(g('#sbg')){$('sheet').classList.remove('on');$('sbg').classList.remove('on');return}
  if(b=g('[data-a]')){ai=+b.dataset.a;dsel=-1;if(b.dataset.go)tab=b.dataset.go;show();return}
  if(b=g('.day')){sel=b.dataset.d;cal();return}
+ if(b=g('[data-dgo]')){sel=b.dataset.dgo;view={y:+sel.slice(0,4),m:+sel.slice(5,7)-1};cal();const el=$('detail');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'nearest'});return}
  if(b=g('[data-sea]')){tsea=+b.dataset.sea;const k=cur().id+':'+tsea;if(TD[k]&&TD[k].err)delete TD[k];tdOpen='';ally();return}
  if(g('#mvopen')){$('mvf').src=location.pathname+'?mv=1';$('mvov').hidden=false;return}
  if(g('#mvx')||e.target===$('mvov')){$('mvov').hidden=true;$('mvf').src='about:blank';return}
