@@ -119,3 +119,17 @@ def test_bot_wiring():
     t = (ROOT / "me_template.html").read_text("utf-8")
     assert "__D__" in t and "__CFG__" in t and "/ui/hr-ui.css" in t and 'rel="manifest"' in t
     assert (ROOT / "ui" / "hr-ui.css").exists() and (ROOT / "assets" / "me-192.png").exists() and (ROOT / "assets" / "me-512.png").exists()
+
+
+def test_event_due_10min():
+    import datetime as dt
+    kst = dt.timezone(dt.timedelta(hours=9)); base = dt.datetime(2027, 1, 5, 21, 0, tzinfo=kst).timestamp()
+    d = {"shared": [{"id": "a", "t": "2027-01-05T21:08", "ti": "회의"}, {"id": "b", "t": "2027-01-05T21:30", "ti": "쟁"},
+                    {"id": "c", "t": "2027-01-05T20:50", "ti": "지난 일"}],
+         "mine": {"111": [{"id": "m", "t": "2027-01-05T21:10", "ti": "내 일"}]}}
+    due = H.event_due(d, now=base)
+    assert [(k, c, e["id"]) for k, c, e in due] == [("shared", "", "a"), ("mine", "111", "m")]
+    assert d["shared"][2].get("a10") and not d["shared"][1].get("a10")
+    assert H.event_due(d, now=base) == []                 # 한 번만
+    assert [e["id"] for _, _, e in H.event_due(d, now=base + 25 * 60)] == ["b"]
+
