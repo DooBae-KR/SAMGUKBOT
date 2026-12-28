@@ -4323,15 +4323,27 @@ def fetch_tab_rows(tab, ttl=300):
         log.warning("시트 탭 '%s' 읽기 실패: %s", tab, e); return c[1] if c else None
 
 
+TAB_HEAD = {"무장": ("이름", "병종", "고유", "무력", "장수"), "전법": ("이름", "전법", "발동", "등급")}
+NOT_TAB_HEAD = ("성지", "좌표", "지역")        # 성지 목록·지역별 요약 같은 다른 탭의 머리글
+
+
+def tab_is(rows, tab):
+    """읽어 온 표가 정말 그 탭인지 머리글로 확인한다. 시트에 그 이름의 탭이 없으면 구글이 첫 탭(예: 성지 목록)을 대신 주므로,
+    머리글에 그 탭의 낱말이 하나도 없거나 다른 탭(성지·좌표·지역)의 낱말이 있으면 쓰지 않는다."""
+    if not rows: return False
+    head = " ".join(str(c) for c in rows[0])
+    return not any(w in head for w in NOT_TAB_HEAD) and any(w in head for w in TAB_HEAD.get(tab, ()))
+
+
 def tier_sheet_cfg():
     cfg = {}
     if not SHEET_ID: return cfg
     rows = fetch_tab_rows("무장")
-    if rows:
+    if rows and tab_is(rows, "무장"):
         hd = parse_hd(rows)
         if hd: cfg["hd"] = hd
     rows = fetch_tab_rows("전법")
-    if rows:
+    if rows and tab_is(rows, "전법"):
         skd = parse_skd(rows)
         if skd: cfg["skd"] = skd
     return cfg
