@@ -37,7 +37,7 @@
    gcloud compute ssh samgukbot-1 --zone=us-west1-b --tunnel-through-iap
    sudo apt-get update -q && sudo apt-get install -y -q git   # Ubuntu Minimal 에는 git 이 없다
    git clone -b bot_server https://github.com/DooBae-KR/SAMGUKBOT.git /tmp/sg
-   sudo bash /tmp/sg/deploy/gcp/setup-vm.sh 도메인 bot_server samgukbot-env-test
+   sudo bash /tmp/sg/deploy/gcp/setup-vm.sh 도메인 bot_server samgukbot-env-test   # 다른 VM에서 같은 토큰으로 돌고 있으면 끝에 no
    ```
 6. `https://도메인/health` 가 `ok` 이고, 테스트 서버에서 명령이 되면 전환한다.
 

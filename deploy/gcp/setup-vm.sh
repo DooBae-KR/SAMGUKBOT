@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# VM에서 한 번만 실행: sudo bash setup-vm.sh <도메인> [브랜치] [비밀이름]
+# VM에서 한 번만 실행: sudo bash setup-vm.sh <도메인> [브랜치] [비밀이름] [시작여부 yes|no]
+#   시작여부 no: 설치만 하고 봇은 켜지 않는다(다른 VM에서 같은 토큰으로 돌고 있을 때. 나중에 systemctl start samgukbot)
 #   예) sudo bash setup-vm.sh bot.example.com main samgukbot-env
 # 테스트 때는 브랜치 bot_server, 비밀 samgukbot-env-test 로.
 set -euo pipefail
 DOMAIN=${1:?도메인을 넣어 주세요 (예: bot.example.com)}
 BRANCH=${2:-main}
 SECRET=${3:-samgukbot-env}
+START=${4:-yes}
 REPO=https://github.com/DooBae-KR/SAMGUKBOT.git
 
 export DEBIAN_FRONTEND=noninteractive
@@ -42,8 +44,13 @@ sed "s/__DOMAIN__/$DOMAIN/" deploy/gcp/Caddyfile.template > /etc/caddy/Caddyfile
 systemctl reload-or-restart caddy
 
 systemctl daemon-reload
-systemctl enable --now samgukbot.service
-systemctl enable --now samgukbot-deploy.timer samgukbot-health.timer
+if [ "$START" = "no" ]; then
+  systemctl enable samgukbot.service samgukbot-deploy.timer samgukbot-health.timer
+  echo "설치만 했어요. 다른 VM의 봇을 멈춘 뒤: sudo systemctl start samgukbot samgukbot-deploy.timer samgukbot-health.timer"
+else
+  systemctl enable --now samgukbot.service
+  systemctl enable --now samgukbot-deploy.timer samgukbot-health.timer
+fi
 runuser -u samgukbot -- git rev-parse HEAD > /var/lib/samgukbot/last-good
 
 sleep 10
