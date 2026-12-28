@@ -83,11 +83,13 @@
     var n = (G.steps || []).length;
     dim.innerHTML = '<div class="pg-card pg-welcome" role="dialog" aria-modal="true" aria-labelledby="pg-wt">' +
       '<button class="pg-x" type="button" aria-label="닫기">✕</button>' +
-      '<div class="pg-kick">' + (G.kick ? esc(G.kick) : "처음 오셨나요? · " + (G.cmd ? "디스코드 " + esc(G.cmd) + " · " : "") + esc(G.who || "")) + '</div><h2 id="pg-wt">' + esc(G.title) + '</h2><p>' + rich(G.intro) + '</p>' +
-      '<ol>' + (G.does || []).map(function (x, i) { return "<li><b>" + (i + 1) + "</b><span>" + rich(x) + "</span></li>"; }).join("") + '</ol>' +
+      '<div class="pg-hd"><span class="pg-badge" aria-hidden="true">' + esc(G.icon || "✦") + '</span><div><div class="pg-kick">' + esc(G.kick || "처음 오셨나요?") + '</div><h2 id="pg-wt">' + esc(G.title) + '</h2></div></div>' +
+      '<div class="pg-chips">' + (G.cmd ? '<span>디스코드 ' + esc(G.cmd) + '</span>' : "") + (G.who ? '<span>' + esc(G.who) + '</span>' : "") + '</div>' +
+      '<p class="pg-intro">' + rich(G.intro) + '</p>' +
+      '<ol>' + (G.does || []).map(function (x, i) { return '<li><span class="pg-n">' + (i + 1) + '</span><span class="pg-t">' + rich(x) + "</span></li>"; }).join("") + '</ol>' +
       '<div class="pg-row"><button class="pg-btn" type="button" data-k="skip">혼자 둘러볼게요</button>' +
       (n ? '<button class="pg-btn pri" type="button" data-k="go">화면 짚어 보기 (' + n + '단계)</button>' : "") + '</div>' +
-      '<small>왼쪽 아래 <b>❓ 사용 안내</b> 버튼으로 언제든 다시 볼 수 있어요.</small></div>';
+      '<small class="pg-foot">왼쪽 아래 <b>사용 안내</b> 단추로 언제든 다시 볼 수 있어요.</small></div>';
     root.appendChild(dim);
     var done = function (go) { store(KEY, "1"); dim.remove(); if (go) tour(0); else pulse(); };
     dim.querySelector(".pg-x").onclick = function () { done(false); };
@@ -122,12 +124,13 @@
       if (T.el) T.el.scrollIntoView({ block: s.block || "center", behavior: "auto" });
       var last = i === T.steps.length - 1;
       T.bub.innerHTML = '<button class="pg-x" type="button" aria-label="안내 끝내기">✕</button>' +
-        '<div class="pg-step">' + (i + 1) + ' / ' + T.steps.length + '</div><h3>' + esc(s.title) + '</h3><p>' + rich(s.text) + '</p>' +
-        '<div class="pg-row"><div class="pg-dots">' + T.steps.map(function (_, k) { return '<span' + (k === i ? ' class="on"' : "") + '></span>'; }).join("") + '</div><span class="pg-sp"></span>' +
+        '<div class="pg-step"><span>' + (i + 1) + '</span> / ' + T.steps.length + '</div><div class="pg-prog"><i style="width:' + Math.round((i + 1) / T.steps.length * 100) + '%"></i></div><h3>' + esc(s.title) + '</h3><p>' + rich(s.text) + '</p>' +
+        '<div class="pg-row"><button class="pg-btn pg-ghost" type="button" data-k="skip">그만 볼게요</button><span class="pg-sp"></span>' +
         '<button class="pg-btn" type="button" data-k="prev"' + (i ? "" : " disabled") + '>이전</button>' +
         '<button class="pg-btn pri" type="button" data-k="next">' + (last ? "다 봤어요" : "다음") + '</button></div>';
       T.bub.querySelector(".pg-x").onclick = endTour;
       T.bub.querySelector('[data-k="prev"]').onclick = function () { go(T.i - 1); };
+      T.bub.querySelector('[data-k="skip"]').onclick = function () { endTour(); pulse(); };
       T.bub.querySelector('[data-k="next"]').onclick = function () { go(T.i + 1); };
       place(); T.bub.querySelector('[data-k="next"]').focus({ preventScroll: true });
     }, s.before ? (/pick:/.test(s.before) ? 800 : 220) : 30);
