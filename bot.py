@@ -5873,6 +5873,23 @@ async def web_me_api(request):
     if not hmac.compare_digest(str(b.get("csrf") or ""), _me_csrf(a["tok"])): return web.json_response({"ok": False, "err": "페이지를 새로 열어 주세요."}, status=403)
     gid, cid, op = a["gid"], a["cid"], b.get("op"); set_gid(gid)
     nick = (roster.by_uid.get(cid) or {}).get("name", "")
+    if op in ("bld_get", "bld_set"):                                       # 내정보 '내 편성' 탭: /추천 편성기의 5부대 초안을 같이 쓴다(본계 "시즌", 부계 "시즌:CID")
+        tgt = str(b.get("c") or cid)
+        if tgt != cid and tgt not in {x for x, _n in await asyncio.to_thread(my_alts, gid, cid)}: return web.json_response({"ok": False, "err": "내 계정이 아니에요."}, status=403)
+        did = (db_load()["uid"] or {}).get(cid)
+        if not did: return web.json_response({"ok": False, "err": "디스코드 인증이 필요해요."}, status=403)
+        season = reco_season(b.get("s"), 2); dk = str(season) if tgt == cid else f"{season}:{tgt}"
+        if op == "bld_set":
+            raw = b.get("units")
+            if raw and any(any((u or {}).get("h") or []) for u in raw if isinstance(u, dict)):
+                hd, skd = await asyncio.to_thread(reco_defs)
+                units, err = mk_clean(raw, hd, skd, season, await asyncio.to_thread(_trmap, tgt), await asyncio.to_thread(_trsmap, tgt))
+                if err: return web.json_response({"ok": False, "err": err}, status=400)
+            else: units = []
+            await asyncio.to_thread(lambda: pref_set(did, draft={**(pref_get(did).get("draft") or {}), dk: units}))
+            _RECO_C.clear()                                                     # /추천 편성기를 열면 바로 같은 편성이 보이게
+        dr = await asyncio.to_thread(lambda: (pref_get(did).get("draft") or {}).get(dk) or [])
+        return web.json_response({"ok": True, "s": season, "units": [{"h": [str(h or "") for h in (u.get("h") or [])][:3], "t": [[str(x) for x in (a or []) if x][:2] for a in (u.get("t") or [])][:3], "f": str(u.get("f") or ""), "a": u.get("a") or []} for u in dr if isinstance(u, dict)][:5]})
     if op == "tierdecks":
         tgt = str(b.get("c") or cid)
         if tgt != cid and tgt not in {x for x, _n in await asyncio.to_thread(my_alts, gid, cid)}: return web.json_response({"ok": False, "err": "내 계정이 아니에요."}, status=403)
