@@ -21,8 +21,8 @@ body>header{display:none}
 .acs select.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
 .acx{display:flex;gap:6px;align-items:center;margin-left:auto}
 @media(min-width:900px){
- .ops nav.hr-nav{height:100vh;padding-bottom:132px}
- .accbox{position:fixed;left:max(0px,calc((100vw - 1920px)/2));bottom:0;width:168px;z-index:31;margin:0;padding:10px;flex-direction:column;align-items:stretch;gap:8px;background:var(--surface);border-top:1px solid var(--border);border-right:1px solid var(--border)}
+ .ops nav.hr-nav{height:100vh;padding-bottom:196px}
+ .accbox{position:fixed;left:max(0px,calc((100vw - 1920px)/2)); bottom:0;width:168px;z-index:31;margin:0;padding:10px 10px 58px;flex-direction:column;align-items:stretch;gap:8px;background:var(--surface);border-top:1px solid var(--border);border-right:1px solid var(--border)}
  .acs{flex-direction:column;align-items:stretch;flex:none}.acs .btn,.acs select{width:100%}
  .acx{flex-direction:column;align-items:stretch;margin:0}.acx .btn,.acx form{width:100%}
 }
@@ -110,7 +110,8 @@ body.inmv .accbox{position:static}
 @media(min-width:1200px){
  /* 한 화면에 다 보이게: 덱 구성은 왼쪽 부대 목록 · 오른쪽 상세(장수 3명 나란히), 내 편성은 두 칸 안에서만 넘김 */
  #t-deck.on{display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 40px);gap:0 14px}
- #t-deck>.hr-page-heading{grid-column:1/-1}#t-deck>.panel:not(.dd),#t-deck>p{grid-column:1/-1}
+ #t-deck>.hr-page-heading,#t-deck>.pg-tip{grid-column:1/-1}#t-deck:has(>.pg-tip){grid-template-rows:auto auto minmax(0,1fr)}
+ #t-dash:has(>.pg-tip) .dgrid{grid-template-rows:repeat(2,minmax(280px,calc((100vh - 116px)/2)))}#t-bld .pg-tip,#t-dash>.pg-tip,#t-deck>.pg-tip{margin-bottom:8px;padding:6px 10px;font-size:12px}#t-deck>.panel:not(.dd),#t-deck>p{grid-column:1/-1}
  #t-deck .decks{grid-template-columns:minmax(0,1fr);gap:8px;overflow:auto;align-content:start;min-height:0;padding:2px}
  #t-deck .dcard>h3{padding:8px 10px;font-size:13px}#t-deck .dcard>.bd{padding:6px 10px 8px}#t-deck .dcard .more{display:none}
  #t-deck .gen{font-size:11.5px}#t-deck .gen img,#t-deck .gen i{width:52px;height:52px;margin:0 auto 2px;aspect-ratio:auto}
