@@ -5447,6 +5447,7 @@ async def start_web():
     app.router.add_get("/api/errstats", web_errstats)
     app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
     app.router.add_get("/api/gameref", web_gameref_check)
+    app.router.add_get("/pg/{name}", web_pageguide)      # 페이지 사용 안내(pageguide/)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", WEB_PORT).start()
@@ -7151,8 +7152,8 @@ def auto_delete(it, msg=None, secs=None):
 def reco_link_msg(cid, season, note=""):
     """/추천 안내 문구와 '추천덱 보기' 링크 버튼."""
     url = f"{PUBLIC_URL}/reco?t={tier_token(cid, cur_gid())}&s={season}"
-    head = (note + "\n" if note else "") + f"🃏 **추천덱 — 시즌{season}** 링크입니다. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)"
-    view = discord.ui.View(); view.add_item(discord.ui.Button(label="🃏 추천덱 보기", style=discord.ButtonStyle.link, url=url))
+    head = (note + "\n" if note else "") + f"🃏 **덱 검색기 · 시즌{season}** 링크예요. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)" + guide_lines("reco")
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("reco", "🃏 덱 검색기 열기"), style=discord.ButtonStyle.link, url=url))
     return head[:1990], view
 
 
@@ -7358,6 +7359,48 @@ async def web_guide_w1(request):
     if GUIDE_W1_DIR not in f.parents or not f.is_file(): return web.Response(status=404)
     cc = "no-cache" if f.suffix == ".html" else "public, max-age=86400"
     return web.FileResponse(f, headers={"Cache-Control": cc, "X-Robots-Tag": "noindex"})
+
+
+# ---------- 페이지 사용 안내(pageguide/) ----------
+# 안내 글은 pageguide/guides.json 한 곳에만 둔다. 페이지는 /pg/guides.js·pageguide.js·pageguide.css 를 읽어
+# 처음 안내 카드·화면 짚어 보기·탭 설명을 그리고, 디스코드 링크 메시지는 같은 글의 does(처음 할 일) 세 줄을 붙인다.
+PAGEGUIDE_DIR = Path(__file__).parent / "pageguide"
+_PG = [0.0, None]
+
+
+def page_guides():
+    """guides.json(파일이 바뀌면 다시 읽는다). 읽지 못하면 빈 dict."""
+    f = PAGEGUIDE_DIR / "guides.json"
+    try:
+        m = f.stat().st_mtime
+        if _PG[1] is None or _PG[0] != m: _PG[0], _PG[1] = m, json.loads(f.read_text("utf-8"))
+    except Exception:
+        log.warning("pageguide/guides.json 을 읽지 못했습니다"); _PG[1] = _PG[1] or {}
+    return _PG[1]
+
+
+def guide_lines(page):
+    """디스코드 링크 메시지에 붙일 '처음이면 이렇게' 안내(인용 블록). 글이 없으면 빈 문자열."""
+    does = (page_guides().get(page) or {}).get("does") or []
+    if not does: return ""
+    return "\n\n> **처음이면 이렇게 써 보세요**\n" + "\n".join(f"> {i}. {x}" for i, x in enumerate(does, 1)) + "\n> 페이지 왼쪽 아래 **❓ 사용 안내**에서 언제든 다시 볼 수 있어요."
+
+
+def guide_button(page, default):
+    return ((page_guides().get(page) or {}).get("discord") or {}).get("button") or default
+
+
+async def web_pageguide(request):
+    """페이지 사용 안내 파일(/pg/pageguide.js·pageguide.css·guides.js). guides.js는 guides.json으로 만든다."""
+    nm = request.match_info["name"]
+    if nm == "guides.js":
+        body = "window.PAGE_GUIDES = " + json.dumps(page_guides(), ensure_ascii=False).replace("</", "<\\/") + ";\n"
+        return web.Response(text=body, content_type="application/javascript", headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
+    if nm not in ("pageguide.js", "pageguide.css"): return web.Response(status=404)
+    f = PAGEGUIDE_DIR / nm
+    if not f.is_file(): return web.Response(status=404)
+    ct = "application/javascript" if nm.endswith(".js") else "text/css"
+    return web.Response(text=f.read_text("utf-8"), content_type=ct, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
 
 
 async def web_jcbg(request):
@@ -8333,7 +8376,7 @@ async def cmd_gaecheok(it: discord.Interaction, 시즌: app_commands.Choice[int]
     keys = [시즌.value] if 시즌 else sorted(GAECHEOK_PAGES)
     view = discord.ui.View()
     for k in keys: view.add_item(discord.ui.Button(label=f"⛏️ 시즌{k} 개척 가이드", style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/w1/{GAECHEOK_PAGES[k]}"))
-    msg = "⛏️ **개척 가이드**\n시즌마다 개척 순서가 조금씩 달라요. 아래 버튼에서 시즌을 골라 여세요.\n페이지 위쪽 목록에서 시즌 공략·시즌별 티어덱으로도 옮겨 갈 수 있어요."
+    msg = "⛏️ **개척 가이드**\n시즌마다 개척 순서가 조금씩 달라요. 아래 버튼에서 시즌을 골라 여세요.\n페이지 위쪽 목록에서 시즌 공략·시즌별 티어덱으로도 옮겨 갈 수 있어요." + guide_lines("gaecheok")
     await it.response.send_message(msg, view=view, ephemeral=True)
 
 
@@ -8414,7 +8457,8 @@ async def cmd_admin_page(it: discord.Interaction):
     if not is_admin(it): return await it.response.send_message("권한이 없습니다.", ephemeral=True)
     if not SB_ON: return await it.response.send_message("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
     exp = int(time.time()) + ADM_HOURS * 3600
-    await it.response.send_message(f"🛠️ 관리 페이지 (본인 전용 · {ADM_HOURS}시간 유효 · 외부 공유 금지)\n{PUBLIC_URL}/admin?t={adm_token(it.user.id, exp, it.guild_id)}", ephemeral=True)
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("admin", "🛠️ 관리 페이지 열기"), style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/admin?t={adm_token(it.user.id, exp, it.guild_id)}"))
+    await it.response.send_message(f"🛠️ **관리 페이지** 링크예요 (본인 전용 · {ADM_HOURS}시간 유효 · 외부 공유 금지)" + guide_lines("admin"), view=view, ephemeral=True)
 
 
 RANKME_MIN = 5                                                      # 도감 비교 '상위 %'를 보여 줄 최소 집계 인원(그 아래는 '집계 중')
@@ -8543,7 +8587,8 @@ async def hr_link(it: discord.Interaction, 기준일: str = ""):
             return await it.followup.send(f"**{fmt_snap(want)}** 데이터가 없습니다. 있는 날짜(최근순): {near}", ephemeral=True)
     exp = int(time.time()) + HR_HOURS * 3600; snap = want or await asyncio.to_thread(roster_snap_date, gid)
     url = f"{PUBLIC_URL}/hr?t={hr_token(it.user.id, exp, gid)}" + (f"&d={want}" if want else "")
-    await it.followup.send(f"📋 인사데이터 링크 (본인 전용 · {HR_HOURS}시간 유효 · 외부 공유 금지)\n{url}\n📅 **기준일 {fmt_snap(snap)}**" + (" (지정한 날짜)" if want else "") + f" · 멤버 {len(roster.members)}명 기준", ephemeral=True)
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("hr", "📋 인사 상황판 열기"), style=discord.ButtonStyle.link, url=url))
+    await it.followup.send(f"📋 **인사 상황판** 링크예요 (본인 전용 · {HR_HOURS}시간 유효 · 외부 공유 금지)\n📅 **기준일 {fmt_snap(snap)}**" + (" (지정한 날짜)" if want else "") + f" · 멤버 {len(roster.members)}명 기준" + guide_lines("hr"), view=view, ephemeral=True)
 
 
 @bot.tree.command(name="인증해제", description="[관리자] CID의 인증 기록을 지우고 실패 횟수를 초기화합니다(재인증 허용)")
