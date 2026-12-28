@@ -32,6 +32,14 @@
 .ev{font-size:11px;line-height:1.3;border-radius:3px;padding:1px 4px;background:#E8F2F8;color:#347DA1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.done{background:#E6F3E9;color:#28774C}.ev.fail{background:#FBE9E9;color:#B63F3F;text-decoration:line-through}
 .ev.k-meet{background:#FFF3DC;color:#8a5a00}.ev.k-event{background:#F0E9F8;color:#7952A0}.ev.k-war{background:#FBE9E9;color:#B63F3F}.ev.k-etc{background:#EDF0EE;color:#52685A}.ev.k-staff{background:#E3ECF6;color:#2F5F8A}.ev.k-group{background:#E8F4F2;color:#1F6E62}.ev.k-mine{background:#E1EEE5;color:#173C30}
+.ech{display:flex;align-items:center;gap:6px;margin-bottom:8px}.ech b{font-size:14px}
+.ecards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.ecard{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:8px;background:var(--surface);padding:9px 10px}
+.ecard.sg{border-left-color:#B63F3F}.ecard.done{border-left-color:var(--success);opacity:.85}.ecard.fail{opacity:.6}
+.ecard .et{font:700 16px var(--hr-font);min-width:46px;color:var(--text-primary)}.ecard .eb{flex:1;min-width:0}.ecard .eb b{display:block;font-size:13.5px;margin-top:3px}
+.ecard .eb small{display:block;color:var(--text-secondary);font-size:11.5px;margin-top:2px}.ecard .eb small.lf{color:var(--primary);font-weight:700}
+.ecard .ek{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.ecard .ek .ev{padding:1px 6px;border-radius:4px;font-size:11px}.ecard .ek small{margin:0}
+.ecard .ea{display:flex;flex-direction:column;gap:4px}
 .drow{display:grid;grid-template-columns:54px 64px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:36px;border-bottom:1px solid var(--border-light);font-size:13px}
 .lv{font-weight:700;color:var(--warning)}
 .jc{font-size:12px;color:var(--warning);font-weight:600}
@@ -77,7 +85,7 @@
 .dgrid{display:grid;gap:0 12px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);grid-template-areas:"info cal" "act cal" "td td"}
 .g-info{grid-area:info}.g-act{grid-area:act}.g-cal{grid-area:cal}.g-td{grid-area:td}
 @media(min-width:1200px){.dgrid{grid-template-columns:minmax(280px,1fr) minmax(0,1.7fr) minmax(260px,.95fr);grid-template-areas:"info cal td" "act cal td"}.g-td{grid-row:1/3}.g-cal{grid-row:1/3}
- .dgrid .day{min-height:58px}.dgrid #detail{max-height:150px;overflow:auto}.dgrid .panel{margin-bottom:10px}.dgrid .panel .bd{padding:10px 14px}
+ .dgrid .day{min-height:58px}.dgrid #detail{max-height:230px;overflow:auto}.dgrid .panel{margin-bottom:10px}.dgrid .panel .bd{padding:10px 14px}
  .dgrid .spark{height:52px;margin-top:8px}.dgrid .mini4{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid .mini4 b{font-size:15px}.dgrid .next{padding:8px 12px}}
 @media(min-width:900px) and (max-width:1199px){.g-cal{grid-row:1/3}}
 @media(max-width:899px){.dgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "cal" "act" "td"}}
@@ -222,7 +230,7 @@ function dash(){
    ${nx?`<div class="next"><small>다음 공성</small><b>${+nx.k.slice(5,7)}월 ${+nx.k.slice(8)}일 ${nx.t} · ${nx.lab}</b><span>${left(nx.full)}</span></div>`:''}
    ${MY.kakao&&!peek?'<div class="kv" style="margin-top:8px;border:0"><span>카카오 연결됨</span><button class="btn sm" id="unl">연결 해제</button></div>':''}
   </div></div></div><div class="g-act">${actMini(a)}</div><div class="g-cal">
-  <div class="panel"><h3>일정<span class="sp"></span>${peek?'':'<button class="btn sm" id="evadd">+ 일정 추가</button>'}<span class="calbar"><button class="btn" id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button class="btn" id="next" aria-label="다음 달">›</button></span></h3>
+  <div class="panel"><h3>일정<span class="sp"></span>${peek?'':`${D.jcUrl?`<a class="btn sm pri" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(D.jcUrl)}">공성 등록</a>`:''}<button class="btn sm" id="evadd">+ 일정 추가</button>`}<span class="calbar"><button class="btn" id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button class="btn" id="next" aria-label="다음 달">›</button></span></h3>
    <div class="bd"><div class="cal" id="cal"></div><div id="detail" style="margin-top:10px"></div></div></div>
  </div>${a.tier&&!peek?'<div id="tdmini" class="g-td"></div>':''}</div>`;
  cal();tdMini();
@@ -252,10 +260,10 @@ function cal(){
   h+=`<button class="day${inM?'':' out'}${k<TODAY?' past':''}${k===TODAY?' today':''}${k===sel?' sel':''}" data-d="${k}" aria-label="${+k.slice(5,7)}월 ${+k.slice(8)}일 일정 ${(by[k]||[]).length}건"><span class="n">${+k.slice(8)}</span>${(by[k]||[]).slice(0,3).map(x=>`<span class="ev ${x.cls}">${x.t} ${x.lab}</span>`).join('')}${(by[k]||[]).length>3?`<span class="ev">+${by[k].length-3}</span>`:''}</button>`}
  $('cal').innerHTML=h;
  const L=by[sel]||[];
- $('detail').innerHTML=`<b>${+sel.slice(5,7)}월 ${+sel.slice(8)}일 일정 ${L.length}건</b>`+(L.length?L.map(x=>x.sg
-   ?`<div class="drow"><b>${x.t}</b><span class="lv">${x.e.lv?'Lv'+x.e.lv:'공성'}</span><span>${esc(x.e.n)}${x.e.s==='done'?' · 점령':x.e.s==='fail'?' · 실패':''}</span>${D.jc&&x.e.c?`<span class="jc">정철 ${f(x.e.c)}</span>`:'<span></span>'}</div>`
-   :`<div class="drow"><b>${x.t}</b><span class="ev ${x.cls}" style="text-align:center">${esc(x.e.mine?'내 일정':x.e.k==='group'?(x.e.g||'조별'):(D.evKinds||{})[x.e.k]||'일정')}</span><span>${esc(x.e.ti)}${x.e.no?`<br><small style="color:var(--text-secondary)">${esc(x.e.no)}</small>`:''}</span>${!peek&&(x.e.mine||D.canEvent)?`<span class="x" style="display:flex;gap:4px"><button class="btn sm" data-evedit="${esc(x.e.id)}">수정</button><button class="btn sm" data-evdel="${esc(x.e.id)}">삭제</button></span>`:'<span></span>'}</div>`).join(''):'<p class="lead" style="margin:6px 0 0">이날은 잡힌 일정이 없어요.</p>')
-  +(D.jc?`<div class="stf">간부에게만 보여요 · 우리 동맹 정철 ${f(D.stock)} 보유, 남은 공성에 ${f(D.need)} 필요${D.jcUrl?` <a class="btn pri" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(D.jcUrl)}">공성 등록 (정철 페이지)</a>`:''}</div>`:'');
+ const kn=e=>e.mine?'내 일정':e.k==='group'?(e.g||'조별'):(D.evKinds||{})[e.k]||'일정';
+ $('detail').innerHTML=`<div class="ech"><b>${+sel.slice(5,7)}월 ${+sel.slice(8)}일 일정</b><span class="hr-chip">${L.length}건</span>${sel===TODAY?'<span class="hr-chip ok">오늘</span>':''}</div>`+(L.length?`<div class="ecards">${L.map(x=>x.sg
+   ?`<div class="ecard sg${x.e.s?' '+x.e.s:''}"><div class="et">${x.t}</div><div class="eb"><div class="ek"><span class="ev">${x.e.lv?'Lv'+x.e.lv:'공성'}</span><span class="ev k-war">공성</span>${x.e.s==='done'?'<span class="ev done">점령</span>':x.e.s==='fail'?'<span class="ev fail">실패</span>':''}</div><b>${esc(x.e.n)}</b>${x.e.r?`<small>${esc(x.e.r)}</small>`:''}${!x.e.s&&x.full>=N.s?`<small class="lf">${left(x.full)}</small>`:''}</div></div>`
+   :`<div class="ecard"><div class="et">${x.t}</div><div class="eb"><div class="ek"><span class="ev ${x.cls}">${esc(kn(x.e))}</span>${(D.evLimited||{})[x.e.k]&&!x.e.mine?`<small>${esc(D.evLimited[x.e.k])}</small>`:''}</div><b>${esc(x.e.ti)}</b>${x.e.no?`<small>${esc(x.e.no)}</small>`:''}${x.full>=N.s?`<small class="lf">${left(x.full)}</small>`:''}</div>${!peek&&(x.e.mine||D.canEvent)?`<div class="ea"><button class="btn sm" data-evedit="${esc(x.e.id)}">수정</button><button class="btn sm" data-evdel="${esc(x.e.id)}">삭제</button></div>`:''}</div>`).join('')}</div>`:'<p class="lead" style="margin:6px 0 0">이날은 잡힌 일정이 없어요.</p>');
 }
 /* ---------- 내 활동 ---------- */
 function act(){
