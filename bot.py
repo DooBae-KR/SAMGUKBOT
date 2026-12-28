@@ -1818,6 +1818,7 @@ class Bot(discord.Client):
         if not err_stats_loop.is_running(): err_stats_loop.start()
         if not log_flush_loop.is_running(): MON.out("시작", "", "봇 시작(재시작)"); log_flush_loop.start()
         if not daily_batch_loop.is_running(): daily_batch_loop.start()
+        if not me_patrol_loop.is_running(): me_patrol_loop.start()
         if not daily_report_loop.is_running():
             daily_report_loop.start()
             if 7 <= datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).hour < 12: asyncio.create_task(daily_report_send())      # 7시를 넘겨 켜졌으면 한 번 보정
@@ -3060,13 +3061,14 @@ CMD_HELP = {
              ("/인증", "CID 인증 창 열기(나에게만 보임)"),
              ("/추천", "내 장수·전법으로 PvP·개척 5부대 편성 + 도감·상성 차트 등(개인 링크)"),
              ("/랭킹", "내 종합 순위·무훈·공헌·등급·최근 7일 활동·도감 기준 내 강함(나에게만 보임)"),
+             ("/내정보", "내 활동·부계정·랭킹·덱·공성 달력·시즌결산 한 페이지(개인 링크, 카카오 로그인·앱 설치 가능)"),
              ("/칭호", "업적 달성 목록 보기 · 닉네임 뒤에 달 칭호(이모지) 고르기"),
              ("/개척", "시즌2·시즌3 개척 가이드 페이지 링크"),
              ("/뽑기", "공식 확률표로 돌리는 인재 모집 뽑기 시뮬레이터 링크(시즌별 일반뽑기·팩뽑기)"),
              ("/명령어", "내 역할로 쓸 수 있는 명령어 보기")],
     "간부": [("/인사", "인사데이터(상황판) 링크"),
            ("/공성", "정철 개수·공성 예상 일정 + 정철 시뮬레이션 페이지 링크"),
-           ("/공성등록", "[웹 권한] 정철 페이지에서 공성 일정·난공불락·동맹주둔지 등록"), ("/정철관리", "[웹 권한] 정철 페이지에서 동맹별 정철량 기록 등록·삭제"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
+           ("/공성등록", "[웹 권한] 정철 페이지에서 공성 일정·난공불락·동맹주둔지 등록"), ("/일정등록", "[웹 권한] 내정보 달력에 동맹 일정(회의·이벤트·쟁·기타) 등록·삭제"), ("/정철관리", "[웹 권한] 정철 페이지에서 동맹별 정철량 기록 등록·삭제"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
            ("/동맹원추가", "게임 엑셀(오전 8시 반영)에 아직 없는 동맹원을 직접 추가"),
            ("/부캐대리", "[웹 권한] /인사 페이지 등록 탭에서 부계정 대리 등록 · 유저검색에서 닉네임 변경 등록"),
            ("/외부인원", "[웹 권한] /인사 페이지 유저검색 탭에서 적·중립 인원 등록")],
@@ -5441,6 +5443,473 @@ async def web_admin_api(request):
 _WEB_READY = [False]          # setup_hook에서 명단·저장소를 다 읽으면 True
 
 
+# ---------- 내정보(/me): 본인·부계정 정보 한 페이지 + 카카오 로그인 + 인사담당 접근 판단 ----------
+import hr_agent
+ME_LINK_HOURS = int(os.environ.get("ME_LINK_HOURS", "12"))                     # /내정보 링크 유효시간(열면 30일 로그인으로 바뀐다)
+ME_SESSION_DAYS = int(os.environ.get("ME_SESSION_DAYS", "30"))
+ME_COOKIE = "sgme"
+KAKAO_REST_KEY = os.environ.get("KAKAO_REST_KEY", "").strip()
+KAKAO_CLIENT_SECRET = os.environ.get("KAKAO_CLIENT_SECRET", "").strip()
+KAKAO_ON = bool(KAKAO_REST_KEY)
+KAKAO_REDIRECT = f"{PUBLIC_URL}/auth/kakao/callback"
+_ME_TPL, _ME_RECAP, _ME_SH = [], {}, []
+_ME_LOG_BUF, _ME_LOG_LOCK, _ME_LOG_T = {}, threading.Lock(), [None]
+EV_PATH = DB_PATH.with_name("me_events.json"); ME_PATH = DB_PATH.with_name("me_access.json"); KAKAO_PATH = DB_PATH.with_name("kakao_link.json"); MEVER_PATH = DB_PATH.with_name("me_ver.json")
+
+
+def _home(fn, *a):
+    """홈 서버 저장소(서버를 가리지 않는 카카오 연결표·로그인 버전)에서 실행"""
+    tok = _CTX.set(GUILD_ID)
+    try: return fn(*a)
+    finally: _CTX.reset(tok)
+
+
+def kakao_links(): return _home(lambda: dict(store_get("kakao_link", KAKAO_PATH, {}) or {}))
+def kakao_links_set(d): _home(store_set, "kakao_link", KAKAO_PATH, d)
+
+
+def kakao_of(gid, cid):
+    """이 서버·CID에 연결된 카카오 회원번호(없으면 None)"""
+    return next((k for k, v in kakao_links().items() if int(v.get("g") or 0) == int(gid) and str(v.get("c")) == str(cid)), None)
+
+
+def kakao_unlink(gid, cid):
+    d = kakao_links(); gone = [k for k, v in d.items() if int(v.get("g") or 0) == int(gid) and str(v.get("c")) == str(cid)]
+    for k in gone: d.pop(k, None)
+    if gone: kakao_links_set(d)
+    return len(gone)
+
+
+def me_ver(gid, cid): return int(_home(lambda: (store_get("me_ver", MEVER_PATH, {}) or {}).get(f"{gid}:{cid}", 0)))
+
+
+def me_ver_bump(gid, cid):
+    """이 사람의 로그인(쿠키)을 모든 기기에서 끝낸다"""
+    def w():
+        d = dict(store_get("me_ver", MEVER_PATH, {}) or {}); k = f"{gid}:{cid}"; d[k] = int(d.get(k, 0)) + 1; store_set("me_ver", MEVER_PATH, d)
+    _home(w)
+
+
+def me_log(gid, entry):
+    """접근 기록은 모아 두었다가 1분에 한 번만 저장한다(페이지를 열 때마다 큰 JSON을 쓰지 않게)."""
+    with _ME_LOG_LOCK:
+        _ME_LOG_BUF.setdefault(int(gid), []).append(entry)
+        if _ME_LOG_T[0] is None:
+            _ME_LOG_T[0] = threading.Timer(60, me_log_flush); _ME_LOG_T[0].daemon = True; _ME_LOG_T[0].start()
+
+
+def me_log_flush():
+    with _ME_LOG_LOCK: buf = dict(_ME_LOG_BUF); _ME_LOG_BUF.clear(); _ME_LOG_T[0] = None
+    for gid, L in buf.items():
+        try:
+            set_gid(gid); cur = store_get("me_access", ME_PATH, []) or []
+            store_set("me_access", ME_PATH, hr_agent.log_prune(cur + L))
+        except Exception: log.warning("내정보 접근 기록 저장 실패 %s", gid, exc_info=True)
+
+
+def me_log_read(gid):
+    set_gid(gid); cur = store_get("me_access", ME_PATH, []) or []
+    with _ME_LOG_LOCK: cur = cur + list(_ME_LOG_BUF.get(int(gid), []))
+    return hr_agent.log_prune(cur)
+
+
+def me_facts(gid, cid, did):
+    """인사담당이 판단할 사실(스레드에서 호출)"""
+    set_gid(gid); g = bot.get_guild(int(gid))
+    m = g.get_member(int(did)) if g and str(did).isdigit() else None
+    return {"cid": cid, "did": did, "verified_did": (db_load().get("uid") or {}).get(cid), "in_guild": m is not None,
+            "blacklisted": bool(bl_get(cid)), "in_roster": any(x.get("_c") == cid for x in roster.members) or cid in roster.by_uid}, m
+
+
+def me_who(gid, did, m):
+    """(역할, 권한 집합) — 간부 권한은 지금 봇 규칙(staff_ok_uid) 그대로"""
+    perms = {c for c in ("/공성", "/공성등록", "/일정등록", "/인사") if staff_ok_uid(gid, did, c)}
+    adm = bool(m and (m.guild_permissions.administrator or (int(gid), int(did)) in PERM)) or (OWNER_ID and int(did) == OWNER_ID)
+    off = bool(m and any(r.name == OFFICER_ROLE for r in m.roles))
+    return hr_agent.resolve_role(adm, off, perms), perms
+
+
+def _me_shrines():
+    """정철 페이지의 성지 표(지역·이름 → 레벨). 내정보 공성 달력에 레벨만 쓴다."""
+    if not _ME_SH:
+        lv = {}
+        try:
+            t = (Path(__file__).parent / "jungchul_template.html").read_text("utf-8")
+            mm = re.search(r"const SH=(\{.*?\});", t)
+            for _s, regs in (json.loads(mm.group(1)) if mm else {}).items():
+                for reg, L in regs.items():
+                    for x in L: lv[(reg, x[1])] = int(x[0])
+        except Exception: log.warning("성지 레벨 표 읽기 실패", exc_info=True)
+        _ME_SH.append(lv)
+    return _ME_SH[0]
+
+
+def me_siege(gid):
+    """우리 동맹 공유 공성 일정 → [{t, lv, n, s(done/fail/''), c}] (c=필요 정철, 간부 칸에서만 남는다)"""
+    set_gid(gid); al = (jcsim_load().get("al") or [{}])[0]; lv = _me_shrines(); out = []
+    for kind, L in (("hist", al.get("hist") or []), ("row", al.get("rows") or [])):
+        for x in L:
+            if not x.get("t"): continue
+            out.append({"t": x["t"], "lv": lv.get((x.get("r"), x.get("n"))), "n": x.get("n") or "", "r": x.get("r") or "",
+                        "s": "fail" if x.get("fl") else ("done" if kind == "hist" else ""), "c": int(x.get("c") or 0)})
+    out.sort(key=lambda e: e["t"]); return out[-200:]
+
+
+def me_events(gid, cid):
+    """동맹 일정(모두에게 보임) + 이 사람의 내 일정(본인에게만)"""
+    set_gid(gid); d = store_get("me_events", EV_PATH, {}) or {}
+    return hr_agent.event_prune(list(d.get("shared") or [])) + [dict(e, mine=1) for e in hr_agent.event_prune(list((d.get("mine") or {}).get(cid) or []), cap=hr_agent.EV_MAX_MINE)]
+
+
+def me_event_edit(gid, cid, op, raw, can_shared):
+    """일정 추가·삭제 → (일정 목록, 오류문). 동맹 일정은 /일정등록 권한자만, 내 일정은 본인만."""
+    set_gid(gid); d = dict(store_get("me_events", EV_PATH, {}) or {}); sh = list(d.get("shared") or []); mine = dict(d.get("mine") or {}); my = list(mine.get(cid) or [])
+    raw = raw if isinstance(raw, dict) else {}
+    if op == "ev_add":
+        is_mine = bool(raw.get("mine"))
+        if not is_mine and not can_shared: return None, "동맹 일정은 일정 등록 권한이 있는 간부만 넣을 수 있어요."
+        e, err = hr_agent.event_clean(raw, is_mine)
+        if err: return None, err
+        if is_mine: my = hr_agent.event_prune(my + [e], cap=hr_agent.EV_MAX_MINE)
+        else: e["by"] = cid; sh = hr_agent.event_prune(sh + [e])
+    else:
+        i = str(raw.get("id") or "")
+        if any(x.get("id") == i for x in my): my = [x for x in my if x.get("id") != i]
+        elif any(x.get("id") == i for x in sh):
+            if not can_shared: return None, "동맹 일정은 일정 등록 권한이 있는 간부만 지울 수 있어요."
+            sh = [x for x in sh if x.get("id") != i]
+        else: return None, "이미 지워진 일정이에요."
+    mine[cid] = my
+    if not my: mine.pop(cid, None)
+    d["shared"] = sh; d["mine"] = mine; store_set("me_events", EV_PATH, d)
+    return me_events(gid, cid), ""
+
+
+def me_data(gid, cid, secs):
+    """한 사람의 내정보 데이터(본인 + 부계정). 스레드에서 호출. 남의 정보는 넣지 않는다."""
+    import ranking
+    set_gid(gid)
+    mem = {m["_c"]: m for m in roster.members if m.get("_c")}
+    alts = my_alts(gid, cid); cids = [cid] + [a for a, _n in alts]
+    today = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date()
+    rows = {}
+    if SB_ON:
+        try:
+            q = ",".join(cids)
+            for r in _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=in.({q})&snap_date=gte.{(today - datetime.timedelta(days=35)).isoformat()}"
+                                    "&select=cid,snap_date,war_merit,contribution,siege_count,total_merit,total_contribution,prosperity&order=snap_date.asc&limit=5000", cache=SB_CACHE_SEC) or []:
+                rows.setdefault(r["cid"], []).append(r)
+        except Exception: log.warning("내정보 기록 조회 실패", exc_info=True)
+    names, _td, _m = talk_get(); tset = set(names)
+    R = _hr_stat_cached(("rankme", gid, today.isoformat(), _SB_GEN[0], _DATA_VER[0]), lambda: rankme_build(gid))
+    me = (R.get("cid") or {}).get(cid) or {}
+    try: decks = member_rank_data(gid, cids)
+    except Exception: log.exception("내정보 덱 계산 실패"); decks = {}
+    acc = []
+    for c in cids:
+        m = mem.get(c) or {}; L = rows.get(c, []); main = c == cid
+        dd = hr_agent.daily_deltas(L)[-7:]
+        if main: st = me.get("st") or "집계 중"
+        else: st = "미접" if L and hr_agent.idle_days(L) >= ALT_IDLE_DAYS else ("액티브" if L else "집계 중")
+        dk = decks.get(c) or {}
+        acc.append({"id": c, "n": m.get("n") or (dict(alts).get(c) if not main else "") or c, "main": main, "j": m.get("j") or "", "r": m.get("r") or "", "g": m.get("g") or "",
+                    "st": st, "idle": (hr_agent.idle_days(L) if not main and L else 0), "p": m.get("p") or 0,
+                    "tm": m.get("tm"), "tc": m.get("tc"), "days": [{"d": d[5:], "m": round(a), "c": round(b)} for d, a, b in dd],
+                    "weeks": [{"w": w[5:], "m": a, "c": b, "s": s_} for w, a, b, s_ in hr_agent.weekly_summary(L, 4)],
+                    "decks": [{"t": x.get("t"), "n": x.get("n"), "h": x.get("h") or []} for x in dk.get("d") or []], "cl": dk.get("cl") or "", "dex": bool(dk.get("dex")),
+                    "tier": tier_token(c, gid)})                                       # 이 계정의 티어덱·도감 페이지(/tier) 토큰 — 본인에게만 보낸다
+    sno = int(season_get().get("no") or 1)
+    rank = None
+    if me:
+        A = R["cid"]; rk = ranking.rank_of({c: v["tot"] for c, v in A.items()}, cid)
+        cs = {c: v["deck"] for c, v in A.items() if v.get("dv")}; r2 = ranking.rank_of(cs, cid) if me.get("dv") and len(cs) >= RANKME_MIN else None
+        rank = {"pos": rk[0], "of": rk[1], "pct": rk[2], "tot": me["tot"], "deck": me["deck"], "merit": me["ms"][0], "gr": me["gr"], "sc": me.get("sc"),
+                "talk": bool(me.get("talk")), "deckPct": r2[2] if r2 else None, "heat": [(x or {}).get("m", 0) if x else None for x in me.get("days") or []], "dates": R.get("dates") or []}
+    sg = me_siege(gid)
+    st = season_get()
+    d = {"gid": str(gid), "acc": acc, "rank": rank, "siege": sg, "events": me_events(gid, cid), "evKinds": hr_agent.EVENT_KINDS,
+         "tierSeasons": [1, 2, 3, 5], "allySeason": sno, "season": {"no": st.get("no"), "ended": st.get("ended") or "", "start": st.get("start") or ""},
+         "kakao": bool(kakao_of(gid, cid)), "talk": any(a["n"] in tset for a in acc[:1])}
+    if "siege_jc" in secs:
+        try:
+            js = jc_load(); now = time.time()
+            d["stock"] = int(jc_stock_now(js, now)); d["need"] = sum(e["c"] for e in sg if not e["s"] and e["t"] >= datetime.datetime.fromtimestamp(now, KST).strftime("%Y-%m-%dT%H:%M"))
+            d["jc"] = 1
+        except Exception: log.warning("정철 보유량 계산 실패", exc_info=True)
+    if "siege_add" in secs: d["jcUrl"] = f"{PUBLIC_URL}/jungchul?t={tier_token(cid, gid)}"
+    if "event_add" in secs: d["canEvent"] = 1
+    if "log" in secs: d["canLog"] = 1
+    if "peek" in secs:
+        d["canPeek"] = 1; d["members"] = sorted(({"c": m["_c"], "n": m.get("n") or "", "j": m.get("j") or "", "g": m.get("g") or ""} for m in roster.members if m.get("_c")), key=lambda x: x["n"])
+    return hr_agent.scrub(d, secs)
+
+
+def me_recap(gid, cid):
+    """이번 시즌(끝났으면 그 시즌) 개인 결산 — /시즌종료와 같은 계산(season_stats)에서 본인 몫만. 스레드에서 호출."""
+    set_gid(gid); st = season_get(); today = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+    key = (int(gid), st.get("no"), today, _SB_GEN[0])
+    stats = _ME_RECAP.get(key)
+    if stats is None:
+        stats = season_stats(gid, st.get("start"), keep_per=True)
+        ally = store_get("alliance", ALLY_PATH, {}) or {}
+        stats.update(no=st.get("no"), alli=ally.get("name") or "동맹")
+        if len(_ME_RECAP) > 20: _ME_RECAP.clear()
+        _ME_RECAP[key] = stats
+    if not stats.get("n"): return None
+    alts = my_alts(gid, cid); cids = [cid] + [a for a, _n in alts]; by = {}
+    q = ",".join(cids); start = st.get("start")
+    for r in _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=in.({q})" + (f"&snap_date=gte.{start}" if start else "") +
+                            "&select=cid,snap_date,war_merit,contribution,siege_count,total_merit,total_contribution,prosperity&order=snap_date.asc&limit=10000") or []:
+        by.setdefault(r["cid"], []).append(r)
+    rc = hr_agent.recap_person(stats, stats.get("per") or [], cid, by.get(cid, []), [(n, by.get(a, [])) for a, n in alts])
+    if rc:
+        rc["ended"] = bool(st.get("ended"))
+        did = (db_load().get("uid") or {}).get(cid)
+        saved = [x for k, L in ((pref_get(did).get("saved") or {}) if did else {}).items() if ":" not in str(k) for x in (L or [])]     # 본계정이 /추천에 저장한 편성(부계 편성 제외)
+        rc["deck"] = hr_agent.main_deck(saved, (member_rank_data(gid, [cid]).get(cid) or {}).get("d") or [])
+    return rc
+
+
+def _me_cookie_opts():
+    return {"max_age": ME_SESSION_DAYS * 86400, "httponly": True, "secure": PUBLIC_URL.startswith("https"), "samesite": "Lax", "path": "/"}
+
+
+def _me_csrf(tok): return hmac.new(TIER_SECRET.encode(), ("mecsrf:" + str(tok)).encode(), hashlib.sha256).hexdigest()[:24]
+
+
+async def me_auth(request):
+    """쿠키 → (세션, 사실, 역할, 권한, 칸, 디스코드 멤버) 또는 (None, 막힌 이유). 매 요청마다 인사담당이 다시 판단한다."""
+    raw = request.cookies.get(ME_COOKIE)
+    if not raw: return None, ""                                               # 처음 온 사람: 막힌 이유 없이 로그인 화면만
+    p = hr_agent.unsign(TIER_SECRET, raw)
+    if not p or p.get("t") == "link": return None, "expired"
+    gid, cid, did = int(p["g"]), str(p["c"]), str(p["d"])
+    if int(p.get("v", 0)) != await asyncio.to_thread(me_ver, gid, cid): return None, "expired"
+    facts, m = await asyncio.to_thread(me_facts, gid, cid, did)
+    ok, why = hr_agent.check(facts)
+    if not ok:
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, (roster_for(gid).by_uid.get(cid) or {}).get("name", ""), "", "카카오" if p.get("k") == "k" else "디스코드 링크", "막힘", False, why))
+        if why in ("reverified", "blacklist", "left_guild") and p.get("k") == "k": await asyncio.to_thread(kakao_unlink, gid, cid)
+        return None, why
+    role, perms = await asyncio.to_thread(me_who, gid, did, m)
+    return {"s": p, "gid": gid, "cid": cid, "did": did, "role": role, "perms": perms, "secs": hr_agent.allowed(role, perms), "tok": request.cookies.get(ME_COOKIE)}, ""
+
+
+def _me_login_page(why=""):
+    msg = hr_agent.BLOCK_REASON.get(why, "")
+    kb = ('<a href="/auth/kakao/start?m=login" style="display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:6px;background:#FEE500;color:#191600;font-weight:700;text-decoration:none;margin-top:14px">카카오로 로그인</a>'
+          if KAKAO_ON else "")
+    h = ('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>내정보</title>'
+         '<link rel="manifest" href="/me.webmanifest"><meta name="theme-color" content="#173C30">'
+         '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F3F6F4;color:#203C2D;font:14px/1.6 Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif;padding:16px}'
+         '.c{max-width:380px;width:100%;background:#fff;border:1px solid #D6E2D9;border-top:4px solid #173C30;border-radius:8px;padding:24px;text-align:center}h1{font-size:20px;margin:0 0 6px}p{margin:0;color:#52685A}.w{margin-top:10px;color:#BD4141;font-weight:600}</style></head><body>'
+         f'<div class="c"><h1>내정보 열기</h1><p>카카오를 연결해 둔 동맹원은 바로 들어올 수 있어요. 처음이면 디스코드에서 <b>/내정보</b>를 입력해 주세요.</p>'
+         + (f'<p class="w">{msg}</p>' if msg else "") + kb + '</div></body></html>')
+    return web.Response(status=200 if not why or why == "expired" else 403, text=h, content_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+def _me_imgv():
+    """장수 사진(/img/H) 캐시 버전. 도감·티어덱과 같은 사진(구글 드라이브 장수 폴더에서 받은 것)을 쓴다."""
+    try:
+        import reco_img; return reco_img._IMGV
+    except Exception: return "0"
+
+
+async def web_me(request):
+    t = request.query.get("t")
+    if t:                                                                        # /내정보 링크 → 30일 로그인 쿠키로 바꾸고 토큰 없는 주소로(앱 설치 시작 주소와 같게)
+        p = hr_agent.unsign(TIER_SECRET, t)
+        if not p or p.get("t") != "link": return notice_page("링크가 만료되었어요", "디스코드에서 /내정보 를 다시 입력해 새 링크를 받아 주세요.")
+        ver = await asyncio.to_thread(me_ver, p["g"], p["c"])
+        resp = web.HTTPFound("/me")
+        resp.set_cookie(ME_COOKIE, hr_agent.make_session(TIER_SECRET, "d", p["g"], p["c"], p["d"], ver, ME_SESSION_DAYS), **_me_cookie_opts())
+        raise resp
+    a, why = await me_auth(request)
+    if not a: return _me_login_page(why)
+    set_gid(a["gid"])
+    try: d = await asyncio.wait_for(asyncio.to_thread(me_data, a["gid"], a["cid"], a["secs"]), timeout=40)
+    except asyncio.TimeoutError: return notice_page("잠시 후 다시 열어 주세요", "서버가 바빠 내정보를 다 모으지 못했어요.", 503)
+    nick = (d["acc"][0]["n"] if d.get("acc") else "")
+    await asyncio.to_thread(me_log, a["gid"], hr_agent.log_entry(a["cid"], nick, "", "카카오" if a["s"].get("k") == "k" else "디스코드 링크", "대시보드"))
+    cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "imgv": _me_imgv(), "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
+    if not _ME_TPL: _ME_TPL.append((Path(__file__).parent / "me_template.html").read_text("utf-8"))
+    j = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
+    return web.Response(text=_ME_TPL[0].replace("__D__", j(d)).replace("__CFG__", j(cfg)), content_type="text/html",
+                        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"})
+
+
+async def web_me_api(request):
+    a, why = await me_auth(request)
+    if not a: return web.json_response({"ok": False, "err": hr_agent.BLOCK_REASON.get(why, "다시 로그인해 주세요.")}, status=403)
+    try: b = await request.json()
+    except Exception: return web.json_response({"ok": False}, status=400)
+    if not hmac.compare_digest(str(b.get("csrf") or ""), _me_csrf(a["tok"])): return web.json_response({"ok": False, "err": "페이지를 새로 열어 주세요."}, status=403)
+    gid, cid, op = a["gid"], a["cid"], b.get("op"); set_gid(gid)
+    nick = (roster.by_uid.get(cid) or {}).get("name", "")
+    if op == "recap":
+        tgt = cid
+        if b.get("c") and b["c"] != cid:
+            if "peek" not in a["secs"]: return web.json_response({"ok": False, "err": "권한이 없습니다."}, status=403)
+            tgt = str(b["c"])
+        try: rc = await asyncio.wait_for(asyncio.to_thread(me_recap, gid, tgt), timeout=60)
+        except asyncio.TimeoutError: return web.json_response({"ok": False, "err": "서버가 바빠요. 잠시 후 다시 눌러 주세요."}, status=503)
+        except Exception: log.exception("내정보 결산 실패"); return web.json_response({"ok": False, "err": "결산을 만들지 못했어요."}, status=500)
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "" if tgt == cid else tgt, "결산", "시즌결산"))
+        return web.json_response({"ok": True, "recap": rc})
+    if op == "peek":
+        if "peek" not in a["secs"]: return web.json_response({"ok": False, "err": "관리자만 볼 수 있어요."}, status=403)
+        tgt = str(b.get("c") or "")
+        if not any(m.get("_c") == tgt for m in roster.members): return web.json_response({"ok": False, "err": "명단에 없는 동맹원이에요."}, status=404)
+        d = await asyncio.to_thread(me_data, gid, tgt, hr_agent.allowed(hr_agent.ROLE_MEMBER))       # 그 사람에게 보이는 화면 그대로
+        for x in d.get("acc") or []: x.pop("tier", None)                                           # 관리자 보기에서는 남의 도감을 고칠 수 없게
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, (roster.by_uid.get(tgt) or {}).get("name", tgt), "관리자 보기", "대시보드"))
+        return web.json_response({"ok": True, "d": d})
+    if op == "log":
+        if "log" not in a["secs"]: return web.json_response({"ok": False, "err": "인사 권한이 있는 간부만 볼 수 있어요."}, status=403)
+        L = await asyncio.to_thread(me_log_read, gid)
+        return web.json_response({"ok": True, "rows": L[-300:][::-1]})
+    if op in ("ev_add", "ev_del"):
+        L, err = await asyncio.to_thread(me_event_edit, gid, cid, op, b.get("e"), "event_add" in a["secs"])
+        if err: return web.json_response({"ok": False, "err": err}, status=400)
+        if op == "ev_add" and not (b.get("e") or {}).get("mine"): await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "동맹 일정 등록"))
+        return web.json_response({"ok": True, "events": L})
+    if op == "unlink":
+        n = await asyncio.to_thread(kakao_unlink, gid, cid)
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "카카오 연결 해제"))
+        return web.json_response({"ok": True, "n": n})
+    return web.json_response({"ok": False}, status=400)
+
+
+def _kakao_post(url, data):
+    req = urllib.request.Request(url, data=urllib.parse.urlencode(data).encode(), headers={"Content-Type": "application/x-www-form-urlencoded;charset=utf-8"})
+    with urllib.request.urlopen(req, timeout=10) as r: return json.loads(r.read().decode())
+
+
+def _kakao_get(url, token):
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=10) as r: return json.loads(r.read().decode())
+
+
+async def web_kakao_start(request):
+    """m=link: 로그인한 동맹원이 카카오를 연결 / m=login: 연결해 둔 카카오로 로그인"""
+    if not KAKAO_ON: return notice_page("카카오 로그인이 아직 준비 중이에요", "디스코드에서 /내정보 로 들어와 주세요.", 503)
+    mode = "link" if request.query.get("m") == "link" else "login"; st = {"m": mode, "n": uuid.uuid4().hex[:16], "exp": int(time.time()) + 600}
+    if mode == "link":
+        a, why = await me_auth(request)
+        if not a: return _me_login_page(why or "expired")
+        st.update(g=a["gid"], c=a["cid"], d=a["did"])
+    q = urllib.parse.urlencode({"client_id": KAKAO_REST_KEY, "redirect_uri": KAKAO_REDIRECT, "response_type": "code", "state": hr_agent.sign(TIER_SECRET, st)})
+    resp = web.HTTPFound("https://kauth.kakao.com/oauth/authorize?" + q)
+    resp.set_cookie("sgmek", st["n"], max_age=600, httponly=True, secure=PUBLIC_URL.startswith("https"), samesite="Lax", path="/auth/kakao")   # 같은 브라우저에서 시작했는지 확인용
+    raise resp
+
+
+async def web_kakao_callback(request):
+    st = hr_agent.unsign(TIER_SECRET, request.query.get("state"))
+    if not st or not hmac.compare_digest(str(st.get("n")), str(request.cookies.get("sgmek") or "")):
+        return notice_page("다시 시도해 주세요", "카카오 로그인 시간이 지났거나 다른 창에서 시작했어요.")
+    if request.query.get("error") or not request.query.get("code"): return notice_page("카카오 로그인을 취소했어요", "다시 하려면 내정보에서 카카오 단추를 눌러 주세요.", 200)
+    try:
+        tk = await asyncio.to_thread(_kakao_post, "https://kauth.kakao.com/oauth/token", {"grant_type": "authorization_code", "client_id": KAKAO_REST_KEY, "redirect_uri": KAKAO_REDIRECT,
+                                                                                      "code": request.query["code"], **({"client_secret": KAKAO_CLIENT_SECRET} if KAKAO_CLIENT_SECRET else {})})
+        kid = str((await asyncio.to_thread(_kakao_get, "https://kapi.kakao.com/v2/user/me", tk["access_token"])).get("id") or "")   # 회원번호만 쓰고 토큰은 버린다
+    except Exception: log.warning("카카오 로그인 실패", exc_info=True); return notice_page("카카오 로그인에 실패했어요", "잠시 후 다시 시도해 주세요.", 502)
+    if not kid: return notice_page("카카오 로그인에 실패했어요", "잠시 후 다시 시도해 주세요.", 502)
+    if st["m"] == "link":
+        gid, cid, did = int(st["g"]), str(st["c"]), str(st["d"])
+        def w():
+            d = kakao_links()
+            for k in [k for k, v in d.items() if int(v.get("g") or 0) == gid and str(v.get("c")) == cid]: d.pop(k, None)     # 한 CID에는 카카오 하나
+            d[kid] = {"g": gid, "c": cid, "d": did, "at": int(time.time())}; kakao_links_set(d)
+        await asyncio.to_thread(w)
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, (roster_for(gid).by_uid.get(cid) or {}).get("name", ""), "", "카카오", "카카오 연결함"))
+        to = "/me?linked=1"
+    else:
+        v = kakao_links().get(kid)
+        if not v: return notice_page("연결된 계정이 없어요", "디스코드에서 /내정보 로 들어온 뒤 카카오 연결을 먼저 해 주세요.", 404)
+        gid, cid, did = int(v["g"]), str(v["c"]), str(v["d"]); to = "/me"
+    resp = web.HTTPFound(to); resp.del_cookie("sgmek", path="/auth/kakao")
+    resp.set_cookie(ME_COOKIE, hr_agent.make_session(TIER_SECRET, "k", gid, cid, did, await asyncio.to_thread(me_ver, gid, cid), ME_SESSION_DAYS), **_me_cookie_opts())
+    raise resp
+
+
+async def web_me_logout(request):
+    if request.method == "POST":
+        a, _w = await me_auth(request)
+        if a and request.query.get("all") == "1": await asyncio.to_thread(me_ver_bump, a["gid"], a["cid"])      # 모든 기기에서 로그아웃
+    resp = web.HTTPFound("/me"); resp.del_cookie(ME_COOKIE, path="/"); raise resp
+
+
+ME_SW = ("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));"
+         "self.addEventListener('fetch',e=>{});")                        # 설치용(오프라인 캐시는 하지 않는다: 늘 최신 데이터를 보여 준다)
+
+
+async def web_me_manifest(request):
+    m = {"name": "삼국지봇 내정보", "short_name": "내정보", "start_url": "/me", "scope": "/", "display": "standalone", "orientation": "any",
+         "background_color": "#F3F6F4", "theme_color": "#173C30", "lang": "ko",
+         "icons": [{"src": f"/me-icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png", "purpose": "any maskable"} for n in (192, 512)]}
+    return web.Response(text=json.dumps(m, ensure_ascii=False), content_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
+
+
+async def web_me_sw(request):
+    return web.Response(text=ME_SW, content_type="application/javascript", headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+async def web_me_icon(request):
+    n = request.match_info.get("n")
+    if n not in ("192", "512"): return web.Response(status=404)
+    return web.Response(body=(Path(__file__).parent / "assets" / f"me-{n}.png").read_bytes(), content_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+async def web_ui_asset(request):
+    """여러 페이지가 같이 쓰는 화면 부품(ui/ 폴더: hr-ui.css)"""
+    name = request.match_info.get("name", "")
+    if not re.fullmatch(r"[a-z0-9-]+\.css", name): return web.Response(status=404)
+    p = Path(__file__).parent / "ui" / name
+    if not p.exists(): return web.Response(status=404)
+    return web.Response(text=p.read_text("utf-8"), content_type="text/css", headers={"Cache-Control": "public, max-age=600"})
+
+
+def me_patrol(gid):
+    """인사담당 순찰: 카카오 연결 중 주인이 바뀌었거나(재인증) 서버를 나갔거나 블랙리스트인 것을 끊고, 어제 접근 요약을 만든다. → #인사관리에 보낼 글(없으면 '')"""
+    set_gid(gid); d = kakao_links(); cut = []; uid = db_load().get("uid") or {}; g = bot.get_guild(int(gid))
+    for k, v in list(d.items()):
+        if int(v.get("g") or 0) != int(gid): continue
+        c, did = str(v.get("c")), str(v.get("d"))
+        why = ("reverified" if str(uid.get(c)) != did else "left_guild" if not (g and g.get_member(int(did))) else "blacklist" if bl_get(c) else "")
+        if why: d.pop(k, None); cut.append(((roster.by_uid.get(c) or {}).get("name") or c, hr_agent.BLOCK_REASON[why]))
+    if cut: kakao_links_set(d)
+    since = time.time() - 86400; L = me_log_read(gid); seen, bad, why = hr_agent.log_summary(L, since)
+    if not cut and not bad: return ""
+    s = f"🔐 **내정보 접근 점검** (지난 24시간) · 열람 {seen}회 · 막힘 {bad}회" + (" (" + ", ".join(f"{hr_agent.BLOCK_REASON.get(k, k)} {v}" for k, v in why.items()) + ")" if why else "")
+    if cut: s += "\n카카오 연결 해제: " + ", ".join(f"{n}({w})" for n, w in cut[:15]) + (f" 외 {len(cut) - 15}명" if len(cut) > 15 else "")
+    return s
+
+
+@tasks.loop(time=datetime.time(8, 40, tzinfo=datetime.timezone(datetime.timedelta(hours=9))))
+async def me_patrol_loop():
+    """매일 08:40(명단 반영 뒤) 인사담당 순찰 → 할 말이 있을 때만 #인사관리에 한 번"""
+    for g in list(bot.guilds):
+        if g.id != GUILD_ID and not licensed(g.id): continue
+        try:
+            msg = await asyncio.to_thread(me_patrol, g.id)
+            if msg: await hr_notify(g, msg)
+        except Exception: log.warning("내정보 순찰 실패 %s", g.id, exc_info=True)
+
+
+@bot.tree.command(name="내정보", description="내 활동·부계정·랭킹·덱·공성 달력·시즌결산을 한 페이지에서 보는 개인 링크(나에게만 보임)")
+async def cmd_me(it: discord.Interaction):
+    if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
+    await it.response.defer(ephemeral=True)
+    gid = cur_gid(); did = str(it.user.id)
+    cid = await asyncio.to_thread(lambda: next((c for c, v in (db_load().get("uid") or {}).items() if str(v) == did), None))
+    if not cid: return await it.followup.send("CID 인증 후에 볼 수 있어요. `/인증`으로 먼저 인증해 주세요.", ephemeral=True)
+    url = f"{PUBLIC_URL}/me?t={hr_agent.make_link(TIER_SECRET, gid, cid, did, ME_LINK_HOURS)}"
+    await it.followup.send(f"🪪 **내정보** (본인 전용 · {ME_LINK_HOURS}시간 안에 열어 주세요 · 외부 공유 금지)\n{url}\n"
+                           "📲 한 번 열면 30일 동안 로그인돼요. 크롬에서 열고 **앱으로 설치**를 누르면 홈 화면에서 바로 열 수 있어요"
+                           + (" · 카카오를 연결하면 링크 없이도 들어와요." if KAKAO_ON else "."), ephemeral=True)
+
+
 @web.middleware
 async def ready_mw(request, handler):
     """시작 직후 데이터를 읽는 동안에는 /health 말고는 '시작 중' 503을 돌려준다(빈 명단으로 화면이 뜨지 않게)."""
@@ -5459,6 +5928,10 @@ async def start_web():
     app.router.add_get("/api/errstats", web_errstats)
     app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
     app.router.add_get("/api/gameref", web_gameref_check)
+    app.router.add_get("/pg/{name}", web_pageguide)      # 페이지 사용 안내(pageguide/)
+    app.router.add_get("/me", web_me); app.router.add_post("/api/me", web_me_api); app.router.add_get("/me.webmanifest", web_me_manifest); app.router.add_get("/me-sw.js", web_me_sw)      # 내정보
+    app.router.add_get("/me-icon-{n}.png", web_me_icon); app.router.add_get("/ui/{name}", web_ui_asset)
+    app.router.add_get("/auth/kakao/start", web_kakao_start); app.router.add_get("/auth/kakao/callback", web_kakao_callback); app.router.add_post("/auth/logout", web_me_logout)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", WEB_PORT).start()
@@ -5846,8 +6319,9 @@ def _season_sums(rows):
     return {"sw": a["wm"], "sc": a["ct"], "ss": a["sg"], "tm": a["tm"], "tc": a["tc"], "wk": a["wk"]}
 
 
-def season_stats(gid, start=None):
-    """시즌 중 쌓인 인사 기록(sam_emp_stat)으로 통계를 만든다. 부계정·명단에 없는 사람은 제외. 스레드에서 호출."""
+def season_stats(gid, start=None, keep_per=False):
+    """시즌 중 쌓인 인사 기록(sam_emp_stat)으로 통계를 만든다. 부계정·명단에 없는 사람은 제외. 스레드에서 호출.
+    keep_per=True(내정보 개인 결산용): 보관하지 않는 per(사람별)·medw(주별 무훈 중앙값)·awc(수상자 CID)를 같이 돌려준다."""
     D = datetime.date.fromisoformat
     emp = {r["cid"]: r for r in (_sb_req("GET", f"sam_emp?guild_id=eq.{gid}&select=cid,name,job&limit=5000") or [])}
     alts = {r["alt_cid"] for r in (_sb_req("GET", f"sam_emp_alt?guild_id=eq.{gid}&select=alt_cid&limit=100000") or [])}
@@ -5908,7 +6382,8 @@ def season_stats(gid, start=None):
     jobs = {}
     for x in per: jobs[x["j"] or "미정"] = jobs.get(x["j"] or "미정", 0) + 1
     aw = []
-    def add(t, x, v, u): aw.append({"t": t, "n": x["n"], "j": x["j"], "v": v, "u": u})
+    awc = []
+    def add(t, x, v, u): aw.append({"t": t, "n": x["n"], "j": x["j"], "v": v, "u": u}); awc.append(x["c"])
     k = max(per, key=lambda x: x["wm"]); k["wm"] > 0 and add("무훈왕", k, k["wm"], "무훈")
     k = max(per, key=lambda x: x["ct"]); k["ct"] > 0 and add("공헌왕", k, k["ct"], "공헌")
     min(allr["wm"] / mw, allr["ct"] / mc) > 0 and add("전천후", allr, round(min(allr["wm"] / mw, allr["ct"] / mc) * 100), "점")
@@ -5921,7 +6396,9 @@ def season_stats(gid, start=None):
     return {"n": len(per), "first": first, "last": last, "days": (D(last) - D(first)).days + 1, "snaps": len(dates), "left": left, "left_incl": nleft,
             "joined": sum(1 for x in per if x["first"] > first), "wm": sum(x["wm"] for x in per), "ct": sum(x["ct"] for x in per), "sg": sum(x["sg"] for x in per),
             "pg": sum(x["pg"] for x in per), "p": sum(x["p"] for x in per), "weeks": tw, "top_wm": top("wm"), "top_ct": top("ct"), "top_days": top("days", 5), "top_pg": top("pg", 5),
-            "types": types, "jobs": [{"j": j, "n": n} for j, n in sorted(jobs.items(), key=lambda t: -t[1])[:8]], "awards": aw}
+            "types": types, "jobs": [{"j": j, "n": n} for j, n in sorted(jobs.items(), key=lambda t: -t[1])[:8]], "awards": aw,
+            **({"per": per, "awc": awc, "medw": {w: _med([v[0] - (wk[pw][k][0] if pw and k in wk[pw] else 0) for k, v in wk[w].items() if not str(k).startswith("L")] or [0])
+                                                  for w, pw in zip(weeks, [None] + weeks[:-1])}} if keep_per else {})}
 
 
 def season_end_work(gid):
@@ -7163,8 +7640,8 @@ def auto_delete(it, msg=None, secs=None):
 def reco_link_msg(cid, season, note=""):
     """/추천 안내 문구와 '추천덱 보기' 링크 버튼."""
     url = f"{PUBLIC_URL}/reco?t={tier_token(cid, cur_gid())}&s={season}"
-    head = (note + "\n" if note else "") + f"🃏 **추천덱 — 시즌{season}** 링크입니다. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)"
-    view = discord.ui.View(); view.add_item(discord.ui.Button(label="🃏 추천덱 보기", style=discord.ButtonStyle.link, url=url))
+    head = (note + "\n" if note else "") + f"🃏 **덱 검색기 · 시즌{season}** 링크예요. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)" + guide_lines("reco")
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("reco", "🃏 덱 검색기 열기"), style=discord.ButtonStyle.link, url=url))
     return head[:1990], view
 
 
@@ -7370,6 +7847,48 @@ async def web_guide_w1(request):
     if GUIDE_W1_DIR not in f.parents or not f.is_file(): return web.Response(status=404)
     cc = "no-cache" if f.suffix == ".html" else "public, max-age=86400"
     return web.FileResponse(f, headers={"Cache-Control": cc, "X-Robots-Tag": "noindex"})
+
+
+# ---------- 페이지 사용 안내(pageguide/) ----------
+# 안내 글은 pageguide/guides.json 한 곳에만 둔다. 페이지는 /pg/guides.js·pageguide.js·pageguide.css 를 읽어
+# 처음 안내 카드·화면 짚어 보기·탭 설명을 그리고, 디스코드 링크 메시지는 같은 글의 does(처음 할 일) 세 줄을 붙인다.
+PAGEGUIDE_DIR = Path(__file__).parent / "pageguide"
+_PG = [0.0, None]
+
+
+def page_guides():
+    """guides.json(파일이 바뀌면 다시 읽는다). 읽지 못하면 빈 dict."""
+    f = PAGEGUIDE_DIR / "guides.json"
+    try:
+        m = f.stat().st_mtime
+        if _PG[1] is None or _PG[0] != m: _PG[0], _PG[1] = m, json.loads(f.read_text("utf-8"))
+    except Exception:
+        log.warning("pageguide/guides.json 을 읽지 못했습니다"); _PG[1] = _PG[1] or {}
+    return _PG[1]
+
+
+def guide_lines(page):
+    """디스코드 링크 메시지에 붙일 '처음이면 이렇게' 안내(인용 블록). 글이 없으면 빈 문자열."""
+    does = (page_guides().get(page) or {}).get("does") or []
+    if not does: return ""
+    return "\n\n> **처음이면 이렇게 써 보세요**\n" + "\n".join(f"> {i}. {x}" for i, x in enumerate(does, 1)) + "\n> 페이지 왼쪽 아래 **❓ 사용 안내**에서 언제든 다시 볼 수 있어요."
+
+
+def guide_button(page, default):
+    return ((page_guides().get(page) or {}).get("discord") or {}).get("button") or default
+
+
+async def web_pageguide(request):
+    """페이지 사용 안내 파일(/pg/pageguide.js·pageguide.css·guides.js). guides.js는 guides.json으로 만든다."""
+    nm = request.match_info["name"]
+    if nm == "guides.js":
+        body = "window.PAGE_GUIDES = " + json.dumps(page_guides(), ensure_ascii=False).replace("</", "<\\/") + ";\n"
+        return web.Response(text=body, content_type="application/javascript", headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
+    if nm not in ("pageguide.js", "pageguide.css"): return web.Response(status=404)
+    f = PAGEGUIDE_DIR / nm
+    if not f.is_file(): return web.Response(status=404)
+    ct = "application/javascript" if nm.endswith(".js") else "text/css"
+    return web.Response(text=f.read_text("utf-8"), content_type=ct, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
 
 
 async def web_jcbg(request):
@@ -8345,7 +8864,7 @@ async def cmd_gaecheok(it: discord.Interaction, 시즌: app_commands.Choice[int]
     keys = [시즌.value] if 시즌 else sorted(GAECHEOK_PAGES)
     view = discord.ui.View()
     for k in keys: view.add_item(discord.ui.Button(label=f"⛏️ 시즌{k} 개척 가이드", style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/w1/{GAECHEOK_PAGES[k]}"))
-    msg = "⛏️ **개척 가이드**\n시즌마다 개척 순서가 조금씩 달라요. 아래 버튼에서 시즌을 골라 여세요.\n페이지 위쪽 목록에서 시즌 공략·시즌별 티어덱으로도 옮겨 갈 수 있어요."
+    msg = "⛏️ **개척 가이드**\n시즌마다 개척 순서가 조금씩 달라요. 아래 버튼에서 시즌을 골라 여세요.\n페이지 위쪽 목록에서 시즌 공략·시즌별 티어덱으로도 옮겨 갈 수 있어요." + guide_lines("gaecheok")
     await it.response.send_message(msg, view=view, ephemeral=True)
 
 
@@ -8426,7 +8945,8 @@ async def cmd_admin_page(it: discord.Interaction):
     if not is_admin(it): return await it.response.send_message("권한이 없습니다.", ephemeral=True)
     if not SB_ON: return await it.response.send_message("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
     exp = int(time.time()) + ADM_HOURS * 3600
-    await it.response.send_message(f"🛠️ 관리 페이지 (본인 전용 · {ADM_HOURS}시간 유효 · 외부 공유 금지)\n{PUBLIC_URL}/admin?t={adm_token(it.user.id, exp, it.guild_id)}", ephemeral=True)
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("admin", "🛠️ 관리 페이지 열기"), style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/admin?t={adm_token(it.user.id, exp, it.guild_id)}"))
+    await it.response.send_message(f"🛠️ **관리 페이지** 링크예요 (본인 전용 · {ADM_HOURS}시간 유효 · 외부 공유 금지)" + guide_lines("admin"), view=view, ephemeral=True)
 
 
 RANKME_MIN = 5                                                      # 도감 비교 '상위 %'를 보여 줄 최소 집계 인원(그 아래는 '집계 중')
@@ -8468,7 +8988,7 @@ def rankme_build(gid):
         have = [x for x in days if x]
         out[d["_c"]] = {"n": d["n"], "talk": d["t"], "tm": d.get("tm"), "tc": d.get("tc"), "wm": d.get("m") or 0, "wc": d.get("c") or 0,
                         "m7": sum(x.get("m") or 0 for x in have), "c7": sum(x.get("c") or 0 for x in have), "sc": (round(((r or {}).get("b") + (RV["wt"] if d["t"] else 0)) * 10) / 10 if (r or {}).get("b") is not None else None), "has": r is not None,
-                        "days": [({"m": x.get("m") or 0, "x": 1 if x.get("x") else 0} if x else None) for x in days]}
+                        "days": [({"m": x.get("m") or 0, "c": x.get("c") or 0, "x": 1 if x.get("x") else 0} if x else None) for x in days], "st": (r or {}).get("st") or "집계 중"}
     ms = ranking.merit_scores({c: v["m7"] for c, v in out.items() if v["has"]})
     allm = [x["m"] for v in out.values() for x in v["days"] if x]; heat = ranking.heat_quantiles(allm)
     sno = int(season_get().get("no") or 1); hd, skd = reco_defs()
@@ -8555,7 +9075,8 @@ async def hr_link(it: discord.Interaction, 기준일: str = ""):
             return await it.followup.send(f"**{fmt_snap(want)}** 데이터가 없습니다. 있는 날짜(최근순): {near}", ephemeral=True)
     exp = int(time.time()) + HR_HOURS * 3600; snap = want or await asyncio.to_thread(roster_snap_date, gid)
     url = f"{PUBLIC_URL}/hr?t={hr_token(it.user.id, exp, gid)}" + (f"&d={want}" if want else "")
-    await it.followup.send(f"📋 인사데이터 링크 (본인 전용 · {HR_HOURS}시간 유효 · 외부 공유 금지)\n{url}\n📅 **기준일 {fmt_snap(snap)}**" + (" (지정한 날짜)" if want else "") + f" · 멤버 {len(roster.members)}명 기준", ephemeral=True)
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("hr", "📋 인사 상황판 열기"), style=discord.ButtonStyle.link, url=url))
+    await it.followup.send(f"📋 **인사 상황판** 링크예요 (본인 전용 · {HR_HOURS}시간 유효 · 외부 공유 금지)\n📅 **기준일 {fmt_snap(snap)}**" + (" (지정한 날짜)" if want else "") + f" · 멤버 {len(roster.members)}명 기준" + guide_lines("hr"), view=view, ephemeral=True)
 
 
 @bot.tree.command(name="인증해제", description="[관리자] CID의 인증 기록을 지우고 실패 횟수를 초기화합니다(재인증 허용)")

@@ -19,6 +19,8 @@ jobs:
       - name: Fetch errstats
         env:
           ERRSTATS_TOKEN: ${{ secrets.ERRSTATS_TOKEN }}
+          # 봇 주소. GCP로 옮기면 저장소 변수 BOT_URL 에 새 https 주소를 넣는다(없으면 Render 주소).
+          BOT_URL: ${{ vars.BOT_URL || 'https://sangukji-bot.onrender.com' }}
         run: |
           set -euo pipefail
           test -n "$ERRSTATS_TOKEN" || { echo "ERRSTATS_TOKEN 시크릿이 없습니다"; exit 1; }
@@ -26,7 +28,7 @@ jobs:
           # 헤더는 표준입력(-H @-)으로 넘겨 명령줄 인자에도 토큰이 드러나지 않게 한다.
           printf 'Authorization: Bearer %s\n' "$ERRSTATS_TOKEN" | \
             curl -sS --fail --retry 5 --retry-delay 30 --retry-all-errors -m 60 \
-            -H @- -G "https://sangukji-bot.onrender.com/api/errstats" \
+            -H @- -G "${BOT_URL%/}/api/errstats" \
             --data-urlencode "days=2" \
             -o errstats.json
           python3 -c "import json;json.load(open('errstats.json'))"

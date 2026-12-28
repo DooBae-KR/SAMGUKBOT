@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내정보</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#173C30">
+<link rel="manifest" href="/me.webmanifest">
+<link rel="apple-touch-icon" href="/me-icon-192.png">
+<link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<link rel="stylesheet" href="/ui/hr-ui.css">
+<link rel="stylesheet" href="/pg/pageguide.css">
+<style>
+/* 내정보에만 있는 것: 계정 고르기 · 프로필 · 공성 달력 · 덱 · 카카오 · 앱 설치 · 시즌결산 */
+.acc{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.acc .btn small{font-weight:400;color:var(--text-muted);margin-left:4px}.acc .btn.on small{color:var(--primary)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.prof{display:flex;gap:12px;align-items:center}
+.av{flex:none;width:48px;height:48px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font:700 20px var(--hr-font)}
+.prof b{display:block;font-size:18px}.prof span{color:var(--text-secondary);font-size:12.5px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.next{border-radius:8px;padding:12px 14px;background:var(--primary);color:#fff;margin-top:8px}
+.next small{color:#B8D0C0;font-size:12px}.next b{display:block;font-size:17px;margin:2px 0}.next span{font-size:12.5px;color:#DDEBE1}
+.calbar{display:flex;align-items:center;gap:6px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .wd{font-size:11px;font-weight:600;color:var(--text-muted);text-align:center}
+.day{min-height:78px;border:1px solid var(--border-light);border-radius:6px;background:var(--surface);padding:4px 5px;text-align:left;display:flex;flex-direction:column;gap:3px;font:inherit}
+.day:hover{border-color:var(--primary)}.day.out{opacity:.4}.day.past{background:var(--surface-alt)}
+.day.today{border:2px solid var(--primary)}.day.sel{background:var(--primary-soft)}
+.day .n{font-size:12px;font-weight:700}
+.ev{font-size:11px;line-height:1.3;border-radius:3px;padding:1px 4px;background:#E8F2F8;color:#347DA1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev.done{background:#E6F3E9;color:#28774C}.ev.fail{background:#FBE9E9;color:#B63F3F;text-decoration:line-through}
+.ev.k-meet{background:#FFF3DC;color:#8a5a00}.ev.k-event{background:#F0E9F8;color:#7952A0}.ev.k-war{background:#FBE9E9;color:#B63F3F}.ev.k-etc{background:#EDF0EE;color:#52685A}.ev.k-mine{background:#E1EEE5;color:#173C30}
+.drow{display:grid;grid-template-columns:54px 64px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:36px;border-bottom:1px solid var(--border-light);font-size:13px}
+.lv{font-weight:700;color:var(--warning)}
+.jc{font-size:12px;color:var(--warning);font-weight:600}
+.stf{margin-top:10px;padding:10px 12px;border-radius:6px;background:#FFF3DC;color:#7a4f10;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tframe{width:100%;height:calc(100vh - 230px);min-height:560px;border:1px solid var(--border);border-radius:8px;background:#fff}
+.alts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.decks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.gen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;font-size:12.5px}
+.gen img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:8px;margin-bottom:3px;background:var(--hr-bg,#eef3f1)}
+.dxbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.dxbar .sp{flex:1}
+.gen i{display:grid;place-items:center;aspect-ratio:1;border-radius:8px;font:700 18px var(--hr-font);font-style:normal;color:#fff;margin-bottom:3px}
+.tier{font:700 11px var(--hr-font);padding:2px 7px;border-radius:4px;background:var(--primary);color:#fff}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;counter-reset:s}
+.flow div{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface)}
+.flow div::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--primary);color:#fff;font-weight:700;font-size:12px;margin-bottom:6px}
+.flow b{display:block;font-size:13.5px}.flow span{font-size:12.5px;color:var(--text-secondary)}
+.kbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:6px;background:#FEE500;color:#191600;font:700 14px var(--hr-font);height:44px;text-decoration:none}
+.kbtn svg{width:18px;height:18px}
+.banner{padding:10px 12px;border-radius:6px;margin-bottom:12px;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.banner.info{background:#E8F2F8;color:#245a77}.banner.ok{background:#E6F3E9;color:#1f5e3a}
+.inst{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:12px 14px;margin-bottom:12px}
+.inst .ic{flex:none;width:44px;height:44px;border-radius:10px;background:var(--primary);color:#fff;display:grid;place-items:center;font:800 16px var(--hr-font)}
+.inst .tx{flex:1}.inst .tx b{display:block;font-size:14px}.inst .tx p{margin:2px 0 8px;color:var(--text-secondary);font-size:12.5px}
+.inst ol{margin:0;padding-left:18px;font-size:12.5px}
+.recap-btn{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:8px;padding:12px 14px;margin-bottom:12px;color:#fff;text-align:left;background:linear-gradient(115deg,#173C30,#285240 60%,#A56B16)}
+.recap-btn b{display:block;font-size:15px}.recap-btn span{font-size:12px;color:#DDEBE1}.recap-btn .go{margin-left:auto;font-weight:700;font-size:13px;background:rgba(255,255,255,.16);border-radius:6px;padding:6px 10px}
+.rc{position:fixed;inset:0;z-index:70;background:radial-gradient(120% 80% at 50% 0%,#285240 0%,#173C30 55%,#0c211a 100%);color:#F3F6F4;display:flex;flex-direction:column}
+.rc[hidden]{display:none}
+.rc .pb{display:flex;gap:4px;padding:12px 14px 0}.rc .pb i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden}.rc .pb i b{display:block;height:100%;width:0;background:#fff}
+.rc .pb i.done b{width:100%}.rc .pb i.on b{animation:pbf 6s linear forwards}@keyframes pbf{to{width:100%}}
+.rc .top{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:12px;color:#B8D0C0}.rc .top .x{margin-left:auto;border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:50%;width:36px;height:36px;font-size:16px}
+.rc .st{flex:1;display:flex;flex-direction:column;justify-content:center;max-width:560px;width:100%;margin:0 auto;padding:10px 24px 20px;overflow:auto}
+.rc .k{font-size:13px;font-weight:600;color:#E8C77A}
+.rc h2{font:800 clamp(28px,7vw,40px)/1.15 var(--hr-font);margin:6px 0 10px;color:#fff}
+.rc .big{font:800 clamp(44px,13vw,72px)/1 var(--hr-font);color:#fff}
+.rc .u{font-size:16px;color:#B8D0C0;margin-left:6px}
+.rc p{color:#DDEBE1;font-size:15px;margin:10px 0 0}
+.rc .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}.rc .chips span{background:rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-size:13px}.rc .chips b{color:#E8C77A}
+.rc .wk{display:flex;align-items:flex-end;gap:6px;height:150px;margin-top:18px}
+.rc .wk div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:11px;color:#B8D0C0}
+.rc .wk .pair{display:flex;gap:2px;width:100%;align-items:flex-end;height:100%}
+.rc .wk i{display:block;width:100%;border-radius:4px 4px 0 0;background:#E8C77A;height:0;transition:height .9s cubic-bezier(.22,1,.36,1)}.rc .wk i.md{background:rgba(255,255,255,.28)}
+.rc .dots{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;margin-top:16px}
+.rc .dots i{aspect-ratio:1;border-radius:3px;background:rgba(255,255,255,.12);opacity:0;transform:scale(.4);transition:opacity .3s,transform .3s}.rc .dots i.on{background:#7FD19B}.rc .dots i.sh{opacity:1;transform:none}
+.rc .aw{display:grid;gap:8px;margin-top:14px}
+.rc .aw div{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.1);border-radius:10px;padding:12px;opacity:0;transform:translateY(12px);transition:all .5s cubic-bezier(.22,1,.36,1)}
+.rc .aw div.sh{opacity:1;transform:none}.rc .aw .em{font-size:26px}.rc .aw b{display:block;font-size:15px;color:#fff}.rc .aw small{color:#B8D0C0}.rc .aw div.near{background:transparent;border:1px dashed rgba(255,255,255,.3)}
+.rc .type{display:inline-block;margin-top:8px;padding:8px 16px;border-radius:999px;background:#E8C77A;color:#173C30;font-weight:800;font-size:20px}
+.rc .dk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.rc .dk div{text-align:center;opacity:0;transform:translateY(14px) scale(.9);transition:all .5s cubic-bezier(.22,1,.36,1)}.rc .dk div.sh{opacity:1;transform:none}
+.rc .dk i{display:grid;place-items:center;aspect-ratio:1;border-radius:14px;background:rgba(255,255,255,.14);border:2px solid #E8C77A;font:800 28px var(--hr-font);font-style:normal;color:#fff;margin-bottom:6px}
+.rc .dk img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:14px;border:2px solid #E8C77A;margin-bottom:6px;background:rgba(255,255,255,.14)}
+.rc .dk b{display:block;color:#fff;font-size:15px}.rc .dk small{display:block;color:#B8D0C0;font-size:11.5px}
+.rc .nav2{display:flex;justify-content:space-between;padding:0 16px 18px;max-width:560px;width:100%;margin:0 auto}
+.rc .nav2 button{border:0;border-radius:8px;height:44px;padding:0 18px;font-weight:700;background:rgba(255,255,255,.14);color:#fff}.rc .nav2 button.pri{background:#fff;color:#173C30}
+.rc .fin{background:#F3F6F4;color:#203C2D;border-radius:14px;padding:18px;margin-top:6px}.rc .fin h3{font-size:18px;margin-bottom:4px}.rc .fin .kv b{color:#173C30}
+@media(max-width:899px){.cols,.cols2{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:599px){.day{min-height:56px}.ev{font-size:10px}.drow{grid-template-columns:44px 52px minmax(0,1fr)}.drow .jc,.drow .x{grid-column:3}}
+@media(prefers-reduced-motion:reduce){.rc .pb i.on b{width:100%}}
+</style>
+</head>
+<body data-guide="me">
+<header><div class="wrap"><h1>내정보</h1><span class="sub" id="meta"></span>
+  <form method="post" action="/auth/logout" style="margin:0"><button class="hr-button" type="submit">로그아웃</button></form></div></header>
+<div class="ops">
+  <nav class="hr-nav" aria-label="내정보 메뉴"><div class="wrap" id="nav"></div></nav>
+  <main class="hr-main">
+    <div id="banner"></div>
+    <div class="acc" id="acc" role="tablist" aria-label="볼 계정"></div>
+    <section class="tab" id="t-dash"></section><section class="tab" id="t-act"></section><section class="tab" id="t-alt"></section>
+    <section class="tab" id="t-rank"></section><section class="tab" id="t-deck"></section><section class="tab" id="t-kakao"></section>
+    <section class="tab" id="t-ally"></section><section class="tab" id="t-dex"></section><section class="tab" id="t-log"></section><section class="tab" id="t-peek"></section>
+  </main>
+</div>
+<div class="sheetbg" id="sbg"></div><div class="msheet" id="sheet"></div>
+<div class="ovl" id="evm" hidden><div class="mdl" role="dialog" aria-labelledby="evmT">
+  <div class="ovh"><h3 id="evmT">일정 추가</h3><button class="btn sm" id="evx">닫기</button></div>
+  <form class="ovb" id="evf">
+    <label>종류<select id="evk"></select></label>
+    <label>날짜와 시각 (한국 시각)<input type="datetime-local" id="evt" required></label>
+    <label>제목<input id="evti" maxlength="30" required placeholder="예) 주말 동맹 회의"></label>
+    <label>메모 (선택)<input id="evno" maxlength="80"></label>
+    <p class="lead" id="evmsg" style="margin:0"></p>
+    <button class="btn pri" type="submit" style="height:40px">저장</button>
+  </form></div></div>
+<div class="rc" id="rc" hidden role="dialog" aria-label="시즌결산">
+  <div class="pb" id="rcpb"></div>
+  <div class="top"><span id="rctop"></span><button class="x" id="rcx" aria-label="닫기">✕</button></div>
+  <div class="st" id="rcst" aria-live="polite"></div>
+  <div class="nav2"><button id="rcp">이전</button><button class="pri" id="rcn">다음</button></div>
+</div>
+<script>
+{
+let D=__D__;const CFG=__CFG__;const MY=D;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f=n=>n==null?'—':Math.round(n).toLocaleString('ko-KR');
+const pad=n=>String(n).padStart(2,'0');
+const kst=()=>{const x=new Date(Date.now()+9*36e5);return {y:x.getUTCFullYear(),m:x.getUTCMonth(),d:x.getUTCDate(),s:`${x.getUTCFullYear()}-${pad(x.getUTCMonth()+1)}-${pad(x.getUTCDate())}T${pad(x.getUTCHours())}:${pad(x.getUTCMinutes())}`}};
+const N=kst(),TODAY=N.s.slice(0,10);
+const ymd=(y,m,d)=>{const x=new Date(Date.UTC(y,m,d));return `${x.getUTCFullYear()}-${pad(x.getUTCMonth()+1)}-${pad(x.getUTCDate())}`};
+const ST={'액티브':'active','주의':'warning','저조':'low','쟁 미참여':'war','미접':'pending','집계 중':'pending','관찰 필요':'observe','길작러':'active'};
+const badge=s=>`<span class="hr-status hr-status--${ST[s]||'observe'}">${esc(s)}</span>`;
+const COLS=['#173C30','#28774C','#347DA1','#7952A0','#A56B16','#BD4141','#52685A'];
+const hcol=s=>COLS[[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLS.length];
+async function api(op,extra={}){const r=await fetch('/api/me',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,csrf:CFG.csrf,...extra})});let j={};try{j=await r.json()}catch(e){}if(!r.ok||!j.ok)throw new Error(j.err||'잠시 후 다시 시도해 주세요.');return j}
+
+let dxv='dogam',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
+try{instHide=localStorage.getItem('me:inst')==='off'}catch(e){}
+const cur=()=>D.acc[ai]||D.acc[0];
+
+function navItems(){return [['dash','🏠','대시보드',1],['act','📈','내 활동',1],['alt','👥','부계정',1],['rank','🏆','랭킹',1],['deck','🛡️','덱 구성',0],...(cur().tier&&!peek?[['dex','📖','도감 등록',0]]:[]),...(cur().tier?[['ally','⚔️','동맹 시즌',0]]:[]),
+ ...(CFG.kakaoOn&&!MY.kakao&&!peek?[['kakao','💬','카카오 연결',0]]:[]),...(MY.canLog?[['log','🔐','접근 기록',0]]:[]),...(MY.canPeek?[['peek','🔎','동맹원 보기',0]]:[])]}
+function nav(){const it=navItems();
+ $('nav').innerHTML=it.map(([k,ic,n,mob])=>`<button data-t="${k}" class="${mob?'':'xp'}${k===tab?' on':''}"><span class="pl">${ic}</span>${n}</button>`).join('')+`<button class="mo${it.some(x=>!x[3]&&x[0]===tab)?' on':''}" data-more="1"><span class="pl">⋯</span>더보기</button>`;
+ $('sheet').innerHTML=it.filter(x=>!x[3]).map(([k,ic,n])=>`<button data-t="${k}">${ic} ${n}</button>`).join('')}
+function top(){
+ const me=MY.acc[0]||{};$('meta').textContent=`${me.n||''} · ${CFG.roleName} · ${CFG.via==='k'?'카카오로 로그인':'디스코드 링크로 들어옴'} · 기록 기준 매일 오전 8시`;
+ $('banner').innerHTML=(peek?`<div class="banner info">관리자 보기 · <b>${esc(peek)}</b> 님의 내정보를 그 사람 화면 그대로 보고 있어요(접근 기록에 남아요). <button class="btn sm" id="unpeek">내 화면으로</button></div>`:'')+(CFG.linked&&!peek?'<div class="banner ok">카카오를 연결했어요. 다음부터는 주소에서 카카오로 바로 들어와요.</div>':'');
+ $('acc').innerHTML=D.acc.map((a,i)=>`<button class="btn${i===ai?' on':''}" role="tab" aria-selected="${i===ai}" data-a="${i}">${esc(a.n)}<small>${a.main?'본계정':'부계정'}</small></button>`).join('');
+ $('acc').style.display=['act','deck','dash','ally','dex'].includes(tab)&&D.acc.length>1?'flex':'none';
+}
+const head=(t,l,meta='')=>`<div class="hr-page-heading"><div><h2>${t}</h2><p class="lead">${l}</p></div>${meta}</div>`;
+const sum7=a=>(a.days||[]).reduce((s,x)=>s+(x.m||0),0),sumc7=a=>(a.days||[]).reduce((s,x)=>s+(x.c||0),0);
+
+/* ---------- 대시보드 ---------- */
+function items(){
+ const L=(D.siege||[]).map(e=>({k:e.t.slice(0,10),t:e.t.slice(11,16),full:e.t,cls:e.s||'',lab:`${e.lv?'Lv'+e.lv:esc(e.r)} ${esc(e.n)}`,e,sg:1}));
+ (D.events||[]).forEach(e=>L.push({k:e.t.slice(0,10),t:e.t.slice(11,16),full:e.t,cls:'k-'+(e.mine?'mine':e.k),lab:esc(e.ti),e,ev:1}));
+ return L.sort((a,b)=>a.full<b.full?-1:1)}
+function inst(){
+ if(instHide||peek||matchMedia('(display-mode: standalone)').matches)return '';
+ const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),dc=/Discord/i.test(ua);
+ const body=dc?'<ol><li>디스코드 안 브라우저에서는 설치가 안 돼요.</li><li>오른쪽 위 ⋯ 단추에서 브라우저로 열기를 눌러요.</li><li>크롬이나 사파리에서 다시 들어와요.</li></ol>'
+  :ios?'<ol><li>사파리에서 이 페이지를 열어요.</li><li>아래 가운데 공유 단추를 눌러요.</li><li>홈 화면에 추가를 눌러요.</li></ol>'
+  :(deferred?`<button class="btn pri" id="ibtn">앱으로 설치</button>`:'<p style="margin:0">크롬 주소창 오른쪽의 설치 아이콘이나 메뉴의 <b>앱 설치</b>를 눌러요.</p>')+(instMsg?`<p style="margin:6px 0 0">${esc(instMsg)}</p>`:'');
+ return `<div class="inst"><div class="ic">내</div><div class="tx"><b>내정보를 앱으로 설치하기</b><p>홈 화면에 아이콘이 생기고, 누르면 주소창 없이 바로 열려요.${MY.kakao||!CFG.kakaoOn?'':' 카카오를 연결해 두면 30일이 지나도 앱에서 다시 로그인할 수 있어요.'}</p>${body}</div><button class="btn sm" id="ix" aria-label="설치 안내 닫기">✕</button></div>`}
+function dash(){
+ const a=cur(),w=sum7(a),nx=items().find(x=>x.sg&&!x.e.s&&x.full>=N.s),R=D.rank,main=a.main;
+ const sn=D.season||{};
+ $('t-dash').innerHTML=(peek?'':`<button class="recap-btn" id="rcopen"><span style="font-size:24px">🎌</span><span><b>시즌 ${esc(sn.no||'')} ${sn.ended?'결산':'중간 결산'}</b><span>${esc(MY.acc[0].n)} 님의 ${sn.ended?'이번 시즌':'시즌 지금까지'}를 돌아봐요</span></span><span class="go">시즌결산 보기</span></button>`)+inst()+
+ head('대시보드','나와 내 부계정 정보만 모아 보여 줘요.')+
+ `<div class="cols"><div><div class="panel"><h3>내 정보</h3><div class="bd">
+   <div class="prof"><div class="av">${esc((a.n||'?')[0])}</div><div><b>${esc(a.n)}</b><span>${main?'본계정':'부계정'}${a.j?' · '+esc(a.j):''}${a.r?' · '+esc(a.r):''}${a.g?' · '+esc(a.g):''}</span></div></div>
+   <div class="tags">${badge(a.st)}${!main&&a.idle?`<span class="hr-chip">${a.idle}일째 변화 없음</span>`:''}${main&&R?`<span class="hr-chip">등급 ${esc(R.gr)}</span>${R.talk?'<span class="hr-chip">톡방 참여</span>':''}`:''}${main?'':'<span class="hr-chip">랭킹 제외</span>'}</div>
+   <div class="hr-summary" style="margin:0"><div class="hr-summary-item"><span class="hr-summary-label">종합 순위</span><span class="hr-summary-value">${main&&R?R.pos+'위':'—'}</span><em>${main&&R?R.of+'명 중':main?'집계 중':'부계정은 제외'}</em></div>
+   <div class="hr-summary-item"><span class="hr-summary-label">7일 무훈</span><span class="hr-summary-value">${f(w)}</span><em>최근 7일 합계</em></div>
+   <div class="hr-summary-item"><span class="hr-summary-label">부대</span><span class="hr-summary-value">${(a.decks||[]).length}</span><em>도감 기준</em></div></div>
+   ${nx?`<div class="next"><small>다음 공성</small><b>${+nx.k.slice(5,7)}월 ${+nx.k.slice(8)}일 ${nx.t} · ${nx.lab}</b><span>${left(nx.full)}</span></div>`:''}
+   ${MY.kakao&&!peek?'<div class="kv" style="margin-top:8px;border:0"><span>카카오 연결됨</span><button class="btn sm" id="unl">연결 해제</button></div>':''}
+  </div></div></div><div>
+  <div class="panel"><h3>일정<span class="sp"></span>${peek?'':'<button class="btn sm" id="evadd">+ 일정 추가</button>'}<span class="calbar"><button class="btn" id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button class="btn" id="next" aria-label="다음 달">›</button></span></h3>
+   <div class="bd"><div class="cal" id="cal"></div><div id="detail" style="margin-top:10px"></div></div></div>
+ </div></div>`;
+ cal();
+}
+function left(full){const ms=(Date.parse(full+':00+09:00'))-Date.now();if(ms<=0)return '진행 중이거나 끝났어요';const d=Math.floor(ms/864e5),hh=Math.floor(ms%864e5/36e5),mm=Math.floor(ms%36e5/6e4);return `${d?d+'일 ':''}${hh}시간 ${mm}분 남았어요`}
+function cal(){
+ if(!$('cal'))return;
+ $('mon').textContent=`${view.y}.${pad(view.m+1)}`;
+ const first=new Date(Date.UTC(view.y,view.m,1)),off=(first.getUTCDay()+6)%7,by={};items().forEach(x=>(by[x.k]=by[x.k]||[]).push(x));
+ let h=['월','화','수','목','금','토','일'].map(x=>`<div class="wd">${x}</div>`).join('');
+ for(let i=0;i<42;i++){const k=ymd(view.y,view.m,1-off+i),inM=+k.slice(5,7)===view.m+1;if(i>=35&&!inM)break;
+  h+=`<button class="day${inM?'':' out'}${k<TODAY?' past':''}${k===TODAY?' today':''}${k===sel?' sel':''}" data-d="${k}" aria-label="${+k.slice(5,7)}월 ${+k.slice(8)}일 일정 ${(by[k]||[]).length}건"><span class="n">${+k.slice(8)}</span>${(by[k]||[]).slice(0,3).map(x=>`<span class="ev ${x.cls}">${x.t} ${x.lab}</span>`).join('')}${(by[k]||[]).length>3?`<span class="ev">+${by[k].length-3}</span>`:''}</button>`}
+ $('cal').innerHTML=h;
+ const L=by[sel]||[];
+ $('detail').innerHTML=`<b>${+sel.slice(5,7)}월 ${+sel.slice(8)}일 일정 ${L.length}건</b>`+(L.length?L.map(x=>x.sg
+   ?`<div class="drow"><b>${x.t}</b><span class="lv">${x.e.lv?'Lv'+x.e.lv:'공성'}</span><span>${esc(x.e.n)}${x.e.s==='done'?' · 점령':x.e.s==='fail'?' · 실패':''}</span>${D.jc&&x.e.c?`<span class="jc">정철 ${f(x.e.c)}</span>`:'<span></span>'}</div>`
+   :`<div class="drow"><b>${x.t}</b><span class="ev ${x.cls}" style="text-align:center">${esc(x.e.mine?'내 일정':(D.evKinds||{})[x.e.k]||'일정')}</span><span>${esc(x.e.ti)}${x.e.no?`<br><small style="color:var(--text-secondary)">${esc(x.e.no)}</small>`:''}</span>${!peek&&(x.e.mine||D.canEvent)?`<button class="btn sm x" data-evdel="${esc(x.e.id)}">삭제</button>`:'<span></span>'}</div>`).join(''):'<p class="lead" style="margin:6px 0 0">이날은 잡힌 일정이 없어요.</p>')
+  +(D.jc?`<div class="stf">간부에게만 보여요 · 우리 동맹 정철 ${f(D.stock)} 보유, 남은 공성에 ${f(D.need)} 필요${D.jcUrl?` <a class="btn pri" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(D.jcUrl)}">공성 등록 (정철 페이지)</a>`:''}</div>`:'');
+}
+/* ---------- 내 활동 ---------- */
+function act(){
+ const a=cur(),w=sum7(a),cw=sumc7(a);
+ const bars=(k,c)=>{const mx=Math.max(1,...(a.days||[]).map(x=>x[k]||0));return (a.days||[]).map(x=>`<div class="row"><span>${esc(x.d.replace('-','/'))}</span><div class="bar ${c}"><i style="width:${(x[k]||0)/mx*100}%"></i></div><span>${f(x[k])}</span></div>`).join('')||'<p class="lead">아직 기록이 없어요.</p>'};
+ $('t-act').innerHTML=head('내 활동',`${esc(a.n)} · 게임 엑셀이 반영되는 매일 오전 8시 기록이에요.`,`<div class="hr-heading-meta">판정 ${badge(a.st)}<small>인사 상황판과 같은 기준</small></div>`)+
+ `<div class="hr-summary">${[['7일 무훈',f(w)],['7일 공헌',f(cw)],['누적 무훈',f(a.tm)],['누적 공헌',f(a.tc)],['번영',f(a.p)]].map(([x,y])=>`<div class="hr-summary-item"><span class="hr-summary-label">${x}</span><span class="hr-summary-value">${y}</span></div>`).join('')}</div>
+ <div class="cols2"><div class="panel"><h3>최근 7일 무훈</h3><div class="bd bars">${bars('m','')}</div></div><div class="panel"><h3>최근 7일 공헌</h3><div class="bd bars">${bars('c','c')}</div></div></div>
+ <div class="hr-grid-wrapper"><table class="hr-grid"><thead><tr><th>주 (월요일)</th><th class="n">주간 무훈</th><th class="n">주간 공헌</th><th class="n">공성</th></tr></thead><tbody>${(a.weeks||[]).map(r=>`<tr><td>${esc(r.w.replace('-','/'))}</td><td class="n">${f(r.m)}</td><td class="n">${f(r.c)}</td><td class="n">${f(r.s)}</td></tr>`).join('')||'<tr><td colspan="4">기록이 없어요</td></tr>'}</tbody></table></div>`;
+}
+function hm(arr){const v=arr.map(x=>x||0),mx=Math.max(1,...v);return `<span class="hr-hm">${arr.map(x=>`<i class="${x==null?'hm0':x?'hm'+Math.min(5,2+Math.round(x/mx*3)):''}"></i>`).join('')}</span>`}
+function alt(){
+ const al=D.acc.filter(a=>!a.main);
+ $('t-alt').innerHTML=head('부계정','간부가 연결해 둔 내 부계정만 보여요.',`<div class="hr-heading-meta"><b>${al.length}</b>개<small>무훈·공헌이 2일 그대로면 미접</small></div>`)+
+ (al.length?`<div class="hr-grid-wrapper"><table class="hr-grid"><thead><tr><th>부계정</th><th>상태</th><th>직업</th><th class="n">7일 무훈</th><th class="n">누적 공헌</th><th>7일 활동</th><th></th></tr></thead><tbody>${al.map(a=>`<tr><td><b>${esc(a.n)}</b></td><td>${badge(a.st)}</td><td>${esc(a.j)}</td><td class="n">${f(sum7(a))}</td><td class="n">${f(a.tc)}</td><td>${hm((a.days||[]).map(x=>x.m))}</td><td><button class="btn sm" data-a="${D.acc.indexOf(a)}" data-go="act">자세히</button></td></tr>`).join('')}</tbody></table></div>`
+  :'<div class="panel"><div class="hr-empty"><b>연결된 부계정이 없어요</b><span>부계정은 간부가 인사 페이지에서 연결해요.</span></div></div>');
+}
+function rank(){
+ const R=D.rank,m=MY===D?MY.acc[0]:D.acc[0];
+ if(!R){$('t-rank').innerHTML=head('랭킹','디스코드 /랭킹과 같은 계산이에요.')+'<div class="panel"><div class="hr-empty"><b>아직 집계 중이에요</b><span>며칠 기록이 쌓이면 순위가 나와요.</span></div></div>';return}
+ $('t-rank').innerHTML=head('랭킹',`본계정 ${esc(m.n)} 기준 · 디스코드 /랭킹과 같은 계산이에요.`,`<div class="hr-heading-meta"><b>${R.pos}위</b> / ${R.of}명<small>상위 ${R.pct}%</small></div>`)+
+ `<div class="hr-summary">${[['종합 점수',R.tot+'점'],['등급',R.gr,R.sc!=null?'인사 점수 '+R.sc:''],['덱 점수',R.deck+'점','40% 반영'],['무훈 점수',R.merit+'점','60% 반영'],['도감 기준',R.deckPct?'상위 '+R.deckPct+'%':'집계 중']].map(([a,b,c])=>`<div class="hr-summary-item"><span class="hr-summary-label">${a}</span><span class="hr-summary-value">${esc(b)}</span>${c?`<em>${esc(c)}</em>`:''}</div>`).join('')}</div>
+ <div class="cols2"><div class="panel"><h3>점수 구성</h3><div class="bd bars">${[['덱',R.deck,''],['무훈',R.merit,'c']].map(([n,v,c])=>`<div class="row"><span>${n}</span><div class="bar ${c}"><i style="width:${v}%"></i></div><span>${v}점</span></div>`).join('')}<p class="lead" style="margin:8px 0 0">덱 점수는 가장 강한 덱 70%와 겹치지 않는 5부대 평균 30%, 무훈 점수는 최근 7일 무훈 순위 70%와 크기 30%예요.</p></div></div>
+ <div class="panel"><h3>최근 7일 무훈</h3><div class="bd">${hm(R.heat||[])}<p class="lead" style="margin:8px 0 0">${(R.dates||[]).length?esc(R.dates[0])+' ~ '+esc(R.dates[R.dates.length-1])+' · ':''}부계정은 랭킹에서 빠져요.</p></div></div></div>`;
+}
+const himg=(g,cls='')=>{const n=String(g||'');return n?`<img src="/img/H/0x0/${encodeURIComponent(n)}?v=${encodeURIComponent(CFG.imgv||'0')}" alt="" loading="lazy" data-hn="${esc(n)}" data-hc="${cls}">`:''};
+function himgFix(root){(root||document).querySelectorAll('img[data-hn]').forEach(im=>{if(im.dataset.ok)return;im.dataset.ok=1;im.onerror=()=>{const i=document.createElement('i');i.textContent=im.dataset.hn[0]||'?';if(im.dataset.hc)i.style.background=im.dataset.hc;im.replaceWith(i)}})}
+function deck(){
+ const a=cur(),L=a.decks||[];
+ $('t-deck').innerHTML=head('덱 구성',`${esc(a.n)} 도감으로 장수가 겹치지 않게 짤 수 있는 0~2티어 완성 부대예요.`,`<div class="hr-heading-meta"><b>${L.length}</b>부대${a.cl?` · ${esc(a.cl)}`:''}<small>${dexDirty?'도감이 바뀌었어요. 새로고침하면 부대를 다시 짜요':'도감은 도감 등록 탭에서 고쳐요'}</small></div>`)+
+ (L.length?`<div class="decks">${L.map((d,i)=>`<div class="panel" style="margin:0"><h3>${i+1}부대${d.n?' · '+esc(d.n):''}<span class="sp"></span>${d.t?`<span class="tier">${esc(d.t)}</span>`:''}</h3><div class="bd"><div class="gen">${(d.h||[]).map(g=>`<div>${himg(g,hcol(g))}${esc(g)}</div>`).join('')}</div></div></div>`).join('')}</div>`
+ :`<div class="panel"><div class="hr-empty"><b>${a.dex?'아직 완성 부대가 없어요':'도감이 비어 있어요'}</b><span>도감 등록 탭에서 가진 장수·전법을 켜면 여기에 부대가 나와요.</span>${a.tier&&!peek?'<button class="btn sm" data-t="dex" style="margin-top:10px">도감 등록하러 가기</button>':''}</div></div>`)+(dexDirty?'<p style="margin-top:10px"><button class="btn sm" id="rl">새로고침</button></p>':'');
+ himgFix($('t-deck'));
+}
+function dexv(){
+ const a=cur();
+ $('t-dex').innerHTML=head('도감 등록',`${esc(a.n)} 계정이 가진 장수와 전법을 눌러 켜요. 켜는 즉시 저장되고, 덱 구성·/추천·/랭킹에 같이 쓰여요.`,`<div class="hr-heading-meta"><small>${D.acc.length>1?'위에서 계정을 바꿔 부계정 도감도 등록해요':'사진은 도감과 같은 장수 사진이에요'}</small></div>`)+
+ `<div class="dxbar">${[['dogam','장수 도감'],['skdex','전법 도감']].map(([k,l])=>`<button class="btn${dxv===k?' on':''}" data-dxv="${k}">${l}</button>`).join('')}<span class="sp"></span>${dexDirty?'<button class="btn sm" id="rl">새로고침해서 덱에 반영</button>':''}</div>
+ <iframe class="tframe" title="${esc(a.n)} 도감 등록" src="/tier?t=${encodeURIComponent(a.tier)}&s=${D.allySeason||''}&embed=1#${dxv}"></iframe>`;
+}
+const kicon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191600" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>';
+function ally(){
+ const a=cur(),S=D.tierSeasons||[1,2,3,5],as=D.allySeason||1,def=S.includes(as)?as:S.filter(x=>x<=as).pop()||S[0];
+ if(!tsea)tsea=def;
+ $('t-ally').innerHTML=head('동맹 시즌',`우리 동맹은 지금 시즌 ${esc(as)}이에요. 고른 시즌의 티어덱을 보고, ${esc(a.n)} 도감(보유 장수·전법)을 등록해요.`,`<div class="hr-heading-meta"><small>저장한 도감은 /추천·/랭킹에도 같이 쓰여요</small></div>`)+
+ `<div class="acc">${S.map(n=>`<button class="btn${n===tsea?' on':''}" data-sea="${n}">시즌 ${n}${n===def?'<small>우리 동맹</small>':''}</button>`).join('')}</div>
+ <iframe class="tframe" title="시즌 ${esc(tsea)} 티어덱과 도감" src="/tier?t=${encodeURIComponent(a.tier)}&s=${tsea}&embed=1" loading="lazy"></iframe>`;
+}
+function kk(){
+ $('t-kakao').innerHTML=head('카카오 연결','한 번 연결하면 디스코드 링크 없이 주소로 바로 들어와요. 연결하면 이 메뉴는 사라져요.')+
+ `<div class="flow"><div><b>디스코드에서 /내정보</b><span>나에게만 보이는 링크로 들어와요(지금 이 상태).</span></div><div><b>카카오로 연결</b><span>아래 단추를 누르면 카카오 로그인 화면으로 가요.</span></div><div><b>카카오에서 동의</b><span>회원번호만 받아요. 이름·전화번호·친구 목록은 받지 않아요.</span></div><div><b>주소로 접속</b><span>다음부터는 즐겨찾기나 설치한 앱에서 카카오로 로그인해요.</span></div></div>
+ <div class="panel" style="margin-top:12px"><h3>지금 연결하기</h3><div class="bd"><a class="kbtn" href="/auth/kakao/start?m=link">${kicon}카카오로 연결</a>
+ <ul style="margin:10px 0 0;padding-left:18px;font-size:12.5px;color:var(--text-secondary)"><li>디스코드에서 다시 인증해 CID 주인이 바뀌면 연결이 저절로 풀려요.</li><li>동맹을 나가거나 블랙리스트에 오르면 카카오로도 열리지 않아요.</li><li>로그인은 30일 유지되고, 대시보드에서 언제든 연결을 해제할 수 있어요.</li></ul></div></div>`;
+}
+async function logv(){
+ $('t-log').innerHTML=head('접근 기록','인사 권한이 있는 간부와 관리자만 봐요. 30일 뒤 지워져요.')+'<p class="lead">불러오는 중…</p>';
+ try{const r=await api('log');const L=r.rows||[];
+  $('t-log').innerHTML=head('접근 기록','인사 권한이 있는 간부와 관리자만 봐요. 30일 뒤 지워져요.',`<div class="hr-heading-meta"><b>${L.length}</b>건<small>최근 300건 · 막힘 ${L.filter(e=>e[6]!=='ok').length}건</small></div>`)+
+  `<div class="hr-grid-wrapper"><table class="hr-grid"><thead><tr><th>시각</th><th>누가</th><th>누구 정보</th><th>들어온 길</th><th>연 칸 · 결과</th></tr></thead><tbody>${L.map(e=>{const t=new Date(e[0]*1000+9*36e5);return `<tr><td>${pad(t.getUTCMonth()+1)}/${pad(t.getUTCDate())} ${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}</td><td><b>${esc(e[2]||e[1])}</b></td><td>${esc(e[3]||'본인')}</td><td>${esc(e[4])}</td><td>${e[6]==='ok'?esc(e[5]):`<span class="hr-status hr-status--low">${esc(e[5])}: ${esc(e[6])}</span>`}</td></tr>`}).join('')||'<tr><td colspan="5">기록이 없어요</td></tr>'}</tbody></table></div>`;
+ }catch(e){$('t-log').innerHTML=head('접근 기록','')+`<p class="lead">${esc(e.message)}</p>`}
+}
+function pk(){
+ const L=MY.members||[];
+ $('t-peek').innerHTML=head('동맹원 보기','관리자만 써요. 고른 동맹원의 내정보를 그 사람 화면 그대로 봐요. 볼 때마다 접근 기록에 남아요.')+
+ `<input id="pq" placeholder="닉네임 검색" style="width:min(260px,100%);margin-bottom:10px"><div class="hr-grid-wrapper"><table class="hr-grid"><thead><tr><th>닉네임</th><th>직업</th><th>조</th><th></th></tr></thead><tbody id="pb"></tbody></table></div>`;
+ const draw=q=>{$('pb').innerHTML=L.filter(m=>!q||m.n.includes(q)).slice(0,200).map(m=>`<tr><td><b>${esc(m.n)}</b></td><td>${esc(m.j)}</td><td>${esc(m.g)}</td><td><button class="btn sm" data-peek="${esc(m.c)}" data-pn="${esc(m.n)}">내정보 보기</button></td></tr>`).join('')};
+ draw('');$('pq').addEventListener('input',e=>draw(e.target.value.trim()));
+}
+function show(){
+ if(!navItems().some(x=>x[0]===tab))tab='dash';
+ document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+tab));
+ nav();top();({dash,act,alt,rank,deck,ally,dex:dexv,kakao:kk,log:logv,peek:pk})[tab]();
+}
+
+/* ---------- 시즌결산 ---------- */
+let RC=null,ri=0,rt=null,slides=[];
+const pct=(r,n)=>r&&n?Math.max(1,Math.round(r/n*100)):null;
+function build(){
+ const M=RC.me,md=s=>s?`${+s.slice(5,7)}월 ${+s.slice(8,10)}일`:'',dk=RC.deck||{};
+ slides=[
+ ()=>`<div class="k">시즌 ${esc(RC.no)} ${RC.ended?'결산':'중간 결산'} · ${esc(RC.alli)}</div><h2>${esc(M.n)} 님의<br>시즌 ${esc(RC.no)}</h2><p>${md(RC.first)}부터 ${md(RC.last)}까지, ${RC.days}일 동안 동맹원 ${RC.n}명과 함께 싸웠어요.</p><div class="chips">${M.j?`<span>${esc(M.j)}</span>`:''}<span>첫 기록 ${md(M.first)}</span></div>`,
+ ()=>`<div class="k">총 무훈</div><div><span class="big" data-cnt="${M.wm}">0</span><span class="u">무훈</span></div><p>${M.rk.wm?`동맹 <b>${M.rk.wm}위</b> / ${RC.n}명 · 상위 ${pct(M.rk.wm,RC.n)}%`:'이번 시즌 무훈 기록이 없어요'}</p>${RC.ally.wm?`<div class="chips"><span>동맹 전체 무훈의 <b>${(M.wm/RC.ally.wm*100).toFixed(1)}%</b></span></div>`:''}`,
+ ()=>`<div class="k">총 공헌</div><div><span class="big" data-cnt="${M.ct}">0</span><span class="u">공헌</span></div><p>${M.rk.ct?`동맹 <b>${M.rk.ct}위</b> · 상위 ${pct(M.rk.ct,RC.n)}%`:'이번 시즌 공헌 기록이 없어요'}</p><div class="chips"><span>공성 <b>${f(M.sg)}회</b> 참여</span>${RC.ally.sg?`<span>동맹 공성 ${f(RC.ally.sg)}회 중</span>`:''}</div>`,
+ ...(M.weeks&&M.weeks.length?[()=>{const W=M.weeks,mx=Math.max(1,...W.map(w=>Math.max(w.wm,w.med||0))),b=W.reduce((a,w)=>w.wm>a.wm?w:a,W[0]);return `<div class="k">주차별 무훈</div><h2>가장 뜨거웠던 주는<br>${esc(b.w)} 주</h2><div class="wk">${W.map(w=>`<div><span class="pair"><i data-h="${w.wm/mx*100}"></i><i class="md" data-h="${(w.med||0)/mx*100}"></i></span>${esc(w.w)}</div>`).join('')}</div><div class="chips"><span><b>■</b> 나</span><span style="opacity:.7">■ 동맹 중앙값</span></div>`}]:[]),
+ ()=>`<div class="k">출석</div><h2><span data-cnt="${M.days}">0</span>일 활동</h2><p>기록이 있는 날 중 ${M.days}일 무훈이나 공헌이 올랐어요.${M.streak?` 가장 길게 <b>${M.streak}일 연속</b> 이어 갔어요.`:''}</p><div class="dots">${(M.act||[]).map(a=>`<i class="${a?'on':''}"></i>`).join('')}</div>`,
+ ...(dk.src?[()=>`<div class="k">주로 사용한 덱</div><h2>${dk.src==='saved'?esc(dk.name):'가장 센 덱'}</h2><div class="dk">${(dk.h||[]).map((h,i)=>`<div>${himg(h)}<b>${esc(h)}</b><small>${esc(((dk.t||[])[i]||[]).join(' · '))}</small></div>`).join('')}</div><p>${dk.src==='saved'?`/추천에 저장한 편성 ${dk.of}개 중 ${dk.n}번 쓴 조합이에요.${(dk.top||[]).length?' 가장 많이 넣은 장수는 '+esc(dk.top[0][0])+'예요.':''}`:`저장한 편성이 없어서 도감으로 짤 수 있는 가장 센 덱(${esc(dk.tier||'')} ${esc(dk.name)})을 보여 줘요.`}</p>`]:[]),
+ ()=>`<div class="k">나의 유형</div><h2>이번 시즌의 나는</h2><span class="type">${esc(M.type)}</span><p>${M.type==='복합형'?'무훈과 공헌 모두 동맹 중앙값보다 높았어요.':M.type==='전투형'?'무훈이 동맹 중앙값보다 높았어요.':M.type==='기여형'?'공헌이 동맹 중앙값보다 높았어요.':'이번 시즌은 쉬어 갔어요.'}${M.pg?` 번영은 <b>+${f(M.pg)}</b> 늘어 지금 ${f(M.p)}이에요.`:''}</p>${M.rk.pg?`<div class="chips"><span>번영 성장 동맹 ${M.rk.pg}위</span></div>`:''}`,
+ ...((RC.won||[]).length||(RC.near||[]).length?[()=>`<div class="k">수상</div><h2>시즌 기록</h2><div class="aw">${(RC.won||[]).map(a=>`<div><span class="em">${a.e}</span><div><b>${esc(a.t)}</b><small>${f(a.v)} ${esc(a.u)}</small></div></div>`).join('')}${(RC.near||[]).map(a=>`<div class="near"><span class="em">${a.e}</span><div><b>${esc(a.t)} ${a.r}위</b><small>${f(a.v)} ${esc(a.u)} · 아깝게 놓쳤어요</small></div></div>`).join('')}</div>`]:[]),
+ ...((RC.alts||[]).length?[()=>`<div class="k">부계정</div><h2>함께 뛴 부계정</h2>${RC.alts.map(a=>`<div class="chips"><span><b>${esc(a.n)}</b></span><span>무훈 ${f(a.wm)}</span><span>공헌 ${f(a.ct)}</span><span>공성 ${f(a.sg)}회</span></div>`).join('')}<p>부계정은 동맹 순위와 수상에서는 빠지고, 여기에서만 보여요.</p>`]:[]),
+ ()=>`<div class="k">시즌 ${esc(RC.no)} 마무리</div><h2>수고하셨어요,<br>${esc(M.n)} 님</h2><div class="fin"><h3>한눈에 보기</h3><div class="kv"><span>총 무훈</span><b>${f(M.wm)}${M.rk.wm?' · '+M.rk.wm+'위':''}</b></div><div class="kv"><span>총 공헌</span><b>${f(M.ct)}${M.rk.ct?' · '+M.rk.ct+'위':''}</b></div><div class="kv"><span>활동</span><b>${M.days}일${M.streak?' · 최장 '+M.streak+'일 연속':''}</b></div><div class="kv" style="border:0"><span>유형</span><b>${esc(M.type)}</b></div></div>`];
+}
+function rcShow(){
+ const n=slides.length;$('rcpb').innerHTML=[...Array(n)].map((_,i)=>`<i class="${i<ri?'done':i===ri?'on':''}"><b></b></i>`).join('');
+ $('rctop').textContent=`시즌 ${RC.no} ${RC.ended?'결산':'중간 결산'} · ${ri+1}/${n}`;$('rcst').innerHTML=slides[ri]();himgFix($('rcst'));
+ $('rcp').style.visibility=ri?'visible':'hidden';$('rcn').textContent=ri===n-1?'닫기':'다음';
+ const red=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ $('rcst').querySelectorAll('[data-cnt]').forEach(el=>{const to=+el.dataset.cnt||0;if(red){el.textContent=f(to);return}const t0=performance.now();const step=t=>{const k=Math.min(1,(t-t0)/1200);el.textContent=f(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)});
+ setTimeout(()=>{$('rcst').querySelectorAll('[data-h]').forEach(el=>el.style.height=el.dataset.h+'%');$('rcst').querySelectorAll('.dots i,.aw div,.dk div').forEach((el,i)=>setTimeout(()=>el.classList.add('sh'),red?0:i*(el.tagName==='I'?18:220)))},60);
+ clearTimeout(rt);if(!red)rt=setTimeout(()=>{if(!$('rc').hidden&&ri<n-1){ri++;rcShow()}},6000);
+}
+async function rcOpen(btn){
+ btn.disabled=true;const go=btn.querySelector('.go');const t0=go.textContent;go.textContent='불러오는 중…';
+ try{const r=await api('recap');if(!r.recap)throw new Error('이번 시즌 기록이 아직 없어요.');RC=r.recap;build();ri=0;$('rc').hidden=false;rcShow();$('rcn').focus()}
+ catch(e){go.textContent=e.message;setTimeout(()=>go.textContent=t0,4000)}finally{btn.disabled=false;if(go.textContent==='불러오는 중…')go.textContent=t0}
+}
+function rcClose(){clearTimeout(rt);$('rc').hidden=true}
+addEventListener('keydown',e=>{if($('rc').hidden)return;if(e.key==='Escape')rcClose();if(e.key==='ArrowRight'&&ri<slides.length-1){ri++;rcShow()}if(e.key==='ArrowLeft'&&ri>0){ri--;rcShow()}});
+
+/* ---------- 일정 추가 ---------- */
+function evOpen(){
+ const ks=Object.entries(D.evKinds||{}).filter(([k])=>k!=='mine'&&D.canEvent);
+ $('evk').innerHTML=`<option value="mine">내 일정 (나만 보기)</option>`+ks.map(([k,n])=>`<option value="${k}">동맹 일정 · ${esc(n)}</option>`).join('');
+ $('evt').value=(sel>=TODAY?sel:TODAY)+'T21:00';$('evti').value='';$('evno').value='';$('evmsg').textContent=D.canEvent?'':'동맹 일정은 일정 등록 권한이 있는 간부만 넣을 수 있어요.';
+ $('evm').hidden=false;$('evti').focus();
+}
+$('evf').addEventListener('submit',async e=>{e.preventDefault();const k=$('evk').value;
+ try{const r=await api('ev_add',{e:{mine:k==='mine',k,t:$('evt').value,ti:$('evti').value,no:$('evno').value}});MY.events=D.events=r.events;sel=$('evt').value.slice(0,10);$('evm').hidden=true;dash()}
+ catch(err){$('evmsg').textContent=err.message}});
+
+/* ---------- 앱 설치 ---------- */
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;if(tab==='dash')dash()});
+addEventListener('appinstalled',()=>{instHide=true;try{localStorage.setItem('me:inst','off')}catch(e){}if(tab==='dash')dash()});
+if(navigator.serviceWorker)navigator.serviceWorker.register('/me-sw.js').catch(()=>{});
+
+document.addEventListener('click',async e=>{
+ const g=x=>e.target.closest(x);let b;
+ if(b=g('[data-t]')){tab=b.dataset.t;$('sheet').classList.remove('on');$('sbg').classList.remove('on');show();scrollTo(0,0);return}
+ if(g('[data-more]')){$('sheet').classList.add('on');$('sbg').classList.add('on');return}
+ if(g('#sbg')){$('sheet').classList.remove('on');$('sbg').classList.remove('on');return}
+ if(b=g('[data-a]')){ai=+b.dataset.a;if(b.dataset.go)tab=b.dataset.go;show();return}
+ if(b=g('.day')){sel=b.dataset.d;cal();return}
+ if(b=g('[data-sea]')){tsea=+b.dataset.sea;ally();return}
+ if(b=g('[data-dxv]')){dxv=b.dataset.dxv;dexv();return}
+ if(b=g('#rl')){location.reload();return}
+ if(g('#prev')){view.m--;if(view.m<0){view.m=11;view.y--}cal();return}
+ if(g('#next')){view.m++;if(view.m>11){view.m=0;view.y++}cal();return}
+ if(b=g('#rcopen')){rcOpen(b);return}
+ if(g('#rcx')){rcClose();return}
+ if(g('#rcn')){if(ri<slides.length-1){ri++;rcShow()}else rcClose();return}
+ if(g('#rcp')){if(ri>0){ri--;rcShow()}return}
+ if(g('#evadd')){evOpen();return}
+ if(g('#evx')){$('evm').hidden=true;return}
+ if(b=g('[data-evdel]')){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='한 번 더 누르면 삭제';return}try{const r=await api('ev_del',{e:{id:b.dataset.evdel}});MY.events=D.events=r.events;cal()}catch(err){b.textContent=err.message}return}
+ if(g('#ibtn')&&deferred){deferred.prompt();const c=await deferred.userChoice;deferred=null;instMsg=c.outcome==='accepted'?'설치했어요. 홈 화면에서 열어 보세요.':'설치를 취소했어요.';dash();return}
+ if(g('#ix')){instHide=true;try{localStorage.setItem('me:inst','off')}catch(e){}dash();return}
+ if(b=g('#unl')){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='한 번 더 누르면 해제';return}try{await api('unlink');MY.kakao=false;show()}catch(err){b.textContent=err.message}return}
+ if(b=g('[data-peek]')){b.disabled=true;try{const r=await api('peek',{c:b.dataset.peek});D=r.d;peek=b.dataset.pn;ai=0;tab='dash';show();scrollTo(0,0)}catch(err){b.textContent=err.message;b.disabled=false}return}
+ if(g('#unpeek')){D=MY;peek=null;ai=0;show();return}
+});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.dexSaved||dexDirty)return;dexDirty=true;const bar=document.querySelector('#t-dex .dxbar');if(bar&&!bar.querySelector('#rl'))bar.insertAdjacentHTML('beforeend','<button class="btn sm" id="rl">새로고침해서 덱에 반영</button>')});
+show();
+}
+</script>
+<script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="me" defer></script>
+</body>
+</html>
