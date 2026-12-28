@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="/pg/pageguide.css">
 <style>
 /* 내정보에만 있는 것: 계정 고르기 · 프로필 · 공성 달력 · 덱 · 카카오 · 앱 설치 · 시즌결산 */
+.hacc{display:flex;gap:4px;flex:none}.hacc .hb{height:30px;padding:0 10px;border:1px solid rgba(255,255,255,.35);border-radius:6px;background:transparent;color:#fff;font:600 12px var(--hr-font);cursor:pointer}.hacc .hb.on{background:#fff;color:var(--primary);border-color:#fff}
+@media(max-width:599px){body>header .sub{display:none}.hacc .hb{padding:0 8px}}
 .acc{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .acc .btn small{font-weight:400;color:var(--text-muted);margin-left:4px}.acc .btn.on small{color:var(--primary)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px}
@@ -149,7 +151,7 @@
 </head>
 <body data-guide="me">
 <header><div class="wrap"><h1>내정보</h1><span class="sub" id="meta"></span>
-  <button class="hr-button mvbtn" type="button" id="mvopen">📱 모바일로 보기</button><form method="post" action="/auth/logout" style="margin:0"><button class="hr-button" type="submit">로그아웃</button></form></div></header>
+  <div class="hacc" id="hacc" role="tablist" aria-label="볼 계정"></div><button class="hr-button mvbtn" type="button" id="mvopen">📱 모바일로 보기</button><form method="post" action="/auth/logout" style="margin:0"><button class="hr-button" type="submit">로그아웃</button></form></div></header>
 <div class="mvov" id="mvov" hidden><div class="mvbox"><div class="mvbar"><b>모바일 화면</b><span>폰에서 보이는 그대로예요</span><button class="btn sm" type="button" id="mvx">닫기</button></div><iframe id="mvf" title="모바일 화면 미리보기"></iframe></div></div>
 <div class="ops">
   <nav class="hr-nav" aria-label="내정보 메뉴"><div class="wrap" id="nav"></div></nav>
@@ -209,7 +211,8 @@ function top(){
  const me=MY.acc[0]||{};$('meta').textContent=`${me.n||''} · ${CFG.roleName} · ${CFG.via==='k'?'카카오로 로그인':'디스코드 링크로 들어옴'} · 기록 기준 매일 오전 8시`;
  $('banner').innerHTML=(peek?`<div class="banner info">관리자 보기 · <b>${esc(peek)}</b> 님의 내정보를 그 사람 화면 그대로 보고 있어요(접근 기록에 남아요). <button class="btn sm" id="unpeek">내 화면으로</button></div>`:'')+(CFG.linked&&!peek?'<div class="banner ok">카카오를 연결했어요. 다음부터는 주소에서 카카오로 바로 들어와요.</div>':'');
  $('acc').innerHTML=D.acc.map((a,i)=>`<button class="btn${i===ai?' on':''}" role="tab" aria-selected="${i===ai}" data-a="${i}">${esc(a.n)}<small>${a.main?'본계정':'부계정'}</small></button>`).join('');
- $('acc').style.display=['act','deck','dash','ally','dex'].includes(tab)&&D.acc.length>1?'flex':'none';
+ $('acc').style.display='none';      // 계정 단추는 머리줄(로그아웃 옆)에 둔다
+ $('hacc').innerHTML=D.acc.length>1?D.acc.map((x,i)=>`<button class="hb${i===ai?' on':''}" type="button" role="tab" aria-selected="${i===ai}" data-a="${i}" title="${esc(x.n)}">${x.main?'본계정':'부계정'+(D.acc.length>2?' '+i:'')}</button>`).join(''):'';
 }
 const head=(t,l,meta='')=>`<div class="hr-page-heading"><div><h2>${t}</h2><p class="lead">${l}</p></div>${meta}</div>`;
 const sum7=a=>(a.days||[]).reduce((s,x)=>s+(x.m||0),0),sumc7=a=>(a.days||[]).reduce((s,x)=>s+(x.c||0),0);
