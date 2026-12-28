@@ -11,6 +11,8 @@
   var PAGE = (me && me.dataset.page) || document.body.getAttribute("data-guide") || "";
   var BASE = (window.PAGE_GUIDES || {})[PAGE];
   if (!BASE) return;
+  try { if (window.frameElement) return; } catch (e) {}             // 같은 사이트 안 숨은 창(추천 계산기 등)에서는 띄우지 않는다
+  if (/[?&](pop|win|embed)=1/.test(location.search)) return;          // 따로 띄운 작은 창·끼워 넣은 화면도 마찬가지
   /* 한 페이지 안에 도구가 여럿이면(예: 추천 도구 모음의 예전 화면) 지금 도구에 맞는 안내(variants)를 고른다.
      variantFrom: "session:키" → 처음 열 때 sessionStorage 값 · current: [선택자, {화면 이름: 안내 이름}] → 지금 보고 있는 화면 */
   function curVariant(first) {
