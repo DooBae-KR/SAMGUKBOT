@@ -72,6 +72,7 @@
 .mvbox iframe{display:block;width:390px;height:min(780px,calc(100vh - 110px));border:0;border-radius:18px;background:#fff}
 .tdl{display:grid;gap:8px}.tdr{margin:0;padding:0}.tdr.full{border-color:var(--success)}
 .tdh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;border:0;background:none;padding:10px 12px;text-align:left;font:inherit;cursor:pointer}.tdh .rk{font-weight:700;color:var(--text-muted);width:22px}.tdh .ar{color:var(--text-muted);font-size:11px}
+.hr-chip.kk{background:#FEE500;color:#191600;border-color:#FEE500}
 .hr-chip.ok{background:var(--success);color:#fff;border-color:var(--success)}
 .tdg{display:grid;grid-template-columns:repeat(3,minmax(0,92px));gap:8px;padding:0 12px 12px;text-align:center;font-size:12px}.tdg img,.tdg i{display:grid;place-items:center;width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:8px;margin-bottom:3px;font:700 18px var(--hr-font);font-style:normal;color:#fff}
 .tdg b{display:block}.tdg small{display:block;color:var(--danger);font-size:10.5px;line-height:1.3}.tdg .no img,.tdg .no i{filter:grayscale(1);opacity:.45}
@@ -235,7 +236,7 @@ function dash(){
  $('t-dash').innerHTML=`<div class="dgrid">
  <section class="panel dc c-info"><h3>내 정보</h3><div class="bd">
    <div class="prof"><div class="av">${esc((a.n||'?')[0])}</div><div><div class="nm"><b>${esc(a.n)}</b>${main&&R?`<span class="nd">종합 <b>${R.pos}위</b>/${R.of}명</span>`:''}<span class="nd">7일 무훈 <b>${f(w)}</b></span>${a.p?`<span class="nd">번영 <b>${f(a.p)}</b></span>`:''}</div><span>${main?'본계정':'부계정'}${a.j?' · '+esc(a.j):''}${a.r?' · '+esc(a.r):''}${a.g?' · '+esc(a.g):''}</span></div></div>
-   <div class="tags">${badge(a.st)}${!main&&a.idle?`<span class="hr-chip">${a.idle}일째 변화 없음</span>`:''}${main&&R&&R.talk?'<span class="hr-chip">톡방 참여</span>':''}${main?'':'<span class="hr-chip">랭킹 제외</span>'}</div>
+   <div class="tags">${badge(a.st)}${!main&&a.idle?`<span class="hr-chip">${a.idle}일째 변화 없음</span>`:''}${main&&R&&R.talk?'<span class="hr-chip">톡방 참여</span>':''}${main?'':'<span class="hr-chip">랭킹 제외</span>'}${MY.kakao&&!peek?'<span class="hr-chip kk">카카오톡 연결 중</span>':''}</div>
    <div class="hr-summary hs2" style="margin:0"><div class="hr-summary-item"><span class="hr-summary-label">인사 점수</span><span class="hr-summary-value">${main&&R&&R.sc!=null?R.sc+'점':'—'}</span><em>${main?(R?'인사 상황판과 같은 기준':'집계 중'):'부계정은 본계정 점수에 포함'}</em></div>
    <div class="hr-summary-item"><span class="hr-summary-label">인사 등급</span><span class="hr-summary-value">${main&&R?esc(R.gr):'—'}</span><em>${main&&R?'종합 '+R.tot+'점':main?'집계 중':'부계정은 제외'}</em></div></div>
    ${nx?`<div class="next"><small>다음 공성</small><b>${+nx.k.slice(5,7)}월 ${+nx.k.slice(8)}일 ${nx.t} · ${nx.lab}</b><span>${left(nx.full)}</span></div>`:''}
