@@ -390,4 +390,5 @@ $("#rlist").onclick=e=>{const c=e.target.dataset.re,d=e.target.dataset.rd;
  if(d&&confirm("이 예비 인원을 삭제할까요? (인증된 경우 역할·별명도 정리됩니다)"))api({op:"res_del",cid:d})};
 $("#trlist").onclick=e=>{const id=e.target.dataset.tr;if(id)api({op:"tries_reset",id})};
 api({op:"state"});setInterval(()=>{if(!busy&&!document.hidden)api({op:"state"},1)},4000);
-</script></body></html>
+</script><link rel="stylesheet" href="/pg/pageguide.css"><script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="admin" defer></script>
+</body></html>
