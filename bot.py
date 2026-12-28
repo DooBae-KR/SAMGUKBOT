@@ -3687,7 +3687,30 @@ def _rank_units(own_h, own_s, units=5, strict=False, no=0, tv=None):
     return best
 
 
-def rank_from_reco(oh, os_, sno, hd, skd, votes=None):
+ME_DECK_ROWS = ("병종", "병종 특화", "스탯", "병법", "장비", "장비 속성", "장비 특기", "장비 특성", "탈것 특기")
+
+
+def deck_detail(deck, unit, hd, skd):
+    """내정보 덱 구성 상세: 진형·덱 설명 + 장수별 전법(종류·계열·설명)·추천 장비 특기/이펙트·티어덱 표의 병종·스탯·병법·장비 칸."""
+    tr = {n: (pr, ef) for n, pr, ef, _v in equipment.TRAITS}; fx = {n: (pr, ef) for n, pr, ef, _v in equipment.EFFECTS}
+    hs = []
+    for h, tac in unit:
+        n = h.get("n")
+        if not n: continue
+        v = hd.get(n) or {}; ts = []
+        for t, _w in tac:
+            ti = tact_info(t, skd); ts.append({"n": t, "k": ti["kind"], "ty": ti["type"], "d": re.sub(r"\s+", " ", (skd.get(t) or {}).get("desc") or "")[:240]})
+        eq = equipment.recommend(v.get("style", ""), [x["ty"] for x in ts])
+        sl = h.get("slot")
+        cells = {k: [c for c in (tier_cells(deck, k)[sl] if sl is not None and sl < len(tier_cells(deck, k)) else []) if c] for k in ME_DECK_ROWS}
+        hs.append({"n": n, "na": v.get("nation", ""), "pos": v.get("pos", ""), "tp": v.get("troop", ""), "st": v.get("style", ""), "sk": v.get("sk", ""), "t": ts,
+                   "eq": {"role": eq["role"], "tr": [eq["trait"], *tr.get(eq["trait"], ("", ""))], "alt": [eq["alt"], *tr.get(eq["alt"], ("", ""))],
+                          "ef": [[e, *fx.get(e, ("", ""))] for e in eq["effects"]]},
+                   "c": {k: v2 for k, v2 in cells.items() if v2}})
+    return {"form": (deck or {}).get("form", ""), "note": re.sub(r"\s+", " ", (deck or {}).get("note", "") or "")[:300], "hs": hs}
+
+
+def rank_from_reco(oh, os_, sno, hd, skd, votes=None, detail=False):
     """/추천이 보여 주는 5부대(추천 엔진 결과)로 전투 등급을 가른다. → (등급, 완성 부대 목록, 전법까지 채운 완성 부대 수)
     완성 부대 = 티어덱 이름이 붙은 0~2티어 덱을 그 덱의 장수 3명으로 그대로 짠 부대(다른 장수로 채운 부대·자유 편성은 제외).
     대장 = 완성 부대 중 장수 3명 모두 전법 2개씩(6개) 받은 부대가 RANK_GENERAL개 이상 · 소대장 = 완성 부대가 RANK_PLT개 이상 · 그 외 일반."""
@@ -3699,12 +3722,12 @@ def rank_from_reco(oh, os_, sno, hd, skd, votes=None):
         v = ranking.tier_value((deck or {}).get("tier"))                  # 시즌3의 글자형 분류(선발덱 등)도 /랭킹과 같은 환산 티어로
         if not deck or v is None or v > RANK_MAX_TIER or not all(h.get("n") and not h.get("src") for h, _t in unit): continue
         ok = all(len(tac) >= 2 for _h, tac in unit); full += ok
-        ds.append({"t": deck["tier"], "n": deck["name"], "h": [h["n"] for h, _t in unit], "f": 1 if ok else 0})
+        ds.append({"t": deck["tier"], "n": deck["name"], "h": [h["n"] for h, _t in unit], "f": 1 if ok else 0, **({"x": deck_detail(deck, unit, hd, skd)} if detail else {})})
     if full >= RANK_GENERAL: return "대장", [d for d in ds if d["f"]], full
     return ("소대장" if len(ds) >= RANK_PLT else "일반"), ds, full
 
 
-def member_rank_data(gid, cids):
+def member_rank_data(gid, cids, detail=False):
     """동맹원별로 장수가 겹치지 않는 0~2티어 완성 부대 수와 편성 → {cid: {"n", "d": [부대], "cl": 대장/소대장/일반, "dex": 도감 입력 여부}}. 스레드에서 호출."""
     hd, skd = reco_defs(); dexes = {}; bulk_ok = False; votes = reco_scores(int(season_get().get("no") or 1))
     sno = int(season_get().get("no") or 1)                           # 시즌을 시작해 시즌2가 되면 시즌2 덱·시즌2까지의 장수·전법 기준으로 판정
@@ -3719,7 +3742,7 @@ def member_rank_data(gid, cids):
         if dx is None:                                                  # 일괄 조회에 없는 사람 = 도감 입력 없음 → 사람마다 DB를 또 묻지 않는다(예전 파일 방식 도감이 남아 있을 때만 개별 조회)
             dx = {} if bulk_ok and not os.path.exists(str(dex_path(c))) else (store_get(f"dex_{c}", dex_path(c), {}) or {})
         oh = [h for h in dx.get("own") or [] if h in hd and (sno < 2 or hd[h].get("season", 1) <= sno)]; os_ = [t for t in dx.get("ownsk") or [] if t in skd and (sno < 2 or skd[t].get("season", 1) <= sno)]
-        cl, ds, ng = rank_from_reco(oh, os_, sno, hd, skd, votes)
+        cl, ds, ng = rank_from_reco(oh, os_, sno, hd, skd, votes, detail)
         out[c] = {"n": len(ds), "d": ds, "cl": cl, "dex": bool(oh or os_), "ns": ng}
     return out
 
@@ -5645,7 +5668,7 @@ def me_data(gid, cid, secs):
     names, _td, _m = talk_get(); tset = set(names)
     R = _hr_stat_cached(("rankme", gid, today.isoformat(), _SB_GEN[0], _DATA_VER[0]), lambda: rankme_build(gid))
     me = (R.get("cid") or {}).get(cid) or {}
-    try: decks = member_rank_data(gid, cids)
+    try: decks = member_rank_data(gid, cids, detail=True)
     except Exception: log.exception("내정보 덱 계산 실패"); decks = {}
     acc = []
     for c in cids:
@@ -5658,7 +5681,7 @@ def me_data(gid, cid, secs):
                     "st": st, "idle": (hr_agent.idle_days(L) if not main and L else 0), "p": m.get("p") or 0,
                     "tm": m.get("tm"), "tc": m.get("tc"), "days": [{"d": d[5:], "m": round(a), "c": round(b)} for d, a, b in dd],
                     "weeks": [{"w": w[5:], "m": a, "c": b, "s": s_} for w, a, b, s_ in hr_agent.weekly_summary(L, 4)],
-                    "decks": [{"t": x.get("t"), "n": x.get("n"), "h": x.get("h") or []} for x in dk.get("d") or []], "cl": dk.get("cl") or "", "dex": bool(dk.get("dex")),
+                    "decks": [{"t": x.get("t"), "n": x.get("n"), "h": x.get("h") or [], "f": x.get("f", 0), "x": x.get("x")} for x in dk.get("d") or []], "cl": dk.get("cl") or "", "dex": bool(dk.get("dex")),
                     "tier": tier_token(c, gid)})                                       # 이 계정의 티어덱·도감 페이지(/tier) 토큰 — 본인에게만 보낸다
     sno = int(season_get().get("no") or 1)
     rank = None
