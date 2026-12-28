@@ -3827,6 +3827,93 @@ def _hr_stat_cached(key, fn):
     return value
 
 
+ABSORB_PATH = DB_PATH.with_name("absorb.json")              # 맹 구성: 흡수한 맹 기록(서버별 store 'absorb')
+
+
+def absorb_items():
+    """흡수한 맹 기록 [{name, date, cids, by, at}] (지금 서버, 스레드에서 호출)."""
+    return list((store_get("absorb", ABSORB_PATH, {}) or {}).get("items") or [])
+
+
+def absorb_view(gid, cids_now, frm_now):
+    """상황판에 보낼 흡수 기록 요약(흡수 때 인원·지금 남은 인원·이탈자 표에 있는 수·지금 이 출신이 붙은 동맹원 수)."""
+    items = absorb_items()
+    allc = sorted({c for it in items for c in it.get("cids") or []})
+    left = {r["cid"] for r in people._fetch_in(_sb_req, "sam_emp_left", "cid", allc, "cid", f"&guild_id=eq.{gid}")} if allc else set()
+    return people.absorb_summary(items, set(cids_now), frm_now, left)
+
+
+def absorb_entries(body):
+    """흡수한 맹 명단: 올린 인사 파일(file_b64, MemberWeek.xlsx) 또는 붙여넣은 CID·닉네임 → [(CID, 닉네임, 직업)]"""
+    try:
+        if body.get("file_b64"):
+            raw = base64.b64decode(str(body["file_b64"]), validate=False)
+            if len(raw) > 300_000: raise ValueError("파일이 너무 큽니다(300KB까지).")
+            kind, rows = roster_rows_from_xlsx(io.BytesIO(raw))
+        else: kind, rows = roster_rows_from_text(str(body.get("text", ""))[:100_000])
+        ents = roster_people(kind, rows)
+    except ValueError: raise
+    except Exception as e: raise ValueError("파일을 읽지 못했습니다: " + str(e)[:100])
+    if not ents: raise ValueError("파일에서 CID와 닉네임을 찾지 못했습니다.")
+    if len(ents) > people.ABSORB_MAX: raise ValueError(f"한 번에 {people.ABSORB_MAX}명까지 등록할 수 있습니다. 파일을 나눠 올려 주세요. (지금 {len(ents)}명)")
+    return ents
+
+
+def absorb_plan_for(gid, ents, name):
+    """흡수한 맹 명단을 지금 명단·출신 맹·블랙리스트와 견준다(미리보기). 스레드에서 호출."""
+    set_gid(gid); db = db_load()
+    rost = {c: (v or {}).get("name") or "" for c, v in roster.by_uid.items()}
+    frm = {c: x.get("frm") for c, x in people.notes_for(_sb_req, gid, sorted(set(rost) | {e[0] for e in ents})).items() if x.get("frm")}
+    bl = {e[0] for e in ents if bl_get(e[0], db)}
+    return people.absorb_plan(ents, rost, frm, bl, name)
+
+
+def absorb_apply(gid, pl, name, date, add, replace, who):
+    """흡수 등록: (선택) 명단에 없는 사람을 직접 추가한 동맹원으로 넣고, 출신 맹을 붙이고, 흡수 기록을 남긴다. → (출신을 붙인 수, 새로 넣은 수)"""
+    set_gid(gid); added = []
+    if add and pl["add"]:
+        res = member_import(gid, [(x["c"], x["n"], x["j"]) for x in pl["add"]], True)
+        added = [x["c"] for x in res["add"]]
+    tag = [x["c"] for x in pl["tag"]] + added + ([x["c"] for x in pl["other"]] if replace else [])
+    n = people.frm_set_many(_sb_req, gid, tag, name, who)
+    st = dict(store_get("absorb", ABSORB_PATH, {}) or {})
+    st["items"] = people.absorb_merge(st.get("items"), name, date, [x["c"] for k in ("tag", "same", "other", "add") for x in pl[k]], who)
+    store_set("absorb", ABSORB_PATH, st)
+    _sb_cache_clear(); _HR_PAGE.clear()
+    return n, len(added)
+
+
+def absorb_edit(gid, old, to, date, who):
+    """흡수한 맹 이름 바꾸기(그 출신이 붙은 사람 모두 함께)·흡수한 날 고치기. 기록 없이 직접 적어 둔 출신 맹 이름도 바꿀 수 있다. → 바뀐 사람 수"""
+    set_gid(gid); st = dict(store_get("absorb", ABSORB_PATH, {}) or {}); items = [dict(x) for x in st.get("items") or []]
+    it = next((x for x in items if x.get("name") == old), None); n = 0
+    if to and to != old:
+        if any(x.get("name") == to for x in items): raise ValueError(f"'{to}' 흡수 기록이 이미 있습니다. 다른 이름을 써 주세요.")
+        cs = [r["cid"] for r in _sb_all(f"sam_person_note?guild_id=eq.{gid}&from_alliance=eq.{urllib.parse.quote(old, safe='')}&select=cid&order=cid")]
+        if not cs and not it: raise ValueError(f"'{old}' 출신으로 표시된 사람도, 흡수 기록도 없습니다.")
+        n = people.frm_set_many(_sb_req, gid, cs, to, who)
+        if it: it["name"] = to
+    if date:
+        if not it: raise ValueError("흡수 기록이 있는 맹만 흡수한 날을 고칠 수 있습니다.")
+        it["date"] = date
+    st["items"] = items; store_set("absorb", ABSORB_PATH, st)
+    _sb_cache_clear(); _HR_PAGE.clear()
+    return n
+
+
+def absorb_delete(gid, name, clear, who):
+    """흡수 기록 지우기. clear면 그 출신 표시도 모두 지운다(비고는 남김). → 출신을 지운 사람 수"""
+    set_gid(gid); st = dict(store_get("absorb", ABSORB_PATH, {}) or {}); items = list(st.get("items") or [])
+    keep = [x for x in items if x.get("name") != name]; n = 0
+    if clear:
+        cs = [r["cid"] for r in _sb_all(f"sam_person_note?guild_id=eq.{gid}&from_alliance=eq.{urllib.parse.quote(name, safe='')}&select=cid&order=cid")]
+        n = people.frm_set_many(_sb_req, gid, cs, "", who)
+    elif len(keep) == len(items): raise ValueError(f"'{name}' 흡수 기록이 없습니다.")
+    st["items"] = keep; store_set("absorb", ABSORB_PATH, st)
+    _sb_cache_clear(); _HR_PAGE.clear()
+    return n
+
+
 def render_html(tok=None, snap=None):
     """현재 명단/톡방 데이터로 상황판 HTML 문자열을 만든다. 데이터가 없으면 None. tok이 있으면(간부 링크) 톡방 관리 탭이 켜진다."""
     if not roster.members: return None
@@ -3920,6 +4007,8 @@ def render_html(tok=None, snap=None):
     if SB_ON and not snap:                                      # 명단의 비고·중간합류 동맹(타 동맹에서 넘어온 이력)
         try: nts = people.notes_for(_sb_req, gid, [d["_c"] for d in D if d.get("_c")])
         except Exception: log.exception("명단 비고 조회 실패")
+    cids_now = {d.get("_c") for d in D if d.get("_c")}                  # 맹 구성(흡수한 맹)용: 지금 명단 CID와 출신 맹
+    frm_now = {c: x.get("frm") for c, x in nts.items() if x.get("frm")}
     for d in D:
         x = nts.get(d.get("_c"))
         if x:
@@ -3936,12 +4025,16 @@ def render_html(tok=None, snap=None):
            "act": ({"dates": act["dates"], "quiet": act["quiet"], "n": act["n"], "warn": rules_get()["warn"],
                     "need": rules_get()["need"], "warObserved": act["warObserved"]} if act and (act["n"] or any(r and r.get("b") is not None for r in act.get("rows") or [])) else None)}
     cfg["rules"] = {"v": rules_get(), "d": {k: v[0] for k, v in RULES_DEF.items()}, "can": False}
+    if SB_ON and not snap:                                      # 맹 구성: 흡수한 맹 기록(흡수 때 인원·남은 인원·이탈)
+        try: cfg["absorb"] = {"items": absorb_view(gid, cids_now, frm_now), "can": False, "add": False}
+        except Exception: log.exception("맹 구성(흡수 기록) 계산 실패")
     if tok: cfg.update(edit=True, tok=tok, talkNames=sorted(names), talkAlias=talk_alias_get())
     try:
         vu = int(str(tok).split(".")[0]) if tok else 0
         if vu: cfg["reg"] = {"add": staff_ok_uid(gid, vu, "/동맹원추가"), "alt": staff_ok_uid(gid, vu, "/부캐대리")}
         if vu: cfg["people"] = {"edit": staff_ok_uid(gid, vu, "/외부인원"), "nick": staff_ok_uid(gid, vu, "/부캐대리"), "sb": bool(SB_ON), "allies": sorted({c["name"] for c in (people.code_list(_sb_req, gid) if SB_ON else []) if c.get("grp") == "alliance"})}
         if vu: cfg["rules"]["can"] = rules_ok_uid(gid, vu)
+        if vu and cfg.get("absorb"): cfg["absorb"].update(can=staff_ok_uid(gid, vu, "/외부인원"), add=staff_ok_uid(gid, vu, "/동맹원추가"))
     except Exception: log.exception("등록 권한 계산 실패")
     body = tpl.replace("__D__", json.dumps(D, ensure_ascii=False)).replace("__CFG__", json.dumps(cfg, ensure_ascii=False))
     html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + body + "</html>"
@@ -4079,11 +4172,12 @@ async def web_hrpeople(request):
     """/인사 페이지 '유저검색' 탭 API: 검색·외부 인원·병합·경고·블랙리스트·시즌 롤업. 인사 링크 토큰 + /인사 권한이 필요하다."""
     t = request.query.get("t"); gid = hr_parse(t); set_gid(gid)
     if gid is None: return web.json_response({"error": "링크가 만료되었습니다. 디스코드에서 /인사 를 다시 입력해 주세요."}, status=403)
-    if request.content_length and request.content_length > 100_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)
+    if request.content_length and request.content_length > 450_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)      # 맹 흡수 등록의 인사 파일(300KB까지)을 받을 수 있게
     try: body = await request.json()
     except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
     if not isinstance(body, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
     uid = int(str(t).split(".")[0]); op = body.get("op")
+    if op not in ("absorb_preview", "absorb_apply") and request.content_length and request.content_length > 100_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)
     if not SB_ON: return web.json_response({"error": "DB가 연결되지 않아 사용할 수 없습니다."}, status=503)
     g = bot.get_guild(gid); who = (lambda m: m.display_name if m else str(uid))(g.get_member(uid) if g else None)
     def can(cmd): return staff_ok_uid(gid, uid, cmd)
@@ -4109,7 +4203,7 @@ async def web_hrpeople(request):
             if g: await hr_notify(g, f"✏️ **닉네임 변경 등록** — **{old}** → **{nn}** · CID `{cid}` · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
             return web.json_response({"msg": f"✅ 닉네임을 바꿨습니다: {old} → {nn}. 페이지를 새로 고치면 명단에 반영됩니다. (게임 엑셀의 닉네임이 다르면 다음 반영 때 엑셀 값으로 갱신됩니다)", "season": no})
         if op == "memo_list": return web.json_response({"memos": await asyncio.to_thread(people.memo_list, _sb_req, gid, str(body.get("cid", ""))[:60]), "season": no})
-        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_paste", "bl_edit", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del", "gil_set"):
+        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_paste", "bl_edit", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del", "gil_set", "absorb_preview", "absorb_apply", "absorb_edit", "absorb_del"):
             if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
         msg = ""
         if op in ("ext_add", "ext_paste"):
@@ -4183,6 +4277,30 @@ async def web_hrpeople(request):
                 if not n: raise ValueError("이 서버가 등록한 블랙리스트에 없는 CID입니다.")
                 bl_refresh()
             await asyncio.to_thread(rmbl); msg = "✅ 블랙리스트에서 뺐습니다."
+        elif op in ("absorb_preview", "absorb_apply"):                 # 맹 구성: 흡수한 맹 명단으로 출신 맹 붙이기
+            name = people.absorb_name(body.get("name")); date = people.absorb_date(body.get("date"))
+            ents = await asyncio.to_thread(absorb_entries, body)
+            pl = await asyncio.to_thread(absorb_plan_for, gid, ents, name)
+            if op == "absorb_preview": return web.json_response({"plan": pl, "name": name, "date": date, "season": no})
+            add = bool(body.get("add")) and bool(pl["add"])
+            if add and not await asyncio.to_thread(lambda: (set_gid(gid), can("/동맹원추가"))[1]):
+                return web.json_response({"error": "명단에 없는 사람을 넣으려면 /동맹원추가 권한이 필요합니다. '명단에 없는 사람도 넣기'를 끄고 다시 등록해 주세요."}, status=403)
+            n, k = await asyncio.to_thread(absorb_apply, gid, pl, name, date, add, bool(body.get("replace")), who)
+            msg = f"✅ {name} 흡수를 등록했습니다. 출신 맹을 {n}명에게 붙였습니다." + (f" 명단에 없던 {k}명은 직접 추가한 동맹원으로 넣었습니다(게임 엑셀에 반영되기 전까지 {MANUAL_KEEP_DAYS}일간 유지)." if k else "") + \
+                  (f"\n⛔ 블랙리스트 {len(pl['bl'])}명은 넣지 않았습니다: " + ", ".join(x["n"] for x in pl["bl"][:10]) if pl["bl"] else "")
+            if g: await hr_notify(g, f"🏳️ **맹 흡수 등록** — **{discord.utils.escape_markdown(name)}** ({date}) · 출신 표시 {n}명" + (f" · 직접 추가 {k}명" if k else "") + f" · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+        elif op == "absorb_edit":
+            old = people.absorb_name(body.get("name")); to = people.absorb_name(body.get("to")) if str(body.get("to") or "").strip() else ""
+            date = people.absorb_date(body.get("date")) if str(body.get("date") or "").strip() else ""
+            if not to and not date: raise ValueError("바꿀 이름이나 흡수한 날을 입력해 주세요.")
+            n = await asyncio.to_thread(absorb_edit, gid, old, to, date, who)
+            msg = "✅ " + (f"{old} → {to} 이름을 바꿨습니다(출신 표시 {n}명 함께)." if to and to != old else "") + (f" 흡수한 날을 {date}로 고쳤습니다." if date else "")
+            if g and to and to != old: await hr_notify(g, f"🏳️ **흡수한 맹 이름 변경** — {discord.utils.escape_markdown(old)} → **{discord.utils.escape_markdown(to)}** · {n}명 · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+        elif op == "absorb_del":
+            name = people.absorb_name(body.get("name")); clear = bool(body.get("clear"))
+            n = await asyncio.to_thread(absorb_delete, gid, name, clear, who)
+            msg = f"✅ {name} 흡수 기록을 지웠습니다." + (f" 출신 표시도 {n}명에게서 지웠습니다." if clear else " 사람들의 출신 표시는 그대로 두었습니다.")
+            if g: await hr_notify(g, f"🏳️ **흡수 기록 삭제** — **{discord.utils.escape_markdown(name)}**" + (f" · 출신 표시 {n}명 지움" if clear else "") + f" · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
         else: return web.json_response({"error": "알 수 없는 요청입니다."}, status=400)
         return web.json_response({"msg": msg})
     except ValueError as e: return web.json_response({"error": str(e)}, status=400)
