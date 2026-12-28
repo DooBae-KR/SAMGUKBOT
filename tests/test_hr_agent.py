@@ -133,3 +133,14 @@ def test_event_due_10min():
     assert H.event_due(d, now=base) == []                 # 한 번만
     assert [e["id"] for _, _, e in H.event_due(d, now=base + 25 * 60)] == ["b"]
 
+
+
+def test_staff_and_group_events():
+    assert "event_staff" in H.allowed(H.ROLE_STAFF) and "event_staff" in H.allowed(H.ROLE_ADMIN)
+    assert "event_staff" not in H.allowed(H.ROLE_MEMBER)
+    assert H.event_clean({"t": "2027-01-01T21:00", "ti": "조 회의", "k": "group"})[0] is None
+    e, _ = H.event_clean({"t": "2027-01-01T21:00", "ti": "조 회의", "k": "group", "g": "3조"})
+    assert e["g"] == "3조" and e["k"] == "group"
+    assert not H.event_visible({"k": "staff"}) and H.event_visible({"k": "staff"}, staff=True)
+    assert H.event_visible(e, groups={"3조"}) and not H.event_visible(e, groups={"2조"}) and H.event_visible(e, staff=True)
+    assert H.event_visible({"k": "meet"})

@@ -21,6 +21,7 @@ POLICY = {
     "event_add": "/일정등록",  # 동맹 일정(회의·이벤트·쟁·기타) 등록·삭제
     "log": "/인사",           # 접근 기록 보기
     "peek": "role:admin",    # 다른 동맹원 내정보 보기
+    "event_staff": "role:staff",   # 간부 전용 일정 보기(간부·관리자)
 }
 # 데이터에서 칸별로 빼는 키(scrub). 키는 me_template.html 의 D 구조와 같다.
 SECTION_KEYS = {"siege_jc": ("jc", "stock", "need"), "siege_add": ("jcUrl",), "event_add": ("canEvent",), "log": ("canLog",), "peek": ("canPeek", "members")}
@@ -48,6 +49,8 @@ def allowed(role, perms=()):
     for sec, need in POLICY.items():
         if need is None or role == ROLE_ADMIN: out.add(sec)
         elif need == "role:admin": continue
+        elif need == "role:staff":
+            if role == ROLE_STAFF: out.add(sec)
         elif need in perms: out.add(sec)
     return out
 
@@ -230,7 +233,8 @@ def main_deck(saved, reco):
 
 
 # ---------- 일정 ----------
-EVENT_KINDS = {"meet": "회의", "event": "이벤트", "war": "쟁", "etc": "기타", "mine": "내 일정"}
+EVENT_KINDS = {"meet": "회의", "event": "이벤트", "war": "쟁", "staff": "간부", "group": "조별", "etc": "기타", "mine": "내 일정"}
+EVENT_LIMITED = {"staff": "간부·관리자만 봐요", "group": "그 조와 간부만 봐요"}
 EV_MAX_SHARED, EV_MAX_MINE = 300, 60
 
 
@@ -246,7 +250,19 @@ def event_clean(raw, mine=False, now=None):
     ti = clean(raw.get("ti"), 30)
     if not ti: return None, "제목을 넣어 주세요"
     k = "mine" if mine else (raw.get("k") if raw.get("k") in EVENT_KINDS and raw.get("k") != "mine" else "etc")
-    return {"id": uuid.uuid4().hex[:10], "t": t, "ti": ti, "k": k, "no": clean(raw.get("no"), 80), "at": int(now or time.time())}, ""
+    e = {"id": uuid.uuid4().hex[:10], "t": t, "ti": ti, "k": k, "no": clean(raw.get("no"), 80), "at": int(now or time.time())}
+    if k == "group":
+        e["g"] = clean(raw.get("g"), 12)
+        if not e["g"]: return None, "조를 골라 주세요"
+    return e, ""
+
+
+def event_visible(e, staff=False, groups=()):
+    """동맹 일정을 이 사람이 볼 수 있나: 간부 일정은 간부·관리자만, 조별 일정은 그 조(본계·부계 중 하나라도)와 간부·관리자만."""
+    k = e.get("k")
+    if k == "staff": return bool(staff)
+    if k == "group": return bool(staff) or e.get("g", "") in set(groups or ())
+    return True
 
 
 def event_prune(L, keep_days=60, cap=EV_MAX_SHARED, now=None):

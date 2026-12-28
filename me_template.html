@@ -31,7 +31,7 @@
 .day .n{font-size:12px;font-weight:700}
 .ev{font-size:11px;line-height:1.3;border-radius:3px;padding:1px 4px;background:#E8F2F8;color:#347DA1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.done{background:#E6F3E9;color:#28774C}.ev.fail{background:#FBE9E9;color:#B63F3F;text-decoration:line-through}
-.ev.k-meet{background:#FFF3DC;color:#8a5a00}.ev.k-event{background:#F0E9F8;color:#7952A0}.ev.k-war{background:#FBE9E9;color:#B63F3F}.ev.k-etc{background:#EDF0EE;color:#52685A}.ev.k-mine{background:#E1EEE5;color:#173C30}
+.ev.k-meet{background:#FFF3DC;color:#8a5a00}.ev.k-event{background:#F0E9F8;color:#7952A0}.ev.k-war{background:#FBE9E9;color:#B63F3F}.ev.k-etc{background:#EDF0EE;color:#52685A}.ev.k-staff{background:#E3ECF6;color:#2F5F8A}.ev.k-group{background:#E8F4F2;color:#1F6E62}.ev.k-mine{background:#E1EEE5;color:#173C30}
 .drow{display:grid;grid-template-columns:54px 64px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:36px;border-bottom:1px solid var(--border-light);font-size:13px}
 .lv{font-weight:700;color:var(--warning)}
 .jc{font-size:12px;color:var(--warning);font-weight:600}
@@ -143,6 +143,8 @@
   <div class="ovh"><h3 id="evmT">일정 추가</h3><button class="btn sm" id="evx">닫기</button></div>
   <form class="ovb" id="evf">
     <label>종류<select id="evk"></select></label>
+    <label id="evgw" hidden>조<select id="evg"></select></label>
+    <p class="lead" id="evlim" style="margin:0;font-size:12px"></p>
     <label>날짜와 시각 (한국 시각)<input type="datetime-local" id="evt" required></label>
     <label>제목<input id="evti" maxlength="30" required placeholder="예) 주말 동맹 회의"></label>
     <label>메모 (선택)<input id="evno" maxlength="80"></label>
@@ -246,7 +248,7 @@ function cal(){
  const L=by[sel]||[];
  $('detail').innerHTML=`<b>${+sel.slice(5,7)}월 ${+sel.slice(8)}일 일정 ${L.length}건</b>`+(L.length?L.map(x=>x.sg
    ?`<div class="drow"><b>${x.t}</b><span class="lv">${x.e.lv?'Lv'+x.e.lv:'공성'}</span><span>${esc(x.e.n)}${x.e.s==='done'?' · 점령':x.e.s==='fail'?' · 실패':''}</span>${D.jc&&x.e.c?`<span class="jc">정철 ${f(x.e.c)}</span>`:'<span></span>'}</div>`
-   :`<div class="drow"><b>${x.t}</b><span class="ev ${x.cls}" style="text-align:center">${esc(x.e.mine?'내 일정':(D.evKinds||{})[x.e.k]||'일정')}</span><span>${esc(x.e.ti)}${x.e.no?`<br><small style="color:var(--text-secondary)">${esc(x.e.no)}</small>`:''}</span>${!peek&&(x.e.mine||D.canEvent)?`<button class="btn sm x" data-evdel="${esc(x.e.id)}">삭제</button>`:'<span></span>'}</div>`).join(''):'<p class="lead" style="margin:6px 0 0">이날은 잡힌 일정이 없어요.</p>')
+   :`<div class="drow"><b>${x.t}</b><span class="ev ${x.cls}" style="text-align:center">${esc(x.e.mine?'내 일정':x.e.k==='group'?(x.e.g||'조별'):(D.evKinds||{})[x.e.k]||'일정')}</span><span>${esc(x.e.ti)}${x.e.no?`<br><small style="color:var(--text-secondary)">${esc(x.e.no)}</small>`:''}</span>${!peek&&(x.e.mine||D.canEvent)?`<button class="btn sm x" data-evdel="${esc(x.e.id)}">삭제</button>`:'<span></span>'}</div>`).join(''):'<p class="lead" style="margin:6px 0 0">이날은 잡힌 일정이 없어요.</p>')
   +(D.jc?`<div class="stf">간부에게만 보여요 · 우리 동맹 정철 ${f(D.stock)} 보유, 남은 공성에 ${f(D.need)} 필요${D.jcUrl?` <a class="btn pri" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(D.jcUrl)}">공성 등록 (정철 페이지)</a>`:''}</div>`:'');
 }
 /* ---------- 내 활동 ---------- */
@@ -397,12 +399,16 @@ addEventListener('keydown',e=>{if($('rc').hidden)return;if(e.key==='Escape')rcCl
 /* ---------- 일정 추가 ---------- */
 function evOpen(){
  const ks=Object.entries(D.evKinds||{}).filter(([k])=>k!=='mine'&&D.canEvent);
- $('evk').innerHTML=`<option value="mine">내 일정 (나만 보기)</option>`+ks.map(([k,n])=>`<option value="${k}">동맹 일정 · ${esc(n)}</option>`).join('');
+ $('evk').innerHTML=`<option value="mine">내 일정 (나만 보기)</option>`+ks.map(([k,n])=>`<option value="${k}">${k==='staff'?'간부 일정 (간부만 보기)':k==='group'?'조별 일정 (그 조만 보기)':'동맹 일정 · '+esc(n)}</option>`).join('');
+ $('evg').innerHTML=(D.groups||[]).map(g=>`<option>${esc(g)}</option>`).join('');evKind();
  $('evt').value=(sel>=TODAY?sel:TODAY)+'T21:00';$('evti').value='';$('evno').value='';$('evmsg').textContent=D.canEvent?'':'동맹 일정은 일정 등록 권한이 있는 간부만 넣을 수 있어요.';
  $('evm').hidden=false;$('evti').focus();
 }
+function evKind(){const k=$('evk').value;$('evgw').hidden=k!=='group';$('evlim').textContent=k==='mine'?'':(D.evLimited||{})[k]||'동맹원 모두가 봐요.';
+ if(k==='group'&&!(D.groups||[]).length)$('evlim').textContent='명단에 조 정보가 없어 조별 일정을 넣을 수 없어요.'}
+$('evk').addEventListener('change',evKind);
 $('evf').addEventListener('submit',async e=>{e.preventDefault();const k=$('evk').value;
- try{const r=await api('ev_add',{e:{mine:k==='mine',k,t:$('evt').value,ti:$('evti').value,no:$('evno').value}});MY.events=D.events=r.events;sel=$('evt').value.slice(0,10);$('evm').hidden=true;dash()}
+ try{const r=await api('ev_add',{e:{mine:k==='mine',k,g:k==='group'?$('evg').value:'',t:$('evt').value,ti:$('evti').value,no:$('evno').value}});MY.events=D.events=r.events;sel=$('evt').value.slice(0,10);$('evm').hidden=true;dash()}
  catch(err){$('evmsg').textContent=err.message}});
 
 /* ---------- 앱 설치 ---------- */
