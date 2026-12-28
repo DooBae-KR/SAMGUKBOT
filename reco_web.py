@@ -143,7 +143,7 @@ let MODE='pvp';try{if(sessionStorage.getItem('rmode')==='dev')MODE='dev'}catch(e
 const RECOMMEND={pvp:{},dev:{}};
 const FR={chart:'상성 차트',mx:'상성표',devg:'개척 가이드',ym:'연무'};
 let DEXV='dogam';
-const POPWIN=/[?&]pop=1/.test(location.search);const WINMODE=/[?&]win=1/.test(location.search);let EQ='';let TAB='mine';try{TAB=sessionStorage.getItem('rtab')||'mine';if(TAB==='own'||TAB==='guide'||TAB==='fill')TAB='mine';if(TAB==='dogam'||TAB==='skdex'){DEXV=TAB;TAB='dex'}}catch(e){}
+const POPWIN=/[?&]pop=1/.test(location.search);const WINMODE=/[?&]win=1/.test(location.search);let EQ='';let TAB='mine';try{TAB=sessionStorage.getItem('rtab')||'mine';if(TAB==='own'||TAB==='guide'||TAB==='fill')TAB='mine';if(TAB==='dogam'||TAB==='skdex'){DEXV=TAB;TAB='dex'}}catch(e){}{const qt=(location.search.match(/[?&]tab=(\w+)/)||[])[1];if(qt==='build'||qt==='mine'||qt==='market')TAB=qt}      // 내정보 '편성기 열기'처럼 주소로 탭을 고른다
 async function post(o){try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,...o})});const j=await r.json();if(!j.ok)alert(j.error||'실패');else location.reload()}catch(e){alert('네트워크 오류')}}
 function US(){return RECOMMEND[MODE].units||[]}
 function setMode(m){MODE=m;try{sessionStorage.setItem('rmode',m)}catch(e){}draw();document.querySelector(`[data-reco-mode="${m}"]`)?.focus({preventScroll:true})}
