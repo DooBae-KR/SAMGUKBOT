@@ -591,6 +591,19 @@ async def apply_verification(member: discord.Member, uid, job, nick, info):
     return target.name, notes
 
 
+async def it_member(it):
+    """버튼·모달을 누른 사람을 서버 멤버(Member)로. 서버 캐시가 비어 User로 오면 캐시 → API 순서로 서버와 멤버를 다시 불러온다. 못 불러오면 None."""
+    m = it.user
+    if isinstance(m, discord.Member) and getattr(m, "guild", None) is not None: return m
+    if not it.guild_id: return None
+    g = it.guild or bot.get_guild(it.guild_id)
+    if g is None:
+        try: g = await bot.fetch_guild(it.guild_id)                      # 캐시에 서버가 없을 때(재접속 직후 등)
+        except Exception: log.warning("인증: 서버 정보 조회 실패 guild=%s", it.guild_id, exc_info=True); return None
+    try: return g.get_member(it.user.id) or await g.fetch_member(it.user.id)
+    except Exception: log.warning("인증: 멤버 조회 실패 guild=%s user=%s", it.guild_id, it.user.id, exc_info=True); return None
+
+
 # ---------- UI ----------
 class CtxView(discord.ui.View):
     async def interaction_check(self, it): set_gid(it.guild_id); return True      # 버튼을 누른 서버 기준으로 처리
@@ -633,11 +646,9 @@ class VerifyModal(CtxModal, title="연맹 인증"):
             db["tries"][did] = tries + 1; db.setdefault("tried", {})[did] = uid; db_save(db)     # 어떤 CID로 실패했는지 기록(관리자가 CID로 초기화할 수 있게)
             return await it.response.send_message(f"❌ {err} (남은 시도 {MAX_TRIES - tries - 1}회)", ephemeral=True)
         await it.response.defer(ephemeral=True)
-        member = it.user
-        if not isinstance(member, discord.Member) and it.guild_id:      # 길드 캐시 미스 등으로 User가 오면 Member로 조회(없으면 기존 오류 처리로)
-            g = it.guild or bot.get_guild(it.guild_id)
-            try: member = (g.get_member(it.user.id) or await g.fetch_member(it.user.id)) if g else member
-            except Exception: log.warning("인증 대상 멤버 조회 실패", exc_info=True)
+        member = await it_member(it)                                    # 서버 캐시가 비어 User로 와도 서버·멤버를 다시 불러온다
+        if member is None:
+            return await it.followup.send("⚠️ 디스코드 서버 정보를 잠깐 불러오지 못했어요. 1~2분 뒤 서버의 인증 채널에서 **인증하기**를 다시 눌러 주세요. (실패 횟수에는 포함되지 않았습니다)", ephemeral=True)
         try: role, notes = await apply_verification(member, uid, job, nick, info)
         except Exception as e:
             log.exception("역할 부여 실패"); return await it.followup.send(f"처리 중 오류: {e}", ephemeral=True)
@@ -771,6 +782,7 @@ class DipModal(CtxModal, title="외교관 등록"):
     nick = discord.ui.TextInput(label="닉네임", placeholder="게임 내 닉네임", max_length=20)
 
     async def on_submit(self, it: discord.Interaction):
+        m = await it_member(it); gg = m.guild if m is not None else it.guild      # 서버 캐시가 비어 있어도 역할·별명을 바꿀 수 있게
         db = db_load(); did = str(it.user.id); dip = db.setdefault("dip", {})
         ally, uid, name = self.ally.value.strip(), Roster.norm_uid(self.uid.value), self.nick.value.strip()
         err = None
@@ -779,17 +791,18 @@ class DipModal(CtxModal, title="외교관 등록"):
         elif roster.by_uid.get(uid): err = "우리 연맹 명단에 있는 CID입니다. 일반 인증(인증하기)을 이용해 주세요."
         elif uid in db["uid"] and db["uid"][uid] != did: err = "이미 다른 계정으로 등록된 CID입니다. 관리자에게 문의하세요."
         elif did in db["uid"].values() and db["uid"].get(uid) != did: err = "이미 인증된 계정입니다. 관리자에게 문의하세요."
-        role = discord.utils.get(it.guild.roles, name=DIPLOMAT_ROLE) if it.guild else None
-        if not err and role is None: err = f"서버에 '{DIPLOMAT_ROLE}' 역할이 없습니다. 관리자에게 문의하세요."
+        role = discord.utils.get(gg.roles, name=DIPLOMAT_ROLE) if gg else None
+        if not err and m is None: err = "디스코드 서버 정보를 잠깐 불러오지 못했어요. 1~2분 뒤 다시 눌러 주세요."
+        elif not err and role is None: err = f"서버에 '{DIPLOMAT_ROLE}' 역할이 없습니다. 관리자에게 문의하세요."
         if err:
             await it.response.send_message(f"❌ {err}", ephemeral=True)
             if bl_get(uid, db): await bl_alert(it.guild, it.user, uid, "외교관 등록")
             return
         await it.response.defer(ephemeral=True); notes = []
         nick = f"[{ally}] {name}"[:32]
-        try: await it.user.edit(nick=nick, reason="외교관 등록")
+        try: await m.edit(nick=nick, reason="외교관 등록")
         except discord.Forbidden: notes.append("별명 변경 권한이 없습니다(서버 주인이거나 봇 역할이 낮음).")
-        try: await it.user.add_roles(role, reason="외교관 등록")
+        try: await m.add_roles(role, reason="외교관 등록")
         except discord.Forbidden: return await it.followup.send("❌ 역할을 부여할 권한이 없습니다. 관리자에게 문의하세요.", ephemeral=True)
         stamp = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d %H:%M")
         db["uid"][uid] = did; dip[uid] = {"ally": ally, "name": name, "t": stamp}; db.setdefault("nick", {})[uid] = name; db_save(db)
