@@ -21,7 +21,10 @@
    git clone -b bot_server https://github.com/DooBae-KR/SAMGUKBOT.git && cd SAMGUKBOT/deploy/gcp
    PROJECT_ID=내프로젝트ID bash cloudshell.sh
    ```
-3. 출력된 고정 IP로 도메인 A 레코드를 연결한다.
+3. 출력된 고정 IP로 주소를 연결한다. 무료 DuckDNS를 쓰면:
+   www.duckdns.org 에 Google·GitHub 계정으로 로그인 → 원하는 이름(예: `samgukbot`)으로 subdomain 추가 →
+   current ip 칸에 고정 IP를 넣고 update ip. 주소는 `이름.duckdns.org` 가 된다.
+   IP가 고정이라 따로 갱신 프로그램은 필요 없다. 인증서는 Caddy가 Let's Encrypt로 자동 발급한다.
 4. 테스트용 env 파일을 Cloud Shell 편집기로 만든다(`samgukbot-test.env`). Render 환경변수를 옮기되
    `DISCORD_TOKEN`·`GUILD_ID` 는 **테스트 봇·테스트 서버 값**으로, 그리고 아래 두 줄을 더한다.
    ```
