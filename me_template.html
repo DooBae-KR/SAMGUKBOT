@@ -125,6 +125,18 @@ body.inmv .accbox{position:static}
  #t-bld .bwrap2>.panel{display:flex;flex-direction:column;min-height:0}#t-bld .bwrap2>.panel>.bd{flex:1;min-height:0;overflow:auto}
  #t-bld .bul{gap:6px}#t-bld .bslot,#t-bld .bsrc{padding:5px 8px}#t-bld .buh{margin-bottom:4px}#t-bld .buc img,#t-bld .buc i{width:34px;height:34px}#t-bld .bdrop{padding:4px 0}
 }
+.ntov{background:rgba(12,30,24,.55);backdrop-filter:blur(2px);z-index:60}.ntpop{width:min(520px,100%);padding:0;overflow:hidden;border-radius:14px}
+.ntpop .nth{display:flex;align-items:center;gap:8px;padding:14px 18px 10px;background:var(--primary);color:#fff}.ntpop .nth b{font-size:13px;letter-spacing:.02em}.ntpop .nth .sp{flex:1}.ntpop .nth small{font-size:12px;color:#B8D0C0}
+.ntpop .ntc{padding:16px 18px 6px}.ntpop h2{margin:0 0 4px;font-size:19px;line-height:1.35}.ntpop .ntm{font-size:12px;color:var(--text-muted);margin-bottom:10px}
+.ntbody{white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;font-size:14px;line-height:1.7;color:var(--text-primary);max-height:min(52vh,420px);overflow:auto}
+.ntpop .ntf{display:flex;align-items:center;gap:8px;padding:12px 18px 16px}.ntpop .ntf .sp{flex:1}.ntpop .ntf .btn{height:40px;padding:0 18px}
+.ntimp{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#B63F3F;border-radius:4px;padding:1px 6px;vertical-align:2px;margin-right:4px}
+.ntcard{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface);margin-bottom:8px}.ntcard.new{border-left:3px solid var(--primary)}
+.ntcard .h{display:flex;align-items:flex-start;gap:8px}.ntcard .h b{flex:1;font-size:14px}.ntcard .ntm{font-size:11.5px;color:var(--text-muted);margin:2px 0 6px}.ntcard .ntbody{font-size:13px;max-height:none}
+.ntcard .ea{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+.ntform{display:grid;gap:8px;border:1px dashed var(--primary-hover);border-radius:10px;padding:10px;margin-bottom:12px;background:var(--surface-alt)}.ntform input[type=text],.ntform textarea{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px 10px;font:inherit}.ntform textarea{min-height:120px;resize:vertical}
+.ntform .r{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px}.ntform .r .sp{flex:1}
+.ntbtn{position:relative}.ntbtn em{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;border-radius:9px;background:#B63F3F;color:#fff;font:700 10px/17px var(--hr-font);font-style:normal;padding:0 4px}
 .bsrc,.bslot{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:7px 8px}.bsrc{cursor:grab}.bsrc.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}.bsrc.used{opacity:.6}
 .bslot.empty{border-style:dashed;background:var(--surface-alt)}.bslot.over,.bslot.pick{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}.bslot.pick{cursor:pointer}.bdrop{margin:2px 0;font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0}
 .buc .nohero{background:var(--surface-alt);color:var(--text-muted)!important}.bul{display:grid;gap:8px}.bu{display:block;width:100%;text-align:left;font:inherit;cursor:pointer;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:7px 8px}.bu:hover{border-color:var(--primary-hover)}
@@ -218,6 +230,10 @@ body.inmv .accbox{position:static}
   </main>
 </div>
 <div class="sheetbg" id="sbg"></div><div class="msheet" id="sheet"></div>
+<div class="ovl ntov pg-hold" id="ntv" hidden><div class="mdl ntpop" role="alertdialog" aria-modal="true" aria-labelledby="ntvT"><div id="ntvb"></div></div></div>
+<div class="ovl" id="ntl" hidden><div class="mdl" role="dialog" aria-labelledby="ntlT" style="width:min(640px,100%)">
+  <div class="ovh"><h3 id="ntlT">📢 공지</h3><button class="btn sm" type="button" id="ntlx">닫기</button></div>
+  <div class="ovb" id="ntlb" style="max-height:min(74vh,640px);overflow:auto"></div></div></div>
 <div class="ovl" id="tpm" hidden><div class="mdl" role="dialog" aria-labelledby="tpmT" style="width:min(720px,100%)">
   <div class="ovh"><h3 id="tpmT">전법 넣기</h3><button class="btn sm" type="button" id="tpx">닫기</button></div>
   <div class="ovb"><div style="display:flex;gap:6px;flex-wrap:wrap"><input id="tpq" placeholder="전법 이름이나 설명 글로 찾기 (예: 회복, 혼란, 선공)" style="flex:1;min-width:160px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:6px;font:inherit"><button class="btn sm" type="button" id="tpnone">이 칸 비우기</button></div>
@@ -295,7 +311,7 @@ function dash(){
  const a=cur(),w=sum7(a),nx=items().find(x=>x.sg&&!x.e.s&&x.full>=N.s),R=D.rank,main=a.main;
  const sn=D.season||{};
  $('t-dash').innerHTML=`<div class="dgrid">
- <section class="panel dc c-info"><h3>내 정보</h3><div class="bd">
+ <section class="panel dc c-info"><h3>내 정보<span class="sp"></span>${ntBtn()}</h3><div class="bd">
    <div class="prof"><div class="av">${esc((a.n||'?')[0])}</div><div><div class="nm"><b>${esc(a.n)}</b>${main&&R?`<span class="nd">종합 <b>${R.pos}위</b>/${R.of}명</span>`:''}<span class="nd">7일 무훈 <b>${f(w)}</b></span>${a.p?`<span class="nd">번영 <b>${f(a.p)}</b></span>`:''}</div><span>${main?'본계정':'부계정'}${a.j?' · '+esc(a.j):''}${a.r?' · '+esc(a.r):''}${a.g?' · '+esc(a.g):''}</span></div></div>
    <div class="tags">${badge(a.st)}${!main&&a.idle?`<span class="hr-chip">${a.idle}일째 변화 없음</span>`:''}${main&&R&&R.talk?'<span class="hr-chip">톡방 참여</span>':''}${main?'':'<span class="hr-chip">랭킹 제외</span>'}${MY.kakao&&!peek?'<span class="hr-chip kk">카카오톡 연결 중</span>':''}</div>
    <div class="hr-summary hs2" style="margin:0"><div class="hr-summary-item"><span class="hr-summary-label">인사 점수</span><span class="hr-summary-value">${main&&R&&R.sc!=null?R.sc+'점':'—'}</span><em>${main?(R?'인사 상황판과 같은 기준':'집계 중'):'부계정은 본계정 점수에 포함'}</em></div>
@@ -315,6 +331,7 @@ function dash(){
 function todo(){
  const el=$('todo');if(!el)return;const a=cur(),sn=D.season||{},T=[],now=N.s;
  const it=items(),soon=it.filter(x=>!x.e.s&&x.full>=now&&x.full<=fmtK(Date.now()+864e5)).slice(0,4);
+ {const un=peek?[]:(MY.notices||[]).filter(n=>!n.read);un.slice(0,2).forEach(n=>T.push(`<li class="hot"><b>${n.imp?'<span class="ntimp">중요</span>':''}공지 · ${esc(n.ti)}</b><span>아직 확인하지 않은 공지예요.</span><button class="btn sm pri" data-ntopen="${esc(n.id)}">읽기</button></li>`))}
  if(!peek&&sn.recap)T.push(`<li class="hot"><b>시즌 ${esc(sn.no||'')} 결산이 열렸어요</b><span>이번 시즌 내 기록을 돌아봐요.</span><button class="btn sm pri" id="rcopen">시즌결산 보기</button></li>`);
  soon.forEach(x=>T.push(`<li class="${x.sg?'sg':''}"><b>${x.k===TODAY?'오늘':'내일'} ${x.t} · ${x.sg?(x.e.lv?'Lv'+x.e.lv+' ':'')+esc(x.e.n)+' 공성':esc(x.e.ti)}</b><span>${left(x.full)}</span><button class="btn sm" data-dgo="${x.k}">일정 보기</button></li>`));
  if(a.tier&&!peek&&!a.dex)T.push(`<li><b>${esc(a.n)} 도감이 비어 있어요</b><span>가진 장수·전법을 켜면 티어덱 완성도와 /추천·/랭킹이 맞춰져요.</span><button class="btn sm" data-t="dex">도감 등록</button></li>`);
@@ -396,6 +413,26 @@ function tdAdj(R){const L=R&&R.decks?R.decks:[];if(peek)return {decks:L,hid:0,us
   const hs=d.hs.map(h=>um[h.n]?{...h,own:false,used:um[h.n]}:h),hh=hs.filter(h=>h.own).length;out.push({...d,hs,tac:tm(d),hh,_o:[d.th&&hh===d.th?0:1,k]})});
  out.sort((a,b)=>a._o[0]-b._o[0]||a._o[1]-b._o[1]);return {decks:out,hid,used:Object.keys(um).length}}
 const hNo=h=>h.used?`내 편성 ${h.used}부대`:'없음'+(h.alt&&h.alt.length?' · 대체 '+esc(h.alt.join(', ')):'');
+/* ---------- 공지: 간부가 쓰고, 안 읽은 공지는 내정보를 열면 맨 먼저 팝업 ---------- */
+let NTQ=[],NTE='';      // NTQ = 팝업으로 보여 줄 차례, NTE = 고치는 중인 공지 id('new'는 새 공지)
+const ntDate=t=>{const x=new Date((t||0)*1000+9*36e5);return `${x.getUTCMonth()+1}월 ${x.getUTCDate()}일 ${pad(x.getUTCHours())}:${pad(x.getUTCMinutes())}`};
+function ntBtn(){if(peek)return '';const L=MY.notices||[],un=L.filter(n=>!n.read).length;return (L.length||MY.canNotice)?`<button class="btn sm ntbtn" type="button" id="ntopen">📢 공지${L.length?' '+L.length:''}${un?`<em>${un}</em>`:''}</button>`:''}
+function ntPop(){if(peek||window.top!==window)return;NTQ=(MY.notices||[]).filter(n=>!n.read).slice().reverse();ntShow()}
+function ntShow(){const n=NTQ[NTQ.length-1];      // 중요 → 최신 공지부터if(!n){$('ntv').hidden=true;return}const left=NTQ.length;
+ $('ntvb').innerHTML=`<div class="nth"><b>📢 동맹 공지</b><span class="sp"></span><small>${left>1?`확인할 공지 ${left}개`:'꼭 읽어 주세요'}</small></div><div class="ntc"><h2 id="ntvT">${n.imp?'<span class="ntimp">중요</span>':''}${esc(n.ti)}</h2><div class="ntm">${esc(n.by)} · ${ntDate(n.at)}${n.ed?' (수정됨)':''}</div><div class="ntbody">${esc(n.body)}</div></div><div class="ntf"><span class="lead" style="margin:0;font-size:12px">확인을 눌러야 닫혀요</span><span class="sp"></span><button class="btn pri" type="button" id="ntok" data-nid="${esc(n.id)}">확인했어요${left>1?' · 다음 공지':''}</button></div>`;
+ $('ntv').hidden=false;setTimeout(()=>{const b=$('ntok');if(b)b.focus()},30)}
+async function ntRead(id){const n=(MY.notices||[]).find(x=>x.id===id);if(n)n.read=true;NTQ=NTQ.filter(x=>x.id!==id);ntShow();refreshNt();try{const r=await api('nt_read',{n:{id}});ntSet(r.notices)}catch(e){}}
+function ntSet(L){MY.notices=L;refreshNt()}
+function refreshNt(){if(!$('ntl').hidden)ntList();if(tab==='dash'&&!peek){const h=document.querySelector('.c-info h3');if(h)h.innerHTML='내 정보<span class="sp"></span>'+ntBtn();todo()}}
+function ntForm(n){n=n||{};return `<form class="ntform" id="ntf" data-id="${esc(n.id||'new')}"><b style="font-size:13px">${n.id?'공지 고치기':'새 공지 쓰기'}</b><input type="text" id="ntti" maxlength="40" placeholder="제목 (40자까지)" value="${esc(n.ti||'')}" required><textarea id="ntbd" maxlength="1500" placeholder="내용 (1,500자까지). 줄바꿈은 그대로 보여요." required>${esc(n.body||'')}</textarea>
+ <div class="r"><label><input type="checkbox" id="ntimp"${n.imp?' checked':''}> 중요 공지(맨 위·빨간 표시)</label>${n.id?'<label><input type="checkbox" id="ntrenew"> 모두에게 다시 팝업으로 확인 받기</label>':''}<span class="sp"></span><button class="btn sm" type="button" id="ntcancel">취소</button><button class="btn sm pri" type="submit">${n.id?'고치기':'올리기'}</button></div><p class="lead" id="ntmsg" style="margin:0;font-size:12px">${n.id?'':'올리면 동맹원이 내정보를 열 때 맨 먼저 팝업으로 떠요.'}</p></form>`}
+function ntList(){const L=MY.notices||[],st=!!MY.canNotice;
+ $('ntlb').innerHTML=(st?(NTE==='new'?ntForm():'<p style="margin:0 0 10px"><button class="btn sm pri" type="button" id="ntnew">＋ 새 공지 쓰기</button></p>'):'')+
+  (L.length?L.map(n=>NTE===n.id?ntForm(n):`<div class="ntcard${n.read?'':' new'}"><div class="h"><b>${n.imp?'<span class="ntimp">중요</span>':''}${esc(n.ti)}</b>${n.read?'<span class="hr-chip ok">확인함</span>':`<button class="btn sm pri" type="button" data-ntopen="${esc(n.id)}">확인하기</button>`}</div><div class="ntm">${esc(n.by)} · ${ntDate(n.at)}${n.ed?' (수정됨)':''}${st&&n.of!=null?` · 확인 <b>${n.rc}</b>/${n.of}명`:''}</div><div class="ntbody">${esc(n.body)}</div>${st?`<div class="ea"><button class="btn sm" type="button" data-ntedit="${esc(n.id)}">수정</button><button class="btn sm" type="button" data-ntdel="${esc(n.id)}">삭제</button></div>`:''}</div>`).join(''):'<p class="lead" style="margin:0">아직 올라온 공지가 없어요.</p>');
+ const f=$('ntf');if(f){f.onsubmit=async e=>{e.preventDefault();const id=f.dataset.id,btn=f.querySelector('[type=submit]');btn.disabled=true;
+  try{const r=await api(id==='new'?'nt_add':'nt_edit',{n:{id:id==='new'?'':id,ti:$('ntti').value,body:$('ntbd').value,imp:$('ntimp').checked,renew:!!($('ntrenew')&&$('ntrenew').checked)}});NTE='';ntSet(r.notices);ntList()}
+  catch(err){$('ntmsg').textContent=err.message;btn.disabled=false}};setTimeout(()=>{const t=$('ntti');if(t)t.focus()},30)}}
+function ntOpenList(){NTE='';ntList();$('ntl').hidden=false}
 function blRefresh(){if(tab==='bld')bldv();else if(tab==='ally')ally();else if(tab==='dash'){const el=document.querySelector('.c-bld');if(el){el.innerHTML=bldMini(cur());himgFix(el)}tdMini()}}
 function bldMini(a){
  if(!a.tier||peek)return `<h3>내 편성</h3><div class="bd"><p class="mut" style="margin:0">관리자 보기에서는 내 편성을 보여 주지 않아요.</p></div>`;
@@ -617,6 +654,14 @@ document.addEventListener('click',async e=>{
  if(b=g('.day')){sel=b.dataset.d;cal();return}
  if(b=g('[data-dgo]')){sel=b.dataset.dgo;view={y:+sel.slice(0,4),m:+sel.slice(5,7)-1};cal();const el=$('detail');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'nearest'});return}
  if(b=g('[data-bsea]')){tsea=+b.dataset.bsea;bpick=-1;bmsg='';bldv();return}
+ if(g('#ntok')){ntRead($('ntok').dataset.nid);return}
+ if(g('#ntopen')){ntOpenList();return}
+ if(g('#ntlx')||e.target===$('ntl')){$('ntl').hidden=true;NTE='';return}
+ if(g('#ntnew')){NTE='new';ntList();return}
+ if(g('#ntcancel')){NTE='';ntList();return}
+ if(b=g('[data-ntedit]')){NTE=b.dataset.ntedit;ntList();return}
+ if(b=g('[data-ntdel]')){if(!confirm('이 공지를 지울까요? 확인 기록도 같이 지워져요.'))return;try{const r=await api('nt_del',{n:{id:b.dataset.ntdel}});ntSet(r.notices)}catch(err){alert(err.message)}return}
+ if(b=g('[data-ntopen]')){const n=(MY.notices||[]).find(x=>x.id===b.dataset.ntopen);if(n){$('ntl').hidden=true;NTQ=[n];ntShow()}return}
  if(b=g('[data-tpick]')){const [i,k,j]=b.dataset.tpick.split(':').map(Number);tpOpen(i,k,j);return}
  if(b=g('[data-tpc]')){TPC=b.dataset.tpc;tpList();return}
  if(b=g('[data-tpo]')){tpPut(b.dataset.tpo);return}
@@ -656,6 +701,7 @@ document.addEventListener('click',async e=>{
 window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.dexSaved)return;Object.keys(TD).forEach(k=>{if(k.startsWith(cur().id+':'))delete TD[k]});if(dexDirty)return;dexDirty=true;const bar=document.querySelector('.tab.on .dxbar');if(bar&&!bar.querySelector('#rl'))bar.insertAdjacentHTML('beforeend','<button class="btn sm" data-t="ally">티어덱에서 확인</button>')});
 if(window.top!==window)document.body.classList.add("inmv");
 show();
+setTimeout(ntPop,300);      // 안 읽은 공지는 맨 먼저 팝업
 }
 </script>
 <script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="me" defer></script>
