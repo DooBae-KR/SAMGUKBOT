@@ -5600,7 +5600,7 @@ def me_event_alarm_work(gid):
 
 
 def _me_event_edit(gid, cid, op, raw, can_shared, staff=False):
-    """일정 추가·삭제 → (일정 목록, 오류문). 동맹 일정은 /일정등록 권한자만, 내 일정은 본인만."""
+    """일정 추가·수정·삭제 → (일정 목록, 오류문). 동맹 일정은 /일정등록 권한자만, 내 일정은 본인만."""
     set_gid(gid); d = dict(store_get("me_events", EV_PATH, {}) or {}); sh = list(d.get("shared") or []); mine = dict(d.get("mine") or {}); my = list(mine.get(cid) or [])
     raw = raw if isinstance(raw, dict) else {}
     if op == "ev_add":
@@ -5610,6 +5610,19 @@ def _me_event_edit(gid, cid, op, raw, can_shared, staff=False):
         if err: return None, err
         if is_mine: my = hr_agent.event_prune(my + [e], cap=hr_agent.EV_MAX_MINE)
         else: e["by"] = cid; sh = hr_agent.event_prune(sh + [e])
+    elif op == "ev_edit":                                               # 같은 id로 시각·제목·메모·종류를 바꾼다(내 일정 ↔ 동맹 일정 사이는 못 옮김)
+        i = str(raw.get("id") or "")
+        L, is_mine = (my, True) if any(x.get("id") == i for x in my) else (sh, False) if any(x.get("id") == i for x in sh) else (None, False)
+        if L is None: return None, "이미 지워진 일정이에요."
+        if not is_mine and not can_shared: return None, "동맹 일정은 일정 등록 권한이 있는 간부만 고칠 수 있어요."
+        old = next(x for x in L if x.get("id") == i)
+        e, err = hr_agent.event_clean(dict(raw, mine=is_mine), is_mine)
+        if err: return None, err
+        e = dict(e, id=i, at=old.get("at", e["at"]), ed=int(time.time()), **({"by": old.get("by", cid)} if not is_mine else {}))
+        if old.get("a10") and old.get("t") == e["t"]: e["a10"] = 1         # 시각이 그대로면 이미 보낸 10분 전 알림을 다시 보내지 않는다
+        L = [e if x.get("id") == i else x for x in L]
+        if is_mine: my = hr_agent.event_prune(L, cap=hr_agent.EV_MAX_MINE)
+        else: sh = hr_agent.event_prune(L)
     else:
         i = str(raw.get("id") or "")
         if any(x.get("id") == i for x in my): my = [x for x in my if x.get("id") != i]
@@ -5856,10 +5869,10 @@ async def web_me_api(request):
         if "log" not in a["secs"]: return web.json_response({"ok": False, "err": "인사 권한이 있는 간부만 볼 수 있어요."}, status=403)
         L = await asyncio.to_thread(me_log_read, gid)
         return web.json_response({"ok": True, "rows": L[-300:][::-1]})
-    if op in ("ev_add", "ev_del"):
+    if op in ("ev_add", "ev_del", "ev_edit"):
         L, err = await asyncio.to_thread(me_event_edit, gid, cid, op, b.get("e"), "event_add" in a["secs"], "event_staff" in a["secs"])
         if err: return web.json_response({"ok": False, "err": err}, status=400)
-        if op == "ev_add" and not (b.get("e") or {}).get("mine"): await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "동맹 일정 등록"))
+        if op in ("ev_add", "ev_edit") and not (b.get("e") or {}).get("mine"): await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "동맹 일정 " + ("등록" if op == "ev_add" else "수정")))
         return web.json_response({"ok": True, "events": L})
     if op == "unlink":
         n = await asyncio.to_thread(kakao_unlink, gid, cid)
