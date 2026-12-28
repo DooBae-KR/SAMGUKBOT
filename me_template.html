@@ -40,7 +40,7 @@ body.inmv .accbox{position:static}
 .calbar{display:flex;align-items:center;gap:6px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .cal .wd{font-size:11px;font-weight:600;color:var(--text-muted);text-align:center}
-.day{min-height:58px;border:1px solid var(--border-light);border-radius:6px;background:var(--surface);padding:4px 5px;text-align:left;display:flex;flex-direction:column;gap:3px;font:inherit}
+.day{min-height:72px;border:1px solid var(--border-light);border-radius:6px;background:var(--surface);padding:4px 5px;text-align:left;display:flex;flex-direction:column;gap:3px;font:inherit}
 .day:hover{border-color:var(--primary)}.day.out{opacity:.4}.day.past{background:var(--surface-alt)}
 .day.today{border:2px solid var(--primary)}.day.sel{background:var(--primary-soft)}
 .day .n{font-size:12px;font-weight:700}
@@ -106,10 +106,10 @@ body.inmv .accbox{position:static}
 .todo li.hot{border-left-color:#A56B16;background:#FFF8EC}.todo li.sg{border-left-color:#B63F3F}
 @media(min-width:900px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"info cal" "todo day" "act td"}}
 @media(min-width:1200px){
- .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"info cal todo" "act day td";grid-template-rows:repeat(2,minmax(300px,calc((100vh - 56px)/2)))}
+ .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"info cal todo" "act day td";grid-template-rows:repeat(2,minmax(300px,calc((100vh - 56px)/2)))}
  .dgrid>.dc,.dgrid>.c-act>.panel,.dgrid>.c-td>.panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
  .dgrid>.dc>.bd,.dgrid>.c-act>.panel>.bd,.dgrid>.c-td>.panel>.bd{flex:1;min-height:0;overflow:auto;padding:10px 14px}
- .c-cal .day{min-height:46px;max-height:52px;overflow:hidden;padding:2px 4px;gap:1px}.c-cal .day .n{font-size:11px}.c-cal .day .ev{font-size:9.5px;padding:0 3px}
+ .c-cal>.bd{display:flex;flex-direction:column}.c-cal .cal{flex:1;grid-auto-rows:minmax(64px,1fr)}.c-cal .day{min-height:64px;overflow:hidden;padding:3px 5px;gap:2px}.c-cal .day .ev{font-size:10.5px}
  .dgrid .spark{height:52px;margin-top:8px}.dgrid .mini4{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid .mini4 b{font-size:15px}.dgrid .next{padding:8px 12px}
  .c-day .ecards{grid-template-columns:minmax(0,1fr)}
 }
@@ -159,7 +159,7 @@ body.inmv .accbox{position:static}
 .rc .nav2 button{border:0;border-radius:8px;height:44px;padding:0 18px;font-weight:700;background:rgba(255,255,255,.14);color:#fff}.rc .nav2 button.pri{background:#fff;color:#173C30}
 .rc .fin{background:#F3F6F4;color:#203C2D;border-radius:14px;padding:18px;margin-top:6px}.rc .fin h3{font-size:18px;margin-bottom:4px}.rc .fin .kv b{color:#173C30}
 @media(max-width:899px){.cols,.cols2{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:599px){.day{min-height:44px}.ev{font-size:10px}.drow{grid-template-columns:44px 52px minmax(0,1fr)}.drow .jc,.drow .x{grid-column:3}}
+@media(max-width:599px){.day{min-height:54px}.ev{font-size:10px}.drow{grid-template-columns:44px 52px minmax(0,1fr)}.drow .jc,.drow .x{grid-column:3}}
 @media(prefers-reduced-motion:reduce){.rc .pb i.on b{width:100%}}
 </style>
 </head>
@@ -303,7 +303,7 @@ function cal(){
  const first=new Date(Date.UTC(view.y,view.m,1)),off=(first.getUTCDay()+6)%7,by={};items().forEach(x=>(by[x.k]=by[x.k]||[]).push(x));
  let h=['월','화','수','목','금','토','일'].map(x=>`<div class="wd">${x}</div>`).join('');
  for(let i=0;i<42;i++){const k=ymd(view.y,view.m,1-off+i),inM=+k.slice(5,7)===view.m+1;if(i>=35&&!inM)break;
-  h+=`<button class="day${inM?'':' out'}${k<TODAY?' past':''}${k===TODAY?' today':''}${k===sel?' sel':''}" data-d="${k}" aria-label="${+k.slice(5,7)}월 ${+k.slice(8)}일 일정 ${(by[k]||[]).length}건"><span class="n">${+k.slice(8)}</span>${(by[k]||[]).slice(0,2).map(x=>`<span class="ev ${x.cls}">${x.t} ${x.lab}</span>`).join('')}${(by[k]||[]).length>2?`<span class="ev">+${by[k].length-2}</span>`:''}</button>`}
+  h+=`<button class="day${inM?'':' out'}${k<TODAY?' past':''}${k===TODAY?' today':''}${k===sel?' sel':''}" data-d="${k}" aria-label="${+k.slice(5,7)}월 ${+k.slice(8)}일 일정 ${(by[k]||[]).length}건"><span class="n">${+k.slice(8)}</span>${(by[k]||[]).slice(0,3).map(x=>`<span class="ev ${x.cls}">${x.t} ${x.lab}</span>`).join('')}${(by[k]||[]).length>3?`<span class="ev">+${by[k].length-3}</span>`:''}</button>`}
  $('cal').innerHTML=h;
  const L=by[sel]||[];
  const kn=e=>e.mine?'내 일정':e.k==='group'?(e.g||'조별'):(D.evKinds||{})[e.k]||'일정';
