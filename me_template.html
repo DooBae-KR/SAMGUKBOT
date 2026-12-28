@@ -255,6 +255,18 @@ function rank(){
 }
 const himg=(g,cls='')=>{const n=String(g||'');return n?`<img src="/img/H/0x0/${encodeURIComponent(n)}?v=${encodeURIComponent(CFG.imgv||'0')}" alt="" loading="lazy" data-hn="${esc(n)}" data-hc="${cls}">`:''};
 function himgFix(root){(root||document).querySelectorAll('img[data-hn]').forEach(im=>{if(im.dataset.ok)return;im.dataset.ok=1;im.onerror=()=>{const i=document.createElement('i');i.textContent=im.dataset.hn[0]||'?';if(im.dataset.hc)i.style.background=im.dataset.hc;im.replaceWith(i)}})}
+function tierDetail(d){
+ const x=d.x||{hs:[]},kv=c=>Object.entries(c||{}).map(([k,v])=>`<span>${esc(k)}</span><span>${esc(v.join(' / '))}</span>`).join('');
+ const byN={};d.hs.forEach((h,k)=>{byN[h.n]={h,cells:d.tac[k]||[]}});
+ return `<div class="tdd">${d.form||x.form?`<p><span class="hr-chip">진형 ${esc(d.form||x.form)}</span></p>`:''}${d.note?`<p class="note">${esc(d.note)}</p>`:''}
+ <div class="hx">${x.hs.map(h=>{const o=byN[h.n]||{h:{own:true,alt:[]},cells:[]},tm={};o.cells.forEach(c=>tm[c.n]=c);
+  const miss=o.cells.filter(c=>!x.hs.some(z=>z.n===h.n&&z.t.some(t=>t.n===c.n)));
+  return `<div><div class="top">${himg(h.n,hcol(h.n))}<div><b>${esc(h.n)}</b><span>${[h.na,h.pos,h.tp,h.st].filter(Boolean).map(esc).join(' · ')}</span>${o.h.own?'<span class="hr-chip ok" style="margin-top:3px">보유</span>':`<span class="hr-chip" style="margin-top:3px;color:var(--danger)">없음${o.h.alt.length?' · 대체 '+esc(o.h.alt.join(', ')):''}</span>`}</div></div>
+  ${h.sk?`<h4>고유 전법</h4><div class="tc"><b>${esc(h.sk)}</b></div>`:''}
+  <h4>추천 전법</h4>${h.t.length||miss.length?h.t.map(t=>{const c=tm[t.n]||{own:true,alt:[]};return `<div class="tc"><b>${esc(t.n)}</b><em>${esc([t.k,t.ty].filter(Boolean).join(' · '))}${c.own?' · 보유':' · 없음'+(c.alt.length?' (대체 '+esc(c.alt.join(', '))+')':'')}</em>${t.d?`<p>${esc(t.d)}</p>`:''}</div>`}).join('')+miss.map(c=>`<div class="tc"><b>${esc(c.n)}</b><em>${c.own?'보유':'없음'+(c.alt.length?' (대체 '+esc(c.alt.join(', '))+')':'')}</em></div>`).join(''):'<p class="lead" style="margin:0">티어덱 표에 추천 전법이 없어요.</p>'}
+  <h4>추천 장비 (${esc(h.eq.role)})</h4><div class="eq">특기 <b>${esc(h.eq.tr[0])}</b> <small>${esc(h.eq.tr[2]||'')}</small><br>대안 특기 <b>${esc(h.eq.alt[0])}</b> <small>${esc(h.eq.alt[2]||'')}</small>${h.eq.ef.map(e=>`<br>이펙트 <b>${esc(e[0])}</b> <small>${esc(e[2]||'')}</small>`).join('')}</div>
+  ${Object.keys(h.c||{}).length?`<h4>티어덱 표 추천</h4><div class="kv2">${kv(h.c)}</div>`:''}</div>`}).join('')}</div>
+ <p class="lead" style="margin:10px 0 0;font-size:11.5px">장비 추천은 장수 성향과 추천 전법 종류로 고른 값이에요(중국 서버 평가 기준이라 한국 서버와 다를 수 있어요).</p></div>`}
 function deckDetail(d,i){
  const x=d.x;if(!x)return `<div class="panel dd" id="ddet"><p class="lead" style="margin:0">이 부대는 상세 정보를 아직 불러오지 못했어요. 새로고침하면 다시 계산해요.</p></div>`;
  const kv=c=>Object.entries(c||{}).map(([k,v])=>`<span>${esc(k)}</span><span>${esc(v.join(' / '))}</span>`).join('');
@@ -292,7 +304,7 @@ function ally(){
   `${R.dex?'':'<div class="banner info">도감이 비어 있어 모든 덱이 0/3으로 보여요. 도감 등록 탭에서 가진 장수·전법을 먼저 켜 주세요.</div>'}<div class="tdl">${R.decks.map((d,i)=>{const full=d.th&&d.hh===d.th,op=tdOpen===d.n;
    return `<div class="panel tdr${full?' full':''}"><button type="button" class="tdh" data-td="${esc(d.n)}" aria-expanded="${op}"><span class="rk">${i+1}</span>${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><span class="sp"></span><span class="hr-chip${full?' ok':''}">${full?'✓ 바로 편성 가능':'장수 '+d.hh+'/'+d.th}</span><span class="hr-chip">전법 ${d.ht}/${d.tt}</span><span class="ar">${op?'▲':'▼'}</span></button>
    <div class="tdg">${d.hs.map(h=>`<div class="${h.own?'':'no'}">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${h.own?'':`<small>없음${h.alt.length?' · 대체 '+esc(h.alt.join(', ')):''}</small>`}</div>`).join('')}</div>
-   ${op?`<div class="tdd">${d.form?`<p><span class="hr-chip">진형 ${esc(d.form)}</span></p>`:''}${d.note?`<p class="note">${esc(d.note)}</p>`:''}<div class="kv2">${d.hs.map((h,k)=>`<span>${esc(h.n)}</span><span>${(d.tac[k]||[]).map(c=>`<b class="${c.own?'':'miss'}">${esc(c.n)}</b>${c.own?'':' <small>없음'+(c.alt.length?' · 대체 '+esc(c.alt.join(', ')):'')+'</small>'}`).join(' · ')||'—'}</span>`).join('')}</div></div>`:''}</div>`}).join('')}</div>`);
+   ${op?tierDetail(d):''}</div>`}).join('')}</div>`);
  himgFix($('t-ally'));
  if(!R){TD[key]={pending:1};api('tierdecks',{c:a.id,s:tsea}).then(r=>{TD[key]=r}).catch(e=>{TD[key]={err:e.message}}).finally(()=>{if(tab==='ally')ally()})}
 }
