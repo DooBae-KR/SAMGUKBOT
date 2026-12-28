@@ -5703,8 +5703,10 @@ def me_own_tactics(cid, season):
     for x in dx.get("ownsk") or []:
         n = skn.get(_nk(x))
         if not n or n in seen or (skd.get(n) or {}).get("season", 1) > season: continue
-        seen.add(n); ti = tact_info(n, skd); out.append({"n": n, "k": ti.get("kind", ""), "ty": ti.get("type", "")})
-    return sorted(out, key=lambda t: t["n"])
+        seen.add(n); ti = tact_info(n, skd); ty, tr = ti.get("type", ""), ti.get("trait", "")
+        c = "치유" if ti.get("heal") else "패시브" if ty == "패시브" else "병기" if "병기" in tr else "책략" if "책략" in tr else "기타"   # 내 편성 전법 창의 분류(두배님 요청: 병기·책략·패시브·치유)
+        out.append({"n": n, "k": ti.get("kind", ""), "ty": ty, "tr": tr, "c": c, "g": (skd.get(n) or {}).get("grade", ""), "d": re.sub(r"\s+", " ", (skd.get(n) or {}).get("desc") or "")[:400]})
+    return sorted(out, key=lambda t: ({"전설": 0, "영웅": 1}.get(t["g"], 2), t["n"]))      # 전설(주황) → 영웅(보라) → 나머지
 
 
 def me_tierdecks(gid, cid, season):
