@@ -239,7 +239,6 @@ function dash(){
    <div class="hr-summary hs2" style="margin:0"><div class="hr-summary-item"><span class="hr-summary-label">인사 점수</span><span class="hr-summary-value">${main&&R&&R.sc!=null?R.sc+'점':'—'}</span><em>${main?(R?'인사 상황판과 같은 기준':'집계 중'):'부계정은 본계정 점수에 포함'}</em></div>
    <div class="hr-summary-item"><span class="hr-summary-label">인사 등급</span><span class="hr-summary-value">${main&&R?esc(R.gr):'—'}</span><em>${main&&R?'종합 '+R.tot+'점':main?'집계 중':'부계정은 제외'}</em></div></div>
    ${nx?`<div class="next"><small>다음 공성</small><b>${+nx.k.slice(5,7)}월 ${+nx.k.slice(8)}일 ${nx.t} · ${nx.lab}</b><span>${left(nx.full)}</span></div>`:''}
-   ${MY.kakao&&!peek?'<div class="kv" style="margin-top:8px;border:0"><span>카카오 연결됨</span><button class="btn sm" id="unl">연결 해제</button></div>':''}
  </div></section>
  <section class="panel dc c-cal"><h3>일정<span class="sp"></span>${peek?'':`${D.jcUrl?`<a class="btn sm pri" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(D.jcUrl)}">공성 등록</a>`:''}<button class="btn sm" id="evadd">+ 일정 추가</button>`}<span class="calbar"><button class="btn" id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button class="btn" id="next" aria-label="다음 달">›</button></span></h3>
    <div class="bd"><div class="cal" id="cal"></div></div></section>
