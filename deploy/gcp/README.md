@@ -73,6 +73,9 @@ sudo samgukbot-deploy --force              # 지금 바로 배포
 ```
 
 비밀(Secret Manager)에 새 값을 넣으면 **봇이 다시 켜질 때** 읽는다(새 커밋 배포 때 자동 재시작, 아니면 위 재시작 명령).
+새 버전은 **Cloud Shell(내 Google 계정)** 에서 만든다. VM 안의 gcloud는 봇 계정(samgukbot-vm)이라 읽기만 할 수 있다(그렇게 두는 게 안전).
+재시작은 VM SSH 창에서 한다(Cloud Shell에는 systemd가 없어 `systemctl`이 안 된다). 새 커밋이 배포될 때도 자동으로 재시작된다.
+
 값은 화면에 띄우지 말고 이름만 확인한다:
 
 ```bash
