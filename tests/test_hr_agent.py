@@ -152,3 +152,12 @@ def test_siege_brief():
     txt = H.siege_brief(sg, "2027-01-05")
     assert "공성 일정 2건" in txt and txt.index("허창") < txt.index("낙양 서문") and "실패한 곳" not in txt and "내일" not in txt and "Lv5" in txt
     assert H.siege_brief(sg, "2027-01-07") == ""
+
+
+def test_notice_clean_and_sort():
+    n, err = H.notice_clean({"ti": "  공성  안내 ", "body": "내일 8시\r\n\n\n\n집결", "imp": True}, now=100)
+    assert not err and n["ti"] == "공성 안내" and n["body"] == "내일 8시\n\n집결" and n["imp"] == 1 and n["at"] == 100
+    assert H.notice_clean({"ti": "", "body": "x"})[1] and H.notice_clean({"ti": "x", "body": " "})[1]
+    L = [{"id": "a", "at": 1}, {"id": "b", "at": 3}, {"id": "c", "at": 2, "imp": 1}]
+    assert [x["id"] for x in H.notice_sorted(L)] == ["c", "b", "a"]
+    assert H.allowed(H.ROLE_MEMBER).isdisjoint({"notice"}) and "notice" in H.allowed(H.ROLE_ADMIN)

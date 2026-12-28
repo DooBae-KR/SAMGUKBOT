@@ -5501,7 +5501,7 @@ KAKAO_ON = bool(KAKAO_REST_KEY)
 KAKAO_REDIRECT = f"{PUBLIC_URL}/auth/kakao/callback"
 _ME_TPL, _ME_RECAP, _ME_SH = [], {}, []
 _ME_LOG_BUF, _ME_LOG_LOCK, _ME_LOG_T = {}, threading.Lock(), [None]
-EV_PATH = DB_PATH.with_name("me_events.json"); ME_PATH = DB_PATH.with_name("me_access.json"); KAKAO_PATH = DB_PATH.with_name("kakao_link.json"); MEVER_PATH = DB_PATH.with_name("me_ver.json")
+EV_PATH = DB_PATH.with_name("me_events.json"); NOTICE_PATH = DB_PATH.with_name("me_notice.json"); ME_PATH = DB_PATH.with_name("me_access.json"); KAKAO_PATH = DB_PATH.with_name("kakao_link.json"); MEVER_PATH = DB_PATH.with_name("me_ver.json")
 
 
 def _home(fn, *a):
@@ -5618,6 +5618,51 @@ def me_events(gid, cid, staff=False):
 _EV_LOCK = threading.Lock()                                             # 일정 추가·삭제와 10분 전 알림 표시가 서로 덮어쓰지 않게
 
 
+_NT_LOCK = threading.Lock()
+
+
+def me_notices(gid, cid, staff=False):
+    """내정보 공지: 중요 → 최신 순. 이 사람이 확인했는지(read), 간부에게는 확인한 사람 수(rc)·명단 인원(of)도. 스레드에서 호출."""
+    set_gid(gid); d = store_get("me_notice", NOTICE_PATH, {}) or {}; rd = d.get("read") or {}
+    nm = {m["_c"]: m.get("n") or "" for m in roster.members if m.get("_c")}; of = len(nm)
+    out = []
+    for n in hr_agent.notice_sorted(d.get("list") or []):
+        r = set(rd.get(n["id"]) or [])
+        x = {"id": n["id"], "ti": n["ti"], "body": n["body"], "imp": n.get("imp", 0), "at": n.get("at", 0), "ed": n.get("ed", 0), "by": nm.get(n.get("by"), "간부"), "read": cid in r}
+        if staff: x |= {"rc": len(r & set(nm)), "of": of}
+        out.append(x)
+    return out
+
+
+def me_notice_edit(gid, cid, op, raw, staff):
+    """공지 쓰기·고치기·지우기(간부) · 확인(누구나) → (공지 목록, 오류문, 새로 쓴 공지)"""
+    with _NT_LOCK:
+        set_gid(gid); d = dict(store_get("me_notice", NOTICE_PATH, {}) or {}); L = list(d.get("list") or []); rd = dict(d.get("read") or {})
+        raw = raw if isinstance(raw, dict) else {}; i = str(raw.get("id") or ""); new = None
+        if op == "nt_read":
+            if not any(n["id"] == i for n in L): return None, "이미 지워진 공지예요.", None
+            rd[i] = sorted(set(rd.get(i) or []) | {cid})
+        elif not staff: return None, "공지는 간부만 쓰고 고칠 수 있어요.", None
+        elif op == "nt_add":
+            new, err = hr_agent.notice_clean(raw)
+            if err: return None, err, None
+            new["by"] = cid; L = hr_agent.notice_sorted(L + [new])[:hr_agent.NOTICE_MAX]
+            rd[new["id"]] = [cid]                                          # 쓴 사람은 이미 읽은 것으로
+        elif op == "nt_edit":
+            old = next((n for n in L if n["id"] == i), None)
+            if not old: return None, "이미 지워진 공지예요.", None
+            e, err = hr_agent.notice_clean(raw)
+            if err: return None, err, None
+            L = [dict(e, id=i, at=old.get("at", e["at"]), by=old.get("by", cid), ed=int(time.time())) if n["id"] == i else n for n in L]
+            if raw.get("renew"): rd[i] = [cid]                         # '다시 확인 받기'면 고친 사람만 빼고 모두에게 다시 팝업
+        else:
+            if not any(n["id"] == i for n in L): return None, "이미 지워진 공지예요.", None
+            L = [n for n in L if n["id"] != i]; rd.pop(i, None)
+        ids = {n["id"] for n in L}; d["list"] = L; d["read"] = {k: v for k, v in rd.items() if k in ids}
+        store_set("me_notice", NOTICE_PATH, d)
+    return me_notices(gid, cid, staff), "", new
+
+
 def me_event_edit(gid, cid, op, raw, can_shared, staff=False):
     with _EV_LOCK: return _me_event_edit(gid, cid, op, raw, can_shared, staff)
 
@@ -5713,7 +5758,7 @@ def me_data(gid, cid, secs):
                 "talk": bool(me.get("talk")), "deckPct": r2[2] if r2 else None, "heat": [(x or {}).get("m", 0) if x else None for x in me.get("days") or []], "dates": R.get("dates") or []}
     sg = me_siege(gid)
     st = season_get()
-    d = {"gid": str(gid), "acc": acc, "rank": rank, "siege": sg, "events": me_events(gid, cid, "event_staff" in secs), "evKinds": hr_agent.EVENT_KINDS, "evLimited": hr_agent.EVENT_LIMITED,
+    d = {"gid": str(gid), "acc": acc, "rank": rank, "siege": sg, "events": me_events(gid, cid, "event_staff" in secs), "notices": me_notices(gid, cid, "notice" in secs), "evKinds": hr_agent.EVENT_KINDS, "evLimited": hr_agent.EVENT_LIMITED,
          "tierSeasons": list(RECO_SEASONS), "allySeason": sno, "recoSeason": reco_season(pref_get((db_load().get("uid") or {}).get(cid)).get("season"), 0) if (db_load().get("uid") or {}).get(cid) else 0, "season": {"no": st.get("no"), "ended": st.get("ended") or "", "start": st.get("start") or "", "recap": me_recap_open(st)},
          "kakao": bool(kakao_of(gid, cid)), "talk": any(a["n"] in tset for a in acc[:1])}
     if "siege_jc" in secs:
@@ -5725,6 +5770,7 @@ def me_data(gid, cid, secs):
     if "siege_add" in secs: d["jcUrl"] = f"{PUBLIC_URL}/jungchul?t={tier_token(cid, gid)}"
     if "event_add" in secs: d["canEvent"] = 1; d["groups"] = sorted({str(m.get("g") or "").strip() for m in roster.members} - {""})
     if "log" in secs: d["canLog"] = 1
+    if "notice" in secs: d["canNotice"] = 1
     if "peek" in secs:
         d["canPeek"] = 1; d["members"] = sorted(({"c": m["_c"], "n": m.get("n") or "", "j": m.get("j") or "", "g": m.get("g") or ""} for m in roster.members if m.get("_c")), key=lambda x: x["n"])
     return hr_agent.scrub(d, secs)
@@ -5935,6 +5981,11 @@ async def web_me_api(request):
         if "log" not in a["secs"]: return web.json_response({"ok": False, "err": "인사 권한이 있는 간부만 볼 수 있어요."}, status=403)
         L = await asyncio.to_thread(me_log_read, gid)
         return web.json_response({"ok": True, "rows": L[-300:][::-1]})
+    if op in ("nt_read", "nt_add", "nt_edit", "nt_del"):
+        L, err, _new = await asyncio.to_thread(me_notice_edit, gid, cid, op, b.get("n"), "notice" in a["secs"])
+        if err: return web.json_response({"ok": False, "err": err}, status=400)
+        if op != "nt_read": await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "공지 " + {"nt_add": "등록", "nt_edit": "수정", "nt_del": "삭제"}[op]))
+        return web.json_response({"ok": True, "notices": L})
     if op in ("ev_add", "ev_del", "ev_edit"):
         L, err = await asyncio.to_thread(me_event_edit, gid, cid, op, b.get("e"), "event_add" in a["secs"], "event_staff" in a["secs"])
         if err: return web.json_response({"ok": False, "err": err}, status=400)

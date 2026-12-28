@@ -7,7 +7,7 @@
   · 관리자(서버 관리자·승인 관리자·제작자): 전부 + 다른 동맹원 내정보 보기
 허용되지 않은 칸은 화면에서 숨기는 게 아니라 데이터에서 빼고 보낸다(scrub).
 """
-import base64, datetime, hashlib, hmac, json, statistics, time
+import base64, datetime, hashlib, hmac, json, re, statistics, time, uuid
 
 ROLE_MEMBER, ROLE_STAFF, ROLE_ADMIN = "member", "staff", "admin"
 ROLE_NAME = {ROLE_MEMBER: "맹원", ROLE_STAFF: "간부", ROLE_ADMIN: "관리자"}
@@ -22,9 +22,10 @@ POLICY = {
     "log": "/인사",           # 접근 기록 보기
     "peek": "role:admin",    # 다른 동맹원 내정보 보기
     "event_staff": "role:staff",   # 간부 전용 일정 보기(간부·관리자)
+    "notice": "role:staff",        # 공지 쓰기·고치기·지우기와 확인한 사람 수(간부·관리자). 공지 읽기는 누구나
 }
 # 데이터에서 칸별로 빼는 키(scrub). 키는 me_template.html 의 D 구조와 같다.
-SECTION_KEYS = {"siege_jc": ("jc", "stock", "need"), "siege_add": ("jcUrl",), "event_add": ("canEvent",), "log": ("canLog",), "peek": ("canPeek", "members")}
+SECTION_KEYS = {"siege_jc": ("jc", "stock", "need"), "siege_add": ("jcUrl",), "event_add": ("canEvent",), "log": ("canLog",), "notice": ("canNotice",), "peek": ("canPeek", "members")}
 
 BLOCK_REASON = {
     "no_cid": "디스코드 인증 기록이 없어요",
@@ -233,6 +234,24 @@ def main_deck(saved, reco):
 
 
 # ---------- 일정 ----------
+NOTICE_MAX = 20                                                 # 공지는 최근 20개까지 둔다
+
+
+def notice_clean(raw, now=None):
+    """간부가 쓴 공지 정리 → (공지, 오류문). 제목 40자·본문 1500자, 중요(imp)는 맨 위 고정 표시."""
+    raw = raw if isinstance(raw, dict) else {}
+    ti = re.sub(r"\s+", " ", str(raw.get("ti") or "")).strip()[:40]
+    body = re.sub(r"\n{3,}", "\n\n", str(raw.get("body") or "").replace("\r", "")).strip()[:1500]
+    if not ti: return None, "공지 제목을 적어 주세요."
+    if not body: return None, "공지 내용을 적어 주세요."
+    return {"id": uuid.uuid4().hex[:10], "ti": ti, "body": body, "imp": 1 if raw.get("imp") else 0, "at": int(now if now is not None else time.time())}, ""
+
+
+def notice_sorted(L):
+    """중요 공지 먼저, 그 안에서 최신 순"""
+    return sorted(L or [], key=lambda n: (0 if n.get("imp") else 1, -int(n.get("at") or 0)))
+
+
 EVENT_KINDS = {"meet": "회의", "event": "이벤트", "war": "쟁", "staff": "간부", "group": "조별", "etc": "기타", "mine": "내 일정"}
 EVENT_LIMITED = {"staff": "간부·관리자만 봐요", "group": "그 조와 간부만 봐요"}
 EV_MAX_SHARED, EV_MAX_MINE = 300, 60
