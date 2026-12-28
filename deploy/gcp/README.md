@@ -35,6 +35,7 @@
 5. VM에 접속해 설치한다(테스트는 bot_server 브랜치 + 테스트 비밀).
    ```bash
    gcloud compute ssh samgukbot-1 --zone=us-west1-b --tunnel-through-iap
+   sudo apt-get update -q && sudo apt-get install -y -q git   # Ubuntu Minimal 에는 git 이 없다
    git clone -b bot_server https://github.com/DooBae-KR/SAMGUKBOT.git /tmp/sg
    sudo bash /tmp/sg/deploy/gcp/setup-vm.sh 도메인 bot_server samgukbot-env-test
    ```
