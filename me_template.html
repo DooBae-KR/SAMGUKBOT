@@ -163,7 +163,7 @@ const COLS=['#173C30','#28774C','#347DA1','#7952A0','#A56B16','#BD4141','#52685A
 const hcol=s=>COLS[[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLS.length];
 async function api(op,extra={}){const r=await fetch('/api/me',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,csrf:CFG.csrf,...extra})});let j={};try{j=await r.json()}catch(e){}if(!r.ok||!j.ok)throw new Error(j.err||'잠시 후 다시 시도해 주세요.');return j}
 
-let TD={},tdOpen='',dsel=-1,dxv='s3',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
+let TD={},tdOpen='',dsel=-1,dxv='dogam',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
 try{instHide=localStorage.getItem('me:inst')==='off'}catch(e){}
 const cur=()=>D.acc[ai]||D.acc[0];
 
@@ -274,10 +274,10 @@ function deck(){
  himgFix($('t-deck'));
 }
 function dexv(){
- const a=cur(),mn=D.acc.find(x=>x.main)||D.acc[0],sea=tsea||D.recoSeason||D.allySeason||'';
- $('t-dex').innerHTML=head('도감 등록',`${esc(a.n)} 계정이 가진 장수와 전법을 등록해요. /추천 화면 그대로이고, 등록하면 티어덱 완성도·/랭킹에 같이 쓰여요.`,`<div class="hr-heading-meta"><small>${D.acc.length>1?'위에서 계정을 바꿔 부계정 도감도 등록해요':'/추천 화면 그대로예요'}</small></div>`)+
- `<div class="dxbar">${[['s3','장수·전법 등록'],['s5','도감']].map(([k,l])=>`<button class="btn${dxv===k?' on':''}" data-dxv="${k}">${l}</button>`).join('')}<span class="sp"></span><button class="btn sm" data-t="ally">등록 끝나면 티어덱 보기</button></div>
- <iframe class="tframe" title="${esc(a.n)} 도감 등록" src="/reco?t=${encodeURIComponent(mn.tier)}&s=${sea}${a.main?'':'&acct='+encodeURIComponent(a.id)}#${dxv}"></iframe>`;
+ const a=cur(),sea=tsea||D.recoSeason||D.allySeason||'';
+ $('t-dex').innerHTML=head('도감 등록',`${esc(a.n)} 계정이 가진 장수와 전법을 눌러 켜요. 켜는 즉시 저장되고, 티어덱 완성도·/추천·/랭킹에 같이 쓰여요.`,`<div class="hr-heading-meta"><small>${D.acc.length>1?'위에서 계정을 바꿔 부계정 도감도 등록해요':'사진은 도감과 같은 장수 사진이에요'}</small></div>`)+
+ `<div class="dxbar">${[['dogam','장수 도감'],['skdex','전법 도감']].map(([k,l])=>`<button class="btn${dxv===k?' on':''}" data-dxv="${k}">${l}</button>`).join('')}<span class="sp"></span>${dexDirty?'<button class="btn sm" data-t="ally">티어덱에서 확인</button>':''}</div>
+ <iframe class="tframe" title="${esc(a.n)} 도감 등록" src="/tier?t=${encodeURIComponent(a.tier)}&s=${sea}&embed=1#${dxv}"></iframe>`;
 }
 const kicon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191600" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>';
 function ally(){
@@ -401,7 +401,7 @@ document.addEventListener('click',async e=>{
  if(b=g('[data-peek]')){b.disabled=true;try{const r=await api('peek',{c:b.dataset.peek});D=r.d;peek=b.dataset.pn;ai=0;tab='dash';show();scrollTo(0,0)}catch(err){b.textContent=err.message;b.disabled=false}return}
  if(g('#unpeek')){D=MY;peek=null;ai=0;show();return}
 });
-window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.dexSaved||dexDirty)return;dexDirty=true;const bar=document.querySelector('.tab.on .dxbar');if(bar&&!bar.querySelector('#rl'))bar.insertAdjacentHTML('beforeend','<button class="btn sm" id="rl">새로고침해서 덱에 반영</button>')});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e.data.dexSaved)return;Object.keys(TD).forEach(k=>{if(k.startsWith(cur().id+':'))delete TD[k]});if(dexDirty)return;dexDirty=true;const bar=document.querySelector('.tab.on .dxbar');if(bar&&!bar.querySelector('#rl'))bar.insertAdjacentHTML('beforeend','<button class="btn sm" data-t="ally">티어덱에서 확인</button>')});
 if(window.top!==window)document.body.classList.add("inmv");
 show();
 }
