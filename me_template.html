@@ -157,7 +157,7 @@ const COLS=['#173C30','#28774C','#347DA1','#7952A0','#A56B16','#BD4141','#52685A
 const hcol=s=>COLS[[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLS.length];
 async function api(op,extra={}){const r=await fetch('/api/me',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,csrf:CFG.csrf,...extra})});let j={};try{j=await r.json()}catch(e){}if(!r.ok||!j.ok)throw new Error(j.err||'잠시 후 다시 시도해 주세요.');return j}
 
-let alv='tier',dsel=-1,dxv='dogam',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
+let alv='s2',dsel=-1,dxv='dogam',dexDirty=false,tsea=0,tab='dash',ai=0,peek=null,view={y:N.y,m:N.m},sel=TODAY,instHide=false,instMsg='',deferred=null;
 try{instHide=localStorage.getItem('me:inst')==='off'}catch(e){}
 const cur=()=>D.acc[ai]||D.acc[0];
 
@@ -275,12 +275,12 @@ function dexv(){
 }
 const kicon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191600" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>';
 function ally(){
- const a=cur(),S=D.tierSeasons||[1,2,3,5],as=D.allySeason||1,def=S.includes(as)?as:S.filter(x=>x<=as).pop()||S[0];
+ const a=cur(),mn=D.acc.find(x=>x.main)||D.acc[0],S=D.tierSeasons||[1,2,3,5],as=D.allySeason||1,def=S.includes(as)?as:S.filter(x=>x<=as).pop()||S[0];
  if(!tsea)tsea=def;
- $('t-ally').innerHTML=head('동맹 시즌',`우리 동맹은 지금 시즌 ${esc(as)}이에요. 고른 시즌의 티어덱을 보고, ${esc(a.n)} 도감(보유 장수·전법)을 등록해요.`,`<div class="hr-heading-meta"><small>저장한 도감은 /추천·/랭킹에도 같이 쓰여요</small></div>`)+
+ $('t-ally').innerHTML=head('동맹 시즌',`우리 동맹은 지금 시즌 ${esc(as)}이에요. /추천 페이지와 같은 티어덱을 보고, ${esc(a.n)} 계정의 장수·전법을 등록해요.`,`<div class="hr-heading-meta"><small>/추천 화면 그대로예요 · 등록한 도감은 /랭킹에도 같이 쓰여요</small></div>`)+
  `<div class="acc">${S.map(n=>`<button class="btn${n===tsea?' on':''}" data-sea="${n}">시즌 ${n}${n===def?'<small>우리 동맹</small>':''}</button>`).join('')}</div>
- <div class="dxbar">${[['tier','티어덱'],...(peek?[]:[['dogam','장수 도감 등록'],['skdex','전법 도감 등록']])].map(([k,l])=>`<button class="btn sm${alv===k?' on':''}" data-alv="${k}">${l}</button>`).join('')}<span class="sp"></span>${dexDirty?'<button class="btn sm" id="rl">새로고침</button>':''}</div>
- <iframe class="tframe" title="시즌 ${esc(tsea)} 티어덱과 도감" src="/tier?t=${encodeURIComponent(a.tier)}&s=${tsea}&embed=1#${alv}" loading="lazy"></iframe>`;
+ <div class="dxbar">${[['s2','티어덱'],...(peek?[]:[['s3','장수·전법 등록'],['s5','도감']])].map(([k,l])=>`<button class="btn sm${alv===k?' on':''}" data-alv="${k}">${l}</button>`).join('')}<span class="sp"></span>${dexDirty?'<button class="btn sm" id="rl">새로고침</button>':''}</div>
+ <iframe class="tframe" title="시즌 ${esc(tsea)} 티어덱과 도감" src="/reco?t=${encodeURIComponent(mn.tier)}&s=${tsea}${a.main?'':'&acct='+encodeURIComponent(a.id)}#${alv}" loading="lazy"></iframe>`;
 }
 function kk(){
  $('t-kakao').innerHTML=head('카카오 연결','한 번 연결하면 디스코드 링크 없이 주소로 바로 들어와요. 연결하면 이 메뉴는 사라져요.')+
