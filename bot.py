@@ -5208,7 +5208,7 @@ async def web_admin_api(request):
     try: body = await request.json()
     except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
     if not isinstance(body, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
-    op, msg = body.get("op"), ""
+    op, msg, prev = body.get("op"), "", None
     try:
         if op == "talk":
             await asyncio.to_thread(lambda: (set_gid(gid), talk_apply(body.get("req") or {}))[1])
@@ -5217,6 +5217,26 @@ async def web_admin_api(request):
             if not (cid.isascii() and cid.isdigit() and 4 <= len(cid) <= 14): raise ValueError("CID는 숫자만 입력해 주세요.")
             if not nick or len(nick) > 20: raise ValueError("닉네임을 1~20자로 입력해 주세요.")
             msg = await asyncio.to_thread(lambda: (set_gid(gid), member_add(gid, cid, nick, job))[1])
+        elif op == "member_import":                                # 다른 동맹 인사 파일(MemberWeek.xlsx)로 동맹원 한꺼번에 추가
+            try:
+                if body.get("file_b64"):
+                    raw = base64.b64decode(str(body["file_b64"]), validate=False)
+                    if len(raw) > 300_000: raise ValueError("파일이 너무 큽니다(300KB까지).")
+                    kind, rows = await asyncio.to_thread(roster_rows_from_xlsx, io.BytesIO(raw))
+                else: kind, rows = await asyncio.to_thread(roster_rows_from_text, str(body.get("text", ""))[:100_000])
+                people = roster_people(kind, rows)
+            except ValueError: raise
+            except Exception as e: raise ValueError("파일을 읽지 못했습니다: " + str(e)[:100])
+            if not people: raise ValueError("파일에서 CID와 닉네임을 찾지 못했습니다.")
+            apply = bool(body.get("apply"))
+            res = await asyncio.to_thread(lambda: (set_gid(gid), member_import(gid, people, apply))[1])
+            if not apply: prev = res; msg = ""
+            g = bot.get_guild(gid)
+            if res["add"] and g: await hr_notify(g, f"➕ **동맹원 한꺼번에 추가** — {len(res['add'])}명 (다른 동맹 인사 파일) · 처리: 관리 페이지")
+            msg = (f"✅ {len(res['add'])}명을 직접 추가한 동맹원에 넣었습니다." if res["add"] else "새로 넣을 사람이 없습니다.") + \
+                  (f" 이미 명단에 있는 {len(res['have'])}명은 건너뛰었습니다." if res["have"] else "") + \
+                  (f"\n⛔ 블랙리스트 {len(res['bl'])}명은 넣지 않았습니다: " + ", ".join(x["n"] for x in res["bl"][:10]) if res["bl"] else "") + \
+                  f"\n게임 엑셀에 반영되기 전까지 {MANUAL_KEEP_DAYS}일간 명단에 유지됩니다."
         elif op == "admin_add":
             d = str(body.get("id", "")).strip()
             if not (d.isascii() and d.isdigit() and 15 <= len(d) <= 20): raise ValueError("디스코드 사용자 ID(숫자 17~19자리)를 입력해 주세요.")
@@ -5423,7 +5443,9 @@ async def web_admin_api(request):
     except ValueError as e: return web.json_response({"error": str(e)}, status=400)
     except Exception as e:
         log.exception("관리 페이지 오류"); return web.json_response({"error": "처리 중 오류가 발생했습니다: " + str(e)[:120]}, status=500)
-    st["msg"] = msg; st["me"] = str(uid); return web.json_response(st)
+    st["msg"] = msg; st["me"] = str(uid)
+    if prev is not None: st["preview"] = prev
+    return web.json_response(st)
 
 
 _WEB_READY = [False]          # setup_hook에서 명단·저장소를 다 읽으면 True
@@ -6296,6 +6318,52 @@ def member_add(gid, cid, nick, job):
     return (f"✅ 동맹원을 추가했습니다: **{nick}** ({cid})" + (f" · {job}" if job else "")
             + f"\n게임 엑셀에 반영되기 전까지 {MANUAL_KEEP_DAYS}일간 명단에 유지됩니다. 이제 인증하기에서 이 CID로 인증할 수 있습니다."
             + (f"\n⚠️ 같은 닉네임의 다른 CID가 이미 있습니다: {', '.join(r['cid'] for r in dupn)}" if dupn else ""))
+
+
+def roster_people(kind, rows):
+    """명단 표 → [(CID, 닉네임, 직업)]. 게임 MemberWeek(다른 동맹 인사 파일)이면 캐릭터 ID·멤버·직업 열, 아니면 A열 CID·B열 닉네임."""
+    nz = lambda x: re.sub(r"\s+", "", str(x if x is not None else "")).lower()
+    out = {}
+    if kind == "week":
+        hi = next(i for i, r in enumerate(rows[:10]) if "멤버" in [nz(x) for x in r])
+        hs = [nz(x) for x in rows[hi]]
+        ci = next(j for j, h in enumerate(hs) if h in ("캐릭터id", "cid")); ni = hs.index("멤버"); ji = hs.index("직업") if "직업" in hs else None
+        for r in rows[hi + 1:]:
+            cid = Roster.user_uid(r[ci]) if ci < len(r) else ""
+            nick = re.sub(r"\s+", " ", str(r[ni] or "") if ni < len(r) else "").strip()
+            job = str(r[ji] or "").strip()[:20] if ji is not None and ji < len(r) else ""
+            if cid.isdigit() and 4 <= len(cid) <= 14 and nick: out[cid] = (cid, nick[:20], job)
+    else:
+        for r in rows[1:]: out[r[0]] = (r[0], str(r[1])[:20], "")
+    return list(out.values())
+
+
+MEMBER_IMPORT_MAX = 200
+
+
+def member_import(gid, people, apply=False):
+    """다른 동맹 인사 파일로 동맹원 여러 명을 '직접 추가한 동맹원'에 한꺼번에 넣는다(한 명씩 넣는 member_add와 같은 규칙).
+    → {"add": [...], "have": [...], "bl": [...], "dup": [...]} 각 항목 {c,n,j}. apply=False면 미리보기만."""
+    _sb_ensure_tenant(gid)
+    if len(people) > MEMBER_IMPORT_MAX: raise ValueError(f"한 번에 {MEMBER_IMPORT_MAX}명까지 넣을 수 있습니다. 파일을 나눠 올려 주세요. (지금 {len(people)}명)")
+    emp = _sb_all(f"sam_emp?guild_id=eq.{gid}&select=cid,name&order=cid")
+    have = {r["cid"] for r in emp}; names = {}
+    for r in emp: names.setdefault(r.get("name") or "", []).append(r["cid"])
+    db = db_load(); res = {"add": [], "have": [], "bl": [], "dup": []}
+    for c, n, j in people:
+        x = {"c": c, "n": n, "j": j}
+        if bl_get(c, db): res["bl"].append(x)
+        elif c in have: res["have"].append(x)
+        else:
+            res["add"].append(x)
+            if n in names: res["dup"].append(dict(x, o=", ".join(names[n])))
+    if apply and res["add"]:
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        _sb_rows("sam_emp", [{"guild_id": gid, "cid": x["c"], "name": x["n"], "job": x["j"], "updated_at": now, "extra": {"조별": "", "manual_at": now}} for x in res["add"]])
+        q = ",".join(x["c"] for x in res["add"])
+        _sb_req("DELETE", f"sam_emp_left?guild_id=eq.{gid}&cid=in.({q})", prefer="return=minimal")     # 이탈자였다면 복귀
+        roster_load_db(gid)
+    return res
 
 
 @bot.tree.command(name="동맹원추가", description="[간부] 게임 엑셀(매일 오전 8시 반영)에 아직 없는 동맹원을 명단에 직접 추가합니다")
