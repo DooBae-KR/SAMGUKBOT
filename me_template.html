@@ -74,11 +74,13 @@
 .tdmc .h{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:12.5px}.tdmc .h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .tdmc .g{display:flex;gap:3px;flex:none}.tdmc .g img,.tdmc .g i{display:grid;place-items:center;width:34px;height:34px;object-fit:cover;object-position:top;border-radius:6px;font:700 13px var(--hr-font);font-style:normal;color:#fff}.tdmc .g .no img,.tdmc .g .no i{filter:grayscale(1);opacity:.45}
 .tdmc em{display:block;width:100%;font-style:normal;font-size:11px;color:var(--text-secondary)}.tdmc em.ok{color:var(--success);font-weight:700}
-.dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px;align-items:start}.dgrid>#tdmini{grid-column:1/-1}
-@media(min-width:1200px){.dgrid{grid-template-columns:minmax(280px,1fr) minmax(0,1.7fr) minmax(260px,.95fr)}.dgrid>#tdmini{grid-column:auto}
+.dgrid{display:grid;gap:0 12px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);grid-template-areas:"info cal" "act cal" "td td"}
+.g-info{grid-area:info}.g-act{grid-area:act}.g-cal{grid-area:cal}.g-td{grid-area:td}
+@media(min-width:1200px){.dgrid{grid-template-columns:minmax(280px,1fr) minmax(0,1.7fr) minmax(260px,.95fr);grid-template-areas:"info cal td" "act cal td"}.g-td{grid-row:1/3}.g-cal{grid-row:1/3}
  .dgrid .day{min-height:58px}.dgrid #detail{max-height:150px;overflow:auto}.dgrid .panel{margin-bottom:10px}.dgrid .panel .bd{padding:10px 14px}
  .dgrid .spark{height:52px;margin-top:8px}.dgrid .mini4{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid .mini4 b{font-size:15px}.dgrid .next{padding:8px 12px}}
-@media(max-width:899px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:900px) and (max-width:1199px){.g-cal{grid-row:1/3}}
+@media(max-width:899px){.dgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "cal" "act" "td"}}
 .tier{font:700 11px var(--hr-font);padding:2px 7px;border-radius:4px;background:var(--primary);color:#fff}
 .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;counter-reset:s}
 .flow div{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface)}
@@ -212,17 +214,17 @@ function dash(){
  const a=cur(),w=sum7(a),nx=items().find(x=>x.sg&&!x.e.s&&x.full>=N.s),R=D.rank,main=a.main;
  const sn=D.season||{};
  $('t-dash').innerHTML=(peek||!sn.recap?'':`<button class="recap-btn" id="rcopen"><span style="font-size:24px">🎌</span><span><b>시즌 ${esc(sn.no||'')} 결산</b><span>${esc(MY.acc[0].n)} 님의 이번 시즌을 돌아봐요</span></span><span class="go">시즌결산 보기</span></button>`)+inst()+
- `<div class="dgrid"><div><div class="panel"><h3>내 정보</h3><div class="bd">
+ `<div class="dgrid"><div class="g-info"><div class="panel"><h3>내 정보</h3><div class="bd">
    <div class="prof"><div class="av">${esc((a.n||'?')[0])}</div><div><div class="nm"><b>${esc(a.n)}</b>${main&&R?`<span class="nd">종합 <b>${R.pos}위</b>/${R.of}명</span>`:''}<span class="nd">7일 무훈 <b>${f(w)}</b></span>${a.p?`<span class="nd">번영 <b>${f(a.p)}</b></span>`:''}</div><span>${main?'본계정':'부계정'}${a.j?' · '+esc(a.j):''}${a.r?' · '+esc(a.r):''}${a.g?' · '+esc(a.g):''}</span></div></div>
    <div class="tags">${badge(a.st)}${!main&&a.idle?`<span class="hr-chip">${a.idle}일째 변화 없음</span>`:''}${main&&R&&R.talk?'<span class="hr-chip">톡방 참여</span>':''}${main?'':'<span class="hr-chip">랭킹 제외</span>'}</div>
    <div class="hr-summary hs2" style="margin:0"><div class="hr-summary-item"><span class="hr-summary-label">인사 점수</span><span class="hr-summary-value">${main&&R&&R.sc!=null?R.sc+'점':'—'}</span><em>${main?(R?'인사 상황판과 같은 기준':'집계 중'):'부계정은 본계정 점수에 포함'}</em></div>
    <div class="hr-summary-item"><span class="hr-summary-label">인사 등급</span><span class="hr-summary-value">${main&&R?esc(R.gr):'—'}</span><em>${main&&R?'종합 '+R.tot+'점':main?'집계 중':'부계정은 제외'}</em></div></div>
    ${nx?`<div class="next"><small>다음 공성</small><b>${+nx.k.slice(5,7)}월 ${+nx.k.slice(8)}일 ${nx.t} · ${nx.lab}</b><span>${left(nx.full)}</span></div>`:''}
    ${MY.kakao&&!peek?'<div class="kv" style="margin-top:8px;border:0"><span>카카오 연결됨</span><button class="btn sm" id="unl">연결 해제</button></div>':''}
-  </div></div>${actMini(a)}</div><div>
+  </div></div></div><div class="g-act">${actMini(a)}</div><div class="g-cal">
   <div class="panel"><h3>일정<span class="sp"></span>${peek?'':'<button class="btn sm" id="evadd">+ 일정 추가</button>'}<span class="calbar"><button class="btn" id="prev" aria-label="이전 달">‹</button><b id="mon"></b><button class="btn" id="next" aria-label="다음 달">›</button></span></h3>
    <div class="bd"><div class="cal" id="cal"></div><div id="detail" style="margin-top:10px"></div></div></div>
- </div>${a.tier&&!peek?'<div id="tdmini"></div>':''}</div>`;
+ </div>${a.tier&&!peek?'<div id="tdmini" class="g-td"></div>':''}</div>`;
  cal();tdMini();
 }
 function actMini(a){

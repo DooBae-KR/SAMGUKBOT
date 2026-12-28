@@ -144,3 +144,11 @@ def test_staff_and_group_events():
     assert not H.event_visible({"k": "staff"}) and H.event_visible({"k": "staff"}, staff=True)
     assert H.event_visible(e, groups={"3조"}) and not H.event_visible(e, groups={"2조"}) and H.event_visible(e, staff=True)
     assert H.event_visible({"k": "meet"})
+
+
+def test_siege_brief():
+    sg = [{"t": "2027-01-05T21:00", "lv": 5, "n": "낙양 서문", "s": ""}, {"t": "2027-01-05T19:30", "lv": None, "n": "허창", "s": ""},
+          {"t": "2027-01-05T22:00", "lv": 4, "n": "실패한 곳", "s": "fail"}, {"t": "2027-01-06T21:00", "lv": 6, "n": "내일", "s": ""}]
+    txt = H.siege_brief(sg, "2027-01-05")
+    assert "공성 일정 2건" in txt and txt.index("허창") < txt.index("낙양 서문") and "실패한 곳" not in txt and "내일" not in txt and "Lv5" in txt
+    assert H.siege_brief(sg, "2027-01-07") == ""
