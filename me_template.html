@@ -102,6 +102,7 @@ body.inmv .accbox{position:static}
 .dgrid{display:grid;gap:12px;align-items:stretch;grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "cal" "day" "bld" "act" "td"}
 .dgrid>.dc{margin:0;min-width:0}.c-info{grid-area:info}.c-cal{grid-area:cal}.c-bld{grid-area:bld}.c-bld>.bd.over{outline:2px dashed var(--primary);outline-offset:-4px}.mslots{display:grid;gap:5px}
 .mslot{display:grid;grid-template-columns:22px repeat(3,minmax(0,1fr));gap:6px;align-items:center;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:4px 6px}.mslot.empty{border-style:dashed;background:var(--surface-alt)}.mslot.over{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
+.mslot{position:relative}.mslot .mx{position:absolute;top:3px;right:3px;width:20px;height:20px;border:0;border-radius:50%;background:var(--surface-alt);color:var(--text-muted);font:700 11px/20px var(--hr-font);cursor:pointer;padding:0}.mslot .mx:hover{background:#B63F3F;color:#fff}
 .mslot>p{grid-column:2/-1;margin:0;font-size:11.5px;color:var(--text-muted);text-align:center;padding:6px 0}.mslot .badge{justify-self:center}
 .mh{display:flex;gap:5px;align-items:center;min-width:0}.mh img,.mh i{flex:none;display:grid;place-items:center;width:30px;height:30px;object-fit:cover;object-position:top;border-radius:5px;font:700 12px var(--hr-font);font-style:normal;color:#fff}.mh>div{min-width:0}.mh b{display:block;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mh span{display:flex;gap:3px;align-items:center;font-size:10px;color:var(--text-secondary);overflow:hidden;white-space:nowrap}.mh span .si{width:14px;height:14px;border-radius:3px;flex:none}.mh em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.mh em.no{color:var(--text-muted)}
@@ -338,7 +339,7 @@ function blLoad(){const a=cur(),sea=tsea||seaDef(),key=a.id+':'+sea;if(BL[key])r
 function blUnits(B){const u=(B.u||[]).map(x=>({h:[0,1,2].map(k=>(x.h||[])[k]||''),t:[0,1,2].map(k=>((x.t||[])[k]||[]).slice(0,2)),f:x.f||'',a:x.a||[]}));while(u.length<5)u.push(T0());return u.slice(0,5)}
 function fromTier(d){return {h:d.hs.map(h=>h.own?h.n:''),t:d.hs.map((h,k)=>h.own?((d.tac||[])[k]||[]).filter(c=>c.own).map(c=>c.n).slice(0,2):[]),f:d.form||'',a:[],src:d.n}}
 function slotHtml(u,i){const n=u.h.filter(Boolean).length,tn=u.t.flat().filter(Boolean).length;
- return `<div class="bslot${n?'':' empty'}${bpick>=0?' pick':''}" data-slot="${i}"><div class="buh"><span class="badge">${i+1}부대</span><b>${n?(u.src?esc(u.src):'장수 '+n+'/3 · 전법 '+tn+'/6'):'비어 있어요'}</b><span class="sp"></span>${n?`<button class="btn sm" type="button" data-bclr="${i}">비우기</button>`:''}</div>
+ return `<div class="bslot${n?'':' empty'}${bpick>=0?' pick':''}" data-slot="${i}"><div class="buh"><span class="badge">${i+1}부대</span><b>${n?(u.src?esc(u.src):'장수 '+n+'/3 · 전법 '+tn+'/6'):'비어 있어요'}</b><span class="sp"></span>${n?`<button class="btn sm" type="button" data-bclr="${i}" title="이 부대를 내 편성에서 빼요">✕ 부대 빼기</button>`:''}</div>
  ${n?`<div class="bug">${u.h.map((h,k)=>h?`<div class="buc">${himg(h,hcol(h))}<b>${esc(h)}</b>${[0,1].map(j=>{const t=u.t[k][j];return t?`<button type="button" class="bt" data-tpick="${i}:${k}:${j}" title="눌러서 바꾸기">${simg(t)}<em>${esc(t)}</em></button>`:`<button type="button" class="bt no add" data-tpick="${i}:${k}:${j}">＋ 전법 넣기</button>`}).join('')}</div>`:'<div class="buc"><i class="nohero">—</i><b>빈 칸</b></div>').join('')}</div>`:`<p class="bdrop">${bpick>=0?'여기를 눌러 넣어요':'티어덱 부대를 여기로 끌어다 놓아요'}</p>`}</div>`}
 function bldv(){
  const a=cur(),S=D.tierSeasons||[1,2,3,5];if(!tsea)tsea=seaDef();
@@ -397,7 +398,7 @@ function blRefresh(){if(tab==='bld')bldv();else if(tab==='ally')ally();else if(t
 function bldMini(a){
  if(!a.tier||peek)return `<h3>내 편성</h3><div class="bd"><p class="mut" style="margin:0">관리자 보기에서는 내 편성을 보여 주지 않아요.</p></div>`;
  const B=blLoad(),U=B.u?blUnits(B):null,n=U?U.filter(u=>u.h.some(Boolean)).length:0;
- const row=(u,i)=>{const has=u.h.some(Boolean);return `<div class="mslot${has?'':' empty'}" data-slot="${i}"><span class="badge">${i+1}</span>${has?u.h.map((h,k)=>h?`<div class="mh">${himg(h,hcol(h))}<div><b>${esc(h)}</b><span>${u.t[k].map(t=>`${simg(t)}<em>${esc(t)}</em>`).join('')||'<em class="no">전법 없음</em>'}</span></div></div>`:'<div class="mh"><i class="nohero">—</i><div><b>빈 칸</b></div></div>').join(''):'<p>티어덱 부대를 여기로 끌어다 놓아요</p>'}</div>`};
+ const row=(u,i)=>{const has=u.h.some(Boolean);return `<div class="mslot${has?'':' empty'}" data-slot="${i}"><span class="badge">${i+1}</span>${has?`<button type="button" class="mx" data-bclr="${i}" title="${i+1}부대를 내 편성에서 빼요" aria-label="${i+1}부대 빼기">✕</button>`:''}${has?u.h.map((h,k)=>h?`<div class="mh">${himg(h,hcol(h))}<div><b>${esc(h)}</b><span>${u.t[k].map(t=>`${simg(t)}<em>${esc(t)}</em>`).join('')||'<em class="no">전법 없음</em>'}</span></div></div>`:'<div class="mh"><i class="nohero">—</i><div><b>빈 칸</b></div></div>').join(''):'<p>티어덱 부대를 여기로 끌어다 놓아요</p>'}</div>`};
  return `<h3>내 편성<span class="hr-chip">${n}/5</span><span class="sp"></span><button class="btn sm" type="button" data-t="deck">추천 부대</button><button class="btn sm pri" type="button" data-t="bld">내 편성 짜기</button></h3><div class="bd" data-bdrop="1">`+
   (B.pending?'<p class="mut">내 편성을 불러오는 중이에요…</p>':B.err?`<p class="mut">${esc(B.err)}</p>`:`<div class="mslots">${U.map(row).join('')}</div>`)+`</div>`;
 }
@@ -620,7 +621,7 @@ document.addEventListener('click',async e=>{
  if(g('#tpnone')){tpPut('');return}
  if(g('#tpx')||e.target===$('tpm')){$('tpm').hidden=true;TP=null;return}
  if(b=g('[data-bput]')){const i=+b.dataset.bput;bpick=bpick===i?-1:i;bldv();return}
- if(b=g('[data-bclr]')){const B=BL[cur().id+':'+(tsea||seaDef())];if(!B||!B.u)return;const U=blUnits(B),i=+b.dataset.bclr;U[i]=T0();blSave(U,`${i+1}부대를 비웠어요.`);return}
+ if(b=g('[data-bclr]')){const B=BL[cur().id+':'+(tsea||seaDef())];if(!B||!B.u)return;const U=blUnits(B),i=+b.dataset.bclr;if(!confirm(`${i+1}부대(${U[i].h.filter(Boolean).join(', ')})를 내 편성에서 뺄까요?`))return;U[i]=T0();blSave(U,`${i+1}부대를 내 편성에서 뺐어요.`);return}
  if(g('#bclrall')){if(!confirm('내 편성 5부대를 모두 비울까요?'))return;blSave([0,1,2,3,4].map(T0),'5부대를 모두 비웠어요.');return}
  if(bpick>=0&&(b=g('[data-slot]'))){const ok=tdAdj(TD[cur().id+':'+(tsea||seaDef())]).decks.filter(d=>d.th&&d.hh===d.th);if(ok[bpick])blPut(ok[bpick].n,+b.dataset.slot);return}
  if(b=g('[data-sea]')){tsea=+b.dataset.sea;const k=cur().id+':'+tsea;if(TD[k]&&TD[k].err)delete TD[k];tdOpen='';ally();return}
