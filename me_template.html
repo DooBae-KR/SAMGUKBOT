@@ -129,7 +129,8 @@ body.inmv .accbox{position:static}
 .bug{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.buc{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}.buc img,.buc i{display:grid;place-items:center;width:40px;height:40px;object-fit:cover;object-position:top;border-radius:6px;font:700 14px var(--hr-font);font-style:normal;color:#fff}.buc>b{font-size:11.5px}
 .bt{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;font-size:10.5px;padding:1px 4px;border-radius:4px;background:var(--primary-soft);color:var(--primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bt em{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bt .si{flex:none;width:18px;height:18px;border-radius:3px;object-fit:cover}.bt.no .si{filter:grayscale(1);opacity:.5}
 .bt{border:0;font-family:inherit}button.bt{cursor:pointer}button.bt:hover{outline:1px solid var(--primary)}.bt.add{color:var(--primary)!important;background:var(--surface)!important;outline:1px dashed var(--primary-hover)}
-.tpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:min(52vh,420px);overflow:auto}.tpo{display:flex;align-items:center;gap:6px;text-align:left;font:inherit;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:5px 7px;cursor:pointer;min-width:0}.tpo:hover{border-color:var(--primary)}.tpo.on{border-color:var(--primary);background:var(--primary-soft)}.tpo .si{width:26px;height:26px;border-radius:4px;flex:none}.tpo b{display:block;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tpo small{display:block;font-size:10.5px;color:var(--text-muted)}.tpo.used small{color:#A56B16}
+.tpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:min(52vh,420px);overflow:auto}.tpo{display:flex;align-items:center;gap:6px;text-align:left;font:inherit;border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:5px 7px;cursor:pointer;min-width:0}.tpo:hover{border-color:var(--primary)}.tpo.on{border-color:var(--primary);background:var(--primary-soft)}.tpo .si{width:26px;height:26px;border-radius:4px;flex:none}.tpo b{display:block;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tpo small{display:block;font-size:10.5px;color:var(--text-muted)}.tpo.used{background:#E4E7E5;border-color:#C9CFCB;opacity:.6}.tpo.used .si{filter:grayscale(1)}.tpo.used b{color:var(--text-muted);text-decoration:line-through}.tpo.used small{color:#6B5A3A;font-weight:700}.tpo.used:hover{opacity:.9}
+.bt.tu{background:#E4E7E5!important;color:#7A827E!important}.bt.tu .si{filter:grayscale(1);opacity:.6}
 .bt.no{background:var(--surface-alt);color:var(--text-muted)}
 .bldov .mvbox{background:var(--surface);border-radius:12px;padding:10px;width:min(1180px,calc(100vw - 24px))}.bldov .mvbar{color:var(--text-primary)}.bldov .mvbar span{color:var(--text-secondary)}.bldov iframe{display:block;width:100%;height:calc(100vh - 90px);border:0;border-radius:8px;background:#fff}.itodo{margin-top:12px;border-top:1px solid var(--border-light);padding-top:10px}.ith{display:flex;align-items:center;gap:6px;margin-bottom:6px}.ith b{font-size:13px}.c-act{grid-area:act}.c-day{grid-area:day}.c-td{grid-area:td}
 .dgrid>.c-act>.panel,.dgrid>.c-td>.panel{margin:0;height:100%}
@@ -338,14 +339,14 @@ function slotHtml(u,i){const n=u.h.filter(Boolean).length,tn=u.t.flat().filter(B
  ${n?`<div class="bug">${u.h.map((h,k)=>h?`<div class="buc">${himg(h,hcol(h))}<b>${esc(h)}</b>${[0,1].map(j=>{const t=u.t[k][j];return t?`<button type="button" class="bt" data-tpick="${i}:${k}:${j}" title="눌러서 바꾸기">${simg(t)}<em>${esc(t)}</em></button>`:`<button type="button" class="bt no add" data-tpick="${i}:${k}:${j}">＋ 전법 넣기</button>`}).join('')}</div>`:'<div class="buc"><i class="nohero">—</i><b>빈 칸</b></div>').join('')}</div>`:`<p class="bdrop">${bpick>=0?'여기를 눌러 넣어요':'티어덱 부대를 여기로 끌어다 놓아요'}</p>`}</div>`}
 function bldv(){
  const a=cur(),S=D.tierSeasons||[1,2,3,5];if(!tsea)tsea=seaDef();
- const R=tdLoad(),B=blLoad(),ok=R&&R.decks?R.decks.filter(d=>d.th&&d.hh===d.th):[],U=B.u?blUnits(B):null;
+ const R=tdLoad(),B=blLoad(),A=tdAdj(R),ok=A.decks.filter(d=>d.th&&d.hh===d.th),U=B.u?blUnits(B):null;
  $('t-bld').innerHTML=head('내 편성',`${esc(a.n)} 도감으로 바로 짤 수 있는 시즌 ${esc(tsea)} 티어덱을 오른쪽 5부대 칸으로 끌어다 놓으면 내 편성에 들어가요. 폰에서는 '넣기'를 누르고 넣을 칸을 눌러요. /추천 편성기와 같은 편성이라 저장하면 거기서도 똑같이 보여요.`,
   `<div class="hr-heading-meta">${D.acc.find(x=>x.main&&x.tier)?`<button class="btn sm" type="button" id="bldopen">편성기에서 자세히 고치기</button>`:''}<small>${esc(bmsg||'장수·전법은 한 부대에만 쓸 수 있어요')}</small></div>`)+
   `<div class="acc">${S.map(n=>`<button class="btn${n===tsea?' on':''}" data-bsea="${n}">시즌 ${n}</button>`).join('')}</div>
-  <div class="bwrap2"><section class="panel" style="margin:0"><h3>바로 짤 수 있는 티어덱<span class="sp"></span><span class="hr-chip">${ok.length}개</span></h3><div class="bd">`+
+  <div class="bwrap2"><section class="panel" style="margin:0"><h3>바로 짤 수 있는 티어덱<span class="sp"></span><span class="hr-chip">${ok.length}개</span></h3><div class="bd">${A.used?`<p class="mut" style="margin:0 0 6px">내 편성에 다 채운 부대의 장수 ${A.used}명은 빼고 보여 줘요${A.hid?` (그대로 편성한 덱 ${A.hid}개 숨김)`:''}.</p>`:''}`+
   (R.pending?'<p class="mut">티어덱을 불러오는 중이에요…</p>':R.err?`<p class="mut">${esc(R.err)}</p>`:!ok.length?`<p class="mut" style="margin:0">장수 3명을 모두 가진 티어덱이 아직 없어요.</p><p style="margin:8px 0 0"><button class="btn sm" data-t="dex">도감 등록하러 가기</button></p>`:
   `<div class="bul">${ok.map((d,i)=>{const used=U&&U.some(u=>u.src===d.n);return `<div class="bsrc${bpick===i?' on':''}${used?' used':''}" draggable="true" data-tdn="${esc(d.n)}"><div class="buh">${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><span class="sp"></span>${used?'<small>편성에 있음</small>':''}<button class="btn sm${bpick===i?' pri':''}" type="button" data-bput="${i}">${bpick===i?'칸을 눌러요':'넣기'}</button></div>
-   <div class="bug">${d.hs.map((h,k)=>`<div class="buc">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${[0,1].map(j=>{const c=((d.tac||[])[k]||[])[j];return c?`<span class="bt${c.own?'':' no'}">${simg(c.n)}<em>${esc(c.n)}${c.own?'':' ✗'}</em></span>`:'<span class="bt no">전법 없음</span>'}).join('')}</div>`).join('')}</div></div>`}).join('')}</div>`)+
+   <div class="bug">${d.hs.map((h,k)=>`<div class="buc">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${[0,1].map(j=>{const c=((d.tac||[])[k]||[])[j];return c?`<span class="bt${c.used?' tu':c.own?'':' no'}" title="${c.used?esc(c.n)+' · 내 편성 '+c.used+'부대에서 사용 중':''}">${simg(c.n)}<em>${esc(c.n)}${c.used?' · '+c.used+'부대':c.own?'':' ✗'}</em></span>`:'<span class="bt no">전법 없음</span>'}).join('')}</div>`).join('')}</div></div>`}).join('')}</div>`)+
   `</div></section><section class="panel" style="margin:0"><h3>내 편성 5부대<span class="sp"></span>${U&&U.some(u=>u.h.some(Boolean))?'<button class="btn sm" type="button" id="bclrall">모두 비우기</button>':''}</h3><div class="bd">`+
   (B.pending?'<p class="mut">내 편성을 불러오는 중이에요…</p>':B.err?`<p class="mut">${esc(B.err)}</p>`:`<div class="bul">${U.map(slotHtml).join('')}</div>`)+`</div></section></div>`;
  himgFix($('t-bld'));
@@ -369,14 +370,22 @@ function tpOpen(i,k,j){const B=BL[cur().id+':'+(tsea||seaDef())];if(!B||!B.u)ret
  $('tpmT').textContent=`${i+1}부대 ${U[i].h[k]} · 전법 ${j+1}`;$('tpq').value='';tpList();$('tpm').hidden=false;setTimeout(()=>$('tpq').focus(),30)}
 function tpList(){const B=BL[cur().id+':'+(tsea||seaDef())],U=blUnits(B),q=$('tpq').value.trim(),own=B.own||[],curT=U[TP.i].t[TP.k][TP.j]||'';
  const where={};U.forEach((u,i)=>u.t.forEach((L,k)=>L.forEach((t,j)=>{if(t)where[t]={i,k,j,h:u.h[k]}})));
- const L=own.filter(t=>!q||t.n.includes(q));
+ const L=own.filter(t=>!q||t.n.includes(q)).sort((a,b)=>(!!where[a.n]&&a.n!==curT)-(!!where[b.n]&&b.n!==curT));      // 안 쓴 전법 먼저, 쓴 전법은 회색으로 뒤에
  $('tpmsg').textContent=own.length?`도감에 켠 전법 ${own.length}개예요. 다른 부대에 쓴 전법을 고르면 그 부대에서 빼고 여기에 넣어요.`:'도감에 켠 전법이 없어요. 도감 등록 탭에서 전법을 먼저 켜 주세요.';
- $('tpl').innerHTML=L.map(t=>{const w=where[t.n],me=t.n===curT;return `<button type="button" class="tpo${me?' on':''}${w&&!me?' used':''}" data-tpo="${esc(t.n)}">${simg(t.n)}<span style="min-width:0"><b>${esc(t.n)}</b><small>${me?'지금 이 칸':w?`${w.i+1}부대 ${esc(w.h)}에 있음`:esc([t.k,t.ty].filter(Boolean).join(' · '))}</small></span></button>`}).join('')||(own.length?'<p class="mut">찾는 전법이 없어요.</p>':'')}
+ $('tpl').innerHTML=L.map(t=>{const w=where[t.n],me=t.n===curT;return `<button type="button" class="tpo${me?' on':''}${w&&!me?' used':''}" data-tpo="${esc(t.n)}">${simg(t.n)}<span style="min-width:0"><b>${esc(t.n)}</b><small>${me?'지금 이 칸':w?`사용 중 · ${w.i+1}부대 ${esc(w.h)}`:esc([t.k,t.ty].filter(Boolean).join(' · '))}</small></span></button>`}).join('')||(own.length?'<p class="mut">찾는 전법이 없어요.</p>':'')}
 function tpPut(name){const B=BL[cur().id+':'+(tsea||seaDef())],U=blUnits(B),{i,k,j}=TP;
  if(name){U.forEach(u=>u.t.forEach((L,kk)=>{const x=L.indexOf(name);if(x>=0)L.splice(x,1)}))}
  const L=U[i].t[k].filter(Boolean);if(name){if(j<L.length)L[j]=name;else L.push(name)}else if(j<L.length)L.splice(j,1);
  U[i].t[k]=[...new Set(L)].slice(0,2);$('tpm').hidden=true;TP=null;blSave(U,name?`${i+1}부대 ${U[i].h[k]}에 ${name}을(를) 넣었어요.`:`${i+1}부대 ${U[i].h[k]}의 전법 칸을 비웠어요.`)}
-function blRefresh(){if(tab==='bld')bldv();else if(tab==='dash'){const el=document.querySelector('.c-bld');if(el){el.innerHTML=bldMini(cur());himgFix(el)}}}
+/* 내 편성에서 장수 3명을 다 채운 부대의 장수는 티어덱 추천에서 뺀다: 그 부대 그대로인 덱은 숨기고, 다른 덱에서는 '내 편성 N부대'로 보여 준다 */
+function tdAdj(R){const L=R&&R.decks?R.decks:[];if(peek)return {decks:L,hid:0,used:0};const B=BL[cur().id+':'+(tsea||seaDef())];if(!B||!Array.isArray(B.u))return {decks:L,hid:0,used:0};
+ const UU=blUnits(B),full=UU.filter(u=>u.h.every(Boolean)),um={};UU.forEach((u,i)=>{if(u.h.every(Boolean))u.h.forEach(h=>um[h]=i+1)});const ut={};UU.forEach((u,i)=>u.t.forEach(T=>T.forEach(t=>{if(t)ut[t]=i+1})));const tm=d=>(d.tac||[]).map(C=>C.map(c=>ut[c.n]?{...c,used:ut[c.n]}:c));
+ if(!full.length)return {decks:L.map(d=>({...d,tac:tm(d)})),hid:0,used:0};
+ let hid=0;const out=[];L.forEach((d,k)=>{const nm=d.hs.map(h=>h.n);if(nm.length&&full.some(u=>nm.every(n=>u.h.includes(n)))){hid++;return}
+  const hs=d.hs.map(h=>um[h.n]?{...h,own:false,used:um[h.n]}:h),hh=hs.filter(h=>h.own).length;out.push({...d,hs,tac:tm(d),hh,_o:[d.th&&hh===d.th?0:1,k]})});
+ out.sort((a,b)=>a._o[0]-b._o[0]||a._o[1]-b._o[1]);return {decks:out,hid,used:Object.keys(um).length}}
+const hNo=h=>h.used?`내 편성 ${h.used}부대`:'없음'+(h.alt&&h.alt.length?' · 대체 '+esc(h.alt.join(', ')):'');
+function blRefresh(){if(tab==='bld')bldv();else if(tab==='ally')ally();else if(tab==='dash'){const el=document.querySelector('.c-bld');if(el){el.innerHTML=bldMini(cur());himgFix(el)}tdMini()}}
 function bldMini(a){
  if(!a.tier||peek)return `<h3>내 편성</h3><div class="bd"><p class="mut" style="margin:0">관리자 보기에서는 내 편성을 보여 주지 않아요.</p></div>`;
  const B=blLoad(),U=B.u?blUnits(B):null,n=U?U.filter(u=>u.h.some(Boolean)).length:0;
@@ -386,7 +395,7 @@ function bldMini(a){
 }
 function tdMini(){
  const el=$('tdmini');if(!el)return;const R=tdLoad();const sea=tsea||seaDef();
- const top=R&&R.decks?R.decks.slice(0,6):[],full=R&&R.decks?R.decks.filter(d=>d.th&&d.hh===d.th).length:0;
+ const A=tdAdj(R),top=A.decks.slice(0,6),full=A.decks.filter(d=>d.th&&d.hh===d.th).length;
  el.innerHTML=`<div class="panel"><h3>티어덱 · 시즌 ${esc(sea)}<span class="sp"></span><button class="btn sm" data-t="ally">전체 보기</button></h3><div class="bd">`+
   (R.pending?'<p class="mut">티어덱을 불러오는 중이에요…</p>':R.err?`<p class="mut">${esc(R.err)}</p>`:!top.length?'<p class="mut">이 시즌 티어덱이 없어요.</p>':
   `<div class="tdm">${top.map(d=>{const ok=d.th&&d.hh===d.th;return `<div role="button" tabindex="0" class="tdmc${ok?' full':''}" data-tdgo="${esc(d.n)}"${ok?` draggable="true" data-tdn="${esc(d.n)}" title="내 편성 칸으로 끌어다 놓으면 들어가요"`:''}><div class="h">${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><em class="${ok?'ok':''}">${ok?'✓ 바로 편성 가능':'장수 '+d.hh+'/'+d.th}</em></div><div class="g">${d.hs.map(h=>`<span class="${h.own?'':'no'}">${himg(h.n,hcol(h.n))}</span>`).join('')}</div></div>`}).join('')}</div>`)+
@@ -448,7 +457,7 @@ function tierDetail(d){
  return `<div class="tdd">${d.form||x.form?`<p><span class="hr-chip">진형 ${esc(d.form||x.form)}</span></p>`:''}${d.note?`<p class="note">${esc(d.note)}</p>`:''}
  <div class="hx">${x.hs.map(h=>{const o=byN[h.n]||{h:{own:true,alt:[]},cells:[]},tm={};o.cells.forEach(c=>tm[c.n]=c);
   const miss=o.cells.filter(c=>!x.hs.some(z=>z.n===h.n&&z.t.some(t=>t.n===c.n)));
-  return `<div><div class="top">${himg(h.n,hcol(h.n))}<div><b>${esc(h.n)}</b><span>${[h.na,h.pos,h.tp,h.st].filter(Boolean).map(esc).join(' · ')}</span>${o.h.own?'<span class="hr-chip ok" style="margin-top:3px">보유</span>':`<span class="hr-chip" style="margin-top:3px;color:var(--danger)">없음${o.h.alt.length?' · 대체 '+esc(o.h.alt.join(', ')):''}</span>`}</div></div>
+  return `<div><div class="top">${himg(h.n,hcol(h.n))}<div><b>${esc(h.n)}</b><span>${[h.na,h.pos,h.tp,h.st].filter(Boolean).map(esc).join(' · ')}</span>${o.h.own?'<span class="hr-chip ok" style="margin-top:3px">보유</span>':`<span class="hr-chip" style="margin-top:3px;color:var(--danger)">${hNo(o.h)}</span>`}</div></div>
   <h4>추천 전법</h4>${h.t.length||miss.length?h.t.map(t=>{const c=tm[t.n]||{own:true,alt:[]};return `<div class="tc"><b>${simg(t.n)}${esc(t.n)}</b><em>${esc([t.k,t.ty].filter(Boolean).join(' · '))}${c.own?' · 보유':' · 없음'+(c.alt.length?' (대체 '+esc(c.alt.join(', '))+')':'')}</em>${t.d?`<p>${esc(t.d)}</p>`:''}</div>`}).join('')+miss.map(c=>`<div class="tc"><b>${esc(c.n)}</b><em>${c.own?'보유':'없음'+(c.alt.length?' (대체 '+esc(c.alt.join(', '))+')':'')}</em></div>`).join(''):'<p class="lead" style="margin:0">티어덱 표에 추천 전법이 없어요.</p>'}
   <h4>추천 장비 (${esc(h.eq.role)})</h4>${eqHtml(h.eq)}
   ${Object.keys(h.c||{}).length?`<h4>티어덱 표 추천</h4><div class="kv2">${kv(h.c)}</div>`:''}</div>`}).join('')}</div>
@@ -483,15 +492,15 @@ function tdLoad(after){const a=cur(),sea=tsea||seaDef(),key=a.id+':'+sea;if(TD[k
 function ally(){
  const a=cur(),S=D.tierSeasons||[1,2,3,5],as=D.allySeason||1,def=S.includes(as)?as:S.filter(x=>x<=as).pop()||S[0];
  if(!tsea)tsea=seaDef();
- const key=a.id+':'+tsea,R=TD[key]&&!TD[key].pending?TD[key]:null;
- const sum=R&&R.decks?(()=>{const full=R.decks.filter(d=>d.th&&d.hh===d.th).length;return `<div class="hr-summary">${[['바로 짤 수 있는 덱',full+'개','장수 3명 모두 보유'],['전체 티어덱',R.decks.length+'개','시즌 '+R.s],['정렬','완성 덱 먼저','나머지는 티어 순']].map(([x,y,z])=>`<div class="hr-summary-item"><span class="hr-summary-label">${x}</span><span class="hr-summary-value">${y}</span><em>${z}</em></div>`).join('')}</div>`})():'';
+ const key=a.id+':'+tsea,R=TD[key]&&!TD[key].pending?TD[key]:null,A=tdAdj(R);if(a.tier&&!peek)blLoad();
+ const sum=R&&R.decks?(()=>{const full=A.decks.filter(d=>d.th&&d.hh===d.th).length;return `<div class="hr-summary">${[['바로 짤 수 있는 덱',full+'개','장수 3명 모두 보유'],['전체 티어덱',R.decks.length+'개','시즌 '+R.s+(A.hid?` · 내 편성 ${A.hid}개 숨김`:'')],['정렬','완성 덱 먼저','나머지는 티어 순']].map(([x,y,z])=>`<div class="hr-summary-item"><span class="hr-summary-label">${x}</span><span class="hr-summary-value">${y}</span><em>${z}</em></div>`).join('')}</div>`})():'';
  $('t-ally').innerHTML=head('티어덱',`/추천과 같은 시즌 ${esc(tsea)} 티어덱을 ${esc(a.n)} 도감으로 얼마나 채우는지 보여 줘요. 장수를 모두 가진 덱이 먼저 나오고, 장수가 하나라도 빈 덱은 그 아래에 티어 순으로 나와요.`,`<div class="hr-heading-meta"><small>도감은 도감 등록 탭에서 고쳐요</small></div>`)+
  `<div class="acc">${S.map(n=>`<button class="btn${n===tsea?' on':''}" data-sea="${n}">시즌 ${n}${n===D.recoSeason?'<small>내 /추천</small>':n===def?'<small>우리 동맹</small>':''}</button>`).join('')}</div>`+sum+
  (!R?'<div class="panel"><p class="lead" style="margin:0">티어덱을 불러오는 중이에요…</p></div>':R.err?`<div class="panel"><p class="lead" style="margin:0">${esc(R.err)} <button class="btn sm" data-sea="${tsea}">다시 불러오기</button></p></div>`:
   !R.decks.length?'<div class="panel"><div class="hr-empty"><b>이 시즌 티어덱이 없어요</b></div></div>':
-  `${R.dex?'':'<div class="banner info">도감이 비어 있어 모든 덱이 0/3으로 보여요. 도감 등록 탭에서 가진 장수·전법을 먼저 켜 주세요.</div>'}<div class="tdl">${R.decks.map((d,i)=>{const full=d.th&&d.hh===d.th,op=tdOpen===d.n;
+  `${R.dex?'':'<div class="banner info">도감이 비어 있어 모든 덱이 0/3으로 보여요. 도감 등록 탭에서 가진 장수·전법을 먼저 켜 주세요.</div>'}${A.used?`<p class="mut" style="margin:0 0 8px">내 편성에 다 채운 부대의 장수 ${A.used}명은 빼고 보여 줘요. 그 장수는 '내 편성 N부대'로 표시돼요.</p>`:''}<div class="tdl">${A.decks.map((d,i)=>{const full=d.th&&d.hh===d.th,op=tdOpen===d.n;
    return `<div class="panel tdr${full?' full':''}"><button type="button" class="tdh" data-td="${esc(d.n)}" aria-expanded="${op}"><span class="rk">${i+1}</span>${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><span class="sp"></span><span class="hr-chip${full?' ok':''}">${full?'✓ 바로 편성 가능':'장수 '+d.hh+'/'+d.th}</span><span class="hr-chip">전법 ${d.ht}/${d.tt}</span><span class="ar">${op?'▲':'▼'}</span></button>
-   <div class="tdg">${d.hs.map(h=>`<div class="${h.own?'':'no'}">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${h.own?'':`<small>없음${h.alt.length?' · 대체 '+esc(h.alt.join(', ')):''}</small>`}</div>`).join('')}</div>
+   <div class="tdg">${d.hs.map(h=>`<div class="${h.own?'':'no'}">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${h.own?'':`<small>${hNo(h)}</small>`}</div>`).join('')}</div>
    ${op?tierDetail(d):''}</div>`}).join('')}</div>`);
  himgFix($('t-ally'));
  if(!R)tdLoad()
@@ -604,7 +613,7 @@ document.addEventListener('click',async e=>{
  if(b=g('[data-bput]')){const i=+b.dataset.bput;bpick=bpick===i?-1:i;bldv();return}
  if(b=g('[data-bclr]')){const B=BL[cur().id+':'+(tsea||seaDef())];if(!B||!B.u)return;const U=blUnits(B),i=+b.dataset.bclr;U[i]=T0();blSave(U,`${i+1}부대를 비웠어요.`);return}
  if(g('#bclrall')){if(!confirm('내 편성 5부대를 모두 비울까요?'))return;blSave([0,1,2,3,4].map(T0),'5부대를 모두 비웠어요.');return}
- if(bpick>=0&&(b=g('[data-slot]'))){const R=TD[cur().id+':'+(tsea||seaDef())],ok=R&&R.decks?R.decks.filter(d=>d.th&&d.hh===d.th):[];if(ok[bpick])blPut(ok[bpick].n,+b.dataset.slot);return}
+ if(bpick>=0&&(b=g('[data-slot]'))){const ok=tdAdj(TD[cur().id+':'+(tsea||seaDef())]).decks.filter(d=>d.th&&d.hh===d.th);if(ok[bpick])blPut(ok[bpick].n,+b.dataset.slot);return}
  if(b=g('[data-sea]')){tsea=+b.dataset.sea;const k=cur().id+':'+tsea;if(TD[k]&&TD[k].err)delete TD[k];tdOpen='';ally();return}
  if(g('#mvopen')){$('mvf').src=location.pathname+'?mv=1';$('mvov').hidden=false;return}
  if(g('#bldopen')){const u=bldUrl(cur());$('bldf').src=u;$('bldnew').href=u;$('bldov').hidden=false;return}
