@@ -5667,7 +5667,9 @@ def _me_csrf(tok): return hmac.new(TIER_SECRET.encode(), ("mecsrf:" + str(tok)).
 
 async def me_auth(request):
     """쿠키 → (세션, 사실, 역할, 권한, 칸, 디스코드 멤버) 또는 (None, 막힌 이유). 매 요청마다 인사담당이 다시 판단한다."""
-    p = hr_agent.unsign(TIER_SECRET, request.cookies.get(ME_COOKIE))
+    raw = request.cookies.get(ME_COOKIE)
+    if not raw: return None, ""                                               # 처음 온 사람: 막힌 이유 없이 로그인 화면만
+    p = hr_agent.unsign(TIER_SECRET, raw)
     if not p or p.get("t") == "link": return None, "expired"
     gid, cid, did = int(p["g"]), str(p["c"]), str(p["d"])
     if int(p.get("v", 0)) != await asyncio.to_thread(me_ver, gid, cid): return None, "expired"
