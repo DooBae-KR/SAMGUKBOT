@@ -195,7 +195,8 @@
     fab.setAttribute("aria-label", G.title + " 사용 안내 열기"); fab.onclick = function () { togglePanel(); };
     root.appendChild(fab);
     setTips(tipsOn()); watchTips();
-    setTimeout(function () { useVariant(curVariant(true)); if (!store(KEY)) welcome(); }, G.delay || 600);
+    var later = function () { var h = document.querySelector(".pg-hold:not([hidden])"); if (h) { setTimeout(later, 800); return; } useVariant(curVariant(true)); if (!store(KEY)) welcome(); };   // 페이지가 먼저 띄운 창(공지 팝업 등, .pg-hold)이 닫힌 뒤에
+    setTimeout(later, G.delay || 600);
     window.PageGuide = { tour: tour, welcome: welcome, open: function () { togglePanel(true); } };
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
