@@ -2729,7 +2729,7 @@ async def inq_notify(g, thread, who, title, kind, summary, reason):
     if ch:
         try: await ch.send(msg[:1900], allowed_mentions=discord.AllowedMentions.none())
         except Exception: pass
-    if kind in ("bug", "request", "other") or reason.startswith("해결 안 됨"):
+    if reason.startswith("해결 안 됨"):                                  # 새 문의는 inq_alert_owner 가 바로 알리므로, 여기서는 '해결 안 됨'만
         try:
             owner = await perm_owner(); await owner.send(f"[{g.name}] " + msg[:1800])
         except Exception: log.warning("제작자 DM 실패")
@@ -2757,6 +2757,10 @@ class InqModal(CtxModal, title="문의하기"):
         try: th = await m.create_thread(name=f"문의 #{n} {title}"[:90], auto_archive_duration=4320)
         except Exception: log.warning("문의 스레드 생성 실패 서버=%s", it.guild_id)
         if th: await asyncio.to_thread(inq_rec, th.id, n=n, uid=it.user.id, title=title, at=int(time.time()))
+        url = (th or m).jump_url
+        await asyncio.to_thread(inqbox_add, {"gid": it.guild_id, "gn": it.guild.name if it.guild else "", "n": n, "did": str(it.user.id), "nick": str(it.user.display_name), "cid": "",
+                                             "ti": title, "body": content, "img": [], "url": url, "th": th.id if th else 0, "src": "discord"})
+        asyncio.create_task(inq_alert_owner(it.guild.name if it.guild else "", str(it.user.display_name), title, url))
         await it.followup.send(f"✅ 문의 #{n}이 접수되었습니다. 답변은 스레드에 올라옵니다.", ephemeral=True)
         asyncio.create_task(inq_process(it.guild, th, str(it.user), title, content))
 
@@ -2789,6 +2793,118 @@ def inq_rec(tid, **kw):
 
 
 def inq_get(tid): return dict(((store_get("inq", INQ_PATH, {}) or {}).get("th") or {}).get(str(tid)) or {})
+
+
+# ---------- 제작자 문의함: 모든 서버의 문의(/문의·내정보)를 한 곳에 모아 내정보에서 보고·답하고·상태 바꾸고·지운다 ----------
+INQBOX_PATH = DB_PATH.with_name("inqbox.json")
+INQBOX_MAX, INQ_IMG_MAX = 500, 3
+_INQBOX_LOCK = threading.Lock()
+_OWNER = {"id": OWNER_ID}
+
+
+async def owner_did():
+    """제작자 디스코드 ID(OWNER_ID, 비우면 봇 소유자)"""
+    if not _OWNER["id"]:
+        try: _OWNER["id"] = (await bot.application_info()).owner.id
+        except Exception: pass
+    return int(_OWNER["id"] or 0)
+
+
+def inqbox_load():
+    tok = _CTX.set(GUILD_ID)
+    try: return dict(store_get("inqbox", INQBOX_PATH, {}) or {})
+    finally: _CTX.reset(tok)
+
+
+def inqbox_save(d):
+    tok = _CTX.set(GUILD_ID)
+    try: store_set("inqbox", INQBOX_PATH, d)
+    finally: _CTX.reset(tok)
+
+
+def qimg_put(iid, v):
+    tok = _CTX.set(GUILD_ID)
+    try: store_set(f"qimg_{iid}", DB_PATH.with_name(f"qimg_{iid}.json"), v)
+    finally: _CTX.reset(tok)
+
+
+def qimg_get(iid, did, owner):
+    """문의 사진 — 제작자, 또는 그 문의를 쓴 사람만 → (mime, bytes) 또는 None"""
+    if not re.fullmatch(r"[0-9a-f]{12}", iid or ""): return None
+    L = inqbox_load().get("list") or []
+    if not any(iid in (q.get("img") or []) and (owner or str(q.get("did")) == str(did)) for q in L): return None
+    tok = _CTX.set(GUILD_ID)
+    try: d = store_get(f"qimg_{iid}", DB_PATH.with_name(f"qimg_{iid}.json"), {}) or {}
+    finally: _CTX.reset(tok)
+    try: return (d["m"], base64.b64decode(d["b"])) if d.get("b") else None
+    except Exception: return None
+
+
+def inqbox_add(q):
+    """문의 한 건을 문의함 맨 앞에 넣는다(제작자가 읽으면 new 표시가 꺼진다). → 문의 id"""
+    with _INQBOX_LOCK:
+        d = inqbox_load(); L = list(d.get("list") or [])
+        q = dict(q, id=uuid.uuid4().hex[:10], st="new", at=int(time.time()), rep=[])
+        L = [q] + L
+        for old in L[INQBOX_MAX:]:
+            for k in old.get("img") or []: qimg_put(k, {})
+        d["list"] = L[:INQBOX_MAX]; inqbox_save(d)
+    return q["id"]
+
+
+def inqbox_view(q, owner):
+    x = {k: q.get(k) for k in ("id", "gid", "gn", "n", "nick", "cid", "ti", "body", "img", "at", "st", "rep", "url", "src")}
+    x["gid"] = str(x.get("gid") or ""); x["img"] = list(q.get("img") or []); x["rep"] = list(q.get("rep") or [])
+    if not owner: x.pop("cid", None)
+    return x
+
+
+def inqbox_list(did, owner):
+    L = inqbox_load().get("list") or []
+    return [inqbox_view(q, owner) for q in L if owner or str(q.get("did")) == str(did)][:200 if owner else 30]
+
+
+def inqbox_edit(op, raw):
+    """제작자 문의함 바꾸기: inq_st(상태 new/open/done) · inq_reply(답변 기록) · inq_del(지우기) → (문의, 오류문)"""
+    raw = raw if isinstance(raw, dict) else {}; i = str(raw.get("id") or "")
+    with _INQBOX_LOCK:
+        d = inqbox_load(); L = list(d.get("list") or []); q = next((x for x in L if x.get("id") == i), None)
+        if not q: return None, "이미 지워진 문의예요."
+        if op == "inq_del":
+            for k in q.get("img") or []: qimg_put(k, {})
+            d["list"] = [x for x in L if x.get("id") != i]; inqbox_save(d); return q, ""
+        q = dict(q)
+        if op == "inq_st":
+            st = str(raw.get("st") or "")
+            if st not in ("new", "open", "done"): return None, "상태 값이 올바르지 않아요."
+            q["st"] = st
+        elif op == "inq_reply":
+            body = str(raw.get("body") or "").replace("\r", "").strip()[:1500]
+            if not body: return None, "답변 내용을 적어 주세요."
+            q["rep"] = (list(q.get("rep") or []) + [{"at": int(time.time()), "body": body}])[-30:]
+            if q.get("st") != "done": q["st"] = "open"
+        else: return None, "알 수 없는 요청이에요."
+        d["list"] = [q if x.get("id") == i else x for x in L]; inqbox_save(d)
+    return q, ""
+
+
+async def inq_alert_owner(gname, who, title, url, has_img=False):
+    """새 문의 → 제작자에게 디스코드 DM + 웹 알림(내정보 알림을 켠 기기)"""
+    oid = await owner_did()
+    if not oid: return
+    msg = f"📨 **새 문의** [{gname}] {who} · {title[:60]}{' (사진 있음)' if has_img else ''}\n{url or ''}\n내정보 → 📥 문의함에서 보고 답할 수 있어요."
+    try: await (await bot.fetch_user(oid)).send(msg[:1900])
+    except Exception: log.warning("제작자 문의 DM 실패")
+    def push():
+        n = 0
+        for g in list(bot.guilds):
+            try:
+                set_gid(g.id); inv = {str(v): c for c, v in (db_load().get("uid") or {}).items()}; c = inv.get(str(oid))
+                if c and c in push_subscribers(g.id): n += push_send(g.id, [c], "📨 새 문의", f"[{gname}] {title}", tag="inq", url="/me?inq=1")
+            except Exception: log.info("제작자 웹 알림 실패 서버=%s", g.id, exc_info=True)
+        return n
+    try: await asyncio.to_thread(push)
+    except Exception: log.warning("제작자 웹 알림 실패", exc_info=True)
 
 
 async def inq_resolve(it, allow_author):
@@ -6422,6 +6538,8 @@ async def web_me(request):
     nick = (d["acc"][0]["n"] if d.get("acc") else "")
     await asyncio.to_thread(me_log, a["gid"], hr_agent.log_entry(a["cid"], nick, "", "카카오" if a["s"].get("k") == "k" else "디스코드 링크", "대시보드"))
     cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "imgv": _me_imgv(), "donate": 1, "gae": {str(k): f"/w1/{v}" for k, v in GAECHEOK_PAGES.items()}, "vapid": (await asyncio.to_thread(push_keys))[1] if push_ok() else "", "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
+    if int(a["did"]) == await owner_did():                               # 제작자: 문의함 단추와 새 문의 팝업
+        cfg["owner"] = 1; cfg["inqNew"] = sum(1 for q in (await asyncio.to_thread(inqbox_load)).get("list") or [] if q.get("st") == "new")
     if not _ME_TPL: _ME_TPL.append((Path(__file__).parent / "me_template.html").read_text("utf-8"))
     j = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
     return web.Response(text=_ME_TPL[0].replace("__D__", j(d)).replace("__CFG__", j(cfg)), content_type="text/html",
@@ -6490,6 +6608,68 @@ async def web_me_api(request):
         if err: return web.json_response({"ok": False, "err": err}, status=400)
         if op == "push_sub": push_bg(gid, [cid], "🔔 내정보 알림을 켰어요", "공지와 새 일정, 일정 10분 전 알림이 이 기기로 와요.", "on")
         return web.json_response({"ok": True, "n": n})
+    if op == "inq":                                                     # 내정보 '문의하기': 디스코드 /문의와 같은 #문의함 글·스레드·자동 답변·관리자 알림
+        n0 = b.get("n") or {}
+        title = re.sub(r"\s+", " ", str(n0.get("ti") or "")).strip()[:60]; content = str(n0.get("body") or "").replace("\r", "").strip()[:1200]
+        if not title or not content: return web.json_response({"ok": False, "err": "제목과 내용을 적어 주세요."}, status=400)
+        ids, imgs, ierr = nimg_take((n0.get("imgs") or [])[:INQ_IMG_MAX], set())            # 사진: 공지 사진과 같은 검사(형식·크기·파일 머리)
+        if ierr: return web.json_response({"ok": False, "err": ierr}, status=400)
+        k = (gid, int(a["did"])); now = time.time()
+        if now - _cs_last.get(k, 0) < CS_COOLDOWN: return web.json_response({"ok": False, "err": f"잠시 후({CS_COOLDOWN}초) 다시 문의해 주세요."}, status=429)
+        g = bot.get_guild(gid)
+        ch = discord.utils.get(g.text_channels, name=INQ_CH) if g else None
+        if ch is None: return web.json_response({"ok": False, "err": "디스코드 서버에 #문의함 채널이 없어요. 관리자에게 알려 주세요."}, status=400)
+        _cs_last[k] = now
+        try:
+            st = await asyncio.to_thread(lambda: (set_gid(gid), dict(store_get("inq", INQ_PATH, {"n": 0}) or {"n": 0}))[1])
+            no = int(st.get("n", 0)) + 1; st["n"] = no; await asyncio.to_thread(lambda: (set_gid(gid), store_set("inq", INQ_PATH, st)))
+            files = [discord.File(io.BytesIO(base64.b64decode(v["b"])), filename=f"inq{no}_{j + 1}." + v["m"].split("/")[1].replace("jpeg", "jpg")) for j, v in enumerate(imgs.values())]
+            m = await ch.send(f"📨 **문의 #{no}** · <@{a['did']}> (내정보에서)\n**{discord.utils.escape_markdown(title)}**\n{content}", files=files, allowed_mentions=discord.AllowedMentions.none())
+            th = None
+            try:
+                th = await m.create_thread(name=f"문의 #{no} {title}"[:90], auto_archive_duration=4320)
+                try: await th.add_user(discord.Object(int(a["did"])))            # 답이 오면 디스코드 알림이 가게 스레드에 넣는다
+                except Exception: pass
+            except Exception: log.warning("문의 스레드 생성 실패 서버=%s", gid)
+            if th: await asyncio.to_thread(lambda: (set_gid(gid), inq_rec(th.id, n=no, uid=int(a["did"]), title=title, at=int(time.time()))))
+        except Exception:
+            log.exception("내정보 문의 접수 실패"); _cs_last.pop(k, None)
+            return web.json_response({"ok": False, "err": "문의를 올리지 못했어요. 잠시 후 다시 시도해 주세요."}, status=500)
+        url = (th or m).jump_url
+        def keep():
+            for kk, v in imgs.items(): qimg_put(kk, v)
+            return inqbox_add({"gid": gid, "gn": g.name, "n": no, "did": str(a["did"]), "nick": nick, "cid": cid, "ti": title, "body": content, "img": ids, "url": url, "th": th.id if th else 0, "src": "me"})
+        await asyncio.to_thread(keep)
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "문의하기"))
+        asyncio.create_task(inq_process(g, th, nick or str(a["did"]), title, content))
+        asyncio.create_task(inq_alert_owner(g.name, nick or str(a["did"]), title, url, bool(ids)))
+        return web.json_response({"ok": True, "no": no, "url": url})
+    if op in ("inq_list", "inq_st", "inq_reply", "inq_del"):           # 문의함: 제작자는 모든 서버 문의를 보고 답하고 상태를 바꾸고 지운다. 다른 사람은 내 문의만 본다
+        own = int(a["did"]) == await owner_did()
+        if op != "inq_list" and not own: return web.json_response({"ok": False, "err": "제작자만 쓸 수 있어요."}, status=403)
+        if op != "inq_list":
+            q, err = await asyncio.to_thread(inqbox_edit, op, b.get("n"))
+            if err: return web.json_response({"ok": False, "err": err}, status=400)
+            warn = ""
+            if op == "inq_reply":                                             # 답변은 그 문의의 디스코드 스레드에도 올려 문의한 사람에게 알림이 가게
+                th = bot.get_channel(int(q.get("th") or 0)) if q.get("th") else None
+                if th is None and q.get("th"):
+                    try: th = await bot.fetch_channel(int(q["th"]))
+                    except Exception: th = None
+                if th is not None:
+                    try:
+                        if getattr(th, "archived", False): await th.edit(archived=False)
+                        await th.send(f"💬 **제작자 답변** <@{q['did']}>\n{q['rep'][-1]['body']}"[:1990], allowed_mentions=discord.AllowedMentions(users=[discord.Object(int(q["did"]))]))
+                    except Exception: log.warning("문의 답변을 스레드에 올리지 못함", exc_info=True); warn = "답변은 문의함에 남았지만 디스코드 스레드에는 올리지 못했어요."
+                else: warn = "답변은 문의함에 남았지만 디스코드 스레드를 찾지 못했어요."
+            elif op == "inq_st" and q.get("st") == "done" and q.get("th"):
+                try:
+                    th = bot.get_channel(int(q["th"])) or await bot.fetch_channel(int(q["th"]))
+                    await asyncio.to_thread(lambda: (set_gid(int(q.get("gid") or GUILD_ID)), inq_rec(th.id, resolved=True))); await th.send("✅ 제작자가 이 문의를 해결 처리했어요.")
+                except Exception: log.info("문의 해결 표시를 스레드에 올리지 못함", exc_info=True)
+            await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", {"inq_st": "문의 상태 변경", "inq_reply": "문의 답변", "inq_del": "문의 삭제"}[op]))
+            return web.json_response({"ok": True, "warn": warn, "list": await asyncio.to_thread(inqbox_list, a["did"], True)})
+        return web.json_response({"ok": True, "owner": own, "list": await asyncio.to_thread(inqbox_list, a["did"], own)})
     if op == "donate":                                                  # 후원하기 창: /추천 페이지·#후원 채널과 같은 문구·QR·토스 송금 링크(/후원안내설정으로 바꾼다)
         return web.json_response({"ok": True, "don": await asyncio.to_thread(_don_page)})
     if op in ("nt_read", "nt_add", "nt_edit", "nt_del"):
@@ -6599,6 +6779,16 @@ async def web_me_nimg(request):
     a, _why = await me_auth(request)
     if not a: return web.Response(status=403)
     r = await asyncio.to_thread(nimg_get, a["gid"], request.match_info.get("iid", ""))
+    if not r: return web.Response(status=404)
+    return web.Response(body=r[1], content_type=r[0], headers={"Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff"})
+
+
+async def web_me_qimg(request):
+    """문의 사진 — 제작자와 그 문의를 쓴 사람만"""
+    a, _why = await me_auth(request)
+    if not a: return web.Response(status=403)
+    own = int(a["did"]) == await owner_did()
+    r = await asyncio.to_thread(qimg_get, request.match_info.get("iid", ""), a["did"], own)
     if not r: return web.Response(status=404)
     return web.Response(body=r[1], content_type=r[0], headers={"Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff"})
 
@@ -6757,7 +6947,7 @@ async def start_web():
     app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
     app.router.add_get("/api/gameref", web_gameref_check)
     app.router.add_get("/pg/{name}", web_pageguide)      # 페이지 사용 안내(pageguide/)
-    app.router.add_get("/me", web_me); app.router.add_post("/api/me", web_me_api); app.router.add_get("/me.webmanifest", web_me_manifest); app.router.add_get("/me-sw.js", web_me_sw); app.router.add_get("/me/nimg/{iid}", web_me_nimg)      # 내정보
+    app.router.add_get("/me", web_me); app.router.add_post("/api/me", web_me_api); app.router.add_get("/me.webmanifest", web_me_manifest); app.router.add_get("/me-sw.js", web_me_sw); app.router.add_get("/me/nimg/{iid}", web_me_nimg); app.router.add_get("/me/qimg/{iid}", web_me_qimg)      # 내정보
     app.router.add_get("/me-icon-{n}.png", web_me_icon); app.router.add_get("/ui/{name}", web_ui_asset)
     app.router.add_get("/auth/kakao/start", web_kakao_start); app.router.add_get("/auth/kakao/callback", web_kakao_callback); app.router.add_post("/auth/logout", web_me_logout)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용
