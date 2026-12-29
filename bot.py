@@ -1518,11 +1518,17 @@ _lsp = urllib.parse.urlsplit(_lu)
 LOG_SB_URL = f"{_lsp.scheme}://{_lsp.netloc}" if _lsp.netloc else ""
 LOG_SB_KEY = os.environ.get("LOG_SUPABASE_SERVICE_KEY", "").strip()
 LOG_SB_SEP = bool(LOG_SB_URL and LOG_SB_KEY)
-LOG_ON = LOG_SB_SEP or SB_ON
+# LOG_BACKEND=gcp: 운영 기록을 GCP VM 디스크(SQLite)에 쌓고 Cloud Logging·Error Reporting(→BigQuery 싱크)으로 내보낸다(opslog.py). Supabase 키는 쓰지 않는다.
+LOG_GCP = os.environ.get("LOG_BACKEND", "").strip().lower() == "gcp"
+LOG_ON = LOG_GCP or LOG_SB_SEP or SB_ON
+log.info("운영 기록: %s", "GCP(VM 디스크 + Cloud Logging)" if LOG_GCP else ("따로 정한 Supabase" if LOG_SB_SEP else ("주 저장소" if SB_ON else "끔")))
 
 
 def _log_req(method, path, body=None, prefer=None):
-    """운영 기록 표(sam_log·sam_err_archive·sam_daily) 요청. 따로 정한 운영 기록 DB가 없으면 주 저장소(_sb_req)로 보낸다. 스레드에서 호출."""
+    """운영 기록 표(sam_log·sam_err_archive·sam_daily) 요청. LOG_BACKEND=gcp 면 opslog(SQLite+Cloud Logging), 따로 정한 운영 기록 DB가 없으면 주 저장소(_sb_req)로 보낸다. 스레드에서 호출."""
+    if LOG_GCP:
+        import opslog
+        return opslog.req(method, path, body, prefer)
     if not LOG_SB_SEP: return _sb_req(method, path, body, prefer)
     h = {"apikey": LOG_SB_KEY, "Content-Type": "application/json"}
     if LOG_SB_KEY.startswith("eyJ"): h["Authorization"] = "Bearer " + LOG_SB_KEY
