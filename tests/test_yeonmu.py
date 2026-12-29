@@ -263,3 +263,11 @@ def test_pruned_commands_removed():
         assert f'tree.command(name="{n}"' not in b, n
     assert 'tree.command(name="공성"' in b and 'tree.command(name="후원안내설정"' in b
     assert "관리자만 동맹을 등록할 수 있습니다" in b
+
+
+def test_jungchul_bulk_shift_selected_sieges():
+    j = (ROOT / "jungchul_template.html").read_text("utf-8")
+    assert "const SEL=new Set()" in j and 'data-sel="1"' in j and 'id="bulkbar"' in j          # 카드마다 선택 체크, 일정 위에 일괄 이동 막대
+    assert "function bulkShift(dm)" in j and 'data-shift="-60"' in j and 'data-bk="back"' in j and 'data-bk="fwd"' in j and "data-selday=" in j
+    assert "NOSG(nt)" in j and "fromL(nt)<=now" in j                                          # 공성 불가 시간·지난 시각으로는 옮기지 않는다
+    assert "const selOk=o=>(o.loc||CAN)&&stOf(o.x)==='plan'" in j                              # 공유 일정은 /공성등록 권한자만
