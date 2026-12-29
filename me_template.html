@@ -114,7 +114,7 @@ body.inmv .accbox{position:static}
  /* 한 화면에 다 보이게: 덱 구성은 왼쪽 부대 목록 · 오른쪽 상세(장수 3명 나란히), 내 편성은 두 칸 안에서만 넘김 */
  #t-deck.on{display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 40px);gap:0 14px}
  #t-deck>.hr-page-heading,#t-deck>.pg-tip{grid-column:1/-1}#t-deck:has(>.pg-tip){grid-template-rows:auto auto minmax(0,1fr)}
- #t-dash:has(>.pg-tip) .dgrid{grid-template-rows:repeat(2,minmax(280px,calc((100vh - 116px)/2)))}#t-bld .pg-tip,#t-dash>.pg-tip,#t-deck>.pg-tip{margin-bottom:8px;padding:6px 10px;font-size:12px}#t-deck>.panel:not(.dd),#t-deck>p{grid-column:1/-1}
+ #t-bld .pg-tip,#t-dash>.pg-tip,#t-deck>.pg-tip{margin-bottom:8px;padding:6px 10px;font-size:12px}#t-deck>.panel:not(.dd),#t-deck>p{grid-column:1/-1}
  #t-deck .decks{grid-template-columns:minmax(0,1fr);gap:8px;overflow:auto;align-content:start;min-height:0;padding:2px}
  #t-deck .dcard>h3{padding:8px 10px;font-size:13px}#t-deck .dcard>.bd{padding:6px 10px 8px}#t-deck .dcard .more{display:none}
  #t-deck .gen{font-size:11.5px}#t-deck .gen img,#t-deck .gen i{width:52px;height:52px;margin:0 auto 2px;aspect-ratio:auto}
@@ -164,13 +164,15 @@ nav.hr-nav a.navgo{display:none;align-items:center;gap:8px;height:40px;padding:0
 .todo li.hot{border-left-color:#A56B16;background:#FFF8EC}.todo li.sg{border-left-color:#B63F3F}
 @media(min-width:900px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"info cal" "day bld" "act td"}}
 @media(min-width:1200px){
- .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"info cal day" "act bld td";grid-template-rows:repeat(2,minmax(300px,calc((100vh - 56px)/2)))}
+ .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"info cal day" "act bld td";grid-template-rows:repeat(2,minmax(0,1fr));flex:1 1 auto;min-height:0}
+ #t-dash.on{display:flex;flex-direction:column;height:calc(100vh - 40px);height:calc(100dvh - 40px)}      /* 모니터 높이가 달라도 화면 높이(dvh)에 맞춰 위아래 두 줄이 반씩 채운다 */
  .dgrid>.dc,.dgrid>.c-act>.panel,.dgrid>.c-td>.panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
  .dgrid>.dc>.bd,.dgrid>.c-act>.panel>.bd,.dgrid>.c-td>.panel>.bd{flex:1;min-height:0;overflow:auto;padding:10px 14px}
- .c-cal>.bd{display:flex;flex-direction:column;overflow:hidden!important;padding:8px 10px!important}.c-cal .cal{flex:1;min-height:0;grid-template-rows:auto;grid-auto-rows:minmax(0,1fr)}.c-cal .day{min-height:0;overflow:hidden;padding:3px 5px;gap:2px}.c-cal .day .ev{font-size:10.5px}
+ .c-cal>.bd{display:flex;flex-direction:column;overflow:hidden!important;padding:8px 10px!important}.c-cal .cal{flex:1;min-height:0;grid-template-rows:auto repeat(var(--wk,6),minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}.c-cal .day{min-height:0;overflow:hidden;padding:3px 5px;gap:2px}.c-cal .day .ev{font-size:10.5px}
  .dgrid .spark{height:52px;margin-top:8px}.dgrid .mini4{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid .mini4 b{font-size:15px}.dgrid .next{padding:8px 12px}
  .c-day .ecards{grid-template-columns:minmax(0,1fr)}
 }
+@media(min-width:1200px) and (max-height:640px){#t-dash.on{height:auto}.dgrid{grid-template-rows:repeat(2,minmax(300px,auto))}}      /* 아주 낮은 화면만 스크롤 */
 .tier{font:700 11px var(--hr-font);padding:2px 7px;border-radius:4px;background:var(--primary);color:#fff}
 .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;counter-reset:s}
 .flow div{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface)}
@@ -511,7 +513,7 @@ function cal(){
  let h=['월','화','수','목','금','토','일'].map(x=>`<div class="wd">${x}</div>`).join('');
  for(let i=0;i<42;i++){const k=ymd(view.y,view.m,1-off+i),inM=+k.slice(5,7)===view.m+1;if(i>=35&&!inM)break;
   h+=`<button class="day${inM?'':' out'}${k<TODAY?' past':''}${k===TODAY?' today':''}${k===sel?' sel':''}" data-d="${k}" aria-label="${+k.slice(5,7)}월 ${+k.slice(8)}일 일정 ${(by[k]||[]).length}건"><span class="n">${+k.slice(8)}${(by[k]||[]).length?`<i class="cnt">${by[k].length}</i>`:''}</span>${(by[k]||[]).slice(0,2).map(x=>`<span class="ev ${x.cls}${gone(x)?' gone':''}">${x.t} ${x.lab}</span>`).join('')}</button>`}
- $('cal').innerHTML=h;
+ $('cal').innerHTML=h;$('cal').style.setProperty('--wk',Math.ceil($('cal').querySelectorAll('.day').length/7));      // 5주·6주 달에 맞춰 칸 높이를 똑같이 나눈다
  const L=by[sel]||[];
  const kn=e=>e.mine?'내 일정':e.k==='group'?(e.g||'조별'):(D.evKinds||{})[e.k]||'일정';
  $('detail').innerHTML=`<div class="ech"><b>${+sel.slice(5,7)}월 ${+sel.slice(8)}일 일정</b><span class="hr-chip">${L.length}건</span>${sel===TODAY?'<span class="hr-chip ok">오늘</span>':''}</div>`+(L.length?`<div class="ecards">${L.map(x=>x.sg
