@@ -139,6 +139,8 @@ body.inmv .accbox{position:static}
 .ntform{display:grid;gap:8px;border:1px dashed var(--primary-hover);border-radius:10px;padding:10px;margin-bottom:12px;background:var(--surface-alt)}.ntform input[type=text],.ntform textarea{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px 10px;font:inherit}.ntform textarea{min-height:120px;resize:vertical}
 .ntform .r{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px}.ntform .r .sp{flex:1}
 .ntbtn{position:relative}.ntbtn em{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;border-radius:9px;background:#B63F3F;color:#fff;font:700 10px/17px var(--hr-font);font-style:normal;padding:0 4px}
+nav.hr-nav a.navgo{display:none;align-items:center;gap:8px;height:40px;padding:0 12px;font-size:13px;color:var(--text-secondary);text-decoration:none;border-left:3px solid transparent}@media(min-width:900px){nav.hr-nav a.navgo.xp{display:flex}}nav.hr-nav a.navgo:hover{background:var(--surface-alt);color:var(--primary)}nav.hr-nav a.navgo .pl{width:18px;height:18px;font-size:16px;display:grid;place-items:center}nav.hr-nav a.navgo .ext{margin-left:auto;font-size:11px;color:var(--text-muted)}
+#sheet a{display:flex;gap:14px;width:100%;border-top:1px solid var(--border-light);padding:14px 6px;font:600 15px var(--hr-font);text-decoration:none;color:inherit}
 .bsrc,.bslot{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:7px 8px}.bsrc{cursor:grab}.bsrc.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}.bsrc.used{opacity:.6}
 .bslot.empty{border-style:dashed;background:var(--surface-alt)}.bslot.over,.bslot.pick{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}.bslot.pick{cursor:pointer}.bdrop{margin:2px 0;font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0}
 .buc .nohero{background:var(--surface-alt);color:var(--text-muted)!important}.bul{display:grid;gap:8px}.bu{display:block;width:100%;text-align:left;font:inherit;cursor:pointer;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:7px 8px}.bu:hover{border-color:var(--primary-hover)}
@@ -282,10 +284,11 @@ try{instHide=localStorage.getItem('me:inst')==='off'}catch(e){}
 const cur=()=>D.acc[ai]||D.acc[0];
 
 function navItems(){return [['dash','🏠','대시보드',1],['act','📈','활동·랭킹',1],...(cur().tier?[['ally','⚔️','티어덱',1],...(peek?[]:[['bld','🧩','내 편성',1]]),...(peek?[]:[['dex','📖','도감 등록',1]])]:[]),
- ...(CFG.kakaoOn&&!MY.kakao&&!peek?[['kakao','💬','카카오 연결',0]]:[]),...(MY.canLog?[['log','🔐','접근 기록',0]]:[]),...(MY.canPeek?[['peek','🔎','동맹원 보기',0]]:[])]}
+ ...(peek||!cur().tier?[]:[['go:reco','🧭','추천 페이지',0],['go:gae','⛏️','개척 가이드',0]]),...(CFG.kakaoOn&&!MY.kakao&&!peek?[['kakao','💬','카카오 연결',0]]:[]),...(MY.canLog?[['log','🔐','접근 기록',0]]:[]),...(MY.canPeek?[['peek','🔎','동맹원 보기',0]]:[])]}
+function goUrl(k){const a=cur();if(k==='go:reco')return bldUrl(a).replace('&tab=build','');const G=CFG.gae||{},s=String(tsea||D.allySeason||3);return G[s]||G['3']||Object.values(G)[0]||''}      // 추천·개척 바로가기(새 탭)
 function nav(){const it=navItems();
- $('nav').innerHTML=it.map(([k,ic,n,mob])=>`<button data-t="${k}" class="${mob?'':'xp'}${k===tab?' on':''}"><span class="pl">${ic}</span>${n}</button>`).join('')+`<button class="mo${it.some(x=>!x[3]&&x[0]===tab)?' on':''}" data-more="1"><span class="pl">⋯</span>더보기</button>`;
- $('sheet').innerHTML=it.filter(x=>!x[3]).map(([k,ic,n])=>`<button data-t="${k}">${ic} ${n}</button>`).join('')}
+ $('nav').innerHTML=it.map(([k,ic,n,mob])=>k.startsWith('go:')?`<a class="${mob?'':'xp'} navgo" href="${esc(goUrl(k))}" target="_blank" rel="noopener"><span class="pl">${ic}</span>${n}<span class="ext">↗</span></a>`:`<button data-t="${k}" class="${mob?'':'xp'}${k===tab?' on':''}"><span class="pl">${ic}</span>${n}</button>`).join('')+`<button class="mo${it.some(x=>!x[3]&&x[0]===tab)?' on':''}" data-more="1"><span class="pl">⋯</span>더보기</button>`;
+ $('sheet').innerHTML=it.filter(x=>!x[3]).map(([k,ic,n])=>k.startsWith('go:')?`<a href="${esc(goUrl(k))}" target="_blank" rel="noopener">${ic} ${n} ↗</a>`:`<button data-t="${k}">${ic} ${n}</button>`).join('')}
 function top(){
  $('banner').innerHTML=(peek?`<div class="banner info">관리자 보기 · <b>${esc(peek)}</b> 님의 내정보를 그 사람 화면 그대로 보고 있어요(접근 기록에 남아요). <button class="btn sm" id="unpeek">내 화면으로</button></div>`:'')+(CFG.linked&&!peek?'<div class="banner ok">카카오를 연결했어요. 다음부터는 주소에서 카카오로 바로 들어와요.</div>':'');
  $('acc').innerHTML=D.acc.map((a,i)=>`<button class="btn${i===ai?' on':''}" role="tab" aria-selected="${i===ai}" data-a="${i}">${esc(a.n)}<small>${a.main?'본계정':'부계정'}</small></button>`).join('');
