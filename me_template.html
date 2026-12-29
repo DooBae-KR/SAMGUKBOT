@@ -440,13 +440,15 @@ function ntList(){const L=MY.notices||[],st=!!MY.canNotice;
   catch(err){$('ntmsg').textContent=err.message;btn.disabled=false}};setTimeout(()=>{const t=$('ntti');if(t)t.focus()},30)}}
 function ntOpenList(){NTE='';ntList();$('ntl').hidden=false}
 /* ---------- 후원하기: 토스 송금 링크(서버가 https://toss.me/… 만 넘긴다) ---------- */
-function dnBtn(){const on=!!CFG.donate;$('dnw').innerHTML=peek?'':on?'<button type="button" class="dnb" id="dnopen">💝 후원하기</button>':(MY.canPeek?'<button type="button" class="dnb off" id="dnopen" title="관리자에게만 보여요">💝 후원 링크 넣기</button>':'')}
-function dnOpen(){const on=!!CFG.donate;
- $('dnb').innerHTML=on?`<p class="lead" style="margin:0">삼국지봇은 서버(GCP)와 데이터베이스 비용으로 돌아가요. 도움이 됐다면 원하는 만큼 후원해 주세요. 후원은 선택이고, 기능은 똑같이 쓸 수 있어요.</p>
-  <a class="btn pri" style="height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;background:#3182F6;border-color:#3182F6" href="${esc(CFG.donate)}" target="_blank" rel="noopener">토스로 후원하기</a>
-  <p class="lead" style="margin:0;font-size:11.5px">폰에서는 토스 앱이 열리고, PC에서는 QR로 보낼 수 있어요. 금액은 토스에서 정해요.</p>`
- :`<p class="lead" style="margin:0">아직 후원 링크가 없어서 동맹원에게는 이 단추가 안 보여요. 토스 앱에서 <b>토스아이디</b>를 만들면 생기는 <b>toss.me/아이디</b> 송금 링크를 넣으면 '후원하기'가 나타나요.</p>`;
- $('dnm').hidden=false}
+function dnBtn(){$('dnw').innerHTML=peek||!CFG.donate?'':'<button type="button" class="dnb" id="dnopen">💝 후원하기</button>'}
+let DON=null;      // /추천 페이지와 같은 후원 안내(문구·QR·토스 송금 링크) — 처음 열 때 한 번 받아 온다
+async function dnOpen(){$('dnm').hidden=false;
+ if(!DON){$('dnb').innerHTML='<p class="lead" style="margin:0">불러오는 중이에요…</p>';try{DON=(await api('donate')).don||{}}catch(e){$('dnb').innerHTML=`<p class="lead" style="margin:0">${esc(e.message)}</p>`;return}}
+ const d=DON,mob=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ $('dnb').innerHTML=`<p style="margin:0;line-height:1.6;white-space:pre-line">${esc(d.text||'봇 제작자의 커피타임을 만들어주시면 더욱 좋은 기능으로 찾아뵙겠습니다!')}</p>
+  ${d.img?`<img alt="토스 후원 QR" src="data:image/${esc(d.ext||'png')};base64,${d.img}" style="display:block;margin:0 auto;max-width:240px;width:76%;border-radius:12px;border:1px solid var(--border)">`:''}
+  ${d.link?`<button type="button" class="btn pri" id="dnsend" style="height:44px;background:#3182F6;border-color:#3182F6">토스로 송금하기</button>`:''}
+  <p class="lead" id="dnmsg" style="margin:0;font-size:11.5px">${mob?'누르면 토스 앱의 송금 화면이 열려요.':'PC에서는 휴대폰 카메라로 위 QR을 찍으면 토스 송금 화면이 열려요.'} 후원은 자율이고, 모든 기능은 후원 없이 쓸 수 있어요.</p>`}
 function blRefresh(){if(tab==='bld')bldv();else if(tab==='ally')ally();else if(tab==='dash'){const el=document.querySelector('.c-bld');if(el){el.innerHTML=bldMini(cur());himgFix(el)}tdMini()}}
 function bldMini(a){
  if(!a.tier||peek)return `<h3>내 편성</h3><div class="bd"><p class="mut" style="margin:0">관리자 보기에서는 내 편성을 보여 주지 않아요.</p></div>`;
@@ -669,6 +671,7 @@ document.addEventListener('click',async e=>{
  if(b=g('[data-dgo]')){sel=b.dataset.dgo;view={y:+sel.slice(0,4),m:+sel.slice(5,7)-1};cal();const el=$('detail');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'nearest'});return}
  if(b=g('[data-bsea]')){tsea=+b.dataset.bsea;bpick=-1;bmsg='';bldv();return}
  if(g('#dnopen')){dnOpen();return}
+ if(g('#dnsend')){const l=(DON||{}).link;if(l&&/^(supertoss:|https:\/\/toss\.me\/)/.test(l)){location.href=l;if(!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent))$('dnmsg').textContent='토스 앱이 있는 휴대폰에서 열려요. 휴대폰 카메라로 위 QR을 찍어 주세요.'}return}
  if(g('#dnx')||e.target===$('dnm')){$('dnm').hidden=true;return}
  if(g('#ntok')){ntRead($('ntok').dataset.nid);return}
  if(g('#ntopen')){ntOpenList();return}
