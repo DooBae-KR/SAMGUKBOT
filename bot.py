@@ -5761,6 +5761,37 @@ _EV_LOCK = threading.Lock()                                             # 일정
 
 
 _NT_LOCK = threading.Lock()
+NIMG_MAX, NIMG_BYTES = 3, 320_000                                         # 공지 사진: 3장까지, 한 장 320KB까지(브라우저가 줄여서 보낸다)
+_NIMG_MAGIC = {"image/jpeg": b"\xff\xd8\xff", "image/png": b"\x89PNG", "image/webp": b"RIFF"}
+
+
+def nimg_path(iid): return DB_PATH.with_name(f"nimg_{iid}.json")
+
+
+def nimg_take(raw_imgs, old_ids):
+    """공지 사진 정리 → (사진 id 목록, 새로 저장할 {id: {m, b}}, 오류문). 기존 사진은 {"id"}로, 새 사진은 {"data": "data:image/...;base64,..."}로 온다."""
+    ids, new = [], {}
+    for x in (raw_imgs if isinstance(raw_imgs, list) else [])[:NIMG_MAX]:
+        if not isinstance(x, dict): continue
+        if x.get("id") and str(x["id"]) in old_ids: ids.append(str(x["id"])); continue
+        m = re.fullmatch(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)", str(x.get("data") or ""))
+        if not m: return None, None, "사진은 jpg·png·webp만 올릴 수 있어요."
+        try: raw = base64.b64decode(m.group(2), validate=True)
+        except Exception: return None, None, "사진을 읽지 못했어요."
+        if len(raw) > NIMG_BYTES: return None, None, "사진이 너무 커요. 더 작은 사진으로 올려 주세요."
+        if not raw.startswith(_NIMG_MAGIC[m.group(1)]): return None, None, "사진 형식이 올바르지 않아요."
+        iid = uuid.uuid4().hex[:12]; ids.append(iid); new[iid] = {"m": m.group(1), "b": m.group(2)}
+    return ids, new, ""
+
+
+def nimg_get(gid, iid):
+    """공지 사진(그 서버 공지에 붙은 사진만) → (mime, bytes) 또는 None"""
+    if not re.fullmatch(r"[0-9a-f]{12}", iid or ""): return None
+    set_gid(gid)
+    if not any(iid in (n.get("img") or []) for n in (store_get("me_notice", NOTICE_PATH, {}) or {}).get("list") or []): return None
+    d = store_get(f"nimg_{iid}", nimg_path(iid), {}) or {}
+    try: return (d["m"], base64.b64decode(d["b"])) if d.get("b") else None
+    except Exception: return None
 
 
 # ---------- 내정보 웹 알림(웹 푸시): 내정보에서 '알림 받기'를 켠 기기로 공지·새 일정·10분 전 알림을 보낸다 ----------
@@ -5863,7 +5894,7 @@ def me_notices(gid, cid, staff=False):
     out = []
     for n in hr_agent.notice_sorted(d.get("list") or []):
         r = set(rd.get(n["id"]) or [])
-        x = {"id": n["id"], "ti": n["ti"], "body": n["body"], "imp": n.get("imp", 0), "at": n.get("at", 0), "ed": n.get("ed", 0), "by": nm.get(n.get("by"), "간부"), "read": cid in r}
+        x = {"id": n["id"], "ti": n["ti"], "body": n["body"], "imp": n.get("imp", 0), "at": n.get("at", 0), "ed": n.get("ed", 0), "by": nm.get(n.get("by"), "간부"), "read": cid in r, "img": list(n.get("img") or [])}
         if staff: x |= {"rc": len(r & set(nm)), "of": of}
         out.append(x)
     return out
@@ -5881,17 +5912,33 @@ def me_notice_edit(gid, cid, op, raw, staff):
         elif op == "nt_add":
             new, err = hr_agent.notice_clean(raw)
             if err: return None, err, None
-            new["by"] = cid; L = hr_agent.notice_sorted(L + [new])[:hr_agent.NOTICE_MAX]
+            ids, imgs, err = nimg_take(raw.get("imgs"), set())
+            if err: return None, err, None
+            for k, v in imgs.items(): store_set(f"nimg_{k}", nimg_path(k), v)
+            if ids: new["img"] = ids
+            new["by"] = cid; L0 = hr_agent.notice_sorted(L + [new]); L = L0[:hr_agent.NOTICE_MAX]
+            for n in L0[hr_agent.NOTICE_MAX:]:                              # 20개를 넘어 밀려난 공지의 사진도 지운다
+                for k in n.get("img") or []: store_set(f"nimg_{k}", nimg_path(k), {})
             rd[new["id"]] = [cid]                                          # 쓴 사람은 이미 읽은 것으로
         elif op == "nt_edit":
             old = next((n for n in L if n["id"] == i), None)
             if not old: return None, "이미 지워진 공지예요.", None
             e, err = hr_agent.notice_clean(raw)
             if err: return None, err, None
+            if "imgs" in raw:
+                ids, imgs, err = nimg_take(raw.get("imgs"), set(old.get("img") or []))
+                if err: return None, err, None
+                for k, v in imgs.items(): store_set(f"nimg_{k}", nimg_path(k), v)
+                for k in set(old.get("img") or []) - set(ids): store_set(f"nimg_{k}", nimg_path(k), {})
+            else: ids = list(old.get("img") or [])
+            e = dict(e, **({"img": ids} if ids else {}))
             L = [dict(e, id=i, at=old.get("at", e["at"]), by=old.get("by", cid), ed=int(time.time())) if n["id"] == i else n for n in L]
             if raw.get("renew"): rd[i] = [cid]                         # '다시 확인 받기'면 고친 사람만 빼고 모두에게 다시 팝업
         else:
             if not any(n["id"] == i for n in L): return None, "이미 지워진 공지예요.", None
+            for n in L:
+                if n["id"] == i:
+                    for k in n.get("img") or []: store_set(f"nimg_{k}", nimg_path(k), {})
             L = [n for n in L if n["id"] != i]; rd.pop(i, None)
         ids = {n["id"] for n in L}; d["list"] = L; d["read"] = {k: v for k, v in rd.items() if k in ids}
         store_set("me_notice", NOTICE_PATH, d)
@@ -6325,6 +6372,15 @@ async def web_me_manifest(request):
     return web.Response(text=json.dumps(m, ensure_ascii=False), content_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
 
 
+async def web_me_nimg(request):
+    """공지 사진 — 내정보에 로그인한 그 서버 동맹원에게만"""
+    a, _why = await me_auth(request)
+    if not a: return web.Response(status=403)
+    r = await asyncio.to_thread(nimg_get, a["gid"], request.match_info.get("iid", ""))
+    if not r: return web.Response(status=404)
+    return web.Response(body=r[1], content_type=r[0], headers={"Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff"})
+
+
 async def web_me_sw(request):
     return web.Response(text=ME_SW, content_type="application/javascript", headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
@@ -6470,7 +6526,7 @@ async def ready_mw(request, handler):
 
 async def start_web():
     if not WEB_PORT: _WEB_READY[0] = True; return
-    app = web.Application(middlewares=[ready_mw, gzip_mw]); app.router.add_get("/", web_index)
+    app = web.Application(middlewares=[ready_mw, gzip_mw], client_max_size=4 * 1024 * 1024); app.router.add_get("/", web_index)   # 공지 사진(3장) 올릴 수 있게 4MB
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
     app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/{name:jc-bg\\.(?:mp4|jpg)}", web_jcbg); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_get("/reco-gc/{name}", web_reco_gc_asset); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
@@ -6479,7 +6535,7 @@ async def start_web():
     app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
     app.router.add_get("/api/gameref", web_gameref_check)
     app.router.add_get("/pg/{name}", web_pageguide)      # 페이지 사용 안내(pageguide/)
-    app.router.add_get("/me", web_me); app.router.add_post("/api/me", web_me_api); app.router.add_get("/me.webmanifest", web_me_manifest); app.router.add_get("/me-sw.js", web_me_sw)      # 내정보
+    app.router.add_get("/me", web_me); app.router.add_post("/api/me", web_me_api); app.router.add_get("/me.webmanifest", web_me_manifest); app.router.add_get("/me-sw.js", web_me_sw); app.router.add_get("/me/nimg/{iid}", web_me_nimg)      # 내정보
     app.router.add_get("/me-icon-{n}.png", web_me_icon); app.router.add_get("/ui/{name}", web_ui_asset)
     app.router.add_get("/auth/kakao/start", web_kakao_start); app.router.add_get("/auth/kakao/callback", web_kakao_callback); app.router.add_post("/auth/logout", web_me_logout)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용
