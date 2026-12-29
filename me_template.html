@@ -137,6 +137,7 @@ body.inmv .accbox{position:static}
 .ntcard .h{display:flex;align-items:flex-start;gap:8px}.ntcard .h b{flex:1;font-size:14px}.ntcard .ntm{font-size:11.5px;color:var(--text-muted);margin:2px 0 6px}.ntcard .ntbody{font-size:13px;max-height:none}
 .ntcard .ea{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
 .tdr.dupd{opacity:.62}.tdr.dupd:hover,.tdr.dupd:focus-within{opacity:1}.tdmc.dupd{opacity:.6}.tdmc em.dup{color:#9A5B00}.hr-chip.warn{background:#FFF3DC;color:#8A5300;border-color:#F0D29A}
+#t-peek th.sortable{cursor:pointer;user-select:none;white-space:nowrap}#t-peek th.sortable:hover,#t-peek th.sortable:focus-visible{color:var(--primary)}#t-peek th .sa{color:var(--text-muted);font-size:11px}
 .ntimgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:10px}.ntimgs img{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:8px;border:1px solid var(--border)}.ntpop .ntimgs{grid-template-columns:1fr}.ntpop .ntimgs img{max-height:min(40vh,360px);object-fit:contain;background:var(--surface-alt)}
 .ntimgf{display:flex;gap:6px;flex-wrap:wrap}.nti{position:relative}.nti img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--border);display:block}.nti button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border:0;border-radius:50%;background:#B63F3F;color:#fff;font:700 11px/20px var(--hr-font);padding:0;cursor:pointer}.ntiadd{display:grid;place-items:center;width:72px;height:72px;border:1px dashed var(--primary-hover);border-radius:6px;color:var(--primary);font-size:12px;cursor:pointer;background:var(--surface)}
 .ntform{display:grid;gap:8px;border:1px dashed var(--primary-hover);border-radius:10px;padding:10px;margin-bottom:12px;background:var(--surface-alt)}.ntform input[type=text],.ntform textarea{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px 10px;font:inherit}.ntform textarea{min-height:120px;resize:vertical}
@@ -619,12 +620,17 @@ async function logv(){
   `<div class="hr-grid-wrapper"><table class="hr-grid"><thead><tr><th>시각</th><th>누가</th><th>누구 정보</th><th>들어온 길</th><th>연 칸 · 결과</th></tr></thead><tbody>${L.map(e=>{const t=new Date(e[0]*1000+9*36e5);return `<tr><td>${pad(t.getUTCMonth()+1)}/${pad(t.getUTCDate())} ${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}</td><td><b>${esc(e[2]||e[1])}</b></td><td>${esc(e[3]||'본인')}</td><td>${esc(e[4])}</td><td>${e[6]==='ok'?esc(e[5]):`<span class="hr-status hr-status--low">${esc(e[5])}: ${esc(e[6])}</span>`}</td></tr>`}).join('')||'<tr><td colspan="5">기록이 없어요</td></tr>'}</tbody></table></div>`;
  }catch(e){$('t-log').innerHTML=head('접근 기록','')+`<p class="lead">${esc(e.message)}</p>`}
 }
+let PKS={k:'n',d:1};
 function pk(){
  const L=MY.members||[];
  $('t-peek').innerHTML=head('동맹원 보기','관리자만 써요. 고른 동맹원의 내정보를 그 사람 화면 그대로 봐요. 볼 때마다 접근 기록에 남아요.')+
- `<input id="pq" placeholder="닉네임 검색" style="width:min(260px,100%);margin-bottom:10px"><div class="hr-grid-wrapper"><table class="hr-grid"><thead><tr><th>닉네임</th><th>직업</th><th>조</th><th></th></tr></thead><tbody id="pb"></tbody></table></div>`;
- const draw=q=>{$('pb').innerHTML=L.filter(m=>!q||m.n.includes(q)).slice(0,200).map(m=>`<tr><td><b>${esc(m.n)}</b></td><td>${esc(m.j)}</td><td>${esc(m.g)}</td><td><button class="btn sm" data-peek="${esc(m.c)}" data-pn="${esc(m.n)}">내정보 보기</button></td></tr>`).join('')};
+ `<input id="pq" placeholder="닉네임 검색" style="width:min(260px,100%);margin-bottom:10px"><div class="hr-grid-wrapper"><table class="hr-grid"><thead><tr id="ph"></tr></thead><tbody id="pb"></tbody></table></div>`;
+ const C=[['n','닉네임'],['j','직업'],['g','조']],cmp=new Intl.Collator('ko',{numeric:true}).compare;let q='';      // 머리글을 누르면 그 열로 정렬(한 번 더 누르면 반대로)
+ const head2=()=>{$('ph').innerHTML=C.map(([k,l])=>`<th class="sortable" tabindex="0" role="columnheader" aria-sort="${PKS.k===k?(PKS.d>0?'ascending':'descending'):'none'}" data-pks="${k}">${l}<span class="sa">${PKS.k===k?(PKS.d>0?' ▲':' ▼'):' ↕'}</span></th>`).join('')+'<th></th>'};
+ const draw=qq=>{q=qq;head2();$('pb').innerHTML=L.filter(m=>!q||m.n.includes(q)).sort((a,b)=>{const x=String(a[PKS.k]||''),y=String(b[PKS.k]||'');if(!x!==!y)return x?-1:1;return PKS.d*cmp(x,y)||cmp(a.n,b.n)}).slice(0,200).map(m=>`<tr><td><b>${esc(m.n)}</b></td><td>${esc(m.j)}</td><td>${esc(m.g)}</td><td><button class="btn sm" data-peek="${esc(m.c)}" data-pn="${esc(m.n)}">내정보 보기</button></td></tr>`).join('')};
  draw('');$('pq').addEventListener('input',e=>draw(e.target.value.trim()));
+ const srt=e=>{const t=e.target.closest('[data-pks]');if(!t)return;if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const k=t.dataset.pks;PKS=PKS.k===k?{k,d:-PKS.d}:{k,d:1};draw(q);const n=$('ph').querySelector(`[data-pks="${k}"]`);if(n&&e.type==='keydown')n.focus()};
+ $('ph').addEventListener('click',srt);$('ph').addEventListener('keydown',srt);
 }
 function show(){
  if(!navItems().some(x=>x[0]===tab)&&!(tab==='deck'&&cur()))tab='dash';      // 덱 구성은 메뉴에 없지만 대시보드 '내 편성 만들기'에서 연다
