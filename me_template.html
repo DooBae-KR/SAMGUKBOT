@@ -136,6 +136,7 @@ body.inmv .accbox{position:static}
 .ntcard{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface);margin-bottom:8px}.ntcard.new{border-left:3px solid var(--primary)}
 .ntcard .h{display:flex;align-items:flex-start;gap:8px}.ntcard .h b{flex:1;font-size:14px}.ntcard .ntm{font-size:11.5px;color:var(--text-muted);margin:2px 0 6px}.ntcard .ntbody{font-size:13px;max-height:none}
 .ntcard .ea{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+.tdr.dupd{opacity:.62}.tdr.dupd:hover,.tdr.dupd:focus-within{opacity:1}.tdmc.dupd{opacity:.6}.tdmc em.dup{color:#9A5B00}.hr-chip.warn{background:#FFF3DC;color:#8A5300;border-color:#F0D29A}
 .ntimgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:10px}.ntimgs img{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:8px;border:1px solid var(--border)}.ntpop .ntimgs{grid-template-columns:1fr}.ntpop .ntimgs img{max-height:min(40vh,360px);object-fit:contain;background:var(--surface-alt)}
 .ntimgf{display:flex;gap:6px;flex-wrap:wrap}.nti{position:relative}.nti img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--border);display:block}.nti button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border:0;border-radius:50%;background:#B63F3F;color:#fff;font:700 11px/20px var(--hr-font);padding:0;cursor:pointer}.ntiadd{display:grid;place-items:center;width:72px;height:72px;border:1px dashed var(--primary-hover);border-radius:6px;color:var(--primary);font-size:12px;cursor:pointer;background:var(--surface)}
 .ntform{display:grid;gap:8px;border:1px dashed var(--primary-hover);border-radius:10px;padding:10px;margin-bottom:12px;background:var(--surface-alt)}.ntform input[type=text],.ntform textarea{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px 10px;font:inherit}.ntform textarea{min-height:120px;resize:vertical}
@@ -417,13 +418,19 @@ function tpPut(name){const B=BL[cur().id+':'+(tsea||seaDef())],U=blUnits(B),{i,k
  const L=U[i].t[k].filter(Boolean);if(name){if(j<L.length)L[j]=name;else L.push(name)}else if(j<L.length)L.splice(j,1);
  U[i].t[k]=[...new Set(L)].slice(0,2);$('tpm').hidden=true;TP=null;blSave(U,name?`${i+1}부대 ${U[i].h[k]}에 ${name}을(를) 넣었어요.`:`${i+1}부대 ${U[i].h[k]}의 전법 칸을 비웠어요.`)}
 /* 내 편성에서 장수 3명을 다 채운 부대의 장수는 티어덱 추천에서 뺀다: 그 부대 그대로인 덱은 숨기고, 다른 덱에서는 '내 편성 N부대'로 보여 준다 */
-function tdAdj(R){const L=R&&R.decks?R.decks:[];if(peek)return {decks:L,hid:0,used:0};const B=BL[cur().id+':'+(tsea||seaDef())];if(!B||!Array.isArray(B.u))return {decks:L,hid:0,used:0};
+/* 더 좋은(앞) 티어덱이 바로 짤 수 있어 먼저 쓴 장수가 들어간 뒷덱은 맨 뒤로: 완성 덱 → 덜 찬 덱 → 장수 겹친 덱, 각 묶음 안은 티어 순 */
+function tdRank(L){const took={};return L.map((d,k)=>{const full=d.th&&d.hh===d.th,hs=d.hs.map(h=>h.own&&took[h.n]?{...h,dup:took[h.n]}:h),dup=hs.some(h=>h.dup);
+  if(full&&!dup)d.hs.forEach(h=>{took[h.n]=d.n});return {...d,hs,dup,_r:[dup?2:full?0:1,k]}}).sort((a,b)=>a._r[0]-b._r[0]||a._r[1]-b._r[1])}
+const tdOk=d=>d.th&&d.hh===d.th&&!d.dup;
+const tdLbl=d=>d.dup?'장수 겹침 · 뒤로 미룸':d.th&&d.hh===d.th?'✓ 바로 편성 가능':'장수 '+d.hh+'/'+d.th;
+function tdAdj(R){const A=tdAdj0(R);return {...A,decks:tdRank(A.decks)}}
+function tdAdj0(R){const L=R&&R.decks?R.decks:[];if(peek)return {decks:L,hid:0,used:0};const B=BL[cur().id+':'+(tsea||seaDef())];if(!B||!Array.isArray(B.u))return {decks:L,hid:0,used:0};
  const UU=blUnits(B),full=UU.filter(u=>u.h.every(Boolean)),um={};UU.forEach((u,i)=>{if(u.h.every(Boolean))u.h.forEach(h=>um[h]=i+1)});const ut={};UU.forEach((u,i)=>u.t.forEach(T=>T.forEach(t=>{if(t)ut[t]=i+1})));const tm=d=>(d.tac||[]).map(C=>C.map(c=>ut[c.n]?{...c,used:ut[c.n]}:c));
  if(!full.length)return {decks:L.map(d=>({...d,tac:tm(d)})),hid:0,used:0};
  let hid=0;const out=[];L.forEach((d,k)=>{const nm=d.hs.map(h=>h.n);if(nm.length&&full.some(u=>nm.every(n=>u.h.includes(n)))){hid++;return}
   const hs=d.hs.map(h=>um[h.n]?{...h,own:false,used:um[h.n]}:h),hh=hs.filter(h=>h.own).length;out.push({...d,hs,tac:tm(d),hh,_o:[d.th&&hh===d.th?0:1,k]})});
  out.sort((a,b)=>a._o[0]-b._o[0]||a._o[1]-b._o[1]);return {decks:out,hid,used:Object.keys(um).length}}
-const hNo=h=>h.used?`내 편성 ${h.used}부대`:'없음'+(h.alt&&h.alt.length?' · 대체 '+esc(h.alt.join(', ')):'');
+const hNo=h=>h.used?`내 편성 ${h.used}부대`:h.dup?`'${esc(h.dup)}' 덱에서 씀`:'없음'+(h.alt&&h.alt.length?' · 대체 '+esc(h.alt.join(', ')):'');
 /* ---------- 공지: 간부가 쓰고, 안 읽은 공지는 내정보를 열면 맨 먼저 팝업 ---------- */
 let NTQ=[],NTE='',NTI=[];      // NTI = 고치는 공지의 사진([{id}] 기존 · [{data}] 새로 고른 것)
 const ntImgs=n=>(n.img||[]).length?`<div class="ntimgs">${n.img.map(id=>`<a href="/me/nimg/${esc(id)}" target="_blank" rel="noopener"><img src="/me/nimg/${esc(id)}" alt="공지 사진" loading="lazy"></a>`).join('')}</div>`:'';
@@ -487,10 +494,10 @@ function bldMini(a){
 }
 function tdMini(){
  const el=$('tdmini');if(!el)return;const R=tdLoad();const sea=tsea||seaDef();
- const A=tdAdj(R),top=A.decks.slice(0,6),full=A.decks.filter(d=>d.th&&d.hh===d.th).length;
+ const A=tdAdj(R),top=A.decks.slice(0,6),full=A.decks.filter(tdOk).length;
  el.innerHTML=`<div class="panel"><h3>티어덱 · 시즌 ${esc(sea)}<span class="sp"></span><button class="btn sm" data-t="ally">전체 보기</button></h3><div class="bd">`+
   (R.pending?'<p class="mut">티어덱을 불러오는 중이에요…</p>':R.err?`<p class="mut">${esc(R.err)}</p>`:!top.length?'<p class="mut">이 시즌 티어덱이 없어요.</p>':
-  `<div class="tdm">${top.map(d=>{const ok=d.th&&d.hh===d.th;return `<div role="button" tabindex="0" class="tdmc${ok?' full':''}" data-tdgo="${esc(d.n)}"${ok?` draggable="true" data-tdn="${esc(d.n)}" title="내 편성 칸으로 끌어다 놓으면 들어가요"`:''}><div class="h">${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><em class="${ok?'ok':''}">${ok?'✓ 바로 편성 가능':'장수 '+d.hh+'/'+d.th}</em></div><div class="g">${d.hs.map(h=>`<span class="${h.own?'':'no'}">${himg(h.n,hcol(h.n))}</span>`).join('')}</div></div>`}).join('')}</div>`)+
+  `<div class="tdm">${top.map(d=>{const can=d.th&&d.hh===d.th,ok=tdOk(d);return `<div role="button" tabindex="0" class="tdmc${ok?' full':''}${d.dup?' dupd':''}" data-tdgo="${esc(d.n)}"${can?` draggable="true" data-tdn="${esc(d.n)}" title="내 편성 칸으로 끌어다 놓으면 들어가요"`:''}><div class="h">${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><em class="${ok?'ok':d.dup?'dup':''}">${tdLbl(d)}</em></div><div class="g">${d.hs.map(h=>`<span class="${h.own&&!h.dup?'':'no'}">${himg(h.n,hcol(h.n))}</span>`).join('')}</div></div>`}).join('')}</div>`)+
   `</div></div>`;
  himgFix(el);
 }
@@ -585,14 +592,14 @@ function ally(){
  const a=cur(),S=D.tierSeasons||[1,2,3,5],as=D.allySeason||1,def=S.includes(as)?as:S.filter(x=>x<=as).pop()||S[0];
  if(!tsea)tsea=seaDef();
  const key=a.id+':'+tsea,R=TD[key]&&!TD[key].pending?TD[key]:null,A=tdAdj(R);if(a.tier&&!peek)blLoad();
- const sum=R&&R.decks?(()=>{const full=A.decks.filter(d=>d.th&&d.hh===d.th).length;return `<div class="hr-summary">${[['바로 짤 수 있는 덱',full+'개','장수 3명 모두 보유'],['전체 티어덱',R.decks.length+'개','시즌 '+R.s+(A.hid?` · 내 편성 ${A.hid}개 숨김`:'')],['정렬','완성 덱 먼저','나머지는 티어 순']].map(([x,y,z])=>`<div class="hr-summary-item"><span class="hr-summary-label">${x}</span><span class="hr-summary-value">${y}</span><em>${z}</em></div>`).join('')}</div>`})():'';
- $('t-ally').innerHTML=head('티어덱',`/추천과 같은 시즌 ${esc(tsea)} 티어덱을 ${esc(a.n)} 도감으로 얼마나 채우는지 보여 줘요. 장수를 모두 가진 덱이 먼저 나오고, 장수가 하나라도 빈 덱은 그 아래에 티어 순으로 나와요.`,`<div class="hr-heading-meta"><small>도감은 도감 등록 탭에서 고쳐요</small></div>`)+
+ const sum=R&&R.decks?(()=>{const full=A.decks.filter(tdOk).length,dn=A.decks.filter(d=>d.dup).length;return `<div class="hr-summary">${[['바로 짤 수 있는 덱',full+'개',dn?`장수 겹친 덱 ${dn}개는 맨 뒤`:'장수 3명 모두 보유'],['전체 티어덱',R.decks.length+'개','시즌 '+R.s+(A.hid?` · 내 편성 ${A.hid}개 숨김`:'')],['정렬','완성 덱 먼저','장수 겹친 덱은 맨 뒤']].map(([x,y,z])=>`<div class="hr-summary-item"><span class="hr-summary-label">${x}</span><span class="hr-summary-value">${y}</span><em>${z}</em></div>`).join('')}</div>`})():'';
+ $('t-ally').innerHTML=head('티어덱',`/추천과 같은 시즌 ${esc(tsea)} 티어덱을 ${esc(a.n)} 도감으로 얼마나 채우는지 보여 줘요. 장수를 모두 가진 덱이 먼저 나오고, 장수가 하나라도 빈 덱은 그 아래에 티어 순으로 나와요. 더 좋은 덱이 먼저 쓴 장수가 들어간 덱은 맨 뒤로 미뤄요.`,`<div class="hr-heading-meta"><small>도감은 도감 등록 탭에서 고쳐요</small></div>`)+
  `<div class="acc">${S.map(n=>`<button class="btn${n===tsea?' on':''}" data-sea="${n}">시즌 ${n}${n===D.recoSeason?'<small>내 /추천</small>':n===def?'<small>우리 동맹</small>':''}</button>`).join('')}</div>`+sum+
  (!R?'<div class="panel"><p class="lead" style="margin:0">티어덱을 불러오는 중이에요…</p></div>':R.err?`<div class="panel"><p class="lead" style="margin:0">${esc(R.err)} <button class="btn sm" data-sea="${tsea}">다시 불러오기</button></p></div>`:
   !R.decks.length?'<div class="panel"><div class="hr-empty"><b>이 시즌 티어덱이 없어요</b></div></div>':
-  `${R.dex?'':'<div class="banner info">도감이 비어 있어 모든 덱이 0/3으로 보여요. 도감 등록 탭에서 가진 장수·전법을 먼저 켜 주세요.</div>'}${A.used?`<p class="mut" style="margin:0 0 8px">내 편성에 다 채운 부대의 장수 ${A.used}명은 빼고 보여 줘요. 그 장수는 '내 편성 N부대'로 표시돼요.</p>`:''}<div class="tdl">${A.decks.map((d,i)=>{const full=d.th&&d.hh===d.th,op=tdOpen===d.n;
-   return `<div class="panel tdr${full?' full':''}"><button type="button" class="tdh" data-td="${esc(d.n)}" aria-expanded="${op}"><span class="rk">${i+1}</span>${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><span class="sp"></span><span class="hr-chip${full?' ok':''}">${full?'✓ 바로 편성 가능':'장수 '+d.hh+'/'+d.th}</span><span class="hr-chip">전법 ${d.ht}/${d.tt}</span><span class="ar">${op?'▲':'▼'}</span></button>
-   <div class="tdg">${d.hs.map(h=>`<div class="${h.own?'':'no'}">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${h.own?'':`<small>${hNo(h)}</small>`}</div>`).join('')}</div>
+  `${R.dex?'':'<div class="banner info">도감이 비어 있어 모든 덱이 0/3으로 보여요. 도감 등록 탭에서 가진 장수·전법을 먼저 켜 주세요.</div>'}${A.used?`<p class="mut" style="margin:0 0 8px">내 편성에 다 채운 부대의 장수 ${A.used}명은 빼고 보여 줘요. 그 장수는 '내 편성 N부대'로 표시돼요.</p>`:''}<div class="tdl">${A.decks.map((d,i)=>{const full=tdOk(d),op=tdOpen===d.n;
+   return `<div class="panel tdr${full?' full':''}${d.dup?' dupd':''}"><button type="button" class="tdh" data-td="${esc(d.n)}" aria-expanded="${op}"><span class="rk">${i+1}</span>${d.t?`<span class="tier">${esc(d.t)}</span>`:''}<b>${esc(d.n)}</b><span class="sp"></span><span class="hr-chip${full?' ok':d.dup?' warn':''}">${tdLbl(d)}</span><span class="hr-chip">전법 ${d.ht}/${d.tt}</span><span class="ar">${op?'▲':'▼'}</span></button>
+   <div class="tdg">${d.hs.map(h=>`<div class="${h.own&&!h.dup?'':'no'}">${himg(h.n,hcol(h.n))}<b>${esc(h.n)}</b>${h.own&&!h.dup?'':`<small>${hNo(h)}</small>`}</div>`).join('')}</div>
    ${op?tierDetail(d):''}</div>`}).join('')}</div>`);
  himgFix($('t-ally'));
  if(!R)tdLoad()

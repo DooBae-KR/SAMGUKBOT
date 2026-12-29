@@ -270,7 +270,7 @@ tbody th{position:static;background:transparent;color:var(--text-primary);font-w
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <header><div class="wrap"><h1>연맹 인사 상황판</h1><p class="sub"><span id="meta"></span><span class="live" id="live"><i></i><span>시트 기준</span></span></p><button class="hr-button hr-sync" id="hrsync" type="button" aria-label="새로고침">⟳ 새로고침</button>
-<div class="adm" id="adm" hidden><b>명단 업데이트</b><label>명단 엑셀 <input type="file" id="fr" accept=".xlsx,.xls,.csv"></label><button class="btn" id="aprev" disabled>확인</button><button class="btn pri" id="aapply" disabled>적용</button><span id="amsg"></span><label style="flex-basis:100%;display:block">톡방 참여자 <span class="lead" style="margin:0">(스프레드시트 톡방참여자 탭의 닉네임 열을 복사해 붙여넣으세요)</span><textarea id="tk" rows="3" style="display:block;width:100%;margin-top:6px"></textarea></label><button class="btn" id="atk">톡방 적용</button><span id="tmsg" style="color:var(--mute)"></span></div></div></header>
+<div id="unitbar"></div><div class="adm" id="adm" hidden><b>명단 업데이트</b><label>명단 엑셀 <input type="file" id="fr" accept=".xlsx,.xls,.csv"></label><button class="btn" id="aprev" disabled>확인</button><button class="btn pri" id="aapply" disabled>적용</button><span id="amsg"></span><label style="flex-basis:100%;display:block">톡방 참여자 <span class="lead" style="margin:0">(스프레드시트 톡방참여자 탭의 닉네임 열을 복사해 붙여넣으세요)</span><textarea id="tk" rows="3" style="display:block;width:100%;margin-top:6px"></textarea></label><button class="btn" id="atk">톡방 적용</button><span id="tmsg" style="color:var(--mute)"></span></div></div></header>
 <div class="ops-layout"><nav aria-label="인사 상황판 메뉴"><div class="wrap" id="nav"></div></nav>
 <main><div class="wrap">
 <section class="tab on" id="t0"></section><section class="tab" id="t1"></section><section class="tab" id="t2"></section><section class="tab" id="t3"></section><section class="tab" id="t4"></section><section class="tab" id="t5"></section><section class="tab" id="t6"></section><section class="tab" id="t7"></section><section class="tab" id="t8"></section><section class="tab" id="t9"></section><section class="tab" id="t10"></section>
@@ -820,7 +820,7 @@ function tabRank(){
   $('rkcsv').onclick=()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=[['등급','이름','부대 수','부대 편성','도감']].concat(G.flatMap(g=>by(g).map(d=>[g,d.n,d.bk.n,us(d).join(' / '),d.bk.x?'입력':'없음'])));
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='전투등급.csv';a.click()}
 }
-function build(){derive();tabSummary();tabRoster();tabIssues();tabAct();tabRules();tabRank();tabAlt();tabOrigin();if(CFG.edit)tabTalk();if(CFG.reg&&(CFG.reg.add||CFG.reg.alt))tabReg();if(CFG.people)tabPeople()}
+function build(){unitBar();derive();tabSummary();tabRoster();tabIssues();tabAct();tabRules();tabRank();tabAlt();tabOrigin();if(CFG.edit)tabTalk();if(CFG.reg&&(CFG.reg.add||CFG.reg.alt))tabReg();if(CFG.people)tabPeople()}
 const renderMeta=()=>{document.getElementById('meta').textContent=`명단 ${CFG.rosterFile}, 기준일 ${CFG.rosterDate}. 톡방 목록 ${CFG.talkFile}, 업데이트 ${CFG.talkDate}. 캐릭터 ID는 표시하지 않습니다.`};
 const TABN={0:'현황',1:'명단',2:'이슈',3:'활동 기록',4:'기준표',5:'전투 등급',6:'톡방 관리',7:'부계정',8:'등록',9:'유저검색',10:'맹 구성'};
 const NAVMAIN=[[0,'🏠','현황'],[2,'⚠️','이슈'],[1,'👥','명단'],[3,'📈','활동 기록'],[-1,'⋯','더보기']];
@@ -926,6 +926,12 @@ function tabReg(){
 }
 
 
+// ---------- 한 서버 안의 본맹·부맹: 머리의 맹 고르기 (부맹 등록은 /관리 페이지) ----------
+function unitBar(){
+  const el=$('unitbar'),U=CFG.units;if(!el)return;
+  if(!U||!U.list||U.list.length<2){el.innerHTML='';return}
+  el.innerHTML=`<nav aria-label="맹 고르기" class="filters" style="margin:10px 0 0;gap:6px">${U.list.map(u=>`<a class="btn" href="${esc(u.url)}"${u.on?' aria-current="page" style="background:var(--text);color:var(--bg);border-color:var(--text)"':''}>${esc(u.name)} · ${u.n}명${u.mode==='view'?' (보기)':''}</a>`).join('')}</nav>`+(U.mode==='view'?`<p class="lead" style="margin:6px 0 0">이 맹은 보기만 할 수 있어요. 관리는 이 맹을 맡은 간부와 서버 관리자가 해요.</p>`:'');
+}
 // ---------- 맹 구성 탭 (흡수한 맹 · 출신 맹) ----------
 // 동맹은 하나 그대로. 흡수한 맹에서 온 사람에게 출신 맹(명단의 '중간합류 동맹' 칸)을 붙여 출신별로 인원·잔류·활동을 본다.
 function orgOf(d){return (d._alt&&d._mi?d._mi.fa:d.fa)||''}      // function 선언·var: 페이지를 처음 그릴 때(build) 이 아래 줄보다 먼저 불려도 쓸 수 있게
