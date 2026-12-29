@@ -6152,7 +6152,7 @@ async def web_me(request):
     except asyncio.TimeoutError: return notice_page("잠시 후 다시 열어 주세요", "서버가 바빠 내정보를 다 모으지 못했어요.", 503)
     nick = (d["acc"][0]["n"] if d.get("acc") else "")
     await asyncio.to_thread(me_log, a["gid"], hr_agent.log_entry(a["cid"], nick, "", "카카오" if a["s"].get("k") == "k" else "디스코드 링크", "대시보드"))
-    cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "imgv": _me_imgv(), "donate": 1, "vapid": (await asyncio.to_thread(push_keys))[1] if push_ok() else "", "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
+    cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "imgv": _me_imgv(), "donate": 1, "gae": {str(k): f"/w1/{v}" for k, v in GAECHEOK_PAGES.items()}, "vapid": (await asyncio.to_thread(push_keys))[1] if push_ok() else "", "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
     if not _ME_TPL: _ME_TPL.append((Path(__file__).parent / "me_template.html").read_text("utf-8"))
     j = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
     return web.Response(text=_ME_TPL[0].replace("__D__", j(d)).replace("__CFG__", j(cfg)), content_type="text/html",
