@@ -635,14 +635,17 @@ class VerifyModal(CtxModal, title="연맹 인증"):
         try: info = roster.get(uid)
         except Exception as e:
             log.exception("명단 로드 실패"); return await it.response.send_message("명단 파일을 읽지 못했습니다. 관리자에게 문의하세요.", ephemeral=True)
-        err = None
-        if info is None: err = "명단에 없는 CID입니다. CID를 다시 확인해 주세요."
+        err = soft = None                                                 # soft = 입력만 고치면 되는 오류(실패 횟수에 넣지 않음)
+        if info is None: err = "명단에 없는 CID입니다. CID를 다시 확인해 주세요. 방금 명단에 추가됐다면 간부에게 CID가 맞는지 확인해 주세요."
         elif uid in db["uid"] and db["uid"][uid] != did: err = "이미 다른 계정으로 인증된 CID입니다. 관리자에게 문의하세요."
         else:
             jobs = roster.job_list()
             job = job or info["job"]; nick = nick or info["name"]      # 비우면 인사 명단 값 사용
-            if not job or not nick: err = "명단에 직업/닉네임이 없습니다. 직업과 닉네임을 직접 입력해 주세요."
-            elif jobs and job not in jobs: err = f"직업은 다음 중 하나여야 합니다: {', '.join(jobs)}"
+            if not job or not nick: soft = "명단에 직업/닉네임이 없습니다. 인증하기를 다시 눌러 **직업과 닉네임을 직접 입력**해 주세요."
+            elif jobs and job not in jobs: soft = f"직업은 다음 중 하나여야 합니다: {', '.join(jobs)}"
+        if soft:
+            asyncio.create_task(asyncio.to_thread(auth_log, it.guild_id, did, uid, False, soft))
+            return await it.response.send_message(f"❌ {soft} (실패 횟수에는 포함되지 않았습니다)", ephemeral=True)
         if err:
             asyncio.create_task(asyncio.to_thread(auth_log, it.guild_id, did, uid, False, err))
             db["tries"][did] = tries + 1; db.setdefault("tried", {})[did] = uid; db_save(db)     # 어떤 CID로 실패했는지 기록(관리자가 CID로 초기화할 수 있게)
@@ -7561,6 +7564,17 @@ def gil_set(gid, cid, on, by):
     return r.get("name") or cid
 
 
+def tries_reset_cids(cids):
+    """명단에 새로 넣은 CID로 인증하다 실패했던 사람의 실패 횟수를 지운다(추가 전에 '명단에 없는 CID'로 막혀 시도 횟수를 다 쓴 경우)."""
+    cids = {str(c) for c in cids if c}
+    if not cids: return 0
+    db = db_load(); tr = db.get("tried") or {}
+    dids = [d for d, c in tr.items() if str(c) in cids]
+    for d in dids: db["tries"].pop(d, None); tr.pop(d, None)
+    if dids: db_save(db)
+    return len(dids)
+
+
 def member_add(gid, cid, nick, job):
     """게임 엑셀(일배치)에 아직 없는 사람을 명단에 직접 넣는다. 엑셀에 나타나기 전까지 MANUAL_KEEP_DAYS일 동안 이탈 처리하지 않는다."""
     if bl_get(cid): return f"⛔ 블랙리스트에 등록된 CID입니다: {cid}"
@@ -7572,6 +7586,8 @@ def member_add(gid, cid, nick, job):
     _sb_rows("sam_emp", [{"guild_id": gid, "cid": cid, "name": nick, "job": job, "updated_at": now, "extra": {"조별": "", "manual_at": now}}])
     _sb_req("DELETE", f"sam_emp_left?guild_id=eq.{gid}&cid=eq.{cid}", prefer="return=minimal")      # 이탈자였다면 복귀
     roster_load_db(gid)
+    try: tries_reset_cids([cid])
+    except Exception: log.warning("동맹원 추가 뒤 인증 실패 횟수 초기화 실패", exc_info=True)
     return (f"✅ 동맹원을 추가했습니다: **{nick}** ({cid})" + (f" · {job}" if job else "")
             + f"\n게임 엑셀에 반영되기 전까지 {MANUAL_KEEP_DAYS}일간 명단에 유지됩니다. 이제 인증하기에서 이 CID로 인증할 수 있습니다."
             + (f"\n⚠️ 같은 닉네임의 다른 CID가 이미 있습니다: {', '.join(r['cid'] for r in dupn)}" if dupn else ""))
@@ -7620,6 +7636,8 @@ def member_import(gid, people, apply=False):
         q = ",".join(x["c"] for x in res["add"])
         _sb_req("DELETE", f"sam_emp_left?guild_id=eq.{gid}&cid=in.({q})", prefer="return=minimal")     # 이탈자였다면 복귀
         roster_load_db(gid)
+        try: tries_reset_cids([x["c"] for x in res["add"]])
+        except Exception: log.warning("동맹원 일괄 추가 뒤 인증 실패 횟수 초기화 실패", exc_info=True)
     return res
 
 
