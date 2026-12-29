@@ -4,7 +4,7 @@ import ast, contextvars, pathlib, types, units
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = (ROOT / "bot.py").read_text("utf-8")
 WANT = {"unit_parent", "units_get", "_units_index", "units_put", "unit_admin_uid", "unit_mode_uid", "unit_label", "unit_home", "units_view",
-        "staff_ok_uid", "_staff_ok_uid0", "unit_ensure_roster"}
+        "staff_ok_uid", "_staff_ok_uid0", "unit_ensure_roster", "units_admin_state"}
 P = 1000
 
 
@@ -34,8 +34,9 @@ def test_without_second_unit_nothing_changes():
     ns = load({})
     assert ns["staff_ok_uid"](P, 11, "/인사") and not ns["staff_ok_uid"](P, 33, "/인사")
     assert ns["unit_mode_uid"](P, 11) == "edit" and ns["units_view"](P, 11, 9) is None
-    v = ns["units_view"](P, 1, 9)                                                        # 관리자에게는 2군 만들기 칸
-    assert v["admin"] and [u["name"] for u in v["list"]] == ["1군"]
+    assert ns["units_view"](P, 1, 9) is None                                             # 부맹이 없으면 맹 고르기도 없음
+    st = ns["units_admin_state"](P)                                                       # 관리 페이지 '부맹 등록'
+    assert [u["name"] for u in st["list"]] == ["본맹"] and {o["id"] for o in st["officers"]} == {"1", "11", "22"}
 
 
 def test_officers_manage_only_their_unit():
@@ -53,6 +54,6 @@ def test_officers_manage_only_their_unit():
     assert not s(a, 33, "/인사")                                          # 간부가 아니면 그대로 못 함
     assert ns["unit_home"](P, 22) == a and ns["unit_home"](P, 11) == P
     v1 = ns["units_view"](P, 11, 9); v2 = ns["units_view"](a, 22, 9)
-    assert [(u["name"], u["mode"]) for u in v1["list"]] == [("1군", "edit"), ("2군", "view")]
+    assert [(u["name"], u["mode"]) for u in v1["list"]] == [("본맹", "edit"), ("2군", "view")]
     assert [(u["name"], u["mode"]) for u in v2["list"]] == [("2군", "edit")] and not v2["admin"]
     assert ns["unit_label"](a) == "2군"

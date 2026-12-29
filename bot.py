@@ -3846,7 +3846,7 @@ def _hr_stat_cached(key, fn):
 
 # ---------- 한 디스코드 서버 안의 1군·2군 (units.py) ----------
 UNITS_PATH = DB_PATH.with_name("units.json")
-UNIT_HAS = set()                                             # 2군 이상이 있는 1군 서버 ID
+UNIT_HAS = set()                                             # 부맹(2군 이상)이 있는 본맹 서버 ID
 
 
 def units_get(parent):
@@ -3918,22 +3918,16 @@ def unit_ensure_roster(gid):
 
 def units_view(gid, uid, exp):
     """상황판 머리의 맹 고르기: 이 사람이 볼 수 있는 맹마다 이름·인원·링크·관리/보기."""
-    p = unit_parent(gid); adm = unit_admin_uid(p, uid)
-    if p not in UNIT_HAS and not adm: return None                    # 2군이 없으면 관리자에게만(2군 만들기 칸)
-    d = units_get(p); out = []
+    p = unit_parent(gid)
+    if p not in UNIT_HAS: return None
+    d = units_get(p); adm = unit_admin_uid(p, uid); out = []
     for u in units.ids(d, p):
         md = units.mode(d, p, u, uid, adm)
         if not md: continue
         unit_ensure_roster(u)
         out.append({"id": str(u), "name": units.label(d, p, u), "n": len(roster_for(u).members), "mode": md, "on": u == int(gid),
                     "url": f"{PUBLIC_URL}/hr?t={hr_token(uid, exp, u)}"})
-    res = {"list": out, "admin": adm, "mode": units.mode(d, p, gid, uid, adm)}
-    if adm:
-        g = bot.get_guild(p)
-        offs = [m for m in (g.members if g else []) if not m.bot and (m.guild_permissions.administrator or any(r.name == OFFICER_ROLE for r in m.roles))]
-        res["officers"] = sorted([{"id": str(m.id), "name": m.display_name, "unit": str(units.mine(d, p, m.id)), "admin": bool(m.guild_permissions.administrator)} for m in offs], key=lambda x: x["name"])[:300]
-        res["items"] = [{"id": str(x["id"]), "name": x["name"], "server": x.get("server") or ""} for x in d["items"]]
-    return res
+    return {"list": out, "admin": adm, "mode": units.mode(d, p, gid, uid, adm)}
 
 
 def unit_create(parent, name, server, who):
@@ -4238,46 +4232,46 @@ _HR_BUILD_LIMIT = asyncio.Semaphore(1)
 _HR_PAGE_BYTES = 4_000_000
 
 
-async def web_hrunits(request):
-    """인사 상황판 '맹 구성' 탭의 1군·2군 설정: 맹 만들기·이름 바꾸기·빼기, 간부가 맡을 맹 정하기. 서버 관리자만."""
-    t = request.query.get("t"); gid = hr_parse(t)
-    if gid is None: return web.json_response({"error": "링크가 만료되었습니다. 디스코드에서 /인사 를 다시 입력해 주세요."}, status=403)
-    if request.content_length and request.content_length > 10_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)
-    try: body = await request.json()
-    except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
-    if not isinstance(body, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
-    uid = int(str(t).split(".")[0]); p = unit_parent(gid); op = body.get("op")
-    if not await asyncio.to_thread(unit_admin_uid, p, uid): return web.json_response({"error": "1군·2군 설정은 서버 관리자만 할 수 있습니다."}, status=403)
-    g = bot.get_guild(p); who = (lambda m: m.display_name if m else str(uid))(g.get_member(uid) if g else None)
+async def units_admin_op(p, uid, body, g):
+    """부맹 등록(관리 페이지): 부맹 등록·이름·서버 번호·빼기, 간부가 맡을 맹 정하기. 호출 전에 관리자인지 확인할 것. → 안내 문구"""
+    who = (lambda m: m.display_name if m else str(uid))(g.get_member(uid) if g else None); op = body.get("unit_op")
     def uid_of(v):
         try: return int(str(v))
         except (TypeError, ValueError): raise ValueError("맹이 올바르지 않습니다.")
-    try:
-        d = await asyncio.to_thread(units_get, p)
-        if op == "create":
-            nid = await asyncio.to_thread(unit_create, p, body.get("name"), body.get("server"), who)
-            nm = unit_label(nid); msg = f"✅ {nm}을(를) 만들었습니다. 디스코드에서 `/명단업데이트 맹:{nm}`으로 {nm} 인사파일을 올리면 상황판이 열립니다."
-            if g: await hr_notify(g, f"🏳️ **맹 추가** — **{discord.utils.escape_markdown(nm)}** · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
-        elif op == "edit":
-            d = units.edit(d, p, uid_of(body.get("id")), name=body.get("name") if "name" in body else None, server=body.get("server") if "server" in body else None)
-            await asyncio.to_thread(units_put, p, d); msg = "✅ 맹 정보를 바꿨습니다."
-        elif op == "remove":
-            u = uid_of(body.get("id")); nm = units.label(d, p, u)
-            d = units.remove(d, p, u); await asyncio.to_thread(units_put, p, d)
-            msg = f"✅ {nm}을(를) 맹 목록에서 뺐습니다. 그 맹을 맡던 간부는 1군으로 돌아갑니다. 쌓인 기록은 지우지 않았습니다."
-            if g: await hr_notify(g, f"🏳️ **맹 빼기** — **{discord.utils.escape_markdown(nm)}** · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
-        elif op == "staff":
-            did = str(body.get("did", "")).strip(); u = uid_of(body.get("unit"))
-            m = g.get_member(int(did)) if g and did.isdigit() else None
-            if m is None: raise ValueError("이 서버에 없는 사람입니다.")
-            d = units.set_staff(d, p, did, u); await asyncio.to_thread(units_put, p, d)
-            msg = f"✅ {m.display_name}님은 이제 {units.label(d, p, u)} 간부입니다."
-            if g: await hr_notify(g, f"🏳️ **간부 맹 지정** — **{discord.utils.escape_markdown(m.display_name)}** → {discord.utils.escape_markdown(units.label(d, p, u))} · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
-        else: return web.json_response({"error": "알 수 없는 요청입니다."}, status=400)
-    except ValueError as e: return web.json_response({"error": str(e)}, status=400)
-    except Exception:
-        log.exception("1군·2군 설정 실패"); return web.json_response({"error": "처리 중 오류가 발생했습니다."}, status=500)
-    return web.json_response({"msg": msg})
+    d = await asyncio.to_thread(units_get, p)
+    if op == "create":
+        nid = await asyncio.to_thread(unit_create, p, body.get("name"), body.get("server"), who)
+        nm = unit_label(nid); msg = f"✅ 부맹 {nm}을(를) 등록했습니다. 디스코드에서 `/명단업데이트 맹:{nm}`으로 {nm} 인사파일을 올리면 /인사 상황판에서 볼 수 있습니다."
+        if g: await hr_notify(g, f"🏳️ **부맹 등록** — **{discord.utils.escape_markdown(nm)}** · 처리: {discord.utils.escape_markdown(who)} (관리 페이지)")
+    elif op == "edit":
+        d = units.edit(d, p, uid_of(body.get("id")), name=body.get("name") if "name" in body else None, server=body.get("server") if "server" in body else None)
+        await asyncio.to_thread(units_put, p, d); msg = "✅ 부맹 정보를 바꿨습니다."
+    elif op == "remove":
+        u = uid_of(body.get("id")); nm = units.label(d, p, u)
+        d = units.remove(d, p, u); await asyncio.to_thread(units_put, p, d)
+        msg = f"✅ 부맹 {nm}을(를) 목록에서 뺐습니다. 그 맹을 맡던 간부는 본맹으로 돌아갑니다. 쌓인 기록은 지우지 않았습니다."
+        if g: await hr_notify(g, f"🏳️ **부맹 빼기** — **{discord.utils.escape_markdown(nm)}** · 처리: {discord.utils.escape_markdown(who)} (관리 페이지)")
+    elif op == "staff":
+        did = str(body.get("did", "")).strip(); u = uid_of(body.get("unit"))
+        m = g.get_member(int(did)) if g and did.isdigit() else None
+        if m is None: raise ValueError("이 서버에 없는 사람입니다.")
+        d = units.set_staff(d, p, did, u); await asyncio.to_thread(units_put, p, d)
+        msg = f"✅ {m.display_name}님은 이제 {units.label(d, p, u)} 간부입니다."
+        if g: await hr_notify(g, f"🏳️ **간부 맹 지정** — **{discord.utils.escape_markdown(m.display_name)}** → {discord.utils.escape_markdown(units.label(d, p, u))} · 처리: {discord.utils.escape_markdown(who)} (관리 페이지)")
+    else: raise ValueError("알 수 없는 요청입니다.")
+    return msg
+
+
+def units_admin_state(p):
+    """관리 페이지 '부맹 등록' 탭: 본맹·부맹 목록(인원·서버 번호)과 간부가 맡은 맹."""
+    d = units_get(p); g = bot.get_guild(p); out = []
+    for u in units.ids(d, p):
+        unit_ensure_roster(u) if u != p else None
+        x = next((x for x in d["items"] if x["id"] == u), {})
+        out.append({"id": str(u), "name": units.label(d, p, u), "server": x.get("server") or "", "n": len(roster_for(u).members), "main": u == p})
+    offs = [m for m in (g.members if g else []) if not m.bot and (m.guild_permissions.administrator or any(r.name == OFFICER_ROLE for r in m.roles))]
+    return {"list": out, "max": units.MAX_UNITS - 1,
+            "officers": sorted([{"id": str(m.id), "name": m.display_name, "unit": str(units.mine(d, p, m.id)), "admin": bool(m.guild_permissions.administrator)} for m in offs], key=lambda x: x["name"])[:300]}
 
 
 async def web_hr(request):
@@ -5798,8 +5792,12 @@ async def web_admin_api(request):
                     cur["items"] = left; store_set("notices", NOTICE_PATH, cur)
                 finally: _CTX.reset(tk)
             await asyncio.to_thread(nd); msg = "✅ 공지글을 삭제했습니다."
+        elif op == "unit":                                       # 부맹 등록(한 디스코드 서버 안의 본맹·부맹)
+            msg = await units_admin_op(gid, uid, body, bot.get_guild(gid))
         elif op != "state": raise ValueError("알 수 없는 요청입니다.")
         st = await asyncio.to_thread(lambda: (set_gid(gid), adm_state(gid))[1])
+        try: st["units"] = await asyncio.to_thread(lambda: (set_gid(gid), units_admin_state(gid))[1])
+        except Exception: log.exception("부맹 목록 계산 실패")
     except ValueError as e: return web.json_response({"error": str(e)}, status=400)
     except Exception as e:
         log.exception("관리 페이지 오류"); return web.json_response({"error": "처리 중 오류가 발생했습니다: " + str(e)[:120]}, status=500)
@@ -6707,7 +6705,7 @@ async def start_web():
     if not WEB_PORT: _WEB_READY[0] = True; return
     app = web.Application(middlewares=[ready_mw, gzip_mw], client_max_size=4 * 1024 * 1024); app.router.add_get("/", web_index)   # 공지 사진(3장) 올릴 수 있게 4MB
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
-    app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/{name:jc-bg\\.(?:mp4|jpg)}", web_jcbg); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople); app.router.add_post("/api/hrunits", web_hrunits)
+    app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/{name:jc-bg\\.(?:mp4|jpg)}", web_jcbg); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_get("/reco-gc/{name}", web_reco_gc_asset); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)
@@ -7711,19 +7709,19 @@ def alt_link(gid, main_cid, raw, replace=False):
 
 @bot.tree.command(name="명단업데이트", description="[관리자] 게임 명단 엑셀(.xlsx)을 올려 명단을 새로 반영합니다")
 @admin_only
-@app_commands.describe(파일="게임에서 받은 명단 엑셀(.xlsx)", 맹="한 서버에 2군이 있을 때 어느 맹 명단인지 (비우면 1군)")
+@app_commands.describe(파일="게임에서 받은 명단 엑셀(.xlsx)", 맹="부맹 명단이면 그 맹 이름 (비우면 본맹)")
 async def update_roster(it: discord.Interaction, 파일: discord.Attachment = None, 맹: str = ""):
     if not is_admin(it):
         return await it.response.send_message("관리자만 사용할 수 있습니다.", ephemeral=True)
     await it.response.defer(ephemeral=True)
     if 맹.strip() and it.guild_id in UNIT_HAS:                    # 2군·3군 명단: 그 맹 ID로 저장(역할 동기화는 1군 명단 기준이라 하지 않는다)
         d = await asyncio.to_thread(units_get, it.guild_id)
-        tid = next((u for u in units.ids(d, it.guild_id) if units.label(d, it.guild_id, u) == 맹.strip()), None)
+        tid = units.find(d, it.guild_id, 맹)
         if tid is None: return await it.followup.send(f"❌ '{맹}' 맹이 없습니다. 있는 맹: " + ", ".join(units.label(d, it.guild_id, u) for u in units.ids(d, it.guild_id)), ephemeral=True)
         if tid != it.guild_id:
             if not SB_ON: return await it.followup.send("❌ DB가 연결되지 않아 2군 명단을 올릴 수 없습니다.", ephemeral=True)
             set_gid(tid); return await update_roster_tenant(it, 파일, tid)
-    elif 맹.strip() and 맹.strip() != "1군": return await it.followup.send("❌ 이 서버에는 2군이 없습니다. 인사 상황판 '맹 구성' 탭의 1군·2군 설정에서 먼저 만들어 주세요.", ephemeral=True)
+    elif 맹.strip() and 맹.strip() not in units.RESERVED: return await it.followup.send("❌ 이 서버에는 등록된 부맹이 없습니다. `/관리` 페이지의 '부맹 등록'에서 먼저 등록해 주세요.", ephemeral=True)
     if SB_ON: return await update_roster_tenant(it, 파일)      # 홈 서버도 다른 서버와 똑같이: 엑셀을 올려 DB에 저장(시트로는 제어하지 않음)
     try: roster.load()
     except Exception: pass
@@ -9918,7 +9916,7 @@ async def hr_link(it: discord.Interaction, 기준일: str = ""):
     home = await asyncio.to_thread(unit_home, cur_gid(), it.user.id)        # 한 서버에 2군이 있으면 맡은 맹 상황판부터(맹은 상황판 위에서 바꿀 수 있다)
     if home != cur_gid():
         set_gid(home); await asyncio.to_thread(lambda: (set_gid(home), unit_ensure_roster(home)))
-        if not roster.members: return await it.followup.send(f"{unit_label(home)} 명단이 아직 없습니다. 관리자가 `/명단업데이트 맹:{unit_label(home)}`으로 인사파일을 올려야 합니다.", ephemeral=True)
+        if not roster.members: return await it.followup.send(f"{unit_label(home)} 명단이 아직 없습니다. 관리자가 `/명단업데이트 맹:{unit_label(home)}`으로 {unit_label(home)} 인사파일을 올려야 합니다.", ephemeral=True)
     if not roster.members: return await it.followup.send("명단 데이터를 아직 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", ephemeral=True)
     gid = cur_gid(); want = None
     if 기준일.strip():

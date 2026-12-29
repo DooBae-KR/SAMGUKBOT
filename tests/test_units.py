@@ -20,7 +20,7 @@ def test_add_ids_and_rank():
     d, a, b = two()
     assert (a, b) == (-5, -6) and units.ids(d, P) == [P, -5, -6]
     assert [units.rank(d, P, x) for x in (P, a, b)] == [1, 2, 3]
-    assert units.label(d, P, a) == "2군" and units.label(d, P, P) == "1군"
+    assert units.label(d, P, a) == "2군" and units.label(d, P, P) == "본맹" and units.find(d, P, "1군") == P and units.find(d, P, "2군") == a and units.find(d, P, "x") is None
     with pytest.raises(ValueError): units.add(d, P, "2군", "", -9)
     d2, c = units.add(d, P, "4군", "", -5)         # 겹치는 ID는 비켜 간다
     assert c not in (P, a, b) and c < 0

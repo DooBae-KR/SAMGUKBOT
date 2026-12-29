@@ -80,6 +80,7 @@ header .wrap,.admin-layout{max-width:1160px}
       <button type="button" data-t="alt" aria-controls="alt">부캐</button>
       <button type="button" data-t="left" aria-controls="left">이탈자</button>
       <button type="button" data-t="rsv" aria-controls="rsv">예비</button>
+      <button type="button" data-t="unit" aria-controls="unit">부맹 등록</button>
     </div>
     <div class="admin-menu-group"><span>권한 관리</span>
       <button type="button" data-t="adm" aria-controls="adm">관리자 권한</button>
@@ -109,6 +110,7 @@ header .wrap,.admin-layout{max-width:1160px}
         <option value="alt">부캐</option>
         <option value="left">이탈자</option>
         <option value="rsv">예비</option>
+        <option value="unit">부맹 등록</option>
       </optgroup>
       <optgroup label="권한 관리">
         <option value="adm">관리자 권한</option>
@@ -222,6 +224,12 @@ header .wrap,.admin-layout{max-width:1160px}
   <div class="row" style="margin-top:8px"><button class="b" id="nsave">저장</button><button class="b g" id="ncancel" style="display:none">수정 취소</button></div></div>
  <div class="card"><h2>저장된 공지글 <span class="mute" id="ncnt"></span></h2><input id="nq" placeholder="상황·내용 검색"><ul id="nlist"></ul></div>
 </div>
+<div class="tab" id="unit">
+ <div class="card"><h2>부맹 등록</h2><p class="lead">한 디스코드 서버에서 본맹과 부맹(2군)을 따로 관리합니다. 부맹마다 명단·활동·이탈자·톡방이 따로 쌓이고, 디스코드에서 <b>/명단업데이트 맹:부맹 이름</b>으로 그 맹 인사파일을 올립니다. 등록한 부맹은 <b>/인사</b> 상황판 위에서 골라 볼 수 있습니다.</p>
+  <div class="row"><input id="un-n" placeholder="부맹 이름" maxlength="20"><input id="un-s" inputmode="numeric" placeholder="게임 서버 번호 (선택)" maxlength="6" style="max-width:170px"><button class="b" id="un-b">부맹 등록</button></div></div>
+ <div class="card"><h2>본맹·부맹 <span class="mute" id="uncnt"></span></h2><ul id="unlist"></ul></div>
+ <div class="card"><h2>간부가 맡은 맹</h2><p class="lead">간부는 맡은 맹만 관리하고, 본맹 간부는 부맹 상황판을 볼 수만 있습니다. 지정하지 않은 간부는 본맹입니다. 서버 관리자는 모든 맹을 관리합니다. 디스코드 '간부' 역할이 있는 사람만 보입니다.</p><ul id="unstaff"></ul></div>
+</div>
 <div class="tab" id="try">
  <div class="card"><h2>인증 횟수 제한 <span class="mute" id="tmax"></span></h2><p class="lead">CID 인증에 실패하면 디스코드 계정별로 횟수가 쌓이고, 한도에 이르면 잠깁니다. 잠긴 계정은 여기서 바로 풀 수 있습니다.</p>
   <div class="row"><input id="ti" inputmode="numeric" placeholder="CID 또는 디스코드 ID"><button class="b" id="tbtn2">실패 횟수 초기화</button></div></div>
@@ -259,7 +267,7 @@ function render(){if(!S)return;const a=S.ally||{};$("#ally").textContent=(a.serv
  $("#mall").textContent="전체 명단 "+S.members.length+"명";
  $("#clist").innerHTML=[["동맹원","동맹원"],["간부","간부"],["관리자","관리자"]].map(([k,t])=>`<h2 style="margin-top:12px;font-size:15px">${t} 전용</h2><ul>`+(S.cmds[k]||[]).map(c=>`<li><span class="n"><b>${esc(c[0])}</b> <span class="mute">${esc(c[1])}</span></span></li>`).join("")+"</ul>").join("");
  $("#mlst").innerHTML=S.members.map(m=>`<option value="${esc(m.n)}">${esc(m.c)}</option>`).join("");
- renderLeft();renderCodes();
+ renderLeft();renderCodes();renderUnits();
  const aq=$("#aq").value.trim();$("#acnt").textContent="(본캐 "+S.alts.length+"명)";
  $("#alts").innerHTML=S.alts.filter(g=>!aq||g.n.includes(aq)||g.alts.some(a=>a.n.includes(aq))).map(g=>`<li style="display:block"><b>${esc(g.n||g.c)}</b> <span class="mute">${esc(g.c)}</span><div class="row" style="gap:6px;margin-top:4px">${g.alts.map(a=>`<span class="tag">${esc(a.n||a.c)} <a href="#" data-ar="${esc(a.c)}" style="color:var(--verm);text-decoration:none">✕</a></span>`).join("")}</div></li>`).join("")||'<li class="mute">연결된 부캐가 없습니다</li>';
  {const ck=(on,attr)=>`<input type="checkbox" ${on?"checked":""} ${attr} style="width:18px;height:18px;accent-color:var(--jade);cursor:pointer">`,TH="padding:6px 8px;text-align:center;white-space:nowrap;font-size:12px;border-bottom:1px solid var(--line)",TD="padding:6px 8px;text-align:center;border-bottom:1px solid var(--line)",TN="padding:6px 8px;white-space:nowrap;border-bottom:1px solid var(--line);position:sticky;left:0;background:var(--card)";
@@ -295,6 +303,12 @@ function leftEditor(x){const e=LE,ss=ALS(),names=AL().filter(a=>String(a.season)
  return `<div class="row" style="gap:6px;margin-top:6px;align-items:center"><select data-le="type"><option value="">미분류</option><option value="이맹"${e.type==="이맹"?" selected":""}>이맹</option><option value="미접"${e.type==="미접"?" selected":""}>미접자</option></select>`
   +(e.type==="이맹"?(ss.length?`<select data-le="season"><option value="">시즌 선택</option>${ss.map(s=>`<option value="${s}"${String(e.season)===String(s)?" selected":""}>시즌 ${s}</option>`).join("")}</select><select data-le="alli"><option value="">동맹명 선택</option>${names.map(n=>`<option${e.alli===n?" selected":""}>${esc(n)}</option>`).join("")}</select>`:`<span class="mute">공통코드 탭에서 동맹을 먼저 등록해 주세요</span>`):"")
   +`<button class="b" data-lsave="${esc(x.c)}">저장</button><button class="b g" data-lcancel="1">취소</button></div>`}
+function renderUnits(){const U=S.units||{list:[],officers:[]},L=U.list||[],subs=L.filter(u=>!u.main);
+ $("#uncnt").textContent=`(부맹 ${subs.length}/${U.max||4})`;
+ $("#unlist").innerHTML=L.map(u=>`<li><span class="n"><b>${esc(u.name)}</b> <span class="mute">${u.main?"본맹":"부맹"}${u.server?" · "+esc(u.server)+"서버":""} · 명단 ${u.n}명</span></span>${u.main?"":`<button class="b g" data-unr="${esc(u.id)}">이름 바꾸기</button><button class="b g" data-uns="${esc(u.id)}">서버 번호</button><button class="b d" data-und="${esc(u.id)}">빼기</button>`}</li>`).join("")||'<li class="mute">없습니다</li>';
+ const opt=sel=>L.map(u=>`<option value="${esc(u.id)}"${u.id===sel?" selected":""}>${esc(u.name)}</option>`).join("");
+ $("#unstaff").innerHTML=subs.length?(U.officers||[]).map(o=>`<li><span class="n">${esc(o.name)} <span class="mute">${esc(o.id)}</span></span>${o.admin?'<span class="tag">서버 관리자 · 모든 맹</span>':`<select data-unst="${esc(o.id)}" aria-label="${esc(o.name)} 맡은 맹" style="max-width:180px">${opt(o.unit)}</select>`}</li>`).join("")||'<li class="mute">간부가 없습니다</li>':'<li class="mute">부맹을 등록하면 간부마다 맡을 맹을 정할 수 있습니다.</li>';
+}
 function renderLeft(){const lq=$("#lq").value.trim(),lf=$("#lf").value,f=v=>(v||0).toLocaleString(),all=S.left||[];
  const L=all.filter(x=>(!lq||x.n.includes(lq)||x.c.includes(lq))&&(!lf||(lf==="-"?!x.lt:x.lt===lf)));
  const cnt=k=>all.filter(x=>k==="-"?!x.lt:x.lt===k).length;
@@ -380,6 +394,12 @@ $("#scard").onclick=e=>{const g=e.target.dataset.go;if(g){e.preventDefault();sho
 $("#schSync").onclick=async()=>{if(confirm("표시된 부캐 닉네임을 새 명단의 닉네임으로 모두 바꿀까요?"))api({op:"alt_sync"})};
 $("#schClose").onclick=()=>api({op:"check_clear"});
 $("#sbtn").onclick=async()=>{if(await api({op:"spy_add",id:$("#si").value}))$("#si").value=""};
+$("#un-b").onclick=()=>{const name=$("#un-n").value.trim();if(!name)return toast("부맹 이름을 입력해 주세요.",1);api({op:"unit",unit_op:"create",name,server:$("#un-s").value.trim()}).then(j=>{if(j){$("#un-n").value="";$("#un-s").value=""}})};
+$("#unlist").onclick=e=>{const b=e.target.closest("button");if(!b)return;const L=(S.units||{}).list||[],id=b.dataset.unr||b.dataset.uns||b.dataset.und,u=L.find(x=>x.id===id);if(!u)return;
+ if(b.dataset.unr){const v=(prompt("새 부맹 이름",u.name)||"").trim();if(v&&v!==u.name)api({op:"unit",unit_op:"edit",id,name:v})}
+ else if(b.dataset.uns){const v=prompt("게임 서버 번호 (비우면 지움)",u.server||"");if(v!==null)api({op:"unit",unit_op:"edit",id,server:v.trim()})}
+ else if(confirm(`부맹 ${u.name}을(를) 목록에서 뺄까요? 쌓인 기록은 지우지 않고, 그 맹을 맡은 간부는 본맹으로 돌아갑니다.`))api({op:"unit",unit_op:"remove",id})};
+$("#unstaff").onchange=e=>{const s=e.target.closest("select[data-unst]");if(s)api({op:"unit",unit_op:"staff",did:s.dataset.unst,unit:s.value})};
 $("#splist").onclick=e=>{const d=e.target.dataset.spyd;if(d&&confirm("열람 권한을 뺄까요?"))api({op:"spy_del",id:d})};
 $("#abtn").onclick=async()=>{if(await api({op:"admin_add",id:$("#ai").value}))$("#ai").value=""};
 $("#alist").onclick=e=>{const id=e.target.dataset.rev;if(id&&confirm("이 사용자의 관리자 권한을 뺄까요?"))api({op:"admin_remove",id})};
