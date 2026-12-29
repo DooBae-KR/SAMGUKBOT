@@ -1615,6 +1615,37 @@ def log_page(view, kind, level, q, skip, lim):
 _DAILY_PENDING = {}
 
 
+def merge_pageviews(sm, pv, pvis):
+    """일 집계 sums 안의 페이지 조회 수(pv: 페이지→조회)와 방문자(pvu: 페이지→방문자 해시 목록)에 새 몫을 합친다."""
+    if pv:
+        cur = dict(sm.get("pv") or {})
+        for k, v in pv.items(): cur[k] = cur.get(k, 0) + v
+        sm["pv"] = cur
+    if pvis:
+        cur = {k: list(v) for k, v in (sm.get("pvu") or {}).items()}
+        for k, v in pvis.items():
+            have = set(cur.get(k) or [])
+            for x in sorted(v):
+                if len(have) >= monitor.PV_VIS_CAP: break
+                have.add(x)
+            cur[k] = sorted(have)
+        sm["pvu"] = cur
+    return sm
+
+
+PV_LABEL = {"index": "상황판", "me": "내정보", "reco": "추천", "hr": "인사", "w1": "개척·공략", "tier": "티어", "admin": "관리", "owner": "제작자",
+            "season": "시즌", "jungchul": "정철", "yeonmu": "연무", "invite": "초대", "recojoin": "추천 가입"}
+
+
+def pageview_summary(row):
+    """sam_daily 한 줄에서 (조회 수 합, 방문자 수, [(페이지, 조회, 방문자)…] 조회 많은 순)."""
+    sm = (row or {}).get("sums") or {}; pv = sm.get("pv") or {}; pvu = sm.get("pvu") or {}
+    allv = set()
+    for v in pvu.values(): allv.update(v)
+    pages = sorted(((k, int(n), len(pvu.get(k) or [])) for k, n in pv.items()), key=lambda x: -x[1])
+    return sum(int(n) for n in pv.values()), len(allv), pages
+
+
 def daily_flush(finalize_day=None):
     """모아 둔 일 단위 집계(명령·웹 요청·오류·지연·자원)를 sam_daily 의 그날 한 줄에 합친다. 스레드에서 호출. finalize_day 를 주면 그 날짜 줄을 확정(final)으로 표시."""
     new = MON.take_daily()
@@ -1627,6 +1658,8 @@ def daily_flush(finalize_day=None):
         for k, v in a["ev"].items(): o["ev"][k] = o["ev"].get(k, 0) + v
         for k, v in a["gs"].items(): o["gs"][k] = o["gs"].get(k, 0) + v
         for k, v in a.get("us", {}).items(): o.setdefault("us", {}); o["us"][k] = o["us"].get(k, 0) + v
+        for k, v in a.get("pv", {}).items(): o.setdefault("pv", {}); o["pv"][k] = o["pv"].get(k, 0) + v
+        for k, v in a.get("pvis", {}).items(): o.setdefault("pvis", {}); o["pvis"].setdefault(k, set()).update(v)
         for k, v in a["cmds"].items():
             c = o["cmds"].setdefault(k, {"n": 0, "err": 0, "ms": 0.0, "max": 0}); c["n"] += v["n"]; c["err"] += v["err"]; c["ms"] += v["ms"]; c["max"] = max(c["max"], v["max"]); c["k"] = c.get("k", 0) + v.get("k", 0)
     days = sorted(set(_DAILY_PENDING) | ({finalize_day} if finalize_day else set()))
@@ -1641,6 +1674,7 @@ def daily_flush(finalize_day=None):
                 for k, v in a["ev"].items(): ev[k] = ev.get(k, 0) + v
                 for k, v in a["gs"].items(): gs[k] = gs.get(k, 0) + v
                 for k, v in a.get("us", {}).items(): us[k] = us.get(k, 0) + v
+                merge_pageviews(sm, a.get("pv"), a.get("pvis"))
                 for k, v in a["cmds"].items():
                     c = cm.setdefault(k, {"n": 0, "err": 0, "ms": 0, "max": 0, "k": 0}); c["n"] += v["n"]; c["err"] += v["err"]; c["ms"] = c.get("ms", 0) + v["ms"]; c["max"] = max(c.get("max", 0), v["max"]); c["k"] = c.get("k", 0) + v.get("k", 0)
             g = lambda k: (a or {}).get(k, 0)
@@ -1689,6 +1723,8 @@ def fmt_daily_report(row, namer):
     wd = "월화수목금토일"[datetime.date.fromisoformat(row["day"]).weekday()]
     L = [f"📊 {row['day']}({wd}) 사용 통계",
          f"명령 {n(tot)}건 (오류 {n(row.get('cmd_err'))} · {(row.get('cmd_err') or 0) / tot * 100 if tot else 0:.1f}%) · 활성 서버 {n(row.get('guilds_active'))} · 평균 {n(row.get('cmd_avg_ms'))}ms · 웹 요청 {n(row.get('web_total'))}"]
+    pv_tot, pv_vis, pv_pages = pageview_summary(row)
+    L.append(f"페이지 조회 {n(pv_tot)}회 · 방문자 {n(pv_vis)}명" + (" (" + ", ".join(f"{PV_LABEL.get(k, k)} {n(c)}" for k, c, _ in pv_pages[:6]) + ")" if pv_pages else ""))
     L.append("**명령별 호출**" if cmds else "명령 기록이 없습니다")
     L += [f"/{k} {n(v.get('n'))}회" + (f" (오류 {v['err']})" if v.get("err") else "") for k, v in cmds[:12]]
     if top_u:
@@ -8666,6 +8702,48 @@ def gz_html_response(request, html, key=None):
     return web.Response(body=body, content_type="text/html", charset="utf-8", headers=h)
 
 
+# ---------- 페이지 조회 수(사람이 연 페이지만) ----------
+# 자동 새로고침(관리·제작자 화면의 /api 폴링), 이미지·스크립트, /health 핑, 링크 미리보기·검색 로봇은 세지 않는다.
+_PV_BOT = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|curl|wget|python|aiohttp|httpx|go-http|okhttp|java/|node-fetch|axios|"
+                     r"uptime|monitor|pingdom|statuscake|headless|lighthouse|phantom|scanner", re.I)
+_PV_SALT = hashlib.sha256(("pv|" + (os.environ.get("PV_SALT") or os.environ.get("DISCORD_TOKEN") or "")).encode()).hexdigest()[:16]
+_PV_SKIP = {"health", "api", "img", "bimg", "ui", "reco-gc", "guide", "pg", "auth", "favicon.ico", "robots.txt"}
+
+
+def page_key(path):
+    """주소를 집계용 페이지 이름으로. 세지 않을 주소면 None."""
+    segs = [x for x in (path or "/").split("/") if x]
+    if not segs: return "index"
+    top = segs[0]
+    if top in _PV_SKIP or "." in top and not top.endswith(".html"): return None
+    if top == "w1":
+        last = segs[-1] if len(segs) > 1 else ""
+        if last and "." in last and not last.endswith(".html"): return None
+        return "w1"
+    return top[:40]
+
+
+def count_pageview(request, resp, st):
+    """사람이 연 페이지면 조회 1회(+방문자)를 일 집계에 더한다. 응답이 HTML 이고 200 인 GET 만."""
+    try:
+        if request.method != "GET" or st != 200: return
+        fp = getattr(resp, "_path", None) if isinstance(resp, web.FileResponse) else None          # 정적 파일(/w1/…)은 보내기 전이라 content_type 이 아직 없다
+        if fp is not None:
+            if Path(fp).suffix.lower() not in (".html", ".htm"): return
+        elif (getattr(resp, "content_type", "") or "") != "text/html": return
+        h = request.headers
+        if "prefetch" in (h.get("Sec-Purpose", "") + h.get("Purpose", "") + h.get("X-Purpose", "")).lower(): return
+        ua = h.get("User-Agent", "")
+        if not ua or _PV_BOT.search(ua): return
+        key = page_key(request.path)
+        if not key: return
+        ip = (h.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote or "")
+        day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+        vid = hashlib.sha256(f"{_PV_SALT}|{day}|{ip}|{ua}".encode()).hexdigest()[:10]
+        MON.record_page(key, vid)
+    except Exception: pass
+
+
 @web.middleware
 async def gzip_mw(request, handler):
     """큰 HTML·JSON 응답은 gzip으로 압축해 전송량을 줄인다."""
@@ -8679,6 +8757,7 @@ async def gzip_mw(request, handler):
             MON.web_inflight = max(0, MON.web_inflight - 1)
             try: MON.record_web((time.perf_counter() - t0) * 1000, st)
             except Exception: pass
+    count_pageview(request, resp, st)
     try:
         if (isinstance(resp, web.Response) and not resp.prepared and resp.content_type in ("text/html", "application/json", "text/css", "application/javascript")
                 and resp.body is not None and len(resp.body) > 1024 and "gzip" in request.headers.get("Accept-Encoding", "")
