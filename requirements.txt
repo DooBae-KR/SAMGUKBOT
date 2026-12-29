@@ -3,3 +3,4 @@ openpyxl
 python-dotenv
 aiohttp
 Pillow
+pywebpush
