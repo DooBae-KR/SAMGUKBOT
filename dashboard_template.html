@@ -273,7 +273,7 @@ tbody th{position:static;background:transparent;color:var(--text-primary);font-w
 <div class="adm" id="adm" hidden><b>명단 업데이트</b><label>명단 엑셀 <input type="file" id="fr" accept=".xlsx,.xls,.csv"></label><button class="btn" id="aprev" disabled>확인</button><button class="btn pri" id="aapply" disabled>적용</button><span id="amsg"></span><label style="flex-basis:100%;display:block">톡방 참여자 <span class="lead" style="margin:0">(스프레드시트 톡방참여자 탭의 닉네임 열을 복사해 붙여넣으세요)</span><textarea id="tk" rows="3" style="display:block;width:100%;margin-top:6px"></textarea></label><button class="btn" id="atk">톡방 적용</button><span id="tmsg" style="color:var(--mute)"></span></div></div></header>
 <div class="ops-layout"><nav aria-label="인사 상황판 메뉴"><div class="wrap" id="nav"></div></nav>
 <main><div class="wrap">
-<section class="tab on" id="t0"></section><section class="tab" id="t1"></section><section class="tab" id="t2"></section><section class="tab" id="t3"></section><section class="tab" id="t4"></section><section class="tab" id="t5"></section><section class="tab" id="t6"></section><section class="tab" id="t7"></section><section class="tab" id="t8"></section><section class="tab" id="t9"></section>
+<section class="tab on" id="t0"></section><section class="tab" id="t1"></section><section class="tab" id="t2"></section><section class="tab" id="t3"></section><section class="tab" id="t4"></section><section class="tab" id="t5"></section><section class="tab" id="t6"></section><section class="tab" id="t7"></section><section class="tab" id="t8"></section><section class="tab" id="t9"></section><section class="tab" id="t10"></section>
 </div></main></div>
 <div id="tip"></div>
 <script>
@@ -510,7 +510,7 @@ const COLS=[
  {h:'공성위탁',s:d=>d.rk?d.rk.sg:0,f:d=>d.rk&&d.rk.sg?(d.rk.sg===2?'필요':'관찰'):''}].concat(CFG.spy?[{h:'간첩 의심',n:1,s:d=>d.rk&&d.rk.sp?d.rk.sp.s:-1,f:d=>d.rk&&d.rk.sp&&d.rk.sp.lv>=2?(d.rk.sp.lv===3?'간첩 의심 ':'주의 ')+d.rk.sp.s:''}]:[]);
 let RMSG='';let PBLE=null;let PQ='',PR=null,PMSG='',PRU=null,PBL=null,PMM=null,PTAB='s',PBLT='',PBLP=null;
 let rosterView=()=>[],rosterRedraw=null;
-let M={ac:'',q:'',j:'',g:'',t:'',a:''};
+let M={ac:'',q:'',j:'',g:'',t:'',a:'',o:''};
 const ALTCOL=['닉네임','직위','직업','조','주간 무훈','주간 공헌','번영','지역','톡방'];
 const cellH=(c,d)=>{try{return cellH0(c,d)}catch(e){console.error('명부 칸 오류',c.h,d&&d.n,e);return '<span class="lead" style="margin:0" title="'+esc(String(e&&e.message||e))+'">오류</span>'}};
 const cellH0=(c,d)=>d._alt?(c.h==='닉네임'?`<span class="altb">부</span><b>${d.n}</b> <span class="lead" style="margin:0">(${d.main})</span>${d.idle?' <b style="color:var(--bad,#c0392b)">미접</b>':''}`:ALTCOL.includes(c.h)?c.f(d):'<span class="lead" style="margin:0">—</span>'):c.f(d);
@@ -531,7 +531,7 @@ function tabRoster(){
    <select id="fj" class="hr-select">${opt('직업 전체',u('j'))}</select><select id="fg" class="hr-select">${opt('조 전체',u('g'))}</select>
    <select id="fac" class="hr-select">${opt('활동 판정 전체',AC_ORDER)}</select>
    <select id="ft" class="hr-select"><option value="">톡방 전체</option><option value="1">톡방 참여</option><option value="0">톡방 비참여</option></select>
-   <select id="fa" class="hr-select"><option value="">본계+부계정</option><option value="no">본계만</option><option value="only">부계정만</option></select>
+   <select id="fa" class="hr-select"><option value="">본계+부계정</option><option value="no">본계만</option><option value="only">부계정만</option></select>${orgOpts()?`<select id="fo" class="hr-select" aria-label="출신 맹">${orgOpts()}</select>`:''}
    <button class="btn" id="rs0">초기화</button></div>
    <div class="filters hr-toolbar-actions"><button class="btn" id="rgrp" aria-pressed="false">조별 그룹화</button><button class="btn" id="rshut" hidden>모두 펼치기</button><button class="btn" id="rhm" aria-pressed="false">활동 히트맵</button>
    <select id="rden" class="hr-select" aria-label="행 밀도"><option value="30">조밀</option><option value="36">기본</option><option value="44">넓게</option></select>
@@ -543,13 +543,13 @@ function tabRoster(){
   const vis=()=>COLS.map((c,i)=>[c,i]).filter(([c])=>GR.cols.has(c.h));
   const gk=d=>d._alt&&d._mi?d._mi.g:d.g;     // 조별 묶음에서 부계정은 본계의 조에 둔다
   const render=()=>{
-    view=rows.filter(d=>(!M.q||d.n.toLowerCase().includes(M.q))&&(!M.j||d.j===M.j)&&(!M.g||d.g===M.g)&&(!M.ac||d.ac===M.ac)&&(M.t===''||String(d.t)===M.t)&&(M.a===''||(M.a==='no'?!d._alt:!!d._alt)));
+    view=rows.filter(d=>(!M.q||d.n.toLowerCase().includes(M.q))&&(!M.j||d.j===M.j)&&(!M.g||d.g===M.g)&&(!M.ac||d.ac===M.ac)&&(M.t===''||String(d.t)===M.t)&&(M.a===''||(M.a==='no'?!d._alt:!!d._alt))&&(!M.o||orgOf(d)===(M.o==='-'?'':M.o)));
     {const cmp=(a,b)=>{const x=cellS(COLS[col],a),y=cellS(COLS[col],b);return (x>y?1:x<y?-1:0)*dir};      // 본계만 정렬하고, 부계정 줄은 항상 자기 본계 바로 아래에 붙인다
      const mains=view.filter(d=>!d._alt).sort(cmp),inv=new Set(mains),sub=new Map(),lone=[];
      view.filter(d=>d._alt).forEach(a=>{if(a._mi&&inv.has(a._mi)){if(!sub.has(a._mi))sub.set(a._mi,[]);sub.get(a._mi).push(a)}else lone.push(a)});
      lone.sort((a,b)=>cmp(a._mi||a,b._mi||b)||String(a.main).localeCompare(String(b.main),'ko')||String(a.n).localeCompare(String(b.n),'ko'));
      view=[];mains.forEach(m=>{view.push(m);(sub.get(m)||[]).sort((a,b)=>String(a.n).localeCompare(String(b.n),'ko')).forEach(a=>view.push(a))});view.push(...lone)}
-    const off=0,page=view,V=vis(),flt=!!(M.q||M.j||M.g||M.ac||M.t!==''||M.a!==''),isShut=g=>GR.grp&&!flt&&GR.shut.has(g);      // 쪽 나눔 없이 전체를 스크롤로 보여 준다(200명 규모)
+    const off=0,page=view,V=vis(),flt=!!(M.q||M.j||M.g||M.ac||M.t!==''||M.a!==''||M.o),isShut=g=>GR.grp&&!flt&&GR.shut.has(g);      // 쪽 나눔 없이 전체를 스크롤로 보여 준다(200명 규모)
         document.querySelector('#rtab thead').innerHTML=`<tr><th class="ck"></th>${V.map(([c,i])=>`<th class="${c.n?'n':''}${c.h==='닉네임'?' stk':''}${i===col?' sorted':''}" data-i="${i}" tabindex="0" aria-sort="${i===col?(dir<0?'descending':'ascending'):'none'}">${c.h}<span class="hr-sort">${i===col?(dir<0?'↓':'↑'):'↕'}</span></th>`).join('')}<th></th></tr>`;
     let html='',last=null,ri=0;
     let rerr='';
@@ -569,7 +569,7 @@ function tabRoster(){
   };
   const sumStrip=()=>{const cnt={};D.forEach(d=>cnt[d.ac]=(cnt[d.ac]||0)+1);const keys=AC_ORDER.filter(k=>cnt[k]||['액티브','주의','저조','쟁 미참여','집계 중'].includes(k));
     document.getElementById('hrsum').innerHTML=`<button class="hr-summary-item${M.ac?'':' hr-summary-item--selected'}" data-ac=""><span class="hr-summary-label">전체 인원</span><b class="hr-summary-value">${D.length}</b><em>본계 기준</em></button>`+keys.map(k=>`<button class="hr-summary-item${M.ac===k?' hr-summary-item--selected':''}" data-ac="${k}" aria-pressed="${M.ac===k}"><span class="hr-summary-label">${acTag(k)}</span><b class="hr-summary-value">${cnt[k]||0}</b><em>${D.length?Math.round((cnt[k]||0)/D.length*100):0}%</em></button>`).join('')};
-  const actFilters=()=>{[['q','q'],['fj','j'],['fg','g'],['fac','ac'],['ft','t'],['fa','a']].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.classList.toggle('hr-filter--active',M[k]!=='')})};
+  const actFilters=()=>{[['q','q'],['fj','j'],['fg','g'],['fac','ac'],['ft','t'],['fa','a'],['fo','o']].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.classList.toggle('hr-filter--active',M[k]!=='')})};
   rosterView=()=>view;rosterRedraw=()=>render();
   const $r=id=>document.getElementById(id),redo=()=>{render();const w=document.querySelector('#t1 .tw.rg');if(w)w.scrollTop=0};
   $r('rtab').addEventListener('click',e=>{
@@ -580,9 +580,9 @@ function tabRoster(){
     const ck=e.target.closest('[data-s]');if(ck){const d=view[+ck.dataset.s],k=rkey(d);if(ck.checked){if(GR.sel.size>=4){ck.checked=false;alert('비교는 최대 4명까지입니다.');return}GR.sel.add(k)}else GR.sel.delete(k);render();return}
     });
     let tq;const bind=(id,k,fn,wait)=>$r(id).oninput=e=>{const v=fn?fn(e.target.value):e.target.value;clearTimeout(tq);tq=setTimeout(()=>{M[k]=v;redo()},wait||0)};
-  bind('q','q',v=>v.trim().toLowerCase(),180);bind('fa','a');bind('fj','j');bind('fg','g');bind('fac','ac');bind('ft','t');
+  bind('q','q',v=>v.trim().toLowerCase(),180);bind('fa','a');if($r('fo')){bind('fo','o');$r('fo').value=M.o||''}bind('fj','j');bind('fg','g');bind('fac','ac');bind('ft','t');
   $r('hrsum').onclick=e=>{const b=e.target.closest('[data-ac]');if(!b)return;const v=b.dataset.ac;M.ac=M.ac===v?'':v;$r('fac').value=M.ac;redo()};
-  $r('rs0').onclick=()=>{M={ac:'',q:'',j:'',g:'',t:'',a:''};['q','fj','fg','fac','ft','fa'].forEach(i=>$r(i).value='');redo()};
+  $r('rs0').onclick=()=>{M={ac:'',q:'',j:'',g:'',t:'',a:'',o:''};['q','fj','fg','fac','ft','fa','fo'].forEach(i=>{if($r(i))$r(i).value=''});redo()};
     const syncGrp=()=>{const b=$r('rgrp');b.setAttribute('aria-pressed',GR.grp);b.classList.toggle('on',GR.grp);const sb=$r('rshut');sb.hidden=!GR.grp;sb.textContent=rows.some(d=>!GR.shut.has(d.g))?'모두 접기':'모두 펼치기'};
   $r('rshut').onclick=()=>{rows.some(d=>!GR.shut.has(d.g))?rows.forEach(d=>GR.shut.add(d.g)):GR.shut.clear();redo()};
     $r('rgrp').onclick=e=>{GR.grp=!GR.grp;e.target.setAttribute('aria-pressed',GR.grp);e.target.classList.toggle('on',GR.grp);if(GR.grp&&col!==COLS.findIndex(c=>c.h==='조')){col=COLS.findIndex(c=>c.h==='조');dir=1}redo()};
@@ -820,11 +820,11 @@ function tabRank(){
   $('rkcsv').onclick=()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=[['등급','이름','부대 수','부대 편성','도감']].concat(G.flatMap(g=>by(g).map(d=>[g,d.n,d.bk.n,us(d).join(' / '),d.bk.x?'입력':'없음'])));
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='전투등급.csv';a.click()}
 }
-function build(){derive();tabSummary();tabRoster();tabIssues();tabAct();tabRules();tabRank();tabAlt();if(CFG.edit)tabTalk();if(CFG.reg&&(CFG.reg.add||CFG.reg.alt))tabReg();if(CFG.people)tabPeople()}
+function build(){derive();tabSummary();tabRoster();tabIssues();tabAct();tabRules();tabRank();tabAlt();tabOrigin();if(CFG.edit)tabTalk();if(CFG.reg&&(CFG.reg.add||CFG.reg.alt))tabReg();if(CFG.people)tabPeople()}
 const renderMeta=()=>{document.getElementById('meta').textContent=`명단 ${CFG.rosterFile}, 기준일 ${CFG.rosterDate}. 톡방 목록 ${CFG.talkFile}, 업데이트 ${CFG.talkDate}. 캐릭터 ID는 표시하지 않습니다.`};
-const TABN={0:'현황',1:'명단',2:'이슈',3:'활동 기록',4:'기준표',5:'전투 등급',6:'톡방 관리',7:'부계정',8:'등록',9:'유저검색'};
+const TABN={0:'현황',1:'명단',2:'이슈',3:'활동 기록',4:'기준표',5:'전투 등급',6:'톡방 관리',7:'부계정',8:'등록',9:'유저검색',10:'맹 구성'};
 const NAVMAIN=[[0,'🏠','현황'],[2,'⚠️','이슈'],[1,'👥','명단'],[3,'📈','활동 기록'],[-1,'⋯','더보기']];
-const MORE=[[5,'🎖️','전투 등급'],[7,'👤','부계정'],[4,'📋','기준표']].concat(CFG.people?[[9,'🔎','유저검색']]:[]).concat(CFG.edit?[[6,'💬','톡방 관리']]:[]).concat(CFG.reg&&(CFG.reg.add||CFG.reg.alt)?[[8,'➕','등록']]:[]);
+const MORE=[[10,'🏳️','맹 구성'],[5,'🎖️','전투 등급'],[7,'👤','부계정'],[4,'📋','기준표']].concat(CFG.people?[[9,'🔎','유저검색']]:[]).concat(CFG.edit?[[6,'💬','톡방 관리']]:[]).concat(CFG.reg&&(CFG.reg.add||CFG.reg.alt)?[[8,'➕','등록']]:[]);
 document.getElementById('nav').innerHTML=NAVMAIN.map(([i,ic,n])=>`<button data-i="${i}"${i===-1?' class="mo"':''}><span class="pl">${ic}</span>${n}</button>`).join('')+MORE.map(([i,ic,n])=>`<button class="xp" data-i="${i}"><span class="pl">${ic}</span>${n}</button>`).join('');   // 넓은 화면(PC)에서는 더보기 없이 전부 표시
 document.body.insertAdjacentHTML('beforeend','<div class="sheetbg" id="mbg"></div><div class="msheet" id="msh"><div class="gr"></div>'+MORE.map(([i,ic,n])=>`<button data-m="${i}"><span>${ic}</span>${n}</button>`).join('')+'</div>');
 let CURT=0;
@@ -926,6 +926,80 @@ function tabReg(){
 }
 
 
+// ---------- 맹 구성 탭 (흡수한 맹 · 출신 맹) ----------
+// 동맹은 하나 그대로. 흡수한 맹에서 온 사람에게 출신 맹(명단의 '중간합류 동맹' 칸)을 붙여 출신별로 인원·잔류·활동을 본다.
+function orgOf(d){return (d._alt&&d._mi?d._mi.fa:d.fa)||''}      // function 선언·var: 페이지를 처음 그릴 때(build) 이 아래 줄보다 먼저 불려도 쓸 수 있게
+function orgNames(){const A=((CFG.absorb||{}).items||[]).map(a=>a.name),S=new Set(A);D.forEach(d=>{if(d.fa)S.add(d.fa)});return [...S]}
+function orgOpts(){const N=orgNames();if(!N.length)return '';return `<option value="">출신 맹 전체</option><option value="-">원래 동맹원</option>`+N.map(n=>`<option value="${esc(n)}">${esc(n)} 출신</option>`).join('')}
+var ORG;
+function tabOrigin(){
+  const el=$('t10');if(!el)return;
+  if(!ORG)ORG={sel:null,plan:null,body:null,msg:''};
+  const ORGC=['var(--jade)','var(--blue)','var(--gold)','#8e5bb5','#c2185b','#00897b','#6d4c41','#5c6bc0'],today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  const AB=CFG.absorb||null,can=!!(AB&&AB.can),A=(AB&&AB.items)||[],rec=new Map(A.map(a=>[a.name,a]));
+  const G=[{k:'',name:'원래 동맹원',rec:null}].concat(orgNames().map(n=>({k:n,name:n,rec:rec.get(n)||null})));
+  G.forEach((g,i)=>{g.c=ORGC[i%ORGC.length];g.L=D.filter(d=>(d.fa||'')===g.k)});
+  const tot=D.length,pc=(a,b)=>b?Math.round(a/b*100):0;
+  const st=L=>{const c=k=>L.filter(d=>d.ac===k).length;return{n:L.length,act:c('액티브')+c('길작러'),warn:c('주의')+c('관찰 필요'),low:c('저조')+c('쟁 미참여'),talk:L.filter(d=>d.t).length,med:med(L.map(d=>d.m||0))}};
+  if(ORG.sel!=null&&!G.some(g=>g.k===ORG.sel))ORG.sel=null;
+  const bar=G.filter(g=>g.L.length).map(g=>`<div style="flex:${g.L.length};background:${g.c}" title="${esc(g.name)} ${g.L.length}명"></div>`).join('');
+  const card=g=>{const s=st(g.L),r=g.rec,on=ORG.sel===g.k;
+    const sub=r?`${esc(r.date)} 흡수`:(g.k?'흡수 기록 없음 (직접 적은 출신)':'처음부터');
+    const keep=r&&r.n0?`흡수 때 ${r.n0}명 중 ${r.kept}명 남음 (${pc(r.kept,r.n0)}%)${r.left?` · 이탈 ${r.left}명`:''}`:'지금 인원';
+    return `<div style="display:flex;flex-direction:column;gap:10px;background:var(--raise);border:1px solid var(--line);border-top:4px solid ${g.c};border-radius:14px;padding:16px 18px${on?';box-shadow:0 0 0 2px var(--text)':''}">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><h3 style="margin:0;font:700 17px var(--serif)">${esc(g.name)}</h3><span class="lead" style="margin:0;font-size:12.5px">${sub}</span></div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap"><div><b style="display:block;font:800 24px/1.1 var(--serif)">${s.n}명</b><span class="lead" style="margin:0;font-size:12px">${keep}</span></div>
+      <div><b style="display:block;font:800 24px/1.1 var(--serif);color:var(--jade)">${pc(s.act,s.n)}%</b><span class="lead" style="margin:0;font-size:12px">액티브</span></div>
+      <div><b style="display:block;font:800 24px/1.1 var(--serif)">${pc(s.talk,s.n)}%</b><span class="lead" style="margin:0;font-size:12px">톡방 참여</span></div></div>
+      <p class="lead" style="margin:0">주의 ${s.warn}명 · 저조 ${s.low}명 · 주간 무훈 중앙값 ${f(s.med)}</p>
+      <div class="filters" style="margin:0"><button class="btn" data-og="${esc(g.k)}" aria-pressed="${on}">${on?'명단 닫기':'명단 보기'}</button><button class="btn" data-oro="${esc(g.k)}">명단 탭에서 보기</button>
+      ${can&&g.k?`<button class="btn" data-oren="${esc(g.k)}">이름 바꾸기</button>`:''}${can&&r?`<button class="btn" data-odt="${esc(g.k)}">흡수한 날 고치기</button><button class="btn" data-odel="${esc(g.k)}" style="color:var(--verm)">기록 지우기</button>`:''}</div></div>`};
+  const sel=G.find(g=>g.k===ORG.sel),SL=sel?[...sel.L].sort((a,b)=>(b.score||0)-(a.score||0)):[];
+  const list=sel?`<section class="blk"><h2>${esc(sel.name)} 명단 <span class="lead" style="font-size:13px">${SL.length}명 · 이름을 누르면 상세</span></h2>
+    <div class="tw"><table><thead><tr><th>닉네임</th><th>직위</th><th>조</th><th>판정</th><th class="n">주간 무훈</th><th class="n">주간 공헌</th><th>톡방</th></tr></thead><tbody>${SL.map((d,i)=>`<tr><td><button class="btn sm" data-od="${i}">${esc(d.n)}</button></td><td>${esc(d.r||'')}</td><td>${esc(d.g||'')}</td><td>${acTag(d.ac)}</td><td class="n">${f(d.m||0)}</td><td class="n">${f(d.c||0)}</td><td>${d.t?'참여':'-'}</td></tr>`).join('')||'<tr><td colspan="7" class="lead">지금 명단에 이 출신이 없습니다.</td></tr>'}</tbody></table></div></section>`:'';
+  const P=ORG.plan,nm=a=>a.slice(0,30).map(x=>esc(x.n)+(x.o?` (${esc(x.o)})`:'')).join(', ')+(a.length>30?` 외 ${a.length-30}명`:'');
+  const plan=P?`<div style="background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:6px;margin-top:10px">
+    <b style="font:700 15px var(--serif)">확인 결과 · ${esc(P.name)} ${P.plan.tag.length+P.plan.same.length+P.plan.other.length+P.plan.add.length+P.plan.bl.length}명 · 흡수한 날 ${esc(P.date)}</b>
+    <span>✅ 우리 명단에 있음 <b>${P.plan.tag.length}명</b> → 출신 '${esc(P.name)}' 붙이기${P.plan.tag.length?`<br><span class="lead" style="margin:0">${nm(P.plan.tag)}</span>`:''}</span>
+    ${P.plan.same.length?`<span>☑️ 이미 ${esc(P.name)} 출신 <b>${P.plan.same.length}명</b> → 그대로</span>`:''}
+    ${P.plan.add.length?`<label style="display:block"><input type="checkbox" id="oadd"${AB&&AB.add?' checked':' disabled'}> ➕ 아직 우리 명단에 없음 <b>${P.plan.add.length}명</b> → 직접 추가한 동맹원으로 넣고 출신 붙이기${AB&&AB.add?'':' (/동맹원추가 권한이 있어야 넣을 수 있어요)'}<br><span class="lead" style="margin:0">${nm(P.plan.add)}</span></label>`:''}
+    ${P.plan.other.length?`<label style="display:block;color:var(--gold)"><input type="checkbox" id="orep"> ↔ 이미 다른 출신이 붙은 사람 <b>${P.plan.other.length}명</b> → 체크하면 ${esc(P.name)}(으)로 바꿔요<br><span class="lead" style="margin:0">${nm(P.plan.other)}</span></label>`:''}
+    ${P.plan.bl.length?`<span style="color:var(--verm)">⛔ 블랙리스트 <b>${P.plan.bl.length}명</b> → 넣지 않아요: ${nm(P.plan.bl)}</span>`:''}
+    <div class="filters" style="margin:4px 0 0"><button class="btn pri" id="oapply" style="background:var(--jade);color:#fff;border-color:var(--jade);font-weight:700">${esc(P.name)} 흡수 등록</button><button class="btn" id="ocancel">취소</button></div></div>`:'';
+  const form=can?`<section class="blk"><h2>맹 흡수 등록</h2><p class="lead">흡수한 맹의 인사 파일(MemberWeek.xlsx)을 올리거나 CID·닉네임을 붙여넣으면, 그 사람들에게 출신 맹을 한꺼번에 붙여요. 같은 이름으로 다시 올리면 기록에 더해져요.</p>
+    <div class="filters" style="align-items:flex-end;background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0">
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute)">흡수한 맹 이름<input id="oname" list="onl" maxlength="30" size="16" placeholder="예) 새벽맹"><datalist id="onl">${[...new Set(orgNames().concat((CFG.people||{}).allies||[]))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute)">흡수한 날<input id="odate" type="date" value="${today}"></label>
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute)">그 맹 인사 파일<input id="ofile" type="file" accept=".xlsx"></label>
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute);flex-basis:100%">또는 붙여넣기 (한 줄에 CID 닉네임)<textarea id="otext" rows="3" style="width:100%"></textarea></label>
+    <button class="btn" id="oprev">확인</button><span id="omsg" class="lead" style="margin:0;flex-basis:100%;white-space:pre-line">${esc(ORG.msg||'')}</span></div>${plan}</section>`:'';
+  el.innerHTML=`<div class="hr-page-heading"><div><h2>맹 구성</h2><p class="lead">동맹은 하나 그대로예요. 다른 동맹을 흡수하면 그 사람들에게 출신 맹을 붙여 두고, 출신별로 얼마나 남았는지와 활동을 따로 봅니다. 출신 맹은 명단 상세의 '중간합류 동맹' 칸과 같아요.</p></div><div class="hr-heading-meta">지금 동맹원 ${tot}명</div></div>
+    ${bar?`<div role="img" aria-label="${esc(G.filter(g=>g.L.length).map(g=>g.name+' '+g.L.length+'명').join(', '))}" style="display:flex;height:20px;border-radius:10px;overflow:hidden;margin:6px 0 8px">${bar}</div>
+    <div class="filters" style="gap:6px 16px;font-size:13px">${G.filter(g=>g.L.length).map(g=>`<span><b style="color:${g.c}">●</b> ${esc(g.name)} ${g.L.length}명 (${pc(g.L.length,tot)}%)</span>`).join('')}</div>`:''}
+    ${G.length<2?`<p class="lead">아직 흡수한 맹이 없어요.${can?' 아래 \'맹 흡수 등록\'으로 흡수한 맹의 인사 파일을 올리면 출신별로 나눠 볼 수 있어요.':''}</p>`:''}
+    <section class="blk" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">${G.filter(g=>g.L.length||g.rec||g.k==='').map(card).join('')}</section>
+    ${list}${form}`;
+  el.querySelectorAll('[data-og]').forEach(b=>b.onclick=()=>{ORG.sel=ORG.sel===b.dataset.og?null:b.dataset.og;tabOrigin()});
+  el.querySelectorAll('[data-od]').forEach(b=>b.onclick=()=>drawer(SL[+b.dataset.od]));
+  el.querySelectorAll('[data-oro]').forEach(b=>b.onclick=()=>{M={ac:'',q:'',j:'',g:'',t:'',a:'',o:b.dataset.oro||'-'};tabRoster();show(1)});
+  const act=async(body,ok)=>{ORG.msg='처리 중…';tabOrigin();try{const j=await pApi(body);ORG.msg=j.msg||'';ORG.plan=null;tabOrigin();if(ok)setTimeout(()=>location.reload(),900)}catch(e){ORG.msg='❌ '+e.message;tabOrigin()}};
+  el.querySelectorAll('[data-oren]').forEach(b=>b.onclick=()=>{const o=b.dataset.oren,to=(prompt(`'${o}' 출신 맹의 새 이름 (이 출신이 붙은 사람 모두 함께 바뀝니다)`,o)||'').trim();if(to&&to!==o)act({op:'absorb_edit',name:o,to},true)});
+  el.querySelectorAll('[data-odt]').forEach(b=>b.onclick=()=>{const o=b.dataset.odt,r=rec.get(o),d=(prompt(`'${o}'을(를) 흡수한 날 (YYYY-MM-DD)`,r?r.date:'')||'').trim();if(d)act({op:'absorb_edit',name:o,date:d},true)});
+  el.querySelectorAll('[data-odel]').forEach(b=>b.onclick=()=>{const o=b.dataset.odel;if(!confirm(`'${o}' 흡수 기록을 지울까요?`))return;const clear=confirm(`사람들에게 붙은 '${o}' 출신 표시도 지울까요?\n확인: 출신 표시도 지움 · 취소: 출신 표시는 남김`);act({op:'absorb_del',name:o,clear},true)});
+  if(!can)return;
+  const msg=t=>{ORG.msg=t;const m=$('omsg');if(m)m.textContent=t};
+  $('oprev').onclick=async()=>{
+    const name=$('oname').value.trim(),date=$('odate').value,fl=$('ofile').files[0],text=$('otext').value.trim();
+    if(!name)return msg('흡수한 맹 이름을 입력해 주세요.');if(!fl&&!text)return msg('그 맹 인사 파일을 고르거나 CID·닉네임을 붙여넣어 주세요.');
+    const body={name,date};
+    if(fl){if(fl.size>300000)return msg('파일이 너무 큽니다(300KB까지).');body.file_b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(new Error('파일을 읽지 못했습니다.'));r.readAsDataURL(fl)})}else body.text=text;
+    msg('확인하는 중…');
+    try{const j=await pApi({op:'absorb_preview',...body});ORG.plan=j;ORG.body=body;ORG.msg='';tabOrigin()}catch(e){msg('❌ '+e.message)}};
+  if($('ocancel'))$('ocancel').onclick=()=>{ORG.plan=null;ORG.msg='';tabOrigin()};
+  if($('oapply'))$('oapply').onclick=()=>{const b={op:'absorb_apply',...ORG.body,add:!!($('oadd')&&$('oadd').checked),replace:!!($('orep')&&$('orep').checked)};act(b,true)};
+}
+
+
 // ---------- 유저검색 탭 (CID·닉네임 · 시즌별 소속 · 닉네임 변경 · 외부 인원 · 경고 · 공유 블랙리스트) ----------
 async function pApi(body){
   const r=await fetch('/api/hrpeople?t='+encodeURIComponent(CFG.tok),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -939,7 +1013,7 @@ function tabPeople(){
   const chip=(l,c)=>`<span style="display:inline-block;font-size:12px;font-weight:700;color:#fff;background:${c};border-radius:8px;padding:1px 7px">${l}</span>`;
   const memoList=(arr,cid)=>(arr||[]).map(m=>`<div class="lead" style="margin:3px 0;white-space:pre-wrap">• ${esc(m.body)} <span style="opacity:.7">— ${esc(m.by_name||'')} ${esc(String(m.created_at||'').slice(0,10))}</span>${P.edit?` <button class="btn" data-md="${m.id}">삭제</button>`:''}</div>`).join('');
   const memoAdd=cid=>P.edit?`<div class="filters" style="margin:4px 0 0"><input data-mi="${esc(cid)}" placeholder="메모 추가 (최대 500자)" maxlength="500" size="30" style="${IN};flex:1;min-width:200px"><button class="btn" data-ma="${esc(cid)}">메모 추가</button></div>`:'';
-  const card=p=>`<div class="blk" style="margin:10px 0;padding:12px 14px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">${esc(p.nick||'(닉네임 없음)')}</b>${p.nick_from_bl?'<span class="lead" style="margin:0;font-size:12px">(블랙리스트 등록 닉네임)</span>':''}${p.side?chip(SIDEN[p.side]||p.side,SIDEC[p.side]||'#6b6f76'):chip('이 서버 기록 없음','#6b6f76')}${p.pending?chip('CID 미확인','#8a5a00'):''}${p.alt?chip(esc((p.alt.now?'부계정 · 본계 ':'전 부계정 · 본계 ')+p.alt.main),'#7a5c2e'):''}${p.gil?chip('🛣️ 길작러','#8A5A00'):''}${p.left?chip(esc('맹 탈퇴 '+(p.left.date||'')),'#b3261e'):''}${p.bl?chip(p.bl.shared?'공유 블랙리스트':'블랙리스트','#17201e'):''}${p.warns.filter(w=>w.kind!=='우수').length?chip('경고 '+p.warns.filter(w=>w.kind!=='우수').length,'#b36b00'):''}${p.warns.filter(w=>w.kind==='우수').length?chip('우수 '+p.warns.filter(w=>w.kind==='우수').length,'#1f7a5a'):''}</div>${p.left?`<div class="lead" style="margin:6px 0 0;font-size:13px">⛔ ${leftLine(p.left)}</div>`:''}
+  const card=p=>`<div class="blk" style="margin:10px 0;padding:12px 14px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">${esc(p.nick||'(닉네임 없음)')}</b>${p.nick_from_bl?'<span class="lead" style="margin:0;font-size:12px">(블랙리스트 등록 닉네임)</span>':''}${p.fa?chip('출신 '+esc(p.fa),'#2f7aa3'):''}${p.side?chip(SIDEN[p.side]||p.side,SIDEC[p.side]||'#6b6f76'):chip('이 서버 기록 없음','#6b6f76')}${p.pending?chip('CID 미확인','#8a5a00'):''}${p.alt?chip(esc((p.alt.now?'부계정 · 본계 ':'전 부계정 · 본계 ')+p.alt.main),'#7a5c2e'):''}${p.gil?chip('🛣️ 길작러','#8A5A00'):''}${p.left?chip(esc('맹 탈퇴 '+(p.left.date||'')),'#b3261e'):''}${p.bl?chip(p.bl.shared?'공유 블랙리스트':'블랙리스트','#17201e'):''}${p.warns.filter(w=>w.kind!=='우수').length?chip('경고 '+p.warns.filter(w=>w.kind!=='우수').length,'#b36b00'):''}${p.warns.filter(w=>w.kind==='우수').length?chip('우수 '+p.warns.filter(w=>w.kind==='우수').length,'#1f7a5a'):''}</div>${p.left?`<div class="lead" style="margin:6px 0 0;font-size:13px">⛔ ${leftLine(p.left)}</div>`:''}
     <div class="lead" style="margin:4px 0">CID <code>${esc(p.cid)}</code> · 처음 ${esc(p.first||'-')} · 마지막 ${esc(p.last||'-')}${p.tm?` · <b>총 무훈 ${nf(p.tm.v)}</b> <span style="opacity:.7">(${esc(String(p.tm.at||'').slice(0,10))} 기준)</span>`:p.bl&&p.bl.merit!=null?` · <b>최고무훈 ${nf(p.bl.merit)}</b> <span style="opacity:.7">(블랙리스트 기록)</span>`:''}</div>
     ${p.bl?`<p class="lead" style="margin:4px 0;color:#b3261e">⛔ ${esc(p.bl.reason||'사유 없음')}${p.bl.shared&&!p.bl.mine?' (다른 서버가 공유한 기록)':''}</p>`:''}
     <h4 style="margin:10px 0 4px">닉네임 변경 이력</h4>${p.nicks.length?`<div class="tw"><table><thead><tr><th>닉네임</th><th>처음 확인</th><th>마지막 확인</th></tr></thead><tbody>${p.nicks.map(n=>`<tr><td>${esc(n.nick)}</td><td>${esc(n.first||'')}</td><td>${esc(n.last||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="lead">기록 없음</p>'}
