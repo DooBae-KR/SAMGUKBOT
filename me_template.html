@@ -21,7 +21,7 @@ body>header{display:none}
 .acs select{height:32px;max-width:100%;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:#fff;font:500 13px var(--hr-font);color:var(--text-primary)}
 .acs select.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
 .dnb{width:100%;border:0;border-radius:8px;height:34px;background:#3182F6;color:#fff;font:700 13px var(--hr-font);cursor:pointer}.dnb:hover{background:#1B64DA}.dnb.off{background:var(--surface-alt);color:var(--text-muted);border:1px dashed var(--border)}
-#dnw:empty{display:none}@media(max-width:899px){#dnw{order:3}.dnb{width:auto;padding:0 12px;height:32px}}
+#dnw:empty,#pnw:empty{display:none}.pnb{width:100%;height:34px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text-primary);font:600 13px var(--hr-font);cursor:pointer}.pnb.on{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}.pnb:disabled{opacity:.55;cursor:default}@media(max-width:899px){#pnw{order:3}.pnb{width:auto;padding:0 12px;height:32px}}@media(max-width:899px){#dnw{order:3}.dnb{width:auto;padding:0 12px;height:32px}}
 .acx{display:flex;gap:6px;align-items:center;margin-left:auto}
 @media(min-width:900px){
  .ops nav.hr-nav{height:100vh;padding-bottom:196px}
@@ -223,7 +223,7 @@ body.inmv .accbox{position:static}
 <div class="ops">
   <nav class="hr-nav" aria-label="내정보 메뉴"><div class="wrap" id="nav"></div></nav>
   <main class="hr-main">
-    <div class="accbox" id="accbox"><div class="acs" id="hacc" aria-label="볼 계정"></div><div id="dnw"></div><div class="acx"><button class="btn sm mvbtn" type="button" id="mvopen">📱 모바일로 보기</button><form method="post" action="/auth/logout" style="margin:0"><button class="btn sm" type="submit">로그아웃</button></form></div></div>
+    <div class="accbox" id="accbox"><div class="acs" id="hacc" aria-label="볼 계정"></div><div id="dnw"></div><div id="pnw"></div><div class="acx"><button class="btn sm mvbtn" type="button" id="mvopen">📱 모바일로 보기</button><form method="post" action="/auth/logout" style="margin:0"><button class="btn sm" type="submit">로그아웃</button></form></div></div>
     <div id="banner"></div>
     <div class="acc" id="acc" role="tablist" aria-label="볼 계정"></div>
     <section class="tab" id="t-dash"></section><section class="tab" id="t-act"></section><section class="tab" id="t-alt"></section>
@@ -296,7 +296,7 @@ function top(){
    if(alt.length===1){const [x,i]=alt[0];h+=`<button class="btn sm${i===ai?' on':''}" type="button" data-a="${i}" aria-pressed="${i===ai}" title="${esc(x.n)}">부계정</button>`}
    else if(alt.length>1){const cur=alt.some(([,i])=>i===ai);h+=`<select id="altsel" class="${cur?'on':''}" aria-label="부계정 고르기">${cur?'':'<option value="" selected>부계정 ('+alt.length+'개)</option>'}${alt.map(([x,i])=>`<option value="${i}"${i===ai?' selected':''}>${esc(x.n)}</option>`).join('')}</select>`}}
   $('hacc').innerHTML=h}
- dnBtn();
+ dnBtn();pnBtn();
 }
 const head=(t,l,meta='')=>`<div class="hr-page-heading"><div><h2>${t}</h2><p class="lead">${l}</p></div>${meta}</div>`;
 const sum7=a=>(a.days||[]).reduce((s,x)=>s+(x.m||0),0),sumc7=a=>(a.days||[]).reduce((s,x)=>s+(x.c||0),0);
@@ -440,6 +440,24 @@ function ntList(){const L=MY.notices||[],st=!!MY.canNotice;
   catch(err){$('ntmsg').textContent=err.message;btn.disabled=false}};setTimeout(()=>{const t=$('ntti');if(t)t.focus()},30)}}
 function ntOpenList(){NTE='';ntList();$('ntl').hidden=false}
 /* ---------- 후원하기: 토스 송금 링크(서버가 https://toss.me/… 만 넘긴다) ---------- */
+/* ---------- 웹 알림(웹 푸시): 공지·새 일정·10분 전 알림을 이 기기로 ---------- */
+let PUSH={st:'',busy:false};      // st: ''(모름) · no(지원 안 함) · off · on · denied
+const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const r=atob(s),a=new Uint8Array(r.length);for(let i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a};
+async function pushInit(){if(peek||!CFG.vapid||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){PUSH.st='no';pnBtn();return}
+ try{const r=await navigator.serviceWorker.ready,sub=await r.pushManager.getSubscription();PUSH.st=Notification.permission==='denied'?'denied':sub?'on':'off'}catch(e){PUSH.st='off'}pnBtn()}
+function pnBtn(){const el=$('pnw');if(!el)return;if(peek||!CFG.vapid){el.innerHTML='';return}
+ const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent),st=PUSH.st;
+ el.innerHTML=st==='on'?'<button type="button" class="pnb on" id="pnbtn" title="눌러서 끄기">🔔 알림 켜짐</button>':st==='denied'?'<button type="button" class="pnb" id="pnbtn" title="브라우저 설정에서 이 사이트 알림을 허용해 주세요">🔕 알림 막힘</button>':st==='no'?(ios?'<button type="button" class="pnb" id="pnbtn">🔔 알림 받기</button>':''):`<button type="button" class="pnb" id="pnbtn"${PUSH.busy?' disabled':''}>🔔 알림 받기</button>`}
+async function pushToggle(){const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+ if(PUSH.st==='no'){alert(ios?'아이폰은 Safari에서 공유 → 홈 화면에 추가로 내정보를 앱처럼 설치한 뒤, 그 앱에서 알림 받기를 눌러 주세요(iOS 16.4 이상).':'이 브라우저는 웹 알림을 지원하지 않아요. 크롬이나 엣지에서 열어 주세요.');return}
+ if(PUSH.st==='denied'){alert('이 사이트 알림이 막혀 있어요. 주소창 왼쪽 자물쇠(사이트 설정)에서 알림을 허용한 뒤 다시 눌러 주세요.');return}
+ PUSH.busy=true;pnBtn();
+ try{const r=await navigator.serviceWorker.ready;
+  if(PUSH.st==='on'){if(!confirm('이 기기에서 내정보 알림을 끌까요?')){PUSH.busy=false;pnBtn();return}const sub=await r.pushManager.getSubscription();if(sub){await api('push_unsub',{sub:sub.toJSON()}).catch(()=>{});await sub.unsubscribe()}PUSH.st='off'}
+  else{const p=await Notification.requestPermission();if(p!=='granted'){PUSH.st=p==='denied'?'denied':'off'}
+   else{const sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapid)});await api('push_sub',{sub:sub.toJSON()});PUSH.st='on'}}}
+ catch(e){alert('알림을 켜지 못했어요: '+e.message)}
+ PUSH.busy=false;pnBtn()}
 function dnBtn(){$('dnw').innerHTML=peek||!CFG.donate?'':'<button type="button" class="dnb" id="dnopen">💝 후원하기</button>'}
 let DON=null;      // /추천 페이지와 같은 후원 안내(문구·QR·토스 송금 링크) — 처음 열 때 한 번 받아 온다
 async function dnOpen(){$('dnm').hidden=false;
@@ -670,6 +688,7 @@ document.addEventListener('click',async e=>{
  if(b=g('.day')){sel=b.dataset.d;cal();return}
  if(b=g('[data-dgo]')){sel=b.dataset.dgo;view={y:+sel.slice(0,4),m:+sel.slice(5,7)-1};cal();const el=$('detail');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'nearest'});return}
  if(b=g('[data-bsea]')){tsea=+b.dataset.bsea;bpick=-1;bmsg='';bldv();return}
+ if(g('#pnbtn')){pushToggle();return}
  if(g('#dnopen')){dnOpen();return}
  if(g('#dnsend')){const l=(DON||{}).link;if(l&&/^(supertoss:|https:\/\/toss\.me\/)/.test(l)){location.href=l;if(!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent))$('dnmsg').textContent='토스 앱이 있는 휴대폰에서 열려요. 휴대폰 카메라로 위 QR을 찍어 주세요.'}return}
  if(g('#dnx')||e.target===$('dnm')){$('dnm').hidden=true;return}
@@ -721,6 +740,7 @@ window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||!e
 if(window.top!==window)document.body.classList.add("inmv");
 show();
 setTimeout(ntPop,300);      // 안 읽은 공지는 맨 먼저 팝업
+pushInit();
 }
 </script>
 <script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="me" defer></script>

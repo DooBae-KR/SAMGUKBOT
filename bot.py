@@ -5637,7 +5637,7 @@ KAKAO_ON = bool(KAKAO_REST_KEY)
 KAKAO_REDIRECT = f"{PUBLIC_URL}/auth/kakao/callback"
 _ME_TPL, _ME_RECAP, _ME_SH = [], {}, []
 _ME_LOG_BUF, _ME_LOG_LOCK, _ME_LOG_T = {}, threading.Lock(), [None]
-EV_PATH = DB_PATH.with_name("me_events.json"); NOTICE_PATH = DB_PATH.with_name("me_notice.json"); ME_PATH = DB_PATH.with_name("me_access.json"); KAKAO_PATH = DB_PATH.with_name("kakao_link.json"); MEVER_PATH = DB_PATH.with_name("me_ver.json")
+EV_PATH = DB_PATH.with_name("me_events.json"); NOTICE_PATH = DB_PATH.with_name("me_notice.json"); PUSH_PATH = DB_PATH.with_name("me_push.json"); VAPID_PATH = DB_PATH.with_name("vapid.json"); ME_PATH = DB_PATH.with_name("me_access.json"); KAKAO_PATH = DB_PATH.with_name("kakao_link.json"); MEVER_PATH = DB_PATH.with_name("me_ver.json")
 
 
 def _home(fn, *a):
@@ -5757,6 +5757,99 @@ _EV_LOCK = threading.Lock()                                             # 일정
 _NT_LOCK = threading.Lock()
 
 
+# ---------- 내정보 웹 알림(웹 푸시): 내정보에서 '알림 받기'를 켠 기기로 공지·새 일정·10분 전 알림을 보낸다 ----------
+_PUSH_LOCK = threading.Lock(); PUSH_PER_CID = 6
+
+
+def push_ok():
+    try: import pywebpush  # noqa: F401  (requirements.txt 의 pywebpush. 없으면 알림 단추를 숨긴다)
+    except Exception: return False
+    return True
+
+
+def push_keys():
+    """VAPID 키(홈 서버 저장소 한 곳, 처음 쓸 때 봇이 만든다. 비밀키는 화면·로그에 내보내지 않는다) → (비밀키 base64url DER, 공개키 base64url)"""
+    with _PUSH_LOCK:
+        tok = _CTX.set(GUILD_ID)
+        try:
+            d = store_get("vapid", VAPID_PATH, None) or {}
+            if not (d.get("priv") and d.get("pub")):
+                from cryptography.hazmat.primitives.asymmetric import ec
+                from cryptography.hazmat.primitives import serialization as S
+                k = ec.generate_private_key(ec.SECP256R1()); b = lambda x: base64.urlsafe_b64encode(x).decode().rstrip("=")
+                d = {"priv": b(k.private_bytes(S.Encoding.DER, S.PrivateFormat.PKCS8, S.NoEncryption())),
+                     "pub": b(k.public_key().public_bytes(S.Encoding.X962, S.PublicFormat.UncompressedPoint)), "at": int(time.time())}
+                store_set("vapid", VAPID_PATH, d); log.info("웹 알림 VAPID 키를 새로 만들었습니다")
+            return d["priv"], d["pub"]
+        finally: _CTX.reset(tok)
+
+
+def push_sub_edit(gid, cid, op, sub):
+    """알림 받기 켜기(push_sub)·끄기(push_unsub) → (이 사람 기기 수, 오류문)"""
+    sub = sub if isinstance(sub, dict) else {}; ep = str(sub.get("endpoint") or "")[:1000]; ks = sub.get("keys") if isinstance(sub.get("keys"), dict) else {}
+    if not ep.startswith("https://"): return 0, "알림 주소가 올바르지 않아요."
+    with _PUSH_LOCK:
+        set_gid(gid); d = dict(store_get("me_push", PUSH_PATH, {}) or {}); subs = dict(d.get("subs") or {}); L = [x for x in subs.get(cid) or [] if x.get("endpoint") != ep]
+        if op == "push_sub":
+            if not (isinstance(ks.get("p256dh"), str) and isinstance(ks.get("auth"), str) and len(ks["p256dh"]) < 200 and len(ks["auth"]) < 100): return 0, "알림 키가 올바르지 않아요."
+            L = (L + [{"endpoint": ep, "keys": {"p256dh": ks["p256dh"], "auth": ks["auth"]}, "at": int(time.time())}])[-PUSH_PER_CID:]
+        if L: subs[cid] = L
+        else: subs.pop(cid, None)
+        d["subs"] = subs; store_set("me_push", PUSH_PATH, d)
+    return len(L), ""
+
+
+def push_subscribers(gid):
+    set_gid(gid); return sorted((store_get("me_push", PUSH_PATH, {}) or {}).get("subs", {}).keys())
+
+
+def push_send(gid, cids, title, body, tag="", url="/me"):
+    """구독한 기기로 보낸다(스레드에서). 없어진 구독(404·410)은 지운다. → 보낸 기기 수"""
+    if not push_ok() or not cids: return 0
+    from pywebpush import webpush, WebPushException
+    priv, _pub = push_keys(); set_gid(gid); subs = (store_get("me_push", PUSH_PATH, {}) or {}).get("subs") or {}
+    data = json.dumps({"t": title[:60], "b": body[:180], "u": url, "tag": tag[:40]}, ensure_ascii=False); sent, dead = 0, set()
+    for c in set(cids):
+        for sb in subs.get(c) or []:
+            try: webpush(subscription_info=sb, data=data, vapid_private_key=priv, vapid_claims={"sub": PUBLIC_URL if PUBLIC_URL.startswith("https://") else "mailto:noreply@example.com"}, ttl=3600, timeout=8); sent += 1
+            except WebPushException as ex:
+                if getattr(getattr(ex, "response", None), "status_code", None) in (404, 410): dead.add(sb.get("endpoint"))
+                else: log.info("웹 알림 실패 %s: %s", c, str(ex)[:120])
+            except Exception as ex: log.info("웹 알림 실패 %s: %r", c, ex)
+    if dead:
+        with _PUSH_LOCK:
+            set_gid(gid); d = dict(store_get("me_push", PUSH_PATH, {}) or {}); subs2 = {}
+            for c, L in (d.get("subs") or {}).items():
+                L2 = [x for x in L if x.get("endpoint") not in dead]
+                if L2: subs2[c] = L2
+            d["subs"] = subs2; store_set("me_push", PUSH_PATH, d)
+    return sent
+
+
+def push_staff_cids(g):
+    """간부(간부 역할·서버 관리자)의 CID — 디스코드 역할로 고른다(이벤트 루프에서 호출, 캐시만 읽음)"""
+    set_gid(g.id); inv = {str(v): c for c, v in (db_load().get("uid") or {}).items()}
+    role = discord.utils.get(g.roles, name=OFFICER_ROLE); ids = {m.id for m in (role.members if role else [])} | {m.id for m in g.members if m.guild_permissions.administrator}
+    return {inv[str(i)] for i in ids if str(i) in inv}
+
+
+def push_event_targets(g, e, kind, cid=None):
+    """일정을 볼 수 있는 구독자만(간부 일정은 간부, 조별 일정은 그 조, 내 일정은 본인)"""
+    if kind == "mine": return [cid] if cid else []
+    subs = push_subscribers(g.id)
+    if e.get("k") == "staff": st = push_staff_cids(g); return [c for c in subs if c in st]
+    if e.get("k") == "group": return [c for c in subs if str(e.get("g") or "") in me_groups(g.id, c)]
+    return subs
+
+
+def push_bg(gid, cids, title, body, tag=""):
+    async def go():
+        try: n = await asyncio.to_thread(push_send, gid, list(cids), title, body, tag)
+        except Exception: log.warning("웹 알림 보내기 실패", exc_info=True); return
+        if n: log.info("웹 알림 %d건: %s", n, title)
+    if cids: asyncio.create_task(go())
+
+
 def me_notices(gid, cid, staff=False):
     """내정보 공지: 중요 → 최신 순. 이 사람이 확인했는지(read), 간부에게는 확인한 사람 수(rc)·명단 인원(of)도. 스레드에서 호출."""
     set_gid(gid); d = store_get("me_notice", NOTICE_PATH, {}) or {}; rd = d.get("read") or {}
@@ -5812,7 +5905,7 @@ def me_event_alarm_work(gid):
         if not due: return []
         store_set("me_events", EV_PATH, d)
     uid = db_load().get("uid") or {}
-    return [(k, e, (uid.get(c) if k == "mine" else None)) for k, c, e in due]
+    return [(k, e, (uid.get(c) if k == "mine" else None), c) for k, c, e in due]
 
 
 def _me_event_edit(gid, cid, op, raw, can_shared, staff=False):
@@ -6053,7 +6146,7 @@ async def web_me(request):
     except asyncio.TimeoutError: return notice_page("잠시 후 다시 열어 주세요", "서버가 바빠 내정보를 다 모으지 못했어요.", 503)
     nick = (d["acc"][0]["n"] if d.get("acc") else "")
     await asyncio.to_thread(me_log, a["gid"], hr_agent.log_entry(a["cid"], nick, "", "카카오" if a["s"].get("k") == "k" else "디스코드 링크", "대시보드"))
-    cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "imgv": _me_imgv(), "donate": 1, "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
+    cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "imgv": _me_imgv(), "donate": 1, "vapid": (await asyncio.to_thread(push_keys))[1] if push_ok() else "", "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
     if not _ME_TPL: _ME_TPL.append((Path(__file__).parent / "me_template.html").read_text("utf-8"))
     j = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
     return web.Response(text=_ME_TPL[0].replace("__D__", j(d)).replace("__CFG__", j(cfg)), content_type="text/html",
@@ -6117,17 +6210,32 @@ async def web_me_api(request):
         if "log" not in a["secs"]: return web.json_response({"ok": False, "err": "인사 권한이 있는 간부만 볼 수 있어요."}, status=403)
         L = await asyncio.to_thread(me_log_read, gid)
         return web.json_response({"ok": True, "rows": L[-300:][::-1]})
+    if op in ("push_sub", "push_unsub"):
+        n, err = await asyncio.to_thread(push_sub_edit, gid, cid, op, b.get("sub"))
+        if err: return web.json_response({"ok": False, "err": err}, status=400)
+        if op == "push_sub": push_bg(gid, [cid], "🔔 내정보 알림을 켰어요", "공지와 새 일정, 일정 10분 전 알림이 이 기기로 와요.", "on")
+        return web.json_response({"ok": True, "n": n})
     if op == "donate":                                                  # 후원하기 창: /추천 페이지·#후원 채널과 같은 문구·QR·토스 송금 링크(/후원안내설정으로 바꾼다)
         return web.json_response({"ok": True, "don": await asyncio.to_thread(_don_page)})
     if op in ("nt_read", "nt_add", "nt_edit", "nt_del"):
         L, err, _new = await asyncio.to_thread(me_notice_edit, gid, cid, op, b.get("n"), "notice" in a["secs"])
         if err: return web.json_response({"ok": False, "err": err}, status=400)
         if op != "nt_read": await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "공지 " + {"nt_add": "등록", "nt_edit": "수정", "nt_del": "삭제"}[op]))
+        if op == "nt_add" or (op == "nt_edit" and (b.get("n") or {}).get("renew")):
+            subs = await asyncio.to_thread(push_subscribers, gid); nn = b.get("n") or {}
+            push_bg(gid, [c for c in subs if c != cid], "📢 동맹 공지" + (" (중요)" if nn.get("imp") else ""), str(nn.get("ti") or "")[:60], "nt")
         return web.json_response({"ok": True, "notices": L})
     if op in ("ev_add", "ev_del", "ev_edit"):
         L, err = await asyncio.to_thread(me_event_edit, gid, cid, op, b.get("e"), "event_add" in a["secs"], "event_staff" in a["secs"])
         if err: return web.json_response({"ok": False, "err": err}, status=400)
         if op in ("ev_add", "ev_edit") and not (b.get("e") or {}).get("mine"): await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "동맹 일정 " + ("등록" if op == "ev_add" else "수정")))
+        if op == "ev_add" and not (b.get("e") or {}).get("mine"):
+            ee = b.get("e") or {}; g0 = bot.get_guild(int(gid))
+            if g0:
+                try: tg = await asyncio.to_thread(push_event_targets, g0, ee, "shared")
+                except Exception: tg = []; log.warning("일정 알림 대상 찾기 실패", exc_info=True)
+                t0 = str(ee.get("t") or "").replace("T", " ")[5:16]
+                push_bg(gid, [c for c in tg if c != cid], "🗓 새 " + (hr_agent.EVENT_KINDS.get(ee.get("k")) or "동맹") + " 일정", f"{t0} · {str(ee.get('ti') or '')[:40]}", "ev")
         return web.json_response({"ok": True, "events": L})
     if op == "unlink":
         n = await asyncio.to_thread(kakao_unlink, gid, cid)
@@ -6197,7 +6305,11 @@ async def web_me_logout(request):
 
 
 ME_SW = ("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));"
-         "self.addEventListener('fetch',e=>{});")                        # 설치용(오프라인 캐시는 하지 않는다: 늘 최신 데이터를 보여 준다)
+         "self.addEventListener('fetch',e=>{});"
+         "self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(x){d={t:'내정보',b:e.data?e.data.text():''}}"      # 웹 알림: 공지·새 일정·10분 전
+         "e.waitUntil(self.registration.showNotification(d.t||'삼국지봇 내정보',{body:d.b||'',icon:'/me-icon-192.png',badge:'/me-icon-192.png',tag:d.tag||undefined,data:{u:d.u||'/me'}}))});"
+         "self.addEventListener('notificationclick',e=>{e.notification.close();const u=new URL((e.notification.data||{}).u||'/me',self.location.origin).href;"
+         "e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>{for(const c of L){if(c.url.startsWith(self.location.origin+'/me')&&'focus' in c){c.navigate(u).catch(()=>{});return c.focus()}}return clients.openWindow(u)}))});")                        # 설치용(오프라인 캐시는 하지 않는다: 늘 최신 데이터를 보여 준다)
 
 
 async def web_me_manifest(request):
@@ -6321,7 +6433,12 @@ async def me_event_alarm_loop():
         if g.id != GUILD_ID and not licensed(g.id): continue
         try: due = await asyncio.to_thread(me_event_alarm_work, g.id)
         except Exception: log.warning("일정 알림 확인 실패 %s", g.id, exc_info=True); continue
-        for kind, e, did in due: await me_event_alarm(g, kind, e, did)
+        for kind, e, did, c in due:
+            await me_event_alarm(g, kind, e, did)
+            try:                                                        # 같은 일정을 웹 알림으로도(알림 받기를 켠 사람 중 볼 수 있는 사람만)
+                tg = await asyncio.to_thread(push_event_targets, g, e, kind, c)
+                push_bg(g.id, tg, "⏰ 10분 뒤 " + ("내 일정" if kind == "mine" else "일정"), f"{str(e.get('t') or '')[11:16]} · {str(e.get('ti') or '')[:40]}", "a10")
+            except Exception: log.warning("10분 전 웹 알림 실패", exc_info=True)
 
 
 @bot.tree.command(name="내정보", description="내 활동·부계정·랭킹·덱·공성 달력·시즌결산을 한 페이지에서 보는 개인 링크(나에게만 보임)")
