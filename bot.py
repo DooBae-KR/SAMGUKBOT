@@ -5912,6 +5912,16 @@ def me_data(gid, cid, secs):
     return hr_agent.scrub(d, secs)
 
 
+def _donate_url():
+    """내정보 '후원하기' 링크: 환경변수 DONATE_URL(토스 송금 링크 https://toss.me/아이디 만 받는다). 없거나 다른 주소면 단추를 숨긴다."""
+    u = os.environ.get("DONATE_URL", "").strip() or DONATE_DEFAULT
+    return u if re.fullmatch(r"https://toss\.me/[A-Za-z0-9가-힣_\-]{1,40}(/\d{1,9})?", u) else ""
+
+
+DONATE_DEFAULT = ""                                                   # 두배님 토스 송금 링크를 받으면 여기에(공개 링크라 코드에 둬도 됨)
+DONATE_URL = _donate_url()
+
+
 def me_own_tactics(cid, season):
     """내 편성 탭 전법 고르기: 이 계정 도감에서 켠 전법 중 이 시즌에 쓸 수 있는 것 → [{n, k(종류), ty(계열)}] (이름순). 스레드에서 호출."""
     hd, skd = reco_defs(); dx = store_get(f"dex_{cid}", dex_path(cid), {}) or {}
@@ -6053,7 +6063,7 @@ async def web_me(request):
     except asyncio.TimeoutError: return notice_page("잠시 후 다시 열어 주세요", "서버가 바빠 내정보를 다 모으지 못했어요.", 503)
     nick = (d["acc"][0]["n"] if d.get("acc") else "")
     await asyncio.to_thread(me_log, a["gid"], hr_agent.log_entry(a["cid"], nick, "", "카카오" if a["s"].get("k") == "k" else "디스코드 링크", "대시보드"))
-    cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "imgv": _me_imgv(), "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
+    cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "imgv": _me_imgv(), "donate": DONATE_URL, "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
     if not _ME_TPL: _ME_TPL.append((Path(__file__).parent / "me_template.html").read_text("utf-8"))
     j = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
     return web.Response(text=_ME_TPL[0].replace("__D__", j(d)).replace("__CFG__", j(cfg)), content_type="text/html",
