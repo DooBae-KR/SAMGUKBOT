@@ -736,7 +736,7 @@ def search(req, gid, q, limit=15):
             stat = (req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=eq.{_Q(cid)}&select=snap_date,title,prosperity,war_merit,contribution,siege_count,total_merit,total_contribution&order=snap_date.desc&limit=1") or [None])[0]
         out.append({"cid": cid, "nick": p.get("nick") or (last or {}).get("nick") or bl_nick, "nick_from_bl": not (p.get("nick") or (last or {}).get("nick")) and bool(bl_nick), "side": (last or {}).get("side") or "", "pending": str(cid).startswith("N:"), "first": p.get("first_seen"), "last": p.get("last_seen"),
                     "nicks": [{"nick": n["nick"], "first": n.get("first_seen"), "last": n.get("last_seen")} for n in nicks.get(cid, [])],
-                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"nick": bl_nick, "main_nick": bl.get("main_nick") or "", "reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid, "merit": bl.get("merit")} if bl else None), "stat": stat, "tm": tms.get(cid), "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "note_by": (nts.get(cid) or {}).get("by", ""), "alt": alt.get(cid), "left": left.get(cid), "gil": cid in gil})
+                    "seasons": sl, "warns": warns.get(cid, []), "bl": ({"nick": bl_nick, "main_nick": bl.get("main_nick") or "", "reason": bl.get("reason") or "", "shared": bool(bl.get("shared")), "mine": bl.get("guild_id") == gid, "merit": bl.get("merit")} if bl else None), "stat": stat, "tm": tms.get(cid), "hist": hist.get(cid, []), "note": (nts.get(cid) or {}).get("note", ""), "fa": (nts.get(cid) or {}).get("frm", ""), "note_by": (nts.get(cid) or {}).get("by", ""), "alt": alt.get(cid), "left": left.get(cid), "gil": cid in gil})
     mm = memos_for(req, gid, cids)
     for o in out: o["memos"] = mm.get(o["cid"], [])
     return out
@@ -763,3 +763,98 @@ def rollup(req, gid, cache=0):
             item["renamed"] = sum(1 for c, v in cur.items() if c in p and (v.get("nick") or "") and (p[c].get("nick") or "") and v["nick"] != p[c]["nick"])
         out.append(item); prev = s
     return out
+
+
+# ---------- 맹 구성: 흡수한 동맹(출신 맹) ----------
+# 동맹은 하나 그대로이고, 흡수한 맹에서 온 사람에게 '출신 맹'(sam_person_note.from_alliance, 명단의 '중간합류 동맹' 칸)을 붙인다.
+# 흡수 기록(맹 이름·흡수한 날·그때 명단 CID)은 bot.py가 서버 저장소(store 'absorb')에 둔다.
+ABSORB_MAX = 300
+
+
+def absorb_name(s):
+    """흡수한 맹 이름(출신 맹 표시): 공백 정리, 1~30자."""
+    s = re.sub(r"\s+", " ", str(s or "")).strip()[:30]
+    if not s: raise ValueError("흡수한 맹 이름을 입력해 주세요.")
+    return s
+
+
+def absorb_date(s):
+    """흡수한 날 YYYY-MM-DD (비우면 오늘, KST)."""
+    s = str(s or "").strip()
+    if not s: return today_kst()
+    try: return datetime.date.fromisoformat(s[:10]).isoformat()
+    except ValueError: raise ValueError("흡수한 날은 YYYY-MM-DD로 입력해 주세요.")
+
+
+def absorb_plan(entries, roster, frm, bl, name):
+    """흡수한 맹 명단을 지금 명단과 견준다.
+    entries [(CID, 닉네임, 직업)], roster {CID: 닉네임}(지금 우리 명단), frm {CID: 출신 맹}, bl 블랙리스트 CID 집합, name 흡수한 맹 이름.
+    → {"tag": 명단에 있고 출신이 비었음, "same": 이미 이 맹 출신, "other": 다른 출신이 붙어 있음, "add": 아직 명단에 없음, "bl": 블랙리스트}
+       항목 {c, n, j, (o: 지금 출신, r: 명단 닉네임)}"""
+    res = {"tag": [], "same": [], "other": [], "add": [], "bl": []}
+    seen = set()
+    for c, n, j in entries:
+        c = str(c).strip()
+        if c in seen: continue
+        seen.add(c)
+        x = {"c": c, "n": n, "j": j or ""}
+        if c in bl: res["bl"].append(x); continue
+        if c not in roster: res["add"].append(x); continue
+        if roster.get(c) and roster[c] != n: x["r"] = roster[c]
+        cur = (frm.get(c) or "").strip()
+        if cur == name: res["same"].append(x)
+        elif cur: res["other"].append(dict(x, o=cur))
+        else: res["tag"].append(x)
+    return res
+
+
+def frm_set_many(req, gid, cids, frm, by):
+    """여러 사람의 출신 맹을 한 번에 바꾼다(비고는 그대로 둔다). frm이 ''면 출신을 지우고, 비고도 없으면 줄을 지운다. → 바꾼 수"""
+    cids = sorted({str(c).strip() for c in cids if str(c).strip()})
+    if not cids: return 0
+    frm = re.sub(r"\s+", " ", str(frm or "")).strip()[:30]
+    try: cur = {r["cid"]: r for r in _fetch_in(req, "sam_person_note", "cid", cids, "cid,note,from_alliance", f"&guild_id=eq.{gid}")}
+    except RuntimeError as e:
+        if "from_alliance" in str(e): raise ValueError("출신 맹 저장용 칸이 아직 없습니다. 저장소의 migrations/008_sam_person_from_alliance.sql을 Supabase SQL Editor에서 실행해 주세요.")
+        if "sam_person_note" in str(e) or "PGRST205" in str(e) or "42P01" in str(e): raise ValueError("비고 저장용 표(sam_person_note)가 아직 없습니다. 저장소의 migrations/005_sam_person_note.sql을 Supabase SQL Editor에서 실행해 주세요.")
+        raise
+    now = datetime.datetime.utcnow().isoformat() + "Z"
+    rows, drop = [], []
+    for c in cids:
+        note = (cur.get(c) or {}).get("note") or ""
+        if not frm and not note:
+            if c in cur: drop.append(c)
+            continue
+        if c in cur and (cur[c].get("from_alliance") or "") == frm: continue      # 이미 같은 출신
+        rows.append({"guild_id": gid, "cid": c, "note": note, "from_alliance": frm, "by_name": str(by or "")[:30], "updated_at": now})
+    for part in _chunks(rows, 200):
+        req("POST", "sam_person_note?on_conflict=guild_id,cid", part, prefer="resolution=merge-duplicates,return=minimal")
+    for part in _chunks(drop, 100):
+        req("DELETE", f"sam_person_note?guild_id=eq.{gid}&cid=in.{_Q(_IN(part))}", prefer="return=minimal")
+    return len(rows) + len(drop)
+
+
+def absorb_summary(items, roster, frm, left):
+    """흡수 기록마다 지금 상황. items [{name, date, cids, ...}], roster 지금 명단 CID 집합, frm {CID: 출신}, left 이탈자 표 CID 집합.
+    → [{name, date, n0(흡수 때 인원), kept(그중 지금 명단에 있음), left(그중 이탈자 표에 있음), now(지금 이 출신 표시가 붙은 동맹원 수)}]"""
+    now_by = {}
+    for c in roster:
+        f = (frm.get(c) or "").strip()
+        if f: now_by[f] = now_by.get(f, 0) + 1
+    out = []
+    for it in items:
+        cs = set(it.get("cids") or [])
+        out.append({"name": it["name"], "date": it.get("date") or "", "by": it.get("by") or "", "n0": len(cs), "kept": len(cs & roster), "left": len(cs & left), "now": now_by.get(it["name"], 0)})
+    return out
+
+
+def absorb_merge(items, name, date, cids, by):
+    """흡수 기록 목록에 한 건을 더한다. 같은 이름이 있으면 CID를 합치고 흡수한 날은 이른 쪽을 쓴다. → 새 목록"""
+    items = [dict(x) for x in (items or [])]
+    for x in items:
+        if x.get("name") == name:
+            x["cids"] = sorted(set(x.get("cids") or []) | set(cids))
+            if date and (not x.get("date") or date < x["date"]): x["date"] = date
+            return items
+    items.append({"name": name, "date": date, "cids": sorted(set(cids)), "by": str(by or "")[:30], "at": datetime.datetime.utcnow().isoformat() + "Z"})
+    return items

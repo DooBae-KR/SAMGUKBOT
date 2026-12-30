@@ -7,7 +7,7 @@
   · 관리자(서버 관리자·승인 관리자·제작자): 전부 + 다른 동맹원 내정보 보기
 허용되지 않은 칸은 화면에서 숨기는 게 아니라 데이터에서 빼고 보낸다(scrub).
 """
-import base64, datetime, hashlib, hmac, json, statistics, time
+import base64, datetime, hashlib, hmac, json, re, statistics, time, uuid
 
 ROLE_MEMBER, ROLE_STAFF, ROLE_ADMIN = "member", "staff", "admin"
 ROLE_NAME = {ROLE_MEMBER: "맹원", ROLE_STAFF: "간부", ROLE_ADMIN: "관리자"}
@@ -21,9 +21,11 @@ POLICY = {
     "event_add": "/일정등록",  # 동맹 일정(회의·이벤트·쟁·기타) 등록·삭제
     "log": "/인사",           # 접근 기록 보기
     "peek": "role:admin",    # 다른 동맹원 내정보 보기
+    "event_staff": "role:staff",   # 간부 전용 일정 보기(간부·관리자)
+    "notice": "role:staff",        # 공지 쓰기·고치기·지우기와 확인한 사람 수(간부·관리자). 공지 읽기는 누구나
 }
 # 데이터에서 칸별로 빼는 키(scrub). 키는 me_template.html 의 D 구조와 같다.
-SECTION_KEYS = {"siege_jc": ("jc", "stock", "need"), "siege_add": ("jcUrl",), "event_add": ("canEvent",), "log": ("canLog",), "peek": ("canPeek", "members")}
+SECTION_KEYS = {"siege_jc": ("jc", "stock", "need"), "siege_add": ("jcUrl",), "event_add": ("canEvent",), "log": ("canLog",), "notice": ("canNotice",), "peek": ("canPeek", "members")}
 
 BLOCK_REASON = {
     "no_cid": "디스코드 인증 기록이 없어요",
@@ -48,6 +50,8 @@ def allowed(role, perms=()):
     for sec, need in POLICY.items():
         if need is None or role == ROLE_ADMIN: out.add(sec)
         elif need == "role:admin": continue
+        elif need == "role:staff":
+            if role == ROLE_STAFF: out.add(sec)
         elif need in perms: out.add(sec)
     return out
 
@@ -230,7 +234,26 @@ def main_deck(saved, reco):
 
 
 # ---------- 일정 ----------
-EVENT_KINDS = {"meet": "회의", "event": "이벤트", "war": "쟁", "etc": "기타", "mine": "내 일정"}
+NOTICE_MAX = 20                                                 # 공지는 최근 20개까지 둔다
+
+
+def notice_clean(raw, now=None):
+    """간부가 쓴 공지 정리 → (공지, 오류문). 제목 40자·본문 1500자, 중요(imp)는 맨 위 고정 표시."""
+    raw = raw if isinstance(raw, dict) else {}
+    ti = re.sub(r"\s+", " ", str(raw.get("ti") or "")).strip()[:40]
+    body = re.sub(r"\n{3,}", "\n\n", str(raw.get("body") or "").replace("\r", "")).strip()[:1500]
+    if not ti: return None, "공지 제목을 적어 주세요."
+    if not body: return None, "공지 내용을 적어 주세요."
+    return {"id": uuid.uuid4().hex[:10], "ti": ti, "body": body, "imp": 1 if raw.get("imp") else 0, "at": int(now if now is not None else time.time())}, ""
+
+
+def notice_sorted(L):
+    """중요 공지 먼저, 그 안에서 최신 순"""
+    return sorted(L or [], key=lambda n: (0 if n.get("imp") else 1, -int(n.get("at") or 0)))
+
+
+EVENT_KINDS = {"meet": "회의", "event": "이벤트", "war": "쟁", "staff": "간부", "group": "조별", "etc": "기타", "mine": "내 일정"}
+EVENT_LIMITED = {"staff": "간부·관리자만 봐요", "group": "그 조와 간부만 봐요"}
 EV_MAX_SHARED, EV_MAX_MINE = 300, 60
 
 
@@ -246,10 +269,62 @@ def event_clean(raw, mine=False, now=None):
     ti = clean(raw.get("ti"), 30)
     if not ti: return None, "제목을 넣어 주세요"
     k = "mine" if mine else (raw.get("k") if raw.get("k") in EVENT_KINDS and raw.get("k") != "mine" else "etc")
-    return {"id": uuid.uuid4().hex[:10], "t": t, "ti": ti, "k": k, "no": clean(raw.get("no"), 80), "at": int(now or time.time())}, ""
+    e = {"id": uuid.uuid4().hex[:10], "t": t, "ti": ti, "k": k, "no": clean(raw.get("no"), 80), "at": int(now or time.time())}
+    if k == "group":
+        e["g"] = clean(raw.get("g"), 12)
+        if not e["g"]: return None, "조를 골라 주세요"
+    return e, ""
+
+
+def event_visible(e, staff=False, groups=()):
+    """동맹 일정을 이 사람이 볼 수 있나: 간부 일정은 간부·관리자만, 조별 일정은 그 조(본계·부계 중 하나라도)와 간부·관리자만."""
+    k = e.get("k")
+    if k == "staff": return bool(staff)
+    if k == "group": return bool(staff) or e.get("g", "") in set(groups or ())
+    return True
 
 
 def event_prune(L, keep_days=60, cap=EV_MAX_SHARED, now=None):
     """지난 지 keep_days일 넘은 일정은 지우고 최대 cap개만 남긴다"""
     cut = datetime.datetime.fromtimestamp((now or time.time()) - keep_days * 86400).strftime("%Y-%m-%dT%H:%M")
     return sorted([e for e in L if isinstance(e, dict) and e.get("t", "") >= cut], key=lambda e: e["t"])[-cap:]
+
+
+EV_ALARM_SEC = 600      # 일정 10분 전 알림
+
+
+def event_due(d, now=None, lead=EV_ALARM_SEC):
+    """알림 보낼 일정 고르기 → [('shared'|'mine', 주인 cid 또는 '', 일정)]. 고른 일정에는 a10 표시를 남긴다(d를 고친다).
+    시작까지 lead초 이하로 남았고 아직 시작 전인 일정만. 이미 시작 시각이 지난 일정은 알리지 않고 표시만 한다(봇이 꺼져 있던 동안 지나간 일정)."""
+    now = now or time.time(); out = []
+    def ts(e):
+        try: return datetime.datetime.strptime(e.get("t", ""), "%Y-%m-%dT%H:%M").replace(tzinfo=datetime.timezone(datetime.timedelta(hours=9))).timestamp()
+        except Exception: return None
+    def walk(L, kind, cid):
+        for e in L or []:
+            if not isinstance(e, dict) or e.get("a10"): continue
+            t = ts(e)
+            if t is None: continue
+            if t <= now:
+                if t > now - 86400 * 2: e["a10"] = 1      # 지나간 일정: 늦은 알림은 보내지 않는다
+                continue
+            if t - now <= lead: e["a10"] = 1; out.append((kind, cid, e))
+    walk(d.get("shared"), "shared", "")
+    for c, L in (d.get("mine") or {}).items(): walk(L, "mine", c)
+    return out
+
+
+def siege_brief(sieges, day):
+    """오전 8시 #공성정보 안내: 그날(day='YYYY-MM-DD', 한국 시각) 공성 일정 → 글 또는 ''(없으면 안 올림).
+    시각·성지 레벨·성지명만(정철 정보는 넣지 않음). 실패 처리된 건은 뺀다."""
+    L = sorted((e for e in sieges or [] if str(e.get("t", "")).startswith(day) and e.get("s") != "fail"), key=lambda e: e["t"])
+    if not L: return ""
+    kst = datetime.timezone(datetime.timedelta(hours=9))
+    lines = []
+    for e in L:
+        ts = int(datetime.datetime.strptime(e["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=kst).timestamp())
+        lv = f"Lv{e['lv']} " if e.get("lv") else ""
+        lines.append(f"• **{e['t'][11:16]}** {lv}{e.get('n') or e.get('r') or '공성'} (<t:{ts}:R>)")
+    m, d = int(day[5:7]), int(day[8:10])
+    return f"⚔️ **오늘({m}월 {d}일) 공성 일정 {len(L)}건**\n" + "\n".join(lines)
+

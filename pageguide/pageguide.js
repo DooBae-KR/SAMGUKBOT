@@ -83,13 +83,15 @@
     var n = (G.steps || []).length;
     dim.innerHTML = '<div class="pg-card pg-welcome" role="dialog" aria-modal="true" aria-labelledby="pg-wt">' +
       '<button class="pg-x" type="button" aria-label="닫기">✕</button>' +
-      '<div class="pg-kick">' + (G.kick ? esc(G.kick) : "처음 오셨나요? · " + (G.cmd ? "디스코드 " + esc(G.cmd) + " · " : "") + esc(G.who || "")) + '</div><h2 id="pg-wt">' + esc(G.title) + '</h2><p>' + rich(G.intro) + '</p>' +
-      '<ol>' + (G.does || []).map(function (x, i) { return "<li><b>" + (i + 1) + "</b><span>" + rich(x) + "</span></li>"; }).join("") + '</ol>' +
+      '<div class="pg-hd"><span class="pg-badge" aria-hidden="true">' + esc(G.icon || "✦") + '</span><div><div class="pg-kick">' + esc(G.kick || "처음 오셨나요?") + '</div><h2 id="pg-wt">' + esc(G.title) + '</h2></div></div>' +
+      '<div class="pg-chips">' + (G.cmd ? '<span>디스코드 ' + esc(G.cmd) + '</span>' : "") + (G.who ? '<span>' + esc(G.who) + '</span>' : "") + '</div>' +
+      '<p class="pg-intro">' + rich(G.intro) + '</p>' +
+      '<ol>' + (G.does || []).map(function (x, i) { return '<li><span class="pg-n">' + (i + 1) + '</span><span class="pg-t">' + rich(x) + "</span></li>"; }).join("") + '</ol>' +
       '<div class="pg-row"><button class="pg-btn" type="button" data-k="skip">혼자 둘러볼게요</button>' +
       (n ? '<button class="pg-btn pri" type="button" data-k="go">화면 짚어 보기 (' + n + '단계)</button>' : "") + '</div>' +
-      '<small>왼쪽 아래 <b>❓ 사용 안내</b> 버튼으로 언제든 다시 볼 수 있어요.</small></div>';
+      '<small class="pg-foot">왼쪽 아래 <b>사용 안내</b> 단추로 언제든 다시 볼 수 있어요.</small></div>';
     root.appendChild(dim);
-    var done = function (go) { store(KEY, "1"); dim.remove(); if (go) tour(0); else pulse(); };
+    var done = function (go) { store(KEY, "1"); store("pg:" + PAGE + ":seen", String(G.ver || 1)); dim.remove(); if (go) tour(0); else pulse(); };
     dim.querySelector(".pg-x").onclick = function () { done(false); };
     dim.querySelector('[data-k="skip"]').onclick = function () { done(false); };
     var g = dim.querySelector('[data-k="go"]'); if (g) { g.onclick = function () { done(true); }; g.focus(); }
@@ -122,12 +124,13 @@
       if (T.el) T.el.scrollIntoView({ block: s.block || "center", behavior: "auto" });
       var last = i === T.steps.length - 1;
       T.bub.innerHTML = '<button class="pg-x" type="button" aria-label="안내 끝내기">✕</button>' +
-        '<div class="pg-step">' + (i + 1) + ' / ' + T.steps.length + '</div><h3>' + esc(s.title) + '</h3><p>' + rich(s.text) + '</p>' +
-        '<div class="pg-row"><div class="pg-dots">' + T.steps.map(function (_, k) { return '<span' + (k === i ? ' class="on"' : "") + '></span>'; }).join("") + '</div><span class="pg-sp"></span>' +
+        '<div class="pg-step"><span>' + (i + 1) + '</span> / ' + T.steps.length + '</div><div class="pg-prog"><i style="width:' + Math.round((i + 1) / T.steps.length * 100) + '%"></i></div><h3>' + esc(s.title) + '</h3><p>' + rich(s.text) + '</p>' +
+        '<div class="pg-row"><button class="pg-btn pg-ghost" type="button" data-k="skip">그만 볼게요</button><span class="pg-sp"></span>' +
         '<button class="pg-btn" type="button" data-k="prev"' + (i ? "" : " disabled") + '>이전</button>' +
         '<button class="pg-btn pri" type="button" data-k="next">' + (last ? "다 봤어요" : "다음") + '</button></div>';
       T.bub.querySelector(".pg-x").onclick = endTour;
       T.bub.querySelector('[data-k="prev"]').onclick = function () { go(T.i - 1); };
+      T.bub.querySelector('[data-k="skip"]').onclick = function () { endTour(); pulse(); };
       T.bub.querySelector('[data-k="next"]').onclick = function () { go(T.i + 1); };
       place(); T.bub.querySelector('[data-k="next"]').focus({ preventScroll: true });
     }, s.before ? (/pick:/.test(s.before) ? 800 : 220) : 30);
@@ -184,15 +187,85 @@
       li.onclick = f; li.onkeydown = function (e) { if (e.key === "Enter") f(); };
     });
   }
+  /* ---------- 안내 단추 옮기기·숨기기: 길게 눌러 끌면 옮기고, 화면 아래 끝으로 끌어 내리면 숨긴다. 안내가 업데이트되면(ver) 다시 나온다 ---------- */
+  var POSKEY = "pg:" + PAGE + ":fabpos", HIDEKEY = "pg:" + PAGE + ":fabhide";
+  function fabPlace(p) {
+    if (!p) { fab.style.left = fab.style.top = fab.style.right = ""; fab.style.bottom = ""; return; }
+    var w = fab.offsetWidth || 110, h = fab.offsetHeight || 38;
+    fab.style.left = Math.min(Math.max(6, p.x * innerWidth - w / 2), innerWidth - w - 6) + "px";
+    fab.style.top = Math.min(Math.max(6, p.y * innerHeight - h / 2), innerHeight - h - 6) + "px"; fab.style.bottom = "auto";
+  }
+  function fabSetup() {
+    if (store(HIDEKEY) === String(G.ver || 1)) fab.hidden = true; else store(HIDEKEY, null);        // 숨긴 뒤 안내가 바뀌면 다시 보인다
+    var p = null; try { p = JSON.parse(store(POSKEY) || "null"); } catch (e) {}
+    fabPlace(p); addEventListener("resize", function () { try { fabPlace(JSON.parse(store(POSKEY) || "null")); } catch (e) {} });
+    var t = 0, sx = 0, sy = 0, on = false;
+    fab.addEventListener("pointerdown", function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      sx = e.clientX; sy = e.clientY; on = false; clearTimeout(t);
+      t = setTimeout(function () { on = true; fab.classList.add("pg-dragging"); try { fab.setPointerCapture(e.pointerId); } catch (x) {} if (navigator.vibrate) navigator.vibrate(20); }, 380);
+    });
+    fab.addEventListener("pointermove", function (e) {
+      if (!on) { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 10) clearTimeout(t); return; }
+      e.preventDefault(); var w = fab.offsetWidth, h = fab.offsetHeight;
+      fab.style.left = (e.clientX - w / 2) + "px"; fab.style.top = (e.clientY - h / 2) + "px"; fab.style.bottom = "auto";
+      fab.classList.toggle("pg-gone", e.clientY > innerHeight - 28);
+    });
+    var end = function (e) {
+      clearTimeout(t); if (!on) return; on = false; fab._drag = true; fab.classList.remove("pg-dragging");
+      if (e && e.clientY > innerHeight - 28) {                       // 화면 아래 끝까지 끌어 내리면 숨기기
+        fab.classList.remove("pg-gone"); fab.hidden = true; store(HIDEKEY, String(G.ver || 1)); store(POSKEY, null); fabPlace(null);
+        toast("사용 안내 단추를 숨겼어요. 안내가 업데이트되면 다시 나와요."); return;
+      }
+      var r = fab.getBoundingClientRect(); store(POSKEY, JSON.stringify({ x: (r.left + r.width / 2) / innerWidth, y: (r.top + r.height / 2) / innerHeight }));
+      setTimeout(function () { fab._drag = false; }, 400);
+    };
+    fab.addEventListener("pointerup", end); fab.addEventListener("pointercancel", function () { clearTimeout(t); on = false; fab.classList.remove("pg-dragging", "pg-gone"); });
+    fab.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  }
+
+  /* ---------- 업데이트 소식: 전에 본 적 있는 사람에게는 처음 안내 대신, 그 뒤로 바뀐 점(news)만 보여 준다 ---------- */
+  function seenVer() {
+    var v = +(store("pg:" + PAGE + ":seen") || 0);
+    if (!v) { try { Object.keys(localStorage).forEach(function (k) { var m = new RegExp("^pg:" + PAGE + "(?::[^:]+)?:v(\\d+)$").exec(k); if (m) v = Math.max(v, +m[1]); }); } catch (e) {} }
+    return v;
+  }
+  function news(since) {
+    var L = (BASE.news || []).filter(function (n) { return +n.v > since; });
+    if (!L.length) return false;
+    var dim = document.createElement("div"); dim.className = "pg-dim";
+    var items = []; L.slice().sort(function (a, b) { return b.v - a.v; }).forEach(function (n) { (n.items || []).forEach(function (x) { items.push({ d: n.d || "", x: x }); }); });
+    dim.innerHTML = '<div class="pg-card pg-welcome pg-news" role="dialog" aria-modal="true" aria-labelledby="pg-nt">' +
+      '<button class="pg-x" type="button" aria-label="닫기">✕</button>' +
+      '<div class="pg-hd"><span class="pg-badge" aria-hidden="true">✨</span><div><div class="pg-kick">' + esc(G.title) + ' · 업데이트</div><h2 id="pg-nt">새로 바뀐 점</h2></div></div>' +
+      '<ol>' + items.slice(0, 8).map(function (o, i) { return '<li><span class="pg-n">' + (i + 1) + '</span><span class="pg-t">' + rich(o.x) + (o.d ? ' <small class="pg-nd">' + esc(o.d) + '</small>' : "") + "</span></li>"; }).join("") + '</ol>' +
+      '<div class="pg-row"><button class="pg-btn" type="button" data-k="all">전체 안내 보기</button><button class="pg-btn pri" type="button" data-k="ok">확인했어요</button></div></div>';
+    root.appendChild(dim);
+    var done = function () { store(KEY, "1"); store("pg:" + PAGE + ":seen", String(G.ver || 1)); dim.remove(); pulse(); };
+    dim.querySelector(".pg-x").onclick = done; dim.querySelector('[data-k="ok"]').onclick = done;
+    dim.querySelector('[data-k="all"]').onclick = function () { done(); togglePanel(true); };
+    dim.addEventListener("keydown", function (e) { if (e.key === "Escape") done(); });
+    dim.querySelector('[data-k="ok"]').focus();
+    return true;
+  }
+
   function start() {
     mount();
     var off = G.fabBottom || 0; if (typeof off === "object") off = mob() ? (off.mobile || 0) : (off.desktop || 0);
     document.documentElement.style.setProperty("--pg-fab-bottom", off + "px");
     fab = document.createElement("button"); fab.type = "button"; fab.className = "pg-fab"; fab.innerHTML = "<i>?</i>사용 안내";
-    fab.setAttribute("aria-label", G.title + " 사용 안내 열기"); fab.onclick = function () { togglePanel(); };
-    root.appendChild(fab);
+    fab.setAttribute("aria-label", G.title + " 사용 안내 열기 (길게 누르고 끌면 옮겨지고, 화면 아래로 끌어 내리면 숨겨져요)");
+    fab.onclick = function () { if (fab._drag) { fab._drag = false; return; } togglePanel(); };
+    root.appendChild(fab); fabSetup();
     setTips(tipsOn()); watchTips();
-    setTimeout(function () { useVariant(curVariant(true)); if (!store(KEY)) welcome(); }, G.delay || 600);
+    var later = function () {
+      var h = document.querySelector(".pg-hold:not([hidden])"); if (h) { setTimeout(later, 800); return; }
+      useVariant(curVariant(true)); if (store(KEY)) return;
+      var sv = seenVer();
+      if (sv) { if (!news(sv)) { store(KEY, "1"); store("pg:" + PAGE + ":seen", String(G.ver || 1)); } return; }   // 전에 본 사람: 바뀐 점만(없으면 조용히 넘김)
+      welcome();
+    };   // 페이지가 먼저 띄운 창(공지 팝업 등, .pg-hold)이 닫힌 뒤에
+    setTimeout(later, G.delay || 600);
     window.PageGuide = { tour: tour, welcome: welcome, open: function () { togglePanel(true); } };
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

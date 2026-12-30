@@ -119,3 +119,45 @@ def test_bot_wiring():
     t = (ROOT / "me_template.html").read_text("utf-8")
     assert "__D__" in t and "__CFG__" in t and "/ui/hr-ui.css" in t and 'rel="manifest"' in t
     assert (ROOT / "ui" / "hr-ui.css").exists() and (ROOT / "assets" / "me-192.png").exists() and (ROOT / "assets" / "me-512.png").exists()
+
+
+def test_event_due_10min():
+    import datetime as dt
+    kst = dt.timezone(dt.timedelta(hours=9)); base = dt.datetime(2027, 1, 5, 21, 0, tzinfo=kst).timestamp()
+    d = {"shared": [{"id": "a", "t": "2027-01-05T21:08", "ti": "회의"}, {"id": "b", "t": "2027-01-05T21:30", "ti": "쟁"},
+                    {"id": "c", "t": "2027-01-05T20:50", "ti": "지난 일"}],
+         "mine": {"111": [{"id": "m", "t": "2027-01-05T21:10", "ti": "내 일"}]}}
+    due = H.event_due(d, now=base)
+    assert [(k, c, e["id"]) for k, c, e in due] == [("shared", "", "a"), ("mine", "111", "m")]
+    assert d["shared"][2].get("a10") and not d["shared"][1].get("a10")
+    assert H.event_due(d, now=base) == []                 # 한 번만
+    assert [e["id"] for _, _, e in H.event_due(d, now=base + 25 * 60)] == ["b"]
+
+
+
+def test_staff_and_group_events():
+    assert "event_staff" in H.allowed(H.ROLE_STAFF) and "event_staff" in H.allowed(H.ROLE_ADMIN)
+    assert "event_staff" not in H.allowed(H.ROLE_MEMBER)
+    assert H.event_clean({"t": "2027-01-01T21:00", "ti": "조 회의", "k": "group"})[0] is None
+    e, _ = H.event_clean({"t": "2027-01-01T21:00", "ti": "조 회의", "k": "group", "g": "3조"})
+    assert e["g"] == "3조" and e["k"] == "group"
+    assert not H.event_visible({"k": "staff"}) and H.event_visible({"k": "staff"}, staff=True)
+    assert H.event_visible(e, groups={"3조"}) and not H.event_visible(e, groups={"2조"}) and H.event_visible(e, staff=True)
+    assert H.event_visible({"k": "meet"})
+
+
+def test_siege_brief():
+    sg = [{"t": "2027-01-05T21:00", "lv": 5, "n": "낙양 서문", "s": ""}, {"t": "2027-01-05T19:30", "lv": None, "n": "허창", "s": ""},
+          {"t": "2027-01-05T22:00", "lv": 4, "n": "실패한 곳", "s": "fail"}, {"t": "2027-01-06T21:00", "lv": 6, "n": "내일", "s": ""}]
+    txt = H.siege_brief(sg, "2027-01-05")
+    assert "공성 일정 2건" in txt and txt.index("허창") < txt.index("낙양 서문") and "실패한 곳" not in txt and "내일" not in txt and "Lv5" in txt
+    assert H.siege_brief(sg, "2027-01-07") == ""
+
+
+def test_notice_clean_and_sort():
+    n, err = H.notice_clean({"ti": "  공성  안내 ", "body": "내일 8시\r\n\n\n\n집결", "imp": True}, now=100)
+    assert not err and n["ti"] == "공성 안내" and n["body"] == "내일 8시\n\n집결" and n["imp"] == 1 and n["at"] == 100
+    assert H.notice_clean({"ti": "", "body": "x"})[1] and H.notice_clean({"ti": "x", "body": " "})[1]
+    L = [{"id": "a", "at": 1}, {"id": "b", "at": 3}, {"id": "c", "at": 2, "imp": 1}]
+    assert [x["id"] for x in H.notice_sorted(L)] == ["c", "b", "a"]
+    assert H.allowed(H.ROLE_MEMBER).isdisjoint({"notice"}) and "notice" in H.allowed(H.ROLE_ADMIN)
