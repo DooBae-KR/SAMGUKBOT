@@ -60,9 +60,15 @@ def _nk(x): return re.sub(r"[\s·\-]", "", x or "")
 def load_game():
     """tier_template.html의 장수·전법(SD)과 시즌별 티어덱(S1·S2·S3)."""
     t = (ROOT / "tier_template.html").read_text("utf-8"); dec = json.JSONDecoder(); out = {}
-    for k in ("SD", "S1", "S2", "S3"):
+    for k in ("SD", "S1", "S2", "S3", "S5"):
+        if f"const {k}=" not in t: continue
         i = t.index(f"const {k}=") + len(f"const {k}="); out[k] = dec.raw_decode(t[i:])[0]
     return out
+
+
+def season_decks(game, season):
+    """시즌 티어덱. 데이터에 없는 시즌이면 시즌 2."""
+    return game.get("S%d" % season) or game.get("S2") or []
 
 
 def load_rules(game, season):
@@ -72,7 +78,7 @@ def load_rules(game, season):
     scope = dict(re=re, contextvars=contextvars, NOT_USED=set(NOT_USED), VOTE_W=1,
                  synergy_map=lambda: {}, matchup_bonus=lambda *_: 0)
     exec(compile(ast.Module(body=nodes, type_ignores=[]), "bot.py", "exec"), scope)
-    decks = game["S%d" % (season if season in (1, 2, 3) else 2)]
+    decks = season_decks(game, season)
     scope["reco_decks"] = lambda _s: decks
     return scope
 
@@ -87,9 +93,10 @@ def norm_form(s):
 
 
 class Analyzer:
-    def __init__(self, season=2, owned=None, opponents=8, workers=None, seed=7, log=lambda *a: print(*a, file=sys.stderr)):
+    def __init__(self, season=2, owned=None, opponents=8, workers=None, seed=7, log=lambda *a: print(*a, file=sys.stderr), game=None):
+        """game: {"SD": {"HD", "SKD"}, "S<시즌>": 티어덱} — 봇이 쓰는 데이터(시트 능력치 반영)를 그대로 넘길 때. 없으면 tier_template.html."""
         self.season, self.log, self.seed = season, log, seed
-        self.game = load_game(); self.hd, self.skd = self.game["SD"]["HD"], self.game["SD"]["SKD"]
+        self.game = game or load_game(); self.hd, self.skd = self.game["SD"]["HD"], self.game["SD"]["SKD"]
         self.R = load_rules(self.game, season); self.skn = {_nk(k): k for k in self.skd}
         owned = owned or {}
         hs = owned.get("heroes", owned.get("h")); ss = owned.get("tactics", owned.get("s"))
@@ -120,7 +127,7 @@ class Analyzer:
 
     def build_opponents(self, n):
         """웹 추천(rankRecommendations)과 같은 상대: 시즌 티어 순 상위 유효 덱."""
-        decks = self.game["S%d" % (self.season if self.season in (1, 2, 3) else 2)]; out = []
+        decks = season_decks(self.game, self.season); out = []
         for i, d in enumerate(decks):
             rows = self.R["tier_cells"](d, "전법"); team = []
             for k, h in enumerate(d["heroes"]):
