@@ -35,3 +35,10 @@ def test_engine_html_drops_first_draw():
 def test_error_page():
     h = reco_gc.render(None, "오류", (1, 2, 3), {"t": "tok"})
     assert "오류" in h and "ui=old" in h
+
+
+def test_page_guide_tags():
+    h = reco_gc.render(D, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
+    assert h.count('data-page="reco"') == 1 and h.index('data-page="reco"') < h.index("</body>")
+    import reco_web
+    assert 'data-page="recotools"' in reco_web.render(D)
