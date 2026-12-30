@@ -15,7 +15,7 @@
 :root{--pg-acc:#1F6F4A;--pg-acc-d:#173C30;--pg-tip-bg:#F1F7F3;--pg-tip-line:#D5E6DA}body .pg-root{--pg-acc:#1F6F4A;--pg-acc-d:#173C30;--pg-acc-s:rgba(31,111,74,.12)}      /* 사용 안내도 내정보 초록색으로 */
 /* 제목줄 없이: 계정·로그아웃은 왼쪽 아래(폰은 본문 맨 위) */
 body>header{display:none}
-.accbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.accbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}#hacc .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#altsel{max-width:100%}
 .acs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:1;min-width:0}.acs:empty{display:none}
 .acs .btn.on{background:var(--primary);color:#fff;border-color:var(--primary)}
 .acs select{height:32px;max-width:100%;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:#fff;font:500 13px var(--hr-font);color:var(--text-primary)}
@@ -315,13 +315,13 @@ function nav(){const it=navItems();
  $('sheet').innerHTML=it.filter(x=>!x[3]).map(([k,ic,n])=>k.startsWith('go:')?`<a href="${esc(goUrl(k))}" target="_blank" rel="noopener">${ic} ${n} ↗</a>`:`<button data-t="${k}">${ic} ${n}</button>`).join('')}
 function top(){
  $('banner').innerHTML=(peek?`<div class="banner info">관리자 보기 · <b>${esc(peek)}</b> 님의 내정보를 그 사람 화면 그대로 보고 있어요(접근 기록에 남아요). <button class="btn sm" id="unpeek">내 화면으로</button></div>`:'')+(CFG.linked&&!peek?'<div class="banner ok">카카오를 연결했어요. 다음부터는 주소에서 카카오로 바로 들어와요.</div>':'');
- $('acc').innerHTML=D.acc.map((a,i)=>`<button class="btn${i===ai?' on':''}" role="tab" aria-selected="${i===ai}" data-a="${i}">${esc(a.n)}<small>${a.main?'본계정':'부계정'}</small></button>`).join('');
+ $('acc').innerHTML=D.acc.map((a,i)=>`<button class="btn${i===ai?' on':''}" role="tab" aria-selected="${i===ai}" data-a="${i}">${esc(a.n)}</button>`).join('');
  $('acc').style.display='none';      // 계정 단추는 머리줄(로그아웃 옆)에 둔다
  {const al=D.acc.map((x,i)=>[x,i]),mn=al.filter(([x])=>x.main),alt=al.filter(([x])=>!x.main);let h='';
   if(D.acc.length>1){
-   h=mn.map(([x,i])=>`<button class="btn sm${i===ai?' on':''}" type="button" data-a="${i}" aria-pressed="${i===ai}" title="${esc(x.n)}">본계정</button>`).join('');
-   if(alt.length===1){const [x,i]=alt[0];h+=`<button class="btn sm${i===ai?' on':''}" type="button" data-a="${i}" aria-pressed="${i===ai}" title="${esc(x.n)}">부계정</button>`}
-   else if(alt.length>1){const cur=alt.some(([,i])=>i===ai);h+=`<select id="altsel" class="${cur?'on':''}" aria-label="부계정 고르기">${cur?'':'<option value="" selected>부계정 ('+alt.length+'개)</option>'}${alt.map(([x,i])=>`<option value="${i}"${i===ai?' selected':''}>${esc(x.n)}</option>`).join('')}</select>`}}
+   h=mn.map(([x,i])=>`<button class="btn sm${i===ai?' on':''}" type="button" data-a="${i}" aria-pressed="${i===ai}" title="${esc(x.n)}">${esc(x.n)}</button>`).join('');      // 본계정·부계정 대신 닉네임으로
+   if(alt.length===1){const [x,i]=alt[0];h+=`<button class="btn sm${i===ai?' on':''}" type="button" data-a="${i}" aria-pressed="${i===ai}" title="${esc(x.n)}">${esc(x.n)}</button>`}
+   else if(alt.length>1){const cur=alt.some(([,i])=>i===ai);h+=`<select id="altsel" class="${cur?'on':''}" aria-label="계정 고르기">${cur?'':'<option value="" selected>계정 고르기 ('+alt.length+'개)</option>'}${alt.map(([x,i])=>`<option value="${i}"${i===ai?' selected':''}>${esc(x.n)}</option>`).join('')}</select>`}}
   $('hacc').innerHTML=h}
  dnBtn();pnBtn();iqBtn();
 }
