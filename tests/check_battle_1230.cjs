@@ -32,3 +32,9 @@ const ra=E.simBuild(A,HD,SKD,opt,'기형진'),rb=E.simBuild(B,HD,SKD,opt,'안형
 for(let k=0;k<200;k++){const r=E.simOnce(ra,rb,{...opt,random},true);assert(r.w>=0&&r.w<=2)}
 const R=E.simRun(A,B,HD,SKD,{...opt,f0:'기형진',f1:'안형진',random},200);assert.equal(R.win+R.loss+R.draw,200);
 console.log('ok 승',R.win,'패',R.loss,'무',R.draw);
+// 논무: 진궁이 가져도 무력 최고 우군(여포)의 추격 피해가 쌓여 커진다 — 진궁 논무가 있을 때와 없을 때 여포 추격 피해 비교
+{let s1=3,s2=3;const r1=()=>(s1=s1*16807%2147483647)/2147483647,r2=()=>(s2=s2*16807%2147483647)/2147483647;
+ const B2=B.map(h=>h.n==='진궁'?{...h,x:{...h.x,bs:['저력','호세']}}:h);
+ const dm=(bb,rnd)=>{let t=0;for(let k=0;k<300;k++){const r=E.simOnce(E.simBuild(A,HD,SKD,opt,'기형진'),E.simBuild(bb,HD,SKD,opt,'안형진'),{...opt,random:rnd},false);t+=(r.H.find(h=>h.n==='여포').tags['신속전개']||0)}return t};
+ assert(dm(B,r1)>dm(B2,r2),'논무가 여포 추격 피해를 키우지 않음')}
+console.log('ok 논무');
