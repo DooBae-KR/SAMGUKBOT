@@ -1891,6 +1891,7 @@ class Bot(discord.Client):
         if SB_ON: asyncio.create_task(warm_all())
         if not err_stats_loop.is_running(): err_stats_loop.start()
         if not log_flush_loop.is_running(): MON.out("시작", "", "봇 시작(재시작)"); log_flush_loop.start()
+        if not pvu_flush_loop.is_running(): pvu_flush_loop.start()
         if not daily_batch_loop.is_running(): daily_batch_loop.start()
         if not me_patrol_loop.is_running(): me_patrol_loop.start()
         if not me_event_alarm_loop.is_running(): me_event_alarm_loop.start()
@@ -5723,6 +5724,11 @@ async def web_admin_api(request):
     try: body = await request.json()
     except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
     if not isinstance(body, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
+    if body.get("op") == "pvstats":                              # 페이지 이용 통계: 전체 상태(S)와 따로 받는다
+        try: days = int(body.get("days") or 14)
+        except Exception: days = 14
+        try: return web.json_response({"pv": await asyncio.to_thread(pvu_view, gid, max(1, min(pvuser.KEEP_DAYS, days)))})
+        except Exception: log.exception("페이지 이용 통계 계산 실패"); return web.json_response({"error": "통계를 계산하지 못했습니다."}, status=500)
     op, msg, prev = body.get("op"), "", None
     try:
         if op == "talk":
@@ -8931,6 +8937,87 @@ def count_pageview(request, resp, st):
         day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
         vid = hashlib.sha256(f"{_PV_SALT}|{day}|{ip}|{ua}".encode()).hexdigest()[:10]
         MON.record_page(key, vid)
+        w = pv_who(request, key)
+        if w: PVU.add(w[0], w[1], key)
+    except Exception: pass
+
+
+# ---------- 동맹원별 페이지 이용 기록(관리 페이지 '페이지 이용 통계') ----------
+# 링크 서명이나 내정보 로그인 쿠키로 누구인지 알 수 있을 때만 사람별로 센다(서명만 확인하고 DB는 읽지 않는다).
+# 사람 = "c:게임CID"(모르면 "d:디스코드ID"), 페이지 = page_key, 날짜별 횟수와 마지막 이용 시각만 남긴다. IP·브라우저 정보는 남기지 않는다.
+import pvuser
+PVU = pvuser.Buffer()
+PVU_PATH = DB_PATH.with_name("pv_user.json")
+_PVU_FLUSH_LOCK = threading.Lock()
+_PV_TIER_PAGES = {"reco", "tier", "yeonmu", "jungchul"}           # tier_token(서버·CID) 링크를 쓰는 페이지
+
+
+def pv_who(request, key):
+    """이 페이지를 연 사람 (동맹 서버 ID, 'c:CID' 또는 'd:디스코드ID') 또는 None."""
+    try:
+        t = request.query.get("t")
+        if t:
+            if key in _PV_TIER_PAGES:
+                p = tier_parse(t)
+                if p: return unit_parent(int(p[0])), "c:" + str(p[1])
+            elif key == "hr":
+                g = hr_parse(t)
+                if g is not None: return unit_parent(int(g)), "d:" + t.split(".")[0]
+            elif key == "admin":
+                p = adm_parse(t)
+                if p: return unit_parent(int(p[1])), "d:" + str(p[0])
+        raw = request.cookies.get(ME_COOKIE)                               # 내정보에 로그인한 사람은 다른 페이지(개척 가이드 등)도 그 사람으로
+        if raw:
+            s = hr_agent.unsign(TIER_SECRET, raw)
+            if s and s.get("t") != "link" and s.get("c") and s.get("g"): return unit_parent(int(s["g"])), "c:" + str(s["c"])
+    except Exception: pass
+    return None
+
+
+def _pvu_norm_fn():
+    """'d:디스코드ID' → 인증한 CID가 있으면 'c:CID'. 지금 서버(_CTX) 기준."""
+    rev = {str(v): str(k) for k, v in ((db_load().get("uid") or {}).items())}
+    return lambda w: ("c:" + rev[w[2:]]) if w.startswith("d:") and w[2:] in rev else w
+
+
+def pvu_flush(only=None):
+    """모아 둔 페이지 이용 기록을 서버별 저장소(pvuser)에 합친다. 스레드에서 호출."""
+    with _PVU_FLUSH_LOCK:
+        for gid, part in PVU.take(only).items():
+            tok = _CTX.set(gid)
+            try:
+                doc = store_get("pvuser", PVU_PATH, {}) or {}
+                store_set("pvuser", PVU_PATH, pvuser.merge(doc, part, _pvu_norm_fn()))
+            except Exception:
+                PVU.put_back(gid, part); log.warning("페이지 이용 기록 저장 실패 guild=%s", gid, exc_info=True)
+            finally: _CTX.reset(tok)
+
+
+def pvu_view(gid, days):
+    """관리 페이지 '페이지 이용 통계'. 저장 전 몫을 먼저 합쳐 지금까지를 보여준다."""
+    pvu_flush(gid)
+    tok = _CTX.set(gid)
+    try:
+        doc = store_get("pvuser", PVU_PATH, {}) or {}
+        db = db_load(); nick = db.get("nick") or {}; r = roster_for(gid)
+        cs = (store_get("cmdstat", CMDSTAT_PATH, {}) or {}).get("u") or {}
+        g = bot.get_guild(gid)
+
+        def name_of(w):
+            if w.startswith("c:"):
+                e = r.by_uid.get(Roster.norm_uid(w[2:])) or {}
+                return {"n": e.get("name") or nick.get(w[2:]) or "", "j": e.get("job") or ""}
+            did = w[2:]; m = g.get_member(int(did)) if g and did.isdigit() else None
+            return {"n": (cs.get(did) or {}).get("n") or (m.display_name if m else ""), "j": "디스코드"}
+        out = pvuser.view(doc, days, name_of=name_of, norm=_pvu_norm_fn())
+        out["labels"] = PV_LABEL
+        return out
+    finally: _CTX.reset(tok)
+
+
+@tasks.loop(minutes=5)
+async def pvu_flush_loop():
+    try: await asyncio.to_thread(pvu_flush)
     except Exception: pass
 
 
