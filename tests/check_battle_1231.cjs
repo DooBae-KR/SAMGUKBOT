@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const {HD,SKD}=JSON.parse(fs.readFileSync(0,'utf8'));
 const src=fs.readFileSync('reco_web.py','utf8');
 const engine=src.slice(src.indexOf('const SIM='),src.indexOf('/* ===== 편성 저장'));
-const ctx=vm.createContext({D:{}});vm.runInContext(engine+';this.E={simBuild,simOnce,simParse,SIM};',ctx);const E=ctx.E;
+const ctx=vm.createContext({D:{season:3}});vm.runInContext(engine+';this.E={simBuild,simOnce,simParse,SIM};',ctx);const E=ctx.E;
 const P=n=>{const d=SKD[n];return E.simParse(n,d.type,d.rate,d.desc)},O=n=>{const h=HD[n];return E.simParse(h.sk,h.sktype,h.rate,h.desc)};
 // 전법 해석: 요새 함락 회심 +20%(화살표 없는 문장), 찬란한 위명 발동 시 2턴 회유 +30%, 기병 돌격 추격은 회심 불가·디버프 목표면 턴마다 5번
 assert.equal(P('요새 함락').crit,.2);

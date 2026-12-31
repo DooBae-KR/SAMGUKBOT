@@ -1286,11 +1286,11 @@ function simFx(X,n,slot,troop){
     case'신용':f.dodge+=.032;f.leechK.병기+=.05;f.leechK.책략+=.05;break;case'한녀전':f.dodge+=.14;break;
     case'풍속통의':f.stat+=17;break;case'맹덕신서':f.stat+=12;break}});
   const sub0=Object.keys(SIM_TSUB).find(t=>troop&&troop.includes(t))||'',sub=(SIM_SEASON&&SIM_SEASON!==2)?'':sub0,base=sub0?SIM_TSUB[sub0]:(['창병','기병','방패병','궁병'].find(t=>troop&&troop.includes(t))||'');
-  f.tsub=sub;f.tbase=base;
-  if(base==='창병'){f.ichase+=.08;f.pierce+=.04;f.norm+=.08;f.vs.기병=.08}
-  if(base==='기병'){f.rateOwn+=.05;f.critDK.병기+=.08;f.ik.책략+=.06;f.vs.방패병=.08}
-  if(base==='방패병'){f.ik.병기+=.06;f.healOut+=.10;f.act+=.06;f.vs.궁병=.08}
-  if(base==='궁병'){f.chase3=(f.chase3||0)+.05;f.critDK.책략+=.08;f.vs.창병=.08;f.iact+=.08}   /* 궁병 정통(두배님 12-31): 완벽한 사격·빗발치는 화살·날카로운 화살·공수 겸비. 치밀한 계획은 giveSt */
+  f.tsub=sub;f.tbase=base;const tj=!SIM_SEASON||SIM_SEASON===2;f.tj=tj;   /* 병종 정통·특화는 시즌2에만(두배님 12-31). 병종 상성·같은 병종 보너스는 모든 시즌 */
+  if(tj&&base==='창병'){f.ichase+=.08;f.pierce+=.04;f.norm+=.08;f.vs.기병=.08}
+  if(tj&&base==='기병'){f.rateOwn+=.05;f.critDK.병기+=.08;f.ik.책략+=.06;f.vs.방패병=.08}
+  if(tj&&base==='방패병'){f.ik.병기+=.06;f.healOut+=.10;f.act+=.06;f.vs.궁병=.08}
+  if(tj&&base==='궁병'){f.chase3=(f.chase3||0)+.05;f.critDK.책략+=.08;f.vs.창병=.08;f.iact+=.08}   /* 궁병 정통(두배님 12-31): 완벽한 사격·빗발치는 화살·날카로운 화살·공수 겸비. 치밀한 계획은 giveSt */
   if(sub==='단창병'){f.dr+=.06;f.outS+=.03}
   if(sub==='중기병')f.stat+=10;
   return f}
@@ -1398,7 +1398,7 @@ function simOnce(A,B,opt,logOn){
     if(f.tsub==='중방패병')v+=d.fk||0;
     if(f.tsub==='장창병'&&d.taoT>=turn)v+=.04*d.tao;
     if(f.tsub==='중기병'){if(nSt(d)>0)v+=.05;if(d.slot===0&&a.slot>=1)v+=.06}
-    if(f.tbase==='방패병'&&S(a,'통솔')<S(d,'통솔'))v+=.04;
+    if(f.tj&&f.tbase==='방패병'&&S(a,'통솔')<S(d,'통솔'))v+=.04;
     v-=.01*(d.jy||0);
     if(d.pohuiT>=turn)v-=.035*d.pohui;
     if(d.gvT>=turn)v-=.05;   /* 장궁병 통찰: 1턴 동안 받는 피해 5% 증가 */
@@ -1416,13 +1416,13 @@ function simOnce(A,B,opt,logOn){
     if(kind==='dis')d.disT=turn;else if(kind==='sil'){d.silT=turn;d.prepT={}}
     if(d.fx.tsub==='검방패병'&&!d.jzU){d.jzU=1;if(rnd()<.55){d.jzT=turn;d.disT=-1;d.silT=-1}}   /* 정신 집중: 처음 제어 상태를 받으면 55%로 1턴 정신 회복(제어 풀림) */
     if(logOn)L.push({k:'st',r:round,t:turn,d:d.name,dt:d.team,tag:kind==='dis'?'무장 해제':'침묵'});hk('st',C.cur,d,kind);
-    if(C.cur&&C.cur.team!==d.team&&C.cur.fx.tbase==='궁병'&&rnd()<.65){d.mod=d.mod||[];d.mod.push({k:'지력',v:-10,t:turn},{k:'통솔',v:-10,t:turn})}   /* 치밀한 계획 */
+    if(C.cur&&C.cur.team!==d.team&&C.cur.fx.tj&&C.cur.fx.tbase==='궁병'&&rnd()<.65){d.mod=d.mod||[];d.mod.push({k:'지력',v:-10,t:turn},{k:'통솔',v:-10,t:turn})}   /* 치밀한 계획 */
     if(d.fx.tsub==='검방패병'&&rnd()<.65){d.blood=Math.min(2,(d.bloodT>=turn?d.blood:0)+1);d.bloodT=turn+1}};
   const hit=(a,d,coef,kind,pierce,tag,cr0,nocr)=>{
     if(d.hp<=0)return 0;const own=cr0||a,ty=tyOf(own,tag);
     const atk=SIM.A+SIM.B*S(a,kind==='병기'?'무력':'지력');
     const dp=d.fx.dodge+(d.stormT>=turn&&d.sk.some(q=>q.cl)?.10:0)+d.sk.reduce((t,q)=>t+(q.dodSelf||0),0)+(d.dodT>=turn?d.dodX:0)+(has(d,'금고')&&turn<=4?.06:0)+(has(d,'승민')?0:0)+(d.fx.tsub==='경기병'&&turn<=3?.03:0)-(a.fx.ganpa+(a.pgan||0))-cxv(a,'ganpa');
-    if(dp>0&&rnd()<dp){if(d.fx.tbase==='기병'&&(d.yc||0)<2&&d.hp>0){d.yc=(d.yc||0)+1;healTo(d,d,.55*S(d,'통솔')*1.5,'여유만만')}
+    if(dp>0&&rnd()<dp){if(d.fx.tj&&d.fx.tbase==='기병'&&(d.yc||0)<2&&d.hp>0){d.yc=(d.yc||0)+1;healTo(d,d,.55*S(d,'통솔')*1.5,'여유만만')}
       if(logOn)L.push({k:'dodge',r:round,t:turn,a:a.name,at:a.team,d:d.name,tag});hk('dodge',d,a);if(d.hp>0)d.sk.forEach(q=>{if(q.yd)yong(d,q)});return 0}
     const drE=Math.max(0,Math.min(.9,d.dr+(d.drT>0?d.drX:0)+(d.gwT>=turn?d.gwX:0)+cxv(d,'dr')-a.fx.pierce-cxv(a,'pierce')-a.sk.reduce((t,q)=>t+(q.sp?q.sp.pi:0),0)+(kind==='책략'&&d.zkT===turn?d.zkR||0:0))),tq=d.tianqi;
     let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out+a.sk.reduce((t,q)=>t+(q.sp?q.sp.out:0),0)+(a.mwT===turn?a.mwV:0)+(kind==='책략'?a.sk.reduce((t,q)=>t+(q.ds?q.ds*turn:0),0)+a.tg:a.gj)+(a.yjT===turn?.2:0)+(a.sbT>=turn?.15*a.sbN:0))*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-drE)*(pierce&&tag!=='연소'?SIM.PM:1)*(1+oB(a,d,kind,ty))*(1-iB(d,a,kind,ty))*simTroopMul(a.troop,d.troop);
@@ -1546,7 +1546,7 @@ function simOnce(A,B,opt,logOn){
       if(a.hp<=0)continue;C.cur=a;if(!alive(1-a.team).length){end=true;break}
       if(a.bn>0&&a.bnT>=turn&&a.bnS&&a.bnS.hp>0)hit(a.bnS,a,0.6*a.bn,'책략',true,'연소',a.bnS);
       if(a.hp<=0)continue;
-      if(a.fx.tbase==='창병'&&rnd()<.4)a.guard=Math.min(2,(a.guard||0)+1);
+      if(a.fx.tj&&a.fx.tbase==='창병'&&rnd()<.4)a.guard=Math.min(2,(a.guard||0)+1);
       if(a.ketsa)healTo(a,a,a.ketsa*(S(a,'지력')+S(a,'통솔'))/2*1.5,'결사');
       a.sk.filter(s=>s.type==='지휘'&&s.dmg.length).forEach(s=>dealSkill(a,s,s.name));
       a.sk.forEach(s=>{if(!s.qj)return;['무력','지력','선공'].forEach((st,qi)=>{const al=alive(a.team),en=alive(1-a.team);if(!al.length||!en.length)return;

@@ -63,7 +63,7 @@ function editor(side,u,k){var E=eng(),m=M(),n=u.h[k],x=u.x[k];if(!E||!n||!x)retu
  var r0=row('돌 · 스탯','<div>'+stn+'</div>'+sts,'on',sDesc);
  /* 병종 */
  var bl=(m.bases||[]).map(function(b){return [b,b]}),tB=(m.trBase||{})[base]||[];
- var tDesc=(base?tB.map(function(z){return esc(z)}).join('<br>'):'병종을 고르면 기본 특성이 나와요.')+'<br><span class="gx-src">장수 기본 '+esc(def||'없음')+(src.troop==='티어덱'?' · 지금 값은 티어덱 정보에서 가져왔어요':'')+'</span>';
+ var tDesc=(m.season&&m.season!==2?'병종 정통·특화는 시즌2에만 있어요. 이 시즌은 병종 상성과 같은 병종 2명 보너스만 계산해요.':base?tB.map(function(z){return esc(z)}).join('<br>'):'병종을 고르면 기본 특성이 나와요.')+'<br><span class="gx-src">장수 기본 '+esc(def||'없음')+(src.troop==='티어덱'?' · 지금 값은 티어덱 정보에서 가져왔어요':'')+'</span>';
  var r1=row('병종',seg(side,k,'base',bl,base,'병종'),base?troopSt(x.troop):'',tDesc);
  /* 병종 특화 */
  var s2=!m.season||m.season===2,subs=s2?Object.keys(m.sub||{}).filter(function(z){return m.sub[z]===base}):[];
