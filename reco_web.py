@@ -525,7 +525,8 @@ function rank(){const R=D.rank;
   const tc='';
   const KN={ht:'장수↔전법',tt:'전법↔전법',hh:'장수↔장수'};
   const sy=R.syn.length?`<table><tr><th>종류</th><th>궁합</th><th>점수</th><th>메모</th></tr>${R.syn.map(s=>`<tr><td>${KN[s.kind]||s.kind}</td><td><b>${esc(s.a)}</b> ↔ <b>${esc(s.b)}</b></td><td>${s.score>0?'+':''}${s.score}</td><td class="m">${esc(s.note)}</td></tr>`).join('')}</table>`:'<div class="m">저장된 시너지가 없습니다.</div>';
-  return `<h2>티어덱 — 티어 순서 · 내 보유 기준 부족한 것</h2><div class="m" style="margin-bottom:6px">티어별로 묶었고, <b>내 상황</b>은 내가 가진 장수·전법으로 이 덱을 얼마나 채울 수 있는지입니다. 덱을 누르면 부족한 장수·전법과 <b>대체 후보</b>가 나옵니다. 5부대를 한 번에 짜려면 <b>편성기</b>의 <b>✨ 내 상황 맞춤 자동 편성</b>을 쓰세요.</div>${dk}
+  return `<h2>티어덱 — 티어 순서 · 내 보유 기준 부족한 것</h2><div class="m" style="margin-bottom:6px">티어별로 묶었고, <b>내 상황</b>은 내가 가진 장수·전법으로 이 덱을 얼마나 채울 수 있는지입니다. 덱을 누르면 부족한 장수·전법과 <b>대체 후보</b>가 나옵니다. 5부대를 한 번에 짜려면 <b>편성기</b>의 <b>✨ 내 상황 맞춤 자동 편성</b>을 쓰세요.</div>
+  <div class="unit" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 12px"><div style="flex:1;min-width:220px"><b>📈 다른 유저들의 실전 덱 승률이 궁금하다면</b><div class="m" style="margin-top:2px">커뮤니티 사이트 <b>천하방주</b>에서 덱별 상대 승률·약한 상대·병종 흐름을 볼 수 있어요. 천하방주가 모은 자료라 이 표에는 넣지 않았고, 링크로만 안내합니다.</div><div class="m" style="font-size:11px;margin-top:2px">출처: 삼국지 : 천하방주 (cheonhabangju.com) · 외부 사이트</div></div><a class="sbtn on" href="https://cheonhabangju.com/decks/analysis/" target="_blank" rel="noopener noreferrer">천하방주 덱분석 보기 ↗</a></div>${dk}
   `}
 function ownList(){TRS=TRS||Object.assign({},D.own.tr||{});OWNS=OWNS||{h:new Set(D.own.h),s:new Set(D.own.s)};const q=OQ.replace(/\s/g,'');
   const keep=(n,o,ss,kwx)=>(ss||1)<=D.season&&(!q||n.replace(/\s/g,'').includes(q)||(kwx||'').replace(/\s/g,'').includes(q))&&(OF==='all'||(OF==='own')===o);
