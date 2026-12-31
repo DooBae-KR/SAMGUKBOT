@@ -3,5 +3,5 @@ FROM node:22-bookworm-slim
 RUN apt-get update -q && apt-get install -y -q --no-install-recommends python3 ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY . /app
-ENV PYTHONUNBUFFERED=1 OPT_WORKERS=1
+ENV PYTHONUNBUFFERED=1 OPT_WORKERS=1 OPT_JOB_TIMEOUT=7200
 CMD ["python3", "/app/deploy/demo/demo_server.py"]
