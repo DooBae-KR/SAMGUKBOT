@@ -53,7 +53,7 @@
       </section>
       <section class="glass-panel rounded-2xl border border-borderSubtle p-4 sm:p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-borderSubtle pb-3.5">
-          <div id="tabbar" class="flex items-center gap-1.5 bg-bgInput p-1 rounded-xl border border-borderSubtle w-full sm:w-auto"></div>
+          <div id="tabbar" class="flex items-center gap-1.5 bg-bgInput p-1 rounded-xl border border-borderSubtle w-full sm:w-auto" style="flex-wrap:wrap"></div>
           <div id="dailyControls" class="flex items-center gap-2 flex-wrap">
             <label id="locline" style="display:none;align-items:center;gap:6px;color:#cbd5e1;font-size:12px"><input type="checkbox" id="useloc" style="width:auto"> 내 시뮬레이션(나만 보기) 포함 <span id="loccnt" class="text-slate-500"></span></label>
             <button data-img="1" class="px-3 py-1.5 rounded-xl bg-bgCard hover:bg-slate-800 border border-borderSubtle text-slate-200 text-xs font-semibold transition flex items-center gap-1.5"><span class="pointer-events-none">📷 일정 이미지로 저장</span></button>
@@ -64,6 +64,7 @@
         <div id="view-history" class="hidden space-y-3"><div id="histb" class="space-y-3"></div><p class="text-[11px] text-slate-500 pt-1">공성시간이 지나면 자동으로 성공 처리되어 정철이 소모량으로 세어집니다. 실패 처리한 곳은 정철이 차감되지 않고, 나중에 지워도 정철은 변하지 않습니다.</p></div>
         <div id="view-occ" class="hidden space-y-4"><div id="occb" class="space-y-5"></div><p class="text-[11px] text-slate-500">점령 성지는 주별로 묶여 보여요. 공성일자는 완료된 공성 기록에서 가져오고, 난공불락은 체크하면 팝업 확인 후 정철 200개가 소모돼요.</p></div>
         <div id="view-settings" class="hidden space-y-4"><div class="text-xs text-slate-400">각 동맹의 현재 보유 정철량, 시간당 생산량, 정철량 기록, 점령 성지를 수정하면 모든 예측 수치가 즉시 다시 계산됩니다.</div><div id="als"></div><div id="addalw" style="display:none"><button class="lg p" id="addal">+ 상대 동맹 추가</button></div></div>
+        <div id="view-calc" class="hidden"><div id="sgcalc"></div></div>
       </section>
 
       <!-- 하단 신규 공성 일정 등록 -->
@@ -233,6 +234,43 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator{filter:invert(.8
     .qreg .o{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12px}.qreg .o label{display:flex;gap:4px;align-items:center;margin:0;color:var(--tx)}.qreg .o input{width:auto}
     .qreg .pv{margin-left:auto;font-size:12px;color:var(--mu)}.qreg .pv b{color:var(--ac2);font-size:15px}
     
+/* ===== 공성 계산기 ===== */
+#sgcalc{font-size:13px}
+#sgcalc .sgc-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#sgcalc .sgc-h h3{font-size:15px;font-weight:800;color:#fff;margin:0}
+#sgcalc .sgc-h .sub{font-size:12px;color:var(--mu)}
+#sgcalc .sgc-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px;border-radius:14px;border:1px solid var(--ln);background:rgba(14,21,20,.7)}
+#sgcalc label{display:block;font-size:11.5px;color:var(--mu);margin-bottom:4px;font-weight:600}
+#sgcalc input,#sgcalc select{width:100%;font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--ln);border-radius:9px;padding:7px 9px;min-width:0}
+#sgcalc input:focus,#sgcalc select:focus{outline:none;border-color:var(--ac)}
+#sgcalc .src{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--mu)}
+#sgcalc .src b{color:var(--tx)}
+#sgcalc .rst{padding:4px 10px;border-radius:8px;border:1px solid var(--ln);background:var(--card);color:#cbd5e1;font-size:11.5px;font-weight:700}
+#sgcalc .ratio{height:8px;border-radius:999px;background:#0a1210;border:1px solid rgba(255,255,255,.08);overflow:hidden;flex:1;min-width:120px;max-width:260px}
+#sgcalc .ratio i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#fbbf24)}
+#sgcalc .eng{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px}
+#sgcalc .ep{padding:12px;border-radius:14px;border:1px solid var(--ln);background:linear-gradient(135deg,rgba(19,32,30,.88),rgba(15,22,21,.88));border-left:3px solid var(--c)}
+#sgcalc .ep .et{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+#sgcalc .ep .et b{font-size:14px;color:#fff}#sgcalc .ep .et .cyc{font-size:11px;color:var(--mu)}
+#sgcalc .ep .et .cap{margin-left:auto;font-size:12px;color:var(--mu)}#sgcalc .ep .et .cap b{color:var(--c);font-size:14px}
+#sgcalc .ep .all{display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--mu)}#sgcalc .ep .all select{width:auto}
+#sgcalc table{width:100%;border-collapse:collapse}
+#sgcalc th,#sgcalc td{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.06);text-align:right;white-space:nowrap}
+#sgcalc th{font-size:11px;color:var(--mu);font-weight:600}#sgcalc th:first-child,#sgcalc td:first-child{text-align:left}
+#sgcalc td input{width:68px;text-align:right;padding:4px 6px}
+#sgcalc td.v{color:var(--c);font-weight:700}
+#sgcalc .ep .ft{margin-top:6px;font-size:11.5px;color:var(--mu)}
+#sgcalc .wn2{color:#fcd34d}#sgcalc .bd2{color:#fda4af}#sgcalc .ok2{color:#6ee7b7}
+#sgcalc .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:12px}
+#sgcalc .kp>div{padding:11px 12px;border-radius:12px;border:1px solid var(--ln);background:var(--in)}
+#sgcalc .kp span{display:block;font-size:11.5px;color:var(--mu)}#sgcalc .kp b{display:block;font-size:20px;color:var(--ac);font-variant-numeric:tabular-nums;line-height:1.3}
+#sgcalc .kp em{display:block;font-style:normal;font-size:11px;color:var(--mu);margin-top:2px}
+#sgcalc .kp .w b{color:var(--ac2)}#sgcalc .kp .b b{color:var(--bad)}
+#sgcalc .tgt{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:12px;padding:12px;border-radius:12px;border:1px dashed rgba(255,255,255,.14)}
+#sgcalc .tgt>div{min-width:150px}#sgcalc .tgt .r{font-size:13px;color:var(--tx)}#sgcalc .tgt .r b{color:var(--ac2);font-size:16px}
+#sgcalc .ins{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(245,158,11,.3);background:rgba(245,158,11,.08);font-size:12.5px;color:#fde68a;line-height:1.6}
+#sgcalc .nt{margin-top:10px;font-size:11px;color:#64748b;line-height:1.7}
+
 </style>
 <script>
 const SH={"2":{"강한":[[15,"양양"],[13,"방릉"],[13,"번성"],[13,"안육"],[11,"수현"],[11,"운구"],[11,"축양"],[11,"협구"],[9,"상창성"],[9,"임저"]],"강회":[[16,"시상"],[16,"즉구"],[10,"건업"],[8,"남둔"],[8,"안오"],[8,"오현"],[8,"하비"],[8,"환현"],[6,"광릉"],[6,"구용"],[6,"기춘"],[6,"담현"],[6,"량성현"],[6,"비릉"],[6,"우후"],[6,"음릉"],[6,"팽택"],[4,"루현"],[4,"사오"],[4,"심양"],[4,"해서"],[4,"호림"]],"관중":[[15,"임진"],[13,"무공"],[13,"장안"],[13,"중천"],[11,"두현"],[11,"산관"],[11,"정현"],[11,"칠현"],[11,"하규"],[11,"해현"],[11,"화음"],[9,"니양"],[9,"진창"]],"농우":[[10,"기현"],[8,"양무"],[8,"음밀"],[8,"음평"],[8,"중도"],[8,"하변"],[6,"경양"],[6,"무도"],[6,"신흥"],[6,"약양"],[6,"임경"],[6,"임위"],[6,"임조"],[6,"평무"],[6,"하지"],[4,"가정"],[4,"경곡도"],[4,"광무"],[4,"오씨"],[4,"적도"]],"산서":[[16,"월지성"],[16,"정형"],[10,"진양"],[8,"누번"],[8,"대현"],[8,"둔류"],[8,"영수"],[8,"첨현"],[6,"광목"],[6,"대릉"],[6,"번현"],[6,"북굴"],[6,"상애"],[6,"이석"],[6,"정양"],[6,"중구"],[6,"호관"],[4,"광창"],[4,"악평"],[4,"운중"],[4,"탁록"],[4,"평도"]],"상어":[[15,"상락"],[12,"상락 동쪽"],[12,"상락 서쪽"],[11,"거양"],[11,"남전"],[11,"만천관"],[11,"무관"],[11,"상현"],[11,"유영관"],[11,"총령"],[11,"풍양"]],"연사":[[15,"복양"],[13,"산조"],[13,"수장"],[13,"정도"],[11,"노현"],[11,"돈구"],[11,"봉구"],[11,"위현"],[11,"준의"],[11,"진류"],[11,"창읍"],[9,"늠구"],[9,"임성"]],"연제":[[10,"임치"],[8,"남피"],[8,"요안"],[8,"임기"],[8,"평수"],[8,"평원"],[6,"관도"],[6,"로노"],[6,"봉고"],[6,"부양"],[6,"서평창"],[6,"염차"],[6,"주허"],[6,"축기"],[6,"합성"],[4,"난릉"],[4,"동무"],[4,"신두"],[4,"장무"],[4,"청하"]],"완허":[[20,"허창"],[18,"노씨"],[18,"부구"],[18,"양현"],[16,"노양"],[16,"석현"],[16,"신급"],[16,"신야"],[16,"의양"],[16,"장평"],[14,"서화"],[14,"완성"],[14,"육혼"]],"파촉":[[16,"강유"],[10,"성도"],[8,"강양"],[8,"강주"],[8,"도안"],[8,"랑중"],[8,"재동"],[6,"관성"],[6,"광한"],[6,"면죽"],[6,"무양"],[6,"부현"],[6,"선한"],[6,"양거"],[6,"잠릉"],[6,"한평"],[4,"검각"],[4,"광유"],[4,"부릉"],[4,"탕거"],[4,"한풍"]],"하락":[[20,"낙양"],[18,"개봉"],[18,"등봉"],[18,"홍농"],[16,"고시"],[16,"관도"],[16,"동관"],[16,"맹진"],[16,"중모"],[16,"협현"],[14,"공현"],[14,"하음"],[14,"형양"]],"하북":[[15,"업현"],[13,"안읍"],[13,"탕음"],[13,"회현"],[11,"무안"],[11,"임분"],[11,"조가"],[11,"협진"],[9,"문시"],[9,"한단"]],"한중":[[15,"상용"],[13,"건시"],[13,"남정"],[13,"서성"],[11,"남향"],[11,"단수"],[11,"목란새"],[11,"무당"],[11,"미창도"],[11,"수양"],[11,"양평관"],[9,"면양"],[9,"성고"]],"형남":[[16,"백제성"],[10,"강릉"],[8,"경릉"],[8,"당양"],[8,"영양"],[8,"이릉"],[8,"파구"],[6,"공안"],[6,"맥성"],[6,"무현"],[6,"섭양"],[6,"악현"],[6,"이도"],[6,"충현"],[6,"화용"],[6,"흥산"],[4,"사거"],[4,"유양"],[4,"자귀"],[4,"적벽"],[4,"하구"]],"회남":[[15,"합비"],[13,"서곡양"],[13,"수춘"],[13,"안풍"],[11,"무강구"],[11,"부리"],[11,"안성"],[11,"여현"],[11,"용항"],[11,"익양현"],[11,"진현"],[9,"거소"],[9,"종리현"]],"회사":[[15,"팽성"],[12,"팽성 동쪽"],[12,"팽성 서쪽"],[11,"산상"],[11,"양국"],[11,"우현"],[11,"주읍"],[11,"죽읍"],[11,"초현"],[11,"패현"],[11,"호육"]]}};
@@ -498,11 +536,11 @@ function renderDash(){const el=$('#dash');if(!el)return;const tq=fromL(S.tq),cap
     <div class="flex items-center gap-1.5"><span class="px-2 py-1 rounded-lg bg-bgBase/90 border border-borderSubtle text-slate-300">예정 <strong class="text-emerald-300">${st.plan}</strong></span><span class="px-2 py-1 rounded-lg bg-bgBase/90 border border-borderSubtle text-slate-300">점령 <strong class="text-amber-300">${st.occ}/${OCC_MAX}</strong></span></div></div></div>`}).join('')}
 function renderHero(){}
 let ACT_T='daily';try{ACT_T=localStorage.getItem('jc_tab')||'daily'}catch(e){}
-function renderTabs(){const el=$('#tabbar');if(!el)return;if(!['daily','history','occ','settings'].includes(ACT_T))ACT_T='daily';
+function renderTabs(){const el=$('#tabbar');if(!el)return;if(!['daily','history','occ','settings','calc'].includes(ACT_T))ACT_T='daily';
  const dn=viewItems().filter(o=>stOf(o.x)==='plan').length,hn=histItems().length,occN=S.al.reduce((k,al,a)=>(ACT==='all'||String(a)===String(ACT))?k+occCnt(al):k,0),on='flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-emerald-500 text-slate-950 shadow',off='flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white';
- el.innerHTML=`<button class="${ACT_T==='daily'?on:off}" data-tab="daily">일자별 공성 리스트 <span class="pointer-events-none ml-1 opacity-80">${dn}</span></button><button class="${ACT_T==='history'?on:off}" data-tab="history">완료/기록 <span class="pointer-events-none ml-1 opacity-75">${hn}</span></button><button class="${ACT_T==='occ'?on:off}" data-tab="occ">점령 성지 <span class="pointer-events-none ml-1 opacity-75">${occN}</span></button><button class="${ACT_T==='settings'?on:off}" data-tab="settings">정철·생산량 설정</button>`;
- ['daily','history','occ','settings'].forEach(k=>{const v=$('#view-'+k);if(v)v.classList.toggle('hidden',k!==ACT_T)});const dc=$('#dailyControls');if(dc)dc.classList.toggle('hidden',ACT_T!=='daily')}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tab]');if(!b)return;ACT_T=b.dataset.tab;try{localStorage.setItem('jc_tab',ACT_T)}catch(x){}renderTabs();if(ACT_T==='history')renderHist();if(ACT_T==='occ')renderOcc()});
+ el.innerHTML=`<button class="${ACT_T==='daily'?on:off}" data-tab="daily">일자별 공성 리스트 <span class="pointer-events-none ml-1 opacity-80">${dn}</span></button><button class="${ACT_T==='history'?on:off}" data-tab="history">완료/기록 <span class="pointer-events-none ml-1 opacity-75">${hn}</span></button><button class="${ACT_T==='occ'?on:off}" data-tab="occ">점령 성지 <span class="pointer-events-none ml-1 opacity-75">${occN}</span></button><button class="${ACT_T==='settings'?on:off}" data-tab="settings">정철·생산량 설정</button><button class="${ACT_T==='calc'?on:off}" data-tab="calc">⚔ 공성 계산기</button>`;
+ ['daily','history','occ','settings','calc'].forEach(k=>{const v=$('#view-'+k);if(v)v.classList.toggle('hidden',k!==ACT_T)});const dc=$('#dailyControls');if(dc)dc.classList.toggle('hidden',ACT_T!=='daily')}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tab]');if(!b)return;ACT_T=b.dataset.tab;try{localStorage.setItem('jc_tab',ACT_T)}catch(x){}renderTabs();if(ACT_T==='history')renderHist();if(ACT_T==='occ')renderOcc();if(ACT_T==='calc')renderCalc()});
 
 // ---- 공성 일정 이미지(PNG) 저장: 오늘 0시 이후 일정을 정철 계산 결과와 함께 한 장으로 ----
 function exportImg(){
@@ -656,4 +694,68 @@ function promoteDone(){if(SRV&&!(CAN&&CANSN))return 0;const now=Date.now()/1000;
    (A.hist=A.hist||[]).push({r:x.r,n:x.n,t:x.t,un:!!x.un,en:!!x.en,...(x.fl?{fl:true}:{})});n++}else keep.push(x)});A.rows=keep;if(A.hist)A.hist.sort(byT)});   // 실패 표시한 곳은 점령 처리·정철 차감 없이 기록만 남긴다
  return n}            // 예상 공성 시간이 지난 공유 일정 → 점령 성지로 옮기고 일정에서 삭제
 {const n=promoteDone();all();if(n)msg(n+'건을 점령한 성지로 옮겼어요');setInterval(()=>{if(document.hidden||srvBusy)return;const n=promoteDone();if(n){all();msg(n+'건을 점령한 성지로 옮겼어요')}},60000)}
+// ===== 공성 계산기 (게임 '공성치' 설명 기준) =====
+// 충차: 부대가 3분마다 공성 파괴 1회 · 투석차: 30초마다 투석 1회. 공성치 = 한 번에 깎는 내구도로 본다.
+const SGC_T={ram:{nm:'충차',sec:180,c:'#f59e0b',tiers:[['12','천공 1·2급 충차',600],['3','천공 3급 충차',700],['4','천공 4급 충차',800],['5','천공 5급 보강 충차',1000]]},
+ cat:{nm:'투석차',sec:30,c:'#38bdf8',tiers:[['12','천공 1·2급 투석차',300],['3','천공 3급 투석차',400],['4','천공 4급 투석차',500],['5','천공 5급 벽력차',600]]}};
+const SGC_D=(INIT&&INIT.sg&&Array.isArray(INIT.sg.u)&&INIT.sg.u.length)?INIT.sg:{u:[{nm:'우리 동맹',n:0,cg:0,snap:'',jobs:[]}],cj:'천공'};
+const SGK='jc_sgc_v1';
+const sgcNew=()=>({u:0,n:SGC_D.u[0].n,cg:SGC_D.u[0].cg,per:{ram:2,cat:2},drv:1,mode:{ram:'12',cat:'12'},cnt:{ram:{},cat:{}},hp:''});
+let SG=(()=>{try{const o=JSON.parse(localStorage.getItem(SGK)||'null');return o&&o.per&&o.cnt?o:null}catch(e){return null}})()||sgcNew();
+if(!SGC_D.u[SG.u])SG.u=0;
+const sgcSave=()=>{try{localStorage.setItem(SGK,JSON.stringify(SG))}catch(e){}};
+const sgcInt=(v,lo,hi)=>{v=Math.floor(+v);return isFinite(v)?Math.max(lo,Math.min(hi,v)):lo};
+const sgcEsc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sgcDur=sec=>{if(!isFinite(sec))return '-';sec=Math.ceil(sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (h?h+'시간 ':'')+(h||m?m+'분':'')+(!h&&s?(m?' ':'')+s+'초':'')||'0초'};
+function sgcCap(k){return SG.cg*SG.per[k]}
+function sgcFill(k){const cap=sgcCap(k),m=SG.mode[k];if(m&&m!=='mix'){SG.cnt[k]={};SG.cnt[k][m]=cap}}   // 한꺼번에 고른 급수면 만들 수 있는 대수를 전부 그 급수로
+function sgcCalc(){
+ const R={},dev=[];let built=0;
+ for(const k of ['ram','cat']){const T=SGC_T[k],cap=sgcCap(k);let n=0;const rows=T.tiers.map(([id,nm,v])=>{const c=sgcInt(SG.cnt[k][id]||0,0,99999);n+=c;return {id,nm,v,c}});
+  R[k]={cap,n,over:n>cap,rows};rows.forEach(r=>{for(let i=0;i<r.c;i++)dev.push({k,v:r.v,ph:r.v*3600/T.sec})});built+=n}
+ const drv=SG.n*SG.drv;dev.sort((a,b)=>b.ph-a.ph);const use=dev.slice(0,Math.min(dev.length,drv));   // 조종 부대가 모자라면 시간당 효율 높은 장치부터 태운다
+ const S={ram:{n:0,hit:0,ph:0},cat:{n:0,hit:0,ph:0}};use.forEach(d=>{const s=S[d.k];s.n++;s.hit+=d.v;s.ph+=d.ph});
+ return {R,built,drv,use:use.length,idle:dev.length-use.length,spare:Math.max(0,drv-dev.length),S,ph:S.ram.ph+S.cat.ph}}
+function sgcView(){const el=$('#sgcalc');if(!el)return;const U=SGC_D.u,cu=U[SG.u]||U[0],X=sgcCalc(),pct=SG.n?Math.round(SG.cg/SG.n*1000)/10:0;
+ const tierSel=k=>`<select data-sg="all" data-k="${k}"><option value="mix"${SG.mode[k]==='mix'?' selected':''}>직접 나눠 넣기</option>${SGC_T[k].tiers.map(([id,nm])=>`<option value="${id}"${SG.mode[k]===id?' selected':''}>전부 ${sgcEsc(nm.replace('천공 ',''))}</option>`).join('')}</select>`;
+ const panel=k=>{const T=SGC_T[k],r=X.R[k],s=X.S[k];return `<div class="ep" style="--c:${T.c}"><div class="et"><b>${T.nm}</b><span class="cyc">${T.sec>=60?T.sec/60+'분':T.sec+'초'}마다 1회</span><span class="cap">만들 수 있는 수 <b>${fmt(r.cap)}</b>대</span></div>
+  <div class="all">급수 ${tierSel(k)}</div>
+  <table><thead><tr><th>급수</th><th>공성치</th><th>시간당/대</th><th>대수</th></tr></thead><tbody>${r.rows.map(x=>`<tr><td>${sgcEsc(x.nm.replace('천공 ',''))}</td><td class="v">${fmt(x.v)}</td><td>${fmt(x.v*3600/T.sec)}</td><td><input type="text" inputmode="numeric" autocomplete="off" data-sg="cnt" data-k="${k}" data-t="${x.id}" value="${x.c}"></td></tr>`).join('')}</tbody></table>
+  <div class="ft">${r.over?`<span class="bd2">넣은 대수 ${fmt(r.n)}대가 만들 수 있는 ${fmt(r.cap)}대보다 많아요.</span>`:`넣은 대수 ${fmt(r.n)} / ${fmt(r.cap)}대`} · 실제 투입 ${fmt(s.n)}대 · 한 바퀴 공성치 <b style="color:${T.c}">${fmt(s.hit)}</b></div></div>`};
+ const mix=X.use?`충차 ${fmt(X.S.ram.ph)} + 투석차 ${fmt(X.S.cat.ph)}`:'투입된 장치가 없어요';
+ const cmp=X.built>X.drv?`<div class="b"><span>조종 부대 부족</span><b>${fmt(X.built-X.drv)}대 놀아요</b><em>장치 ${fmt(X.built)}대 · 조종 부대 ${fmt(X.drv)}개</em></div>`:`<div><span>조종 부대 여유</span><b>${fmt(X.spare)}개</b><em>장치 ${fmt(X.built)}대 · 조종 부대 ${fmt(X.drv)}개</em></div>`;
+ const hp=sgcInt(SG.hp||0,0,1e12),eta=hp&&X.ph?hp/X.ph*3600:NaN;
+ const r1=SGC_T.ram.tiers[0][2]*3600/SGC_T.ram.sec,c1=SGC_T.cat.tiers[0][2]*3600/SGC_T.cat.sec,best5=SGC_T.ram.tiers[3][2]*3600/SGC_T.ram.sec;
+ const ins=`같은 1대라도 <b>투석차 1·2급(시간당 ${fmt(c1)})이 충차 5급 보강 충차(시간당 ${fmt(best5)})보다 ${Math.round(c1/best5*10)/10}배</b> 세요. 충차는 3분에 한 번, 투석차는 30초에 한 번 때리기 때문이에요. 조종 부대가 모자랄 때는 투석차부터 태우는 게 유리하고, 계산기도 그 순서로 태워요.`;
+ el.innerHTML=`<div class="sgc-h"><h3>⚔ 공성 계산기</h3><span class="sub">천공 1명이 충차 ${SG.per.ram}대 · 투석차 ${SG.per.cat}대를 만든다는 기준으로, 급수를 골라 공성 피해를 계산해요.</span></div>
+ <div class="sgc-in">${U.length>1?`<div><label>맹</label><select data-sg="u">${U.map((x,i)=>`<option value="${i}"${i===SG.u?' selected':''}>${sgcEsc(x.nm)}</option>`).join('')}</select></div>`:''}
+  <div><label>동맹원 수</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="n" value="${SG.n}"></div>
+  <div><label>천공 인원 수</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="cg" value="${SG.cg}"></div>
+  <div><label>천공 1명당 충차</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="pr" value="${SG.per.ram}"></div>
+  <div><label>천공 1명당 투석차</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="pc" value="${SG.per.cat}"></div>
+  <div><label>동맹원 1명당 조종 부대</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="drv" value="${SG.drv}"></div>
+  <div class="src"><span>인사 데이터${cu.snap?` (${sgcEsc(cu.snap)} 기준)`:''}: 동맹원 <b>${fmt(cu.n)}</b>명 중 ${sgcEsc(SGC_D.cj||'천공')} <b>${fmt(cu.cg)}</b>명</span><span class="ratio" title="천공 비율"><i style="width:${Math.min(100,pct)}%"></i></span><span>지금 입력 기준 천공 비율 <b>${pct}%</b> (${fmt(SG.cg)}/${fmt(SG.n)})</span><button class="rst" data-sg="reset">인사 데이터로 되돌리기</button></div></div>
+ <div class="eng">${panel('ram')}${panel('cat')}</div>
+ <div class="kp"><div><span>만들 수 있는 장치</span><b>${fmt(sgcCap('ram')+sgcCap('cat'))}대</b><em>충차 ${fmt(sgcCap('ram'))} · 투석차 ${fmt(sgcCap('cat'))}</em></div>${cmp}
+  <div class="w"><span>시간당 공성 피해</span><b>${fmt(X.ph)}</b><em>${mix}</em></div>
+  <div><span>1분당 공성 피해</span><b>${fmt(X.ph/60)}</b><em>투입 ${fmt(X.use)}대 기준</em></div></div>
+ <div class="tgt"><div><label>깎을 내구도 (선택)</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="hp" value="${SG.hp||''}" placeholder="예: 300000"></div><div class="r">${hp?(X.ph?`예상 소요 <b>${sgcDur(eta)}</b> <span style="color:var(--mu);font-size:12px">(시간당 ${fmt(X.ph)} 기준, 첫 타격까지의 대기 제외)</span>`:'<span class="bd2">투입된 장치가 없어 계산할 수 없어요.</span>'):'<span style="color:var(--mu);font-size:12px">성의 내구도를 넣으면 다 깎는 데 걸리는 시간을 보여 줘요.</span>'}</div></div>
+ <div class="ins">💡 ${ins}</div>
+ <div class="nt">• 급수별 공성치와 타격 주기는 게임 ‘공성치’ 설명 그대로예요(충차 3분·투석차 30초마다 1회). 공성치만큼 내구도가 깎인다고 보고 계산해요.<br>• 무장 1명당 공성치 +100은 전쟁 장치를 조종하면 바뀔 수 있다고 되어 있어 넣지 않았어요.<br>• 투석차(벽력차)·포석기가 유저 주성을 칠 때는 한 발에 내구도 50%씩, 2,000까지만 깎여요. 이 계산은 성지·관문 같은 일반 공성 기준이에요.<br>• 입력값은 이 브라우저에만 저장돼요.</div>`}
+function renderCalc(){sgcFill('ram');sgcFill('cat');sgcView()}
+function sgcOn(e){const t=e.target.closest&&e.target.closest('#sgcalc [data-sg]');if(!t)return;const a=t.dataset.sg,k=t.dataset.k;
+ if(e.type==='click'&&a!=='reset')return;if(e.type!=='click'&&a==='reset')return;
+ if(a==='reset'){const cu=SGC_D.u[SG.u]||SGC_D.u[0];SG.n=cu.n;SG.cg=cu.cg}
+ else if(a==='u'){SG.u=sgcInt(t.value,0,SGC_D.u.length-1);const cu=SGC_D.u[SG.u];SG.n=cu.n;SG.cg=cu.cg}
+ else if(a==='n')SG.n=sgcInt(t.value,0,9999);else if(a==='cg')SG.cg=sgcInt(t.value,0,9999);
+ else if(a==='pr')SG.per.ram=sgcInt(t.value,0,99);else if(a==='pc')SG.per.cat=sgcInt(t.value,0,99);
+ else if(a==='drv')SG.drv=sgcInt(t.value,0,99);else if(a==='hp')SG.hp=t.value;
+ else if(a==='all'){SG.mode[k]=t.value;if(t.value==='mix'&&!Object.values(SG.cnt[k]).some(v=>+v))SG.cnt[k]={'12':sgcCap(k)}}
+ else if(a==='cnt'){SG.mode[k]='mix';SG.cnt[k][t.dataset.t]=sgcInt(t.value,0,99999)}
+ sgcSave();if(e.type==='input'&&t.value.trim()==='')return;const f=document.activeElement,fs=f&&f.dataset?(f.dataset.sg+'|'+(f.dataset.k||'')+'|'+(f.dataset.t||'')):'',pos=f&&f.selectionStart;
+ renderCalc();if(fs&&e.type==='input'){const n=document.querySelector(`#sgcalc [data-sg="${fs.split('|')[0]}"]${fs.split('|')[1]?`[data-k="${fs.split('|')[1]}"]`:''}${fs.split('|')[2]?`[data-t="${fs.split('|')[2]}"]`:''}`);if(n){n.focus();try{if(pos!=null){const p=Math.min(pos,n.value.length);n.setSelectionRange(p,p)}}catch(x){}}}}
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.matches&&t.matches('#sgcalc input'))sgcOn(e)});
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.matches&&t.matches('#sgcalc select'))sgcOn(e)});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#sgcalc [data-sg="reset"]'))sgcOn(e)});
+if(ACT_T==='calc')renderCalc();
 </script></div></body></html>

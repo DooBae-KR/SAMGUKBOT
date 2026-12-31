@@ -5054,6 +5054,27 @@ async def web_jungchul_api(request):
     return web.json_response(await asyncio.to_thread(work))
 
 
+def siege_calc_data(gid):
+    """정철 페이지 '공성 계산기' 탭용 인사 요약: 맹별 동맹원 수·천공 인원 수·직업별 인원(인사 명단 sam_emp 기준). 부맹이 있으면 1군부터 순서대로."""
+    SGJ = "천공"
+    try: d = units_get(gid); uids = units.ids(d, gid)
+    except Exception: d, uids = {"items": []}, [int(gid)]
+    out = []
+    for u in uids[:units.MAX_UNITS]:
+        try:
+            if SB_ON: _, mem, _, snap = roster_build_db(u)
+            elif int(u) == int(gid): mem, snap = list(roster_for(u).members or []), ""
+            else: continue
+        except Exception:
+            log.warning("공성 계산기 인사 요약 실패 %s", u, exc_info=True); continue
+        jobs = {}
+        for m in mem:
+            j = str(m.get("j") or "").strip() or "(직업 없음)"; jobs[j] = jobs.get(j, 0) + 1
+        out.append({"nm": _jc_safe(units.label(d, gid, u) or "본맹", 16), "n": len(mem), "cg": sum(v for k, v in jobs.items() if SGJ in k), "snap": str(snap or "")[:10],
+                    "jobs": sorted(([_jc_safe(k, 10), v] for k, v in jobs.items()), key=lambda x: -x[1])[:12]})
+    return {"u": out, "cj": SGJ}
+
+
 async def web_jungchul(request):
     """/추천의 '정철' 탭(iframe) — 정철 예상 시뮬레이션(간부 전용: /공성과 같은 권한). 우리 동맹 현재량은 봇의 정철 계산값으로 채운다."""
     pr = tier_parse(request.query.get("t"))
@@ -5068,6 +5089,8 @@ async def web_jungchul(request):
     can_sn = await asyncio.to_thread(staff_ok_uid, gid, did, "/정철관리")             # 동맹별 정철량 기록은 /정철관리 권한자에게만
     init = {"ns": NIGHT_START, "ne": NIGHT_END, "bs": BUILD_SEC, "pend": [{"c": int(e.get("cost", 0)), "lv": int(e.get("level", 0)), "tg": str(e.get("tags", ""))[:20], "nm": str(e.get("name", ""))[:20]} for e in st.get("sieges", [])[:30]], "s0": int(jc_stock_now(st, now)), "t0": int(now // 60 * 60), "rate": JC_RATE, "cap": 10000, "season": int(season_get().get("no") or 1), "seasonStart": str(season_get().get("start") or ""), "ally": _jc_safe((store_get("alliance", ALLY_PATH, {}) or {}).get("name"), 16), "can": bool(can), "canSn": bool(can_sn), "t": request.query.get("t") or ""}
     sd = await asyncio.to_thread(jcsim_load); init["v"] = sd["v"]; init["state"] = sd["al"]; init["ded"] = sorted(st.get("webded", {}))[:300]            # 간부끼리 공유하는 동맹별 상태
+    try: init["sg"] = await asyncio.to_thread(siege_calc_data, gid)                    # 공성 계산기: 인사 명단의 동맹원·천공 인원
+    except Exception: log.warning("공성 계산기 데이터 실패", exc_info=True)
     if not _JC_TPL: _JC_TPL.append((Path(__file__).parent / "jungchul_template.html").read_text("utf-8"))
     ij = json.dumps(init, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
     return web.Response(text=_JC_TPL[0].replace("__INIT__", ij), content_type="text/html", headers={"Cache-Control": "no-store"})
