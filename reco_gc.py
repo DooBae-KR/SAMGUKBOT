@@ -18,6 +18,19 @@ ASSETS = {"gc-extra.css", "gc-anim.css", "gc-tools.js", "gc-anim.js", "gc-reg.js
 _SK = []
 
 
+
+def season_label(k):
+    """시즌3은 W1, 시즌5는 W2로 부른다(두배님 12-31)."""
+    return {"3": "W1", "5": "W2"}.get(str(k), f"시즌{k}")
+
+
+_AR = re.compile(r"[\d.]+\s*%?\s*(?:→|->)\s*(?=[\d.])")
+
+
+def _ar(t):
+    """전법 설명은 → 뒤 수치만 보여 준다(두배님 12-31)."""
+    return _AR.sub("", str(t or ""))
+
 def asset_ver():
     try: return str(int(max((ASSET_DIR / f).stat().st_mtime for f in ASSETS)))
     except OSError: return "0"
@@ -75,12 +88,12 @@ class _Page:
         tm = " · ".join(x for x in [a.get("nation") or h.get("nation"), a.get("pos") or h.get("pos"), a.get("troop") or h.get("troop")] if x)
         sk = a.get("sk") or h.get("sk")
         ts = f'고유 전법 · {sk} ({" · ".join(x for x in [a.get("sktype") or h.get("sktype"), ("발동률 " + a["rate"]) if a.get("rate") else ""] if x)})' if sk else ""
-        return f'tabindex="0" data-tt="{e(n)}"' + (f' data-tm="{e(tm)}"' if tm else "") + (f' data-ts="{e(ts)}"' if ts else "") + f' data-td="{e(a.get("sdesc") or "설명 자료가 없는 장수입니다.")}"'
+        return f'tabindex="0" data-tt="{e(n)}"' + (f' data-tm="{e(tm)}"' if tm else "") + (f' data-ts="{e(ts)}"' if ts else "") + f' data-td="{e(_ar(a.get("sdesc")) or "설명 자료가 없는 장수입니다.")}"'
 
     def tac(self, t, extra=""):
         n = t["n"] if isinstance(t, dict) else t; s = self.SA.get(n) or self.SAK.get(nk(n)) or {}
         tm = " · ".join(x for x in [s.get("grade"), s.get("type") or (t.get("type") if isinstance(t, dict) else ""), s.get("trait") or (t.get("trait") if isinstance(t, dict) else ""), ("발동률 " + s["rate"]) if s.get("rate") else ""] if x)
-        td = (s.get("desc") or s.get("sdesc") or "설명 자료가 없는 전법입니다.") + extra
+        td = (_ar(s.get("desc") or s.get("sdesc")) or "설명 자료가 없는 전법입니다.") + extra
         src = self.pic("SKI", s.get("n") or n, 104, 160)
         im = f'<img loading="lazy" src="{e(src)}" width="104" height="160" alt="{e(n)}">' if src else f'<div class="ph"><b>{e(n)}</b></div>'
         return f'<div class="slot"><div class="tac" tabindex="0" data-tt="{e(n)}"' + (f' data-tm="{e(tm)}"' if tm else "") + f' data-td="{e(td)}">{im}<span>{e(n)}</span></div></div>'
@@ -114,7 +127,7 @@ class _Page:
     # ---------- 장 ----------
     def ch_mine(self):
         D = self.D; nh, ns = len(D["own"]["h"]), len(D["own"]["s"])
-        base = f"시즌 {D.get('season')} · 보유 장수 {nh}명 · 보유 전법 {ns}개 기준"
+        base = f"{season_label(D.get('season'))} · 보유 장수 {nh}명 · 보유 전법 {ns}개 기준"
         b = ('<div class="panel"><div class="note" id="rp"><b>PvP 추천</b> · 티어덱 상대 모의 승률 순, 장수가 겹치지 않게 최대 5부대.</div><div data-gc="pvp"></div></div><div data-gc="pvp-cards"></div>'
              '<div class="panel"><div class="note" id="rd"><b>개척 추천</b> · 보유 장수와 전법에 맞춘 개척용 부대.</div><div data-gc="dev"></div></div><div data-gc="dev-cards"></div>')
         return self.sec(1, "e-ram", "내 추천 편성", base + " · 계산 중", "PvP 추천:rp|개척 추천:rd", b, f' data-gc="sub1" data-base="{e(base)}"')
@@ -152,7 +165,7 @@ class _Page:
                  '<button type="button" class="rkx-sb on" data-s="tier" onclick="window.RKX&&RKX.sort(\'tier\')">추천 순</button><button type="button" class="rkx-sb" data-s="own" onclick="window.RKX&&RKX.sort(\'own\')">내 상황 순</button></div>')
         b = (f'<div class="panel" id="rk"><div class="note">덱을 누르면 장수별 전법·병종·병법과 <b>부족한 것</b>이 펼쳐져요. <b>편성기에 담기</b>를 누르면 빈 부대에 이 덱을 내 보유 기준으로 채워 편성기로 넘어가요.</div>'
              f'{top}{tools}<div class="rkx-hd"><span>#</span><span>덱</span><span>추천 전법</span><span>티어</span><span>내 상황</span></div><div class="rkx-list">{"".join(rows)}</div><p class="rkx-none" hidden>찾는 장수가 들어간 덱이 없어요.</p></div>')
-        return self.sec(2, "e-tower", "티어덱", f"시즌 {D.get('season')} 티어덱 {len(decks)}개 · 추천 순 · 내 보유 기준 부족한 것", "표:rk|" + "|".join(f"{short(t)}:{i}" for t, i in groups), b)
+        return self.sec(2, "e-tower", "티어덱", f"{season_label(D.get('season'))} 티어덱 {len(decks)}개 · 추천 순 · 내 보유 기준 부족한 것", "표:rk|" + "|".join(f"{short(t)}:{i}" for t, i in groups), b)
 
     def ch_reg(self, byn, ss):
         D = self.D
@@ -203,9 +216,8 @@ class _Page:
         for nat in sorted(byn, key=lambda x: NAT_O.get(x, 9)):
             ms = []
             for h in sorted(byn[nat], key=lambda x: x["n"]):
-                n = h["n"]; tm, a = self.hinfo(n); st = a.get("st") or []
-                stv = " / ".join(f"{l} {v}" for l, v in zip(["무력", "지력", "통솔", "선공"], st)) if st else ""
-                m = self.mem(n, [], [("고유", f'{a.get("sk", "")} ({a.get("sktype", "")}{", " + a["rate"] if a.get("rate") else ""})' if a.get("sk") else ""), ("병종", tm), ("스탯", stv), ("시즌", str(a.get("season") or ""))])
+                n = h["n"]; tm, a = self.hinfo(n)
+                m = self.mem(n, [], [("고유", f'{a.get("sk", "")} ({a.get("sktype", "")}{", " + a["rate"] if a.get("rate") else ""})' if a.get("sk") else ""), ("병종", tm), ("시즌", season_label(a.get("season")) if a.get("season") else "")])
                 kb = " ".join(x for x in [n, a.get("nation"), a.get("pos"), a.get("troop"), a.get("sk")] if x).replace(" ", "")
                 k = kb + ("보유" if n in self.OWN_H else "")
                 m = m.replace('<div class="mem s3m">', f'<div class="mem s3m" data-hn="{e(n)}" data-kb="{e(kb)}" data-k="{e(k)}">', 1)
@@ -219,7 +231,7 @@ class _Page:
             kb = " ".join(x for x in [n, s.get("type"), s.get("trait"), s.get("grade")] if x).replace(" ", "")
             k = kb + ("보유" if nk(n) in self.OWN_S else "")
             rows.append(f'<tr data-sn="{e(n)}" data-kb="{e(kb)}" data-k="{e(k)}"><td class="lv">{e(s.get("type") or "-")}</td><td>{im}<b>{e(n)}</b><span class="chk"{"" if nk(n) in self.OWN_S else " hidden"}>보유</span><br>'
-                        f'{e(" · ".join(x for x in [s.get("grade"), s.get("trait"), ("발동률 " + s["rate"]) if s.get("rate") else ""] if x))}</td><td class="cp">{e(s.get("desc") or s.get("sdesc") or "")}</td></tr>')
+                        f'{e(" · ".join(x for x in [s.get("grade"), s.get("trait"), ("발동률 " + s["rate"]) if s.get("rate") else ""] if x))}</td><td class="cp">{e(_ar(s.get("desc") or s.get("sdesc")))}</td></tr>')
         dex_s = f'<div class="panel" id="dx-s"><div class="scroll"><table class="t gtab"><tr><th>종류</th><th>전법</th><th>효과</th></tr>{"".join(rows)}</table></div></div>'
         nh, ns = len(D["all"]["h"]), len(D["all"]["s"])
         srch = (f'<div class="panel"><div class="note">장수 {nh}명 · 전법 {ns}개. 이름, 국가, 병종, 종류로 찾을 수 있고 <b>보유</b>라고 치면 가진 것만 나와요. 보유 표시는 03장 등록과 함께 바뀌어요. 초상에 손가락을 대거나 마우스를 올리면 고유 전법 설명이 나와요.</div>'
@@ -267,11 +279,11 @@ class _Page:
         himg = {}; hinf = {}
         for h in D["all"]["h"]:
             n = h["n"]; tm, a = self.hinfo(n); himg[n] = self.pic("HERO", n, 120, 188)
-            hinf[n] = {"tm": tm, "sk": a.get("sk") or "", "skx": " · ".join(x for x in [a.get("sktype"), ("발동률 " + a["rate"]) if a.get("rate") else ""] if x), "td": a.get("sdesc") or ""}
+            hinf[n] = {"tm": tm, "sk": a.get("sk") or "", "skx": " · ".join(x for x in [a.get("sktype"), ("발동률 " + a["rate"]) if a.get("rate") else ""] if x), "td": _ar(a.get("sdesc"))}
         tinf = {}
         for s in D["all"]["s"]:
             tinf[s["n"]] = {"tm": " · ".join(x for x in [s.get("grade"), s.get("type"), s.get("trait"), ("발동률 " + s["rate"]) if s.get("rate") else ""] if x),
-                            "td": s.get("desc") or s.get("sdesc") or "", "img": self.pic("SKI", s["n"], 104, 160)}
+                            "td": _ar(s.get("desc") or s.get("sdesc")), "img": self.pic("SKI", s["n"], 104, 160)}
         return {"api": {"t": D.get("t"), "acct": D.get("acct") or "", "season": D.get("season")},
                 "own": {"h": sorted(self.OWN_H), "s": [x["n"] for x in D["all"]["s"] if nk(x["n"]) in self.OWN_S], "tr": D["own"].get("tr") or {}},
                 "pvp": [], "dev": [], "tacs": [[t, grp[t]] for t in grp], "tacIdx": {s["n"]: 1 for s in ss},
@@ -296,14 +308,14 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
     names = ["내 추천 편성", "티어덱", "장수·전법 등록", "장비 추천", "도감", "시뮬레이션", "도구 모음"]
     brief = '<div class="brief">' + "".join(f'<a href="#s{k + 1}"><i>{k + 1:02d}</i><b>{n}</b></a>' for k, n in enumerate(names)) + "</div>"
     # 머리
-    hd = re.sub(r"<title>.*?</title>", f"<title>덱 검색기 · {e(D.get('who') or '')} · 시즌 {e(D.get('season'))}</title>", head, flags=re.S)
+    hd = re.sub(r"<title>.*?</title>", f"<title>덱 검색기 · {e(D.get('who') or '')} · {e(season_label(D.get('season')))}</title>", head, flags=re.S)
     hd = re.sub(r'<meta name="claude:search"[^>]*>\s*', "", hd)
     hd = hd.replace('href="../css/style.css"', 'href="/w1/css/style.css"')
     hd = hd.replace('href="/w1/css/style.css">', f'href="/w1/css/style.css">\n<link rel="stylesheet" href="/reco-gc/gc-extra.css?v={v}">\n<link rel="stylesheet" href="/reco-gc/gc-anim.css?v={v}">', 1)
     # 바탕 장식·머리 막대
     ch = chrome.replace('src="../img/', 'src="/w1/img/').replace("url(../img/", "url(/w1/img/")
-    ch = re.sub(r"<b>[^<]*</b><small>[^<]*</small>", f"<b>덱 검색기</b><small>{e(D.get('who') or '')} 님{(' · ' + e(D['ally'])) if isinstance(D.get('ally'), str) and D.get('ally') else ''} · 시즌 {e(D.get('season'))}</small>", ch, count=1)
-    sopt = "".join(f'<option value="{e(url(s=str(s)))}"{" selected" if s == D.get("season") else ""}>시즌{s} 추천</option>' for s in seasons)
+    ch = re.sub(r"<b>[^<]*</b><small>[^<]*</small>", f"<b>덱 검색기</b><small>{e(D.get('who') or '')} 님{(' · ' + e(D['ally'])) if isinstance(D.get('ally'), str) and D.get('ally') else ''} · {e(season_label(D.get('season')))}</small>", ch, count=1)
+    sopt = "".join(f'<option value="{e(url(s=str(s)))}"{" selected" if s == D.get("season") else ""}>{season_label(s)} 추천</option>' for s in seasons)
     acc = ""
     if D.get("accts"):
         acc = "".join([f'<option value="{e(url(acct=""))}">{e(D.get("mainName") or "본계")} (본계)</option>'] + [f'<option value="{e(url(acct=a["cid"]))}"{" selected" if a["cid"] == D.get("acct") else ""}>{e(a["name"])} (부계)</option>' for a in D["accts"]])
@@ -311,7 +323,7 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
                 + (f'<select aria-label="계정 선택" onchange="location.href=this.value" style="margin-left:6px">{acc}</select>' if acc else ""), ch, count=1, flags=re.S)
     ch = ch.replace('<span class="sr">페이지 선택</span>', '<span class="sr">시즌 선택</span>')
     # 꼬리
-    tl = re.sub(r"<footer>.*?</footer>", f'<footer>\n <div>덱 검색기 · 시즌{e(D.get("season"))} · <a href="{e(old_url)}">예전 화면으로 보기</a></div>\n</footer>', tail, flags=re.S)
+    tl = re.sub(r"<footer>.*?</footer>", f'<footer>\n <div>덱 검색기 · {e(season_label(D.get("season")))} · <a href="{e(old_url)}">예전 화면으로 보기</a></div>\n</footer>', tail, flags=re.S)
     tl = tl.replace('src="../js/vendor/', 'src="/w1/js/vendor/').replace('src="../js/main.js"', 'src="/reco-gc/main.js?v=' + v + '"')
     gd = json.dumps(P.gcdata(ss), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     tl = tl.replace(f'<script src="/reco-gc/main.js?v={v}"></script>',

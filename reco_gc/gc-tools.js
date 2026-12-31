@@ -36,7 +36,7 @@ function sumLine(x){var t=x.troop||'병종 없음',bs=(x.bs||[]).filter(Boolean)
 function heroCard(side,u,k,on){var n=u.h[k];if(!n)return '';var im=(GC.himg||{})[n],a=(GC.hinfo||{})[n]||{};
  var pic=im?'<img loading="lazy" src="'+esc(im)+'" width="120" height="188" alt="'+esc(n)+'">':'<div class="ph"><b>'+esc(n)+'</b></div>';
  var t=u.t[k]||[],x=u.x[k]||{};
- return '<div class="mem s3m'+(on?' gx-on':'')+'"><div class="por"><div class="pimg" tabindex="0" data-tt="'+esc(n)+'" data-tm="'+esc(a.tm||'')+'" data-td="'+esc(a.td||'')+'">'+pic+'</div><div><div class="nm">'+esc(n)+'</div><div class="pos">'+esc(a.tm||'')+'</div><div class="tl">고유 '+esc(a.sk||'-')+'</div></div></div>'
+ return '<div class="mem s3m'+(on?' gx-on':'')+'"><div class="por"><div class="pimg">'+pic+'</div><div><div class="nm">'+esc(n)+'</div></div></div>'
   +tacSel(side,k,0,t[0]||'')+tacSel(side,k,1,t[1]||'')
   +'<button type="button" class="gx-sum" aria-pressed="'+(on?'true':'false')+'" onclick="GCS.ed(this,\''+side+'\','+k+')">'+sumLine(x)+'<span class="gx-go">'+(on?'고치는 중':'설정 고치기')+'</span></button></div>'}
 function opt(v,cur,l){return '<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(l==null?v:l)+'</option>'}

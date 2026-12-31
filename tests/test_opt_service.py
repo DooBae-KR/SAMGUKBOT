@@ -10,6 +10,23 @@ T = 1_800_000_000
 CONF = {"userid": "seller", "linkkey": "LK", "linkval": "LV", "requestkey": "", "shopname": "삼국지봇", "live": True}
 
 
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _paid_mode(monkeypatch):
+    """이용권 규칙 테스트는 유료 모드로 돌린다(테스트 기간 무료 스위치 OPT_FREE와 무관하게)."""
+    monkeypatch.setattr(O, "OPEN_FREE", False)
+
+
+def test_open_free_uses_nothing(monkeypatch):
+    monkeypatch.setattr(O, "OPEN_FREE", True)
+    p0 = O.new_pass(); p, src = O.consume(p0, T)
+    assert src == "open" and p == p0 and O.can_use(p, T) and O.view(p, T)["open"]
+    p, src = O.consume(p, T); assert src == "open"
+    assert O.refund(p, "open", T) == p
+
+
 def test_free_first_then_none():
     p, src = O.consume(None, T)
     assert src == "free" and not O.view(p, T)["free"]
@@ -113,4 +130,32 @@ def test_expire_refunds_and_trim():
 
 def test_slim_result_keeps_units():
     r = O.slim_result({"season": 2, "units": [{"heroes": [{"n": "조조"}], "rate": .9, "stage": 1}], "stages": [1], "baseline": {"units": []}, "opponents": [{"name": "a", "tier": "T1", "team": []}]})
-    assert r["units"] == [{"heroes": [{"n": "조조"}], "rate": .9}] and "stages" not in r and r["opponents"] == [{"name": "a", "tier": "T1"}]
+    assert r["units"] == [{"heroes": [{"n": "조조"}], "rate": .9}] and "stages" not in r and r["opponents"] == [{"name": "a", "tier": "T1", "form": None, "team": []}]
+
+
+def test_split_detail_and_stats():
+    res = {"units": [{"heroes": [{"n": "a", "tactics": ["x"]}, {"n": "b", "tactics": []}, {"n": "c", "tactics": ["y", "z"]}], "form": "f", "rate": .8, "runs": 100,
+                      "battles": [{"name": "o", "log": {}}]}]}
+    assert O.split_detail(res) == [[{"name": "o", "log": {}}]] and "battles" not in O.slim_result(res)["units"][0]
+    st = {}
+    O.stats_learn(st, 3, res["units"], T); O.stats_learn(st, 3, [{**res["units"][0], "rate": .6}], T)
+    (x,) = st.values()
+    assert x["n"] == 2 and abs(x["rate"] - .7) < 1e-9 and x["runs"] == 200 and "did" not in x       # 누가 돌렸는지는 남기지 않음
+    k = O.stats_known(st, 3); assert k[0]["order"] == ["a", "b", "c"] and k[0]["tac"]["c"] == ["y", "z"] and O.stats_known(st, 2) == []
+    us = O.stats_lookup(st, 3, [dict(res["units"][0])]); assert us[0]["seen"] == {"n": 2, "rate": x["rate"]}
+
+
+def test_usage_and_payment_view():
+    d = {}
+    O.use_add(d, "j1", T, 1, "두배", 10, "서버A", "open", 3); O.use_end(d, "j1", T + 300, "done")
+    O.use_add(d, "j2", T, 2, "철수", 10, "서버A", "credit", 5); O.use_end(d, "j2", T + 50, "failed")
+    o1 = {"did": "1", "product": "c10", "amount": 1900}; o2 = {"did": "2", "product": "m1", "amount": 9900}
+    O.pay_add(d, "o1", T, o1, "두배", 10, "서버A"); O.pay_add(d, "o1", T, o1, "두배", 10, "서버A")      # 같은 통보 두 번은 한 번만
+    O.pay_add(d, "o2", T, o2, "철수", 10, "서버A"); O.pay_add(d, "o2", T + 5, o2, "철수", 10, "서버A", "CANCELLED")
+    O.pay_add(d, "o3", T, o1, "두배", 10, "서버A", "TEST")
+    v = O.use_view(d, T + 60)
+    a = v["period"]["all"]
+    assert (a["runs"], a["done"], a["failed"], a["users"], a["avg"]) == (2, 1, 1, 2, 300)
+    assert (a["pays"], a["cancels"], a["amount"]) == (2, 1, 1900)           # 테스트 결제는 안 셈, 취소는 뺌
+    assert v["src"] == {"open": 1, "credit": 1} and len(v["recent"]) == 4 and v["recent"][0]["st"] == "CANCELLED"
+    assert v["period"]["today"]["runs"] == 2 and O.use_view(d, T + 40 * O.DAY)["period"]["d30"]["runs"] == 0

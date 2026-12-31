@@ -2270,7 +2270,7 @@ async def reco_channel(g, force=False):
     except Exception as e: log.warning("시즌추천덱 채널 생성 실패 서버=%s: %r", g.id, e); return None
     try: await ch.send("🏆 **시즌 추천덱**\n내 보유 장수에 맞는 **시즌 추천 덱**을 받아 가는 곳입니다. 명령어는 `/추천` 하나로 시즌1·2·3을 모두 볼 수 있습니다.\n\n"
                        "1. `/인증`으로 CID 인증을 먼저 해 주세요. (한 번만)\n2. `/추천`을 입력하면 **나에게만 보이는 추천 페이지 링크**가 나옵니다. (처음에는 시즌을 물어봅니다)\n"
-                       "3. 페이지 위쪽 **시즌1 / 시즌2 / 시즌3** 버튼으로 시즌을 바꾸고, 보유 장수를 체크한 뒤 **[자동 편성]** 버튼을 누르면 추천 덱이 나옵니다.\n4. 정보가 부족하면 **편성대 의뢰**로 올릴 수 있습니다.\n\n"
+                       "3. 페이지 위쪽 **시즌1 / 시즌2 / W1** 버튼으로 시즌을 바꾸고, 보유 장수를 체크한 뒤 **[자동 편성]** 버튼을 누르면 추천 덱이 나옵니다.\n4. 정보가 부족하면 **편성대 의뢰**로 올릴 수 있습니다.\n\n"
                        "🔗 링크는 본인 전용이고 시간이 지나면 만료됩니다. 다른 사람에게 공유하지 마세요.")
     except Exception: log.warning("시즌추천덱 안내 글 실패 %s", g.id, exc_info=True)
     def sv():
@@ -5580,6 +5580,8 @@ async def web_owner_api(request):
     if not isinstance(b, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
     op = b.get("op")
     try:
+        if op == "optstat":                                   # 덱추천(전수 분석) 사용량·결제 내역
+            return web.json_response({"ok": True, "stat": await asyncio.to_thread(opt_use_view)})
         if op == "recostat":
             return web.json_response({"ok": True, "stat": await asyncio.to_thread(reco_use_view)})
         if op == "reco_apply":                               # 이미 있는 서버를 추천 전용 서버로 지정
@@ -8043,6 +8045,11 @@ async def ac_update_roster_unit(it: discord.Interaction, current: str):
 _TIER = {}
 
 
+def season_label(k):
+    """시즌3은 W1, 시즌5는 W2로 부른다(두배님 12-31). 화면·메시지 표기용."""
+    return {"3": "W1", "5": "W2"}.get(str(k), f"시즌{k}")
+
+
 RECO_SEASONS = (1, 2, 3, 5)          # /추천에서 고를 수 있는 시즌(tier_template.html 에 티어덱 S1·S2·S3·S5가 있다. 시즌4는 데이터 없음)
 
 
@@ -8487,7 +8494,7 @@ ICON = {"한방딜": "💥", "도트딜": "🔥", "일반딜": "⚔️", "회복
 
 def reco_text(season, res, who, skd=None, deal="도트딜"):
     skd = skd or {}
-    lines = [f"🃏 **{who} 추천덱 — 시즌{season}** (티어덱 순서 · 한 번 쓴 장수·전법은 다시 쓰지 않음)",
+    lines = [f"🃏 **{who} 추천덱 — {season_label(season)}** (티어덱 순서 · 한 번 쓴 장수·전법은 다시 쓰지 않음)",
              "💥한방딜(고배율) 🔥도트딜(누적) ⚔️일반딜 💚회복 🛡️지원 · 책략↔홍수 / 병기↔위협 궁합 반영"]
     for i, (deck, unit, st) in enumerate(res, 1):
         lines.append(f"\n**{i}부대** " + (f"{deck['tier']} {deck['name']} ({'·'.join(deck['heroes'])}) · {deck.get('form') or '진형 미정'}" if deck else "티어덱 없음 · 자유 편성"))
@@ -8765,7 +8772,7 @@ def auto_delete(it, msg=None, secs=None):
 def reco_link_msg(cid, season, note=""):
     """/추천 안내 문구와 '추천덱 보기' 링크 버튼."""
     url = f"{PUBLIC_URL}/reco?t={tier_token(cid, cur_gid())}&s={season}"
-    head = (note + "\n" if note else "") + f"🃏 **덱 검색기 · 시즌{season}** 링크예요. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)" + guide_lines("reco")
+    head = (note + "\n" if note else "") + f"🃏 **덱 검색기 · {season_label(season)}** 링크예요. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)" + guide_lines("reco")
     view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("reco", "🃏 덱 검색기 열기"), style=discord.ButtonStyle.link, url=url))
     return head[:1990], view
 
@@ -9838,6 +9845,37 @@ import sys
 OPT_JOB = os.environ.get("OPT_JOB", "").strip()          # projects/P/locations/R/jobs/J — 비우면 서버 분석을 시작하지 않음
 OPT_LOCAL = os.environ.get("OPT_LOCAL") == "1"           # 개발용: Cloud Run 대신 이 컴퓨터에서 작업 스크립트를 돌림(Node 필요)
 OPT_PASS_PATH, OPT_ORDER_PATH, OPT_JOB_PATH = Path("opt_pass.json"), Path("opt_order.json"), Path("opt_job.json")
+OPT_STATS_PATH = Path("opt_stats.json")                  # 모인 부대 승률(누가 돌렸는지는 저장하지 않음)
+
+
+OPT_FINAL = int(os.environ.get("OPT_FINAL", "20"))     # 덱 전수 분석 검증 판수: 상대 덱마다 이만큼(좌우 바꾸지 않음, 두배님 12-31 "그냥 20판")
+OPT_USE_PATH = Path(os.environ.get("OPT_USE_PATH", "optuse.json"))   # 제작자 페이지용 덱추천 사용·결제 기록(본 서버 DB 한 곳에 모음)
+_optuse_lock = threading.Lock()
+
+
+def opt_use(fn, *a):
+    """덱추천 사용·결제 기록을 본 서버 저장소에 남긴다(실패해도 분석·결제는 그대로)."""
+    with _optuse_lock:
+        tok = _CTX.set(GUILD_ID)
+        try:
+            d = store_get("optuse", OPT_USE_PATH, {}) or {}; fn(d, *a); store_set("optuse", OPT_USE_PATH, d)
+        except Exception: log.exception("덱추천 사용 기록 실패")
+        finally: _CTX.reset(tok)
+
+
+def opt_use_view():
+    tok = _CTX.set(GUILD_ID)
+    try: return OPT.use_view(store_get("optuse", OPT_USE_PATH, {}) or {})
+    finally: _CTX.reset(tok)
+
+
+def opt_who(gid, did):
+    """기록에 남길 디스코드 이름·서버 이름."""
+    g = bot.get_guild(int(gid or 0)); m = g.get_member(int(did)) if g and str(did).isdigit() else None
+    return (m.display_name if m else ""), (g.name if g else "")
+
+
+def opt_det_path(jid): return Path("opt_det") / f"{re.sub(r'[^0-9a-f-]', '', str(jid))}.json"
 OPT_LOCK = asyncio.Lock()
 _OPT_REF = []
 
@@ -9897,8 +9935,18 @@ def opt_launch(job_id):
 def opt_input(j):
     """작업이 받아 갈 입력: 보유 목록 + 봇과 같은 장수·전법 데이터(시트 반영) + 그 시즌 티어덱."""
     hd, skd = reco_defs(); s = int(j["season"])
-    return {"ok": True, "ref": opt_ref(), "season": s, "units": 5, "opponents": 8, "owned": j["owned"],
+    known = OPT.stats_known(store_get("opt_stats", OPT_STATS_PATH, {}) or {}, s)
+    return {"ok": True, "ref": opt_ref(), "season": s, "units": 5, "opponents": 8, "report_opponents": 0, "known": known, "owned": j["owned"],
+            "params": {"final": OPT_FINAL}, "sides": 1,                   # 검증 판수: 상대 덱 하나당 OPT_FINAL판, 내 덱 왼쪽에서만
             "game": {"SD": {"HD": hd, "SKD": skd}, f"S{s}": tier_data().get(f"S{s}") or []}}
+
+
+def _opt_imgv():
+    """장수·전법 사진 주소(/img/…)의 캐시 버전."""
+    try:
+        import reco_img
+        return reco_img._IMGV
+    except Exception: return ""
 
 
 async def web_opt(request):
@@ -9911,7 +9959,7 @@ async def web_opt(request):
             "season": reco_season(pref_get(did).get("season"), 1), "live": conf["live"], "ready": bool(OPT_JOB or OPT_LOCAL),
             "owner": bool(OWNER_ID) and str(did) == str(OWNER_ID),
             "products": [{"id": k, "name": v["name"], "price": v["price"], "credits": v.get("credits", 0), "days": v.get("days", 0)} for k, v in OPT.PRODUCTS.items()],
-            "period_runs": OPT.PERIOD_RUNS}
+            "period_runs": OPT.PERIOD_RUNS, "imgv": _opt_imgv()}
     html = (Path(__file__).parent / "opt_template.html").read_text("utf-8").replace("/*__BOOT__*/null", json.dumps(boot, ensure_ascii=False).replace("</", "<\\/"))
     return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
 
@@ -9929,6 +9977,16 @@ async def web_opt_api(request):
     cid = acct or pr[1]
     if op == "state":
         return web.json_response({"ok": True, **await asyncio.to_thread(opt_state, did)})
+    if op == "detail":                                            # 한 부대의 상대별 전보(분석한 본인만)
+        jid = str(b.get("job") or ""); k = int(b.get("unit") or 0)
+        def det():
+            _p, _o, jobs = opt_load(); j = jobs.get(jid)
+            if not j or j["did"] != did or j["status"] != "done": return None
+            d = store_get(f"opt_det_{jid}", opt_det_path(jid), []) or []
+            return d[k] if 0 <= k < len(d) else []
+        d = await asyncio.to_thread(det)
+        if d is None: return web.json_response({"ok": False, "error": "결과를 찾지 못했어요."}, status=404)
+        return web.json_response({"ok": True, "battles": d})
     if op == "start":
         season = reco_season(b.get("season"), 0)
         if not season: return web.json_response({"ok": False, "error": "시즌을 골라 주세요."}, status=400)
@@ -9943,10 +10001,12 @@ async def web_opt_api(request):
                 if len(OPT.running(jobs, t)) >= OPT.MAX_RUNNING: return None, "지금 분석하는 사람이 많아요. 몇 분 뒤에 다시 눌러 주세요."
                 p, src = OPT.consume(passes.get(did), t)
                 if not src: return None, "NEED_PASS"
-                jid = OPT.new_job_id(pr[0]); passes[did] = p
+                jid = OPT.new_job_id(pr[0]); passes[did] = p; used.append(src)
                 jobs[jid] = {"did": did, "cid": cid, "season": season, "status": "queued", "src": src, "created": t, "owned": owned, "progress": "분석 서버를 켜는 중"}
                 opt_save(passes=passes, jobs=jobs); return jid, None
-            jid, err = await asyncio.to_thread(take)
+            used = []; jid, err = await asyncio.to_thread(take)
+        if jid and not err:
+            nm, gn = opt_who(pr[0], did); await asyncio.to_thread(opt_use, OPT.use_add, jid, OPT.now(), did, nm, pr[0], gn, (used or [""])[0], season)
         if err == "NEED_PASS": return web.json_response({"ok": False, "code": "pass", "error": "무료 1회를 이미 쓰셨어요. 이용권을 사면 계속 분석할 수 있어요."}, status=402)
         if err: return web.json_response({"ok": False, "error": err}, status=409)
         try: await asyncio.to_thread(opt_launch, jid)
@@ -9956,7 +10016,7 @@ async def web_opt_api(request):
                 def undo():
                     passes, _o, jobs = opt_load(); j = jobs.get(jid)
                     if j and j["status"] == "queued":
-                        j.update(status="failed", error="분석 서버를 켜지 못했어요. 이용권은 돌려드렸어요.", finished=OPT.now()); passes[did] = OPT.refund(passes.get(did), j["src"])
+                        j.update(status="failed", error="분석 서버를 켜지 못했어요. 이용권은 돌려드렸어요.", finished=OPT.now()); opt_use(OPT.use_end, jid, OPT.now(), "failed"); passes[did] = OPT.refund(passes.get(did), j["src"])
                         opt_save(passes=passes, jobs=jobs)
                 await asyncio.to_thread(undo)
             return web.json_response({"ok": False, "error": "분석 서버를 켜지 못했어요. 잠시 뒤 다시 눌러 주세요(이용권은 그대로예요)."}, status=502)
@@ -9988,9 +10048,12 @@ async def web_opt_api(request):
                 if not o or o["did"] != did: return False
                 if o["status"] != "PAID":
                     o.update(status="PAID", paid=OPT.now(), test=True); passes[did] = OPT.grant(passes.get(did), o["product"], order_id=oid)
-                    opt_save(passes=passes, orders=orders)
+                    opt_save(passes=passes, orders=orders); return dict(o)
                 return True
-            if not await asyncio.to_thread(tp): return web.json_response({"ok": False, "error": "주문을 찾지 못했어요."}, status=404)
+            r = await asyncio.to_thread(tp)
+            if not r: return web.json_response({"ok": False, "error": "주문을 찾지 못했어요."}, status=404)
+            if isinstance(r, dict):                                   # 제작자 페이지 결제 내역에 테스트로 남김(금액 합계에는 안 셈)
+                nm, gn = opt_who(pr[0], did); await asyncio.to_thread(opt_use, OPT.pay_add, oid, OPT.now(), r, nm, pr[0], gn, "TEST")
         return web.json_response({"ok": True, **await asyncio.to_thread(opt_state, did)})
     return web.json_response({"ok": False, "error": "잘못된 요청"}, status=400)
 
@@ -10019,12 +10082,19 @@ async def web_opt_job(request):
             if "result" in b:
                 r = OPT.slim_result(b["result"])
                 if not r or not r.get("units"): j.update(status="failed", error="결과가 비어 있어요. 이용권은 돌려드렸어요.", finished=t); passes[j["did"]] = OPT.refund(passes.get(j["did"]), j["src"], t)
-                else: j.update(status="done", result=r, finished=t, progress="")
+                else:
+                    stats = store_get("opt_stats", OPT_STATS_PATH, {}) or {}; season = r.get("season") or j.get("season")
+                    OPT.stats_lookup(stats, season, r["units"])                      # 다른 분석에서 같은 부대가 나온 적 있으면 그 승률을 붙인다
+                    OPT.stats_learn(stats, season, r["units"] + (r.get("baseline") or []), t); store_set("opt_stats", OPT_STATS_PATH, stats)
+                    store_set(f"opt_det_{jid}", opt_det_path(jid), OPT.split_detail(b["result"]))
+                    j.update(status="done", result=r, finished=t, progress="")
             elif "error" in b:
                 j.update(status="failed", error=str(b["error"])[:300] + " 이용권은 돌려드렸어요.", finished=t); passes[j["did"]] = OPT.refund(passes.get(j["did"]), j["src"], t)
             else:
                 j["progress"] = str(b.get("progress") or "")[:120]; opt_save(jobs=jobs); return True
-            j.pop("owned", None); OPT.trim_jobs(jobs, j["did"]); opt_save(passes=passes, jobs=jobs); return True
+            j.pop("owned", None); opt_use(OPT.use_end, jid, t, j["status"])
+            for k in OPT.trim_jobs(jobs, j["did"]): store_set(f"opt_det_{k}", opt_det_path(k), [])
+            opt_save(passes=passes, jobs=jobs); return True
         ok = await asyncio.to_thread(put)
     return web.json_response({"ok": ok}, status=200 if ok else 404)
 
@@ -10041,8 +10111,10 @@ async def web_opt_payapp(request):
         async with OPT_LOCK:
             def ap():
                 passes, orders, _j = opt_load(); msg = OPT.apply_feedback(orders, passes, f)
-                opt_save(passes=passes, orders=orders); return msg
-            msg = await asyncio.to_thread(ap)
+                opt_save(passes=passes, orders=orders); return msg, dict(orders.get(str(f.get("var1") or "")) or {})
+            msg, o = await asyncio.to_thread(ap)
+            if msg in ("결제 완료", "결제 취소") and o:                     # 제작자 페이지 결제 내역
+                nm, gn = opt_who(g, o.get("did")); await asyncio.to_thread(opt_use, OPT.pay_add, str(f.get("var1")), OPT.now(), o, nm, g, gn, "PAID" if msg == "결제 완료" else "CANCELLED")
         log.info("전수 분석 결제통보 %s: %s", f.get("var1"), msg)
         return web.Response(text="SUCCESS")
     except Exception:
@@ -10236,10 +10308,10 @@ class SeasonPick(CtxView):
     @discord.ui.button(label="시즌2", style=discord.ButtonStyle.primary)
     async def s2(self, it, _): await self._pick(it, 2)
 
-    @discord.ui.button(label="시즌3", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="W1", style=discord.ButtonStyle.primary)
     async def s3(self, it, _): await self._pick(it, 3)
 
-    @discord.ui.button(label="시즌5", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="W2", style=discord.ButtonStyle.primary)
     async def s5(self, it, _): await self._pick(it, 5)
 
 
@@ -10294,8 +10366,8 @@ def dex_edit(did, add_h="", add_s="", del_h="", del_s=""):
 
 
 @bot.tree.command(name="추천", description="내 보유 장수·전법으로 PvP·개척 5부대를 편성해 주는 개인 페이지 링크(장수·전법·도감·상성도 여기서)")
-@app_commands.describe(시즌="시즌1 / 시즌2 / 시즌3 / 시즌5 (처음 한 번 고르면 기억하고, 바꿀 때만 지정)")
-@app_commands.choices(시즌=[app_commands.Choice(name=f"시즌{k}", value=k) for k in RECO_SEASONS])
+@app_commands.describe(시즌="시즌1 / 시즌2 / W1 / W2 (처음 한 번 고르면 기억하고, 바꿀 때만 지정)")
+@app_commands.choices(시즌=[app_commands.Choice(name=season_label(k), value=k) for k in RECO_SEASONS])
 async def cmd_reco(it: discord.Interaction, 시즌: app_commands.Choice[int] = None):
     if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
     did = it.user.id; note = ""

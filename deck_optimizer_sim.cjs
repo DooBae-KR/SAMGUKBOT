@@ -26,11 +26,12 @@ function seeded(seed) {
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 
-function evalJob(ctx, HD, SKD, opponents, job, battles, salt) {
+function evalJob(ctx, HD, SKD, opponents, job, battles, salt, n, sides) {
+  const dirs = +sides === 1 ? [false] : [false, true];   // sides 1: 내 덱 왼쪽에서만 battles판(좌우 바꾸지 않음)
   let win = 0, loss = 0, draw = 0; const per = [];
-  for (const [j, o] of opponents.entries()) {
+  for (const [j, o] of opponents.slice(0, n || opponents.length).entries()) {
     let w = 0;
-    for (const reverse of [false, true]) {
+    for (const reverse of dirs) {
       const random = seeded(20261212 + (salt | 0) * 7919 + j * 2 + (reverse ? 1 : 0));
       const r = ctx.simRun(reverse ? o.team : job.team, reverse ? job.team : o.team, HD, SKD,
         { up: 0, troops: 10000, f0: reverse ? o.form : job.form, f1: reverse ? job.form : o.form, random }, battles);
@@ -39,25 +40,56 @@ function evalJob(ctx, HD, SKD, opponents, job, battles, salt) {
     }
     per.push(w);
   }
-  return { win, loss, draw, runs: opponents.length * battles * 2, per };
+  return { win, loss, draw, runs: per.length * battles * dirs.length, per };
+}
+
+
+// 전보: 한 부대(job)가 상대마다 어떻게 싸웠는지. 상대마다 battles판(내 덱 왼쪽)을 돌려 장수별 평균과 능력치·투자, 첫 판의 전투 기록을 줄여서 돌려준다.
+// 기록 한 줄: ['r',라운드,0,[[병력,누적 손실]×6]](라운드 시작) · ['h',라운드,턴,공격자,대상,태그,피해,회심(1),대상 남은 병력%] · ['+',r,t,a,d,태그,회복,%] · ['d',r,t,a,d,태그](피신) · ['s',r,t,대상,태그](상태) · ['n',r,t,[6명 병력]]
+// 장수 번호는 0~2 = 내 덱, 3~5 = 상대 덱(편성 순서).
+const LOG_MAX = 1500;   // 3라운드(24턴)까지 다 담을 만큼
+function packLog(sample) {
+  const H = sample.H || [], tags = [], tg = t => { t = String(t || ''); let i = tags.indexOf(t); if (i < 0) { i = tags.length; tags.push(t); } return i; };
+  const idx = (name, team) => { let i = H.findIndex(h => h.n === name && h.t === team); if (i < 0) i = H.findIndex(h => h.n === name); return i; };
+  const pc = (hp, mx) => mx ? Math.round(Math.max(0, hp) / mx * 100) : 0, ev = [];
+  let cut = false;
+  for (const e of sample.log || []) {
+    if (ev.length >= LOG_MAX) { cut = true; break; }
+    if (e.k === 'hit') { const di = idx(e.d, 1 - e.at) < 0 ? idx(e.d, e.at) : idx(e.d, 1 - e.at); ev.push(['h', e.r, e.t, idx(e.a, e.at), di, tg(e.tag), e.dm, e.cr ? 1 : 0, pc(e.hp, e.mx)]); }
+    else if (e.k === 'heal') ev.push(['+', e.r, e.t, idx(e.a, e.at), idx(e.d, e.at), tg(e.tag), e.v, pc(e.hp, e.mx)]);
+    else if (e.k === 'dodge') ev.push(['d', e.r, e.t, idx(e.a, e.at), idx(e.d, 1 - e.at), tg(e.tag)]);
+    else if (e.k === 'st') ev.push(['s', e.r, e.t, idx(e.d, e.dt), tg(e.tag)]);
+    else if (e.k === 'rnd') ev.push(['r', e.r, 0, H.map(h => { const x = (e.h || []).find(y => y.n === h.n && y.tm === h.t); return x ? [x.hp, x.lost] : [0, 0]; })]);
+    else if (e.k === 'snap') ev.push(['n', e.r, e.t, H.map(h => { const x = (e.h || []).find(y => y.n === h.n && y.tm === h.t); return x ? x.hp : 0; })]);
+  }
+  return { tags, ev, cut, w: sample.w, turns: sample.turns, rem: sample.r };
+}
+
+function detailJob(ctx, HD, SKD, opponents, job, battles) {
+  return opponents.map((o, j) => {
+    const random = seeded(31337 + j);
+    const r = ctx.simRun(job.team, o.team, HD, SKD, { up: 0, troops: 10000, f0: job.form, f1: o.form, random }, battles);
+    const H = Object.values(r.hero).map(h => ({ n: h.n, t: h.t, dealt: Math.round(h.dealt), taken: Math.round(h.taken), healed: Math.round(h.healed), lost: Math.round(h.lost || 0), surv: Math.round(h.surv * 100) / 100 }));
+    return { win: r.win, loss: r.loss, draw: r.draw, runs: r.runs, turns: Math.round(r.turns * 10) / 10, H, stats: r.stats, log: packLog(r.sample || {}) };
+  });
 }
 
 if (!isMainThread) {
-  const { HD, SKD, opponents } = workerData; const ctx = loadEngine(HD, SKD);
-  parentPort.on('message', ({ jobs, battles, salt, id }) => {
-    try { parentPort.postMessage({ id, results: jobs.map(j => evalJob(ctx, HD, SKD, opponents, j, battles, salt)) }); }
+  const { HD, SKD, opponents, sides } = workerData; const ctx = loadEngine(HD, SKD);
+  parentPort.on('message', ({ jobs, battles, salt, n, id, op }) => {
+    try { parentPort.postMessage({ id, results: jobs.map(j => op === 'detail' ? detailJob(ctx, HD, SKD, opponents, j, battles) : evalJob(ctx, HD, SKD, opponents, j, battles, salt, n, sides)) }); }
     catch (e) { parentPort.postMessage({ id, error: String(e && e.stack || e) }); }
   });
 } else {
   let pool = [], state = null, seq = 0;
   const pending = new Map();
-  function runOnWorker(w, jobs, battles, salt) {
-    return new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); w.postMessage({ id, jobs, battles, salt }); });
+  function runOnWorker(w, jobs, battles, salt, n, op) {
+    return new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); w.postMessage({ id, jobs, battles, salt, n, op }); });
   }
   async function handle(msg) {
     if (msg.op === 'init') {
       for (const w of pool) await w.terminate();
-      state = { HD: msg.HD, SKD: msg.SKD, opponents: msg.opponents };
+      state = { HD: msg.HD, SKD: msg.SKD, opponents: msg.opponents, sides: +msg.sides === 1 ? 1 : 2 };
       loadEngine(state.HD, state.SKD);    // 엔진을 읽을 수 있는지 먼저 확인
       const n = Math.max(1, Math.min(+msg.workers || 1, 16));
       pool = Array.from({ length: n }, () => {
@@ -68,12 +100,12 @@ if (!isMainThread) {
       });
       return { ok: true, workers: n, opponents: state.opponents.length };
     }
-    if (msg.op === 'eval') {
+    if (msg.op === 'eval' || msg.op === 'detail') {
       if (!state) throw new Error('init 먼저');
       const jobs = msg.jobs || [], battles = Math.max(1, +msg.battles || 1);
       const size = Math.max(1, Math.ceil(jobs.length / pool.length));
       const parts = [];
-      for (let i = 0, k = 0; i < jobs.length; i += size, k++) parts.push(runOnWorker(pool[k % pool.length], jobs.slice(i, i + size), battles, +msg.salt || 0));
+      for (let i = 0, k = 0; i < jobs.length; i += size, k++) parts.push(runOnWorker(pool[k % pool.length], jobs.slice(i, i + size), battles, +msg.salt || 0, +msg.n || 0, msg.op));
       return { ok: true, results: (await Promise.all(parts)).flat() };
     }
     if (msg.op === 'close') { for (const w of pool) await w.terminate(); pool = []; return { ok: true, closing: true }; }

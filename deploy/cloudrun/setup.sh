@@ -19,6 +19,11 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregi
 gcloud iam service-accounts describe "$JOB_SA" >/dev/null 2>&1 || \
   gcloud iam service-accounts create samgukbot-opt --display-name="samgukbot deck optimizer job"
 
+# 새 프로젝트는 소스 빌드에 기본 Compute 계정을 쓰는데 권한이 없어 빌드가 실패한다 → Cloud Run Builder 역할을 준다
+NUM=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$NUM-compute@developer.gserviceaccount.com" \
+  --role roles/run.builder --condition=None >/dev/null
+
 gcloud run jobs deploy "$JOB" --source . --region "$REGION" \
   --cpu "$CPU" --memory "$MEM" --tasks 1 --max-retries 0 --task-timeout 40m \
   --service-account "$JOB_SA"

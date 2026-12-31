@@ -382,6 +382,8 @@ function actMini(a){
   <div class="mini4">${[['종합 순위',main&&R?R.pos+'위':'—',main&&R?'상위 '+R.pct+'% · '+R.of+'명':main?'집계 중':'부계정 제외'],['7일 무훈',f(w),'최근 7일 합계'],['7일 공헌',f(cw),'최근 7일 합계'],['덱·무훈 점수',main&&R?R.deck+' · '+R.merit:'—',main&&R?'덱 40% · 무훈 60%':'']].map(([x,y,z])=>`<div><span>${x}</span><b>${y}</b><em>${z}</em></div>`).join('')}</div>
   ${ds.length?`<div class="spark" aria-label="최근 7일 무훈">${ds.map(x=>`<div title="${esc(x.d)} 무훈 ${f(x.m)}"><i style="height:${Math.max(4,(x.m||0)/mx*100)}%"></i><small>${esc(x.d.slice(-2))}</small></div>`).join('')}</div><p class="mut">날짜별 무훈(매일 오전 8시 기준)</p>`:'<p class="mut">아직 쌓인 기록이 없어요.</p>'}
  </div></div>`}
+function seaNow(){const S=D.tierSeasons||[1,2,3,5],as=D.allySeason||1;return S.includes(as)?as:S.filter(x=>x<=as).pop()||S[0]}      // 서버의 현재 시즌(내가 고른 추천 시즌과 상관없이)
+function optUrl(a){const m=D.acc.find(x=>x.main&&x.tier)||a;return `/opt?t=${encodeURIComponent(m.tier)}${a.main||a===m?'':'&acct='+encodeURIComponent(a.id)}&s=${seaNow()}&go=1`}      // 덱추천(덱 전수 분석): 들어가면 무료 1회 확인 또는 이용권 구매 창이 바로 뜬다
 function bldUrl(a){const sea=tsea||seaDef(),m=D.acc.find(x=>x.main&&x.tier)||a;return `/reco?t=${encodeURIComponent(m.tier)}${sea?'&s='+encodeURIComponent(sea):''}&tab=build${a.main||a===m?'':'&acct='+encodeURIComponent(a.id)}`}      // 부계정은 본계정 링크 + acct(/추천과 같은 방식)
 /* ---------- 내 편성: 티어덱에서 바로 짤 수 있는 부대를 끌어다 5부대 칸에 넣는다(/추천 편성기와 같은 초안) ---------- */
 let BL={},bdrag='',bpick=-1,bmsg='';
@@ -541,7 +543,7 @@ function bldMini(a){
  if(!a.tier||peek)return `<h3>내 편성</h3><div class="bd"><p class="mut" style="margin:0">관리자 보기에서는 내 편성을 보여 주지 않아요.</p></div>`;
  const B=blLoad(),U=B.u?blUnits(B):null,n=U?U.filter(u=>u.h.some(Boolean)).length:0;
  const row=(u,i)=>{const has=u.h.some(Boolean);return `<div class="mslot${has?'':' empty'}" data-slot="${i}"><span class="badge">${i+1}</span>${has?`<button type="button" class="mx" data-bclr="${i}" title="${i+1}부대를 내 편성에서 빼요" aria-label="${i+1}부대 빼기">✕</button>`:''}${has?u.h.map((h,k)=>h?`<div class="mh">${himg(h,hcol(h))}<div><b>${esc(h)}</b><span>${u.t[k].map(t=>`${simg(t)}<em>${esc(t)}</em>`).join('')||'<em class="no">전법 없음</em>'}</span></div></div>`:'<div class="mh"><i class="nohero">—</i><div><b>빈 칸</b></div></div>').join(''):'<p>티어덱 부대를 여기로 끌어다 놓아요</p>'}</div>`};
- return `<h3>내 편성<span class="hr-chip">${n}/5</span><span class="sp"></span><button class="btn sm" type="button" data-t="deck">추천 부대</button><button class="btn sm pri" type="button" data-t="bld">내 편성 짜기</button></h3><div class="bd" data-bdrop="1">`+
+ return `<h3>내 편성<span class="hr-chip">${n}/5</span><span class="sp"></span><button class="btn sm" type="button" data-dkrec="1">덱추천</button><button class="btn sm" type="button" data-t="deck">추천 부대</button><button class="btn sm pri" type="button" data-t="bld">내 편성 짜기</button></h3><div class="bd" data-bdrop="1">`+
   (B.pending?'<p class="mut">내 편성을 불러오는 중이에요…</p>':B.err?`<p class="mut">${esc(B.err)}</p>`:`<div class="mslots">${U.map(row).join('')}</div>`)+`</div>`;
 }
 function tdMini(){
@@ -799,6 +801,7 @@ document.addEventListener('click',async e=>{
  if(g('#bldopen')){const u=bldUrl(cur());$('bldf').src=u;$('bldnew').href=u;$('bldov').hidden=false;return}
  if(g('#bldx')||e.target===$('bldov')){$('bldov').hidden=true;$('bldf').src='about:blank';delete BL[cur().id+':'+(tsea||seaDef())];if(tab==='bld')bldv();return}      // 편성기에서 고친 내용을 다시 읽는다
  if(g('#mvx')||e.target===$('mvov')){$('mvov').hidden=true;$('mvf').src='about:blank';return}
+ if(b=g('[data-dkrec]')){const a=cur();if(a&&a.tier||D.acc.some(x=>x.main&&x.tier))location.href=optUrl(a||{});return}
  if(b=g('[data-dkgo]')){tab='deck';dsel=+b.dataset.dkgo;show();scrollTo(0,0);return}
  if(b=g('[data-dk]')){const i=+b.dataset.dk;dsel=dsel===i?-1:i;deck();const el=$('ddet');if(el&&dsel>=0&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return}
  if(b=g('[data-tdgo]')){tdOpen=b.dataset.tdgo;tab='ally';show();scrollTo(0,0);return}
