@@ -240,12 +240,12 @@ nav.hr-nav a.navgo{display:none;align-items:center;gap:8px;height:40px;padding:0
 <div class="ops">
   <nav class="hr-nav" aria-label="내정보 메뉴"><div class="wrap" id="nav"></div></nav>
   <main class="hr-main">
-    <div class="accbox" id="accbox"><div class="acs" id="hacc" aria-label="볼 계정"></div><div id="dnw"></div><div id="pnw"></div><div id="iqw"></div><div class="acx"><button class="btn sm mvbtn" type="button" id="mvopen">📱 모바일로 보기</button><form method="post" action="/auth/logout" style="margin:0"><button class="btn sm" type="submit">로그아웃</button></form></div></div>
+    <div class="accbox" id="accbox"><div class="acs" id="hacc" aria-label="볼 계정"></div><div id="dnw"></div><div id="pnw"></div><div id="iqw"></div><div class="acx"><button class="btn sm mvbtn" type="button" id="mvopen">📱 모바일로 보기</button></div></div>
     <div id="banner"></div>
     <div class="acc" id="acc" role="tablist" aria-label="볼 계정"></div>
     <section class="tab" id="t-dash"></section><section class="tab" id="t-act"></section><section class="tab" id="t-alt"></section>
     <section class="tab" id="t-rank"></section><section class="tab" id="t-deck"></section><section class="tab" id="t-kakao"></section>
-    <section class="tab" id="t-ally"></section><section class="tab" id="t-bld"></section><section class="tab" id="t-dex"></section><section class="tab" id="t-log"></section><section class="tab" id="t-peek"></section>
+    <section class="tab" id="t-ally"></section><section class="tab" id="t-bld"></section><section class="tab" id="t-dex"></section><section class="tab" id="t-log"></section><section class="tab" id="t-peek"></section><section class="tab" id="t-inq"></section>
   </main>
 </div>
 <div class="sheetbg" id="sbg"></div><div class="msheet" id="sheet"></div>
@@ -259,9 +259,6 @@ nav.hr-nav a.navgo{display:none;align-items:center;gap:8px;height:40px;padding:0
 <div class="ovl" id="iqm" hidden><div class="mdl" role="dialog" aria-labelledby="iqmT" style="width:min(460px,100%)">
   <div class="ovh"><h3 id="iqmT">📨 문의하기</h3><button class="btn sm" type="button" id="iqx">닫기</button></div>
   <div class="ovb" id="iqb"></div></div></div>
-<div class="ovl" id="iqbox" hidden><div class="mdl" role="dialog" aria-labelledby="iqboxT" style="width:min(820px,100%)">
-  <div class="ovh"><h3 id="iqboxT">📥 문의함 · 모든 서버</h3><button class="btn sm" type="button" id="iqboxx">닫기</button></div>
-  <div class="ovb"><p class="lead" id="iqbmsg" style="margin:0 0 6px;font-size:12.5px"></p><div id="iqbb"></div></div></div></div>
 <div class="ovl pg-hold" id="iqpop" hidden><div class="mdl" role="alertdialog" aria-labelledby="iqpopT" style="width:min(360px,100%)">
   <div class="ovb" style="text-align:center"><h3 id="iqpopT" style="margin:4px 0 8px">📨 새 문의가 있어요</h3><p class="lead" style="margin:0 0 12px">문의함에서 보고 답할 수 있어요.</p>
   <div style="display:flex;gap:6px;justify-content:center"><button class="btn sm" type="button" id="iqpopx">나중에</button><button class="btn sm pri" type="button" id="iqpopgo">문의함 열기</button></div></div></div></div>
@@ -308,11 +305,11 @@ try{instHide=localStorage.getItem('me:inst')==='off'}catch(e){}
 const cur=()=>D.acc[ai]||D.acc[0];
 
 function navItems(){return [['dash','🏠','대시보드',1],['act','📈','활동·랭킹',1],...(cur().tier?[['ally','⚔️','티어덱',1],...(peek?[]:[['bld','🧩','내 편성',1]]),...(peek?[]:[['dex','📖','도감 등록',1]])]:[]),
- ...(peek||!cur().tier?[]:[['go:reco','🧭','추천 페이지',0],['go:gae','⛏️','개척 가이드',0]]),...(CFG.kakaoOn&&!MY.kakao&&!peek?[['kakao','💬','카카오 연결',0]]:[]),...(MY.canLog?[['log','🔐','접근 기록',0]]:[]),...(MY.canPeek?[['peek','🔎','동맹원 보기',0]]:[])]}
+ ...(peek||!cur().tier?[]:[['go:reco','🧭','추천 페이지',0],['go:gae','⛏️','개척 가이드',0]]),...(CFG.kakaoOn&&!MY.kakao&&!peek?[['kakao','💬','카카오 연결',0]]:[]),...(MY.canLog?[['log','🔐','접근 기록',0]]:[]),...(MY.canPeek?[['peek','🔎','동맹원 보기',0]]:[]),...(CFG.owner&&!peek?[['inq','📥','문의함',0]]:[])]}
 function goUrl(k){const a=cur();if(k==='go:reco')return bldUrl(a).replace('&tab=build','');const G=CFG.gae||{},s=String(tsea||D.allySeason||3);return G[s]||G['3']||Object.values(G)[0]||''}      // 추천·개척 바로가기(새 탭)
 function nav(){const it=navItems();
- $('nav').innerHTML=it.map(([k,ic,n,mob])=>k.startsWith('go:')?`<a class="${mob?'':'xp'} navgo" href="${esc(goUrl(k))}" target="_blank" rel="noopener"><span class="pl">${ic}</span>${n}<span class="ext">↗</span></a>`:`<button data-t="${k}" class="${mob?'':'xp'}${k===tab?' on':''}"><span class="pl">${ic}</span>${n}</button>`).join('')+`<button class="mo${it.some(x=>!x[3]&&x[0]===tab)?' on':''}" data-more="1"><span class="pl">⋯</span>더보기</button>`;
- $('sheet').innerHTML=it.filter(x=>!x[3]).map(([k,ic,n])=>k.startsWith('go:')?`<a href="${esc(goUrl(k))}" target="_blank" rel="noopener">${ic} ${n} ↗</a>`:`<button data-t="${k}">${ic} ${n}</button>`).join('')}
+ $('nav').innerHTML=it.map(([k,ic,n,mob])=>k.startsWith('go:')?`<a class="${mob?'':'xp'} navgo" href="${esc(goUrl(k))}" target="_blank" rel="noopener"><span class="pl">${ic}</span>${n}<span class="ext">↗</span></a>`:`<button data-t="${k}" class="${mob?'':'xp'}${k===tab?' on':''}"><span class="pl">${ic}</span>${n}${k==='inq'&&IQN?` <i class="ntdot">${IQN}</i>`:''}</button>`).join('')+`<button class="mo${it.some(x=>!x[3]&&x[0]===tab)?' on':''}" data-more="1"><span class="pl">⋯</span>더보기</button>`;
+ $('sheet').innerHTML=it.filter(x=>!x[3]).map(([k,ic,n])=>k.startsWith('go:')?`<a href="${esc(goUrl(k))}" target="_blank" rel="noopener">${ic} ${n} ↗</a>`:`<button data-t="${k}">${ic} ${n}${k==='inq'&&IQN?` <i class="ntdot">${IQN}</i>`:''}</button>`).join('')}
 function top(){
  $('banner').innerHTML=(peek?`<div class="banner info">관리자 보기 · <b>${esc(peek)}</b> 님의 내정보를 그 사람 화면 그대로 보고 있어요(접근 기록에 남아요). <button class="btn sm" id="unpeek">내 화면으로</button></div>`:'')+(CFG.linked&&!peek?'<div class="banner ok">카카오를 연결했어요. 다음부터는 주소에서 카카오로 바로 들어와요.</div>':'');
  $('acc').innerHTML=D.acc.map((a,i)=>`<button class="btn${i===ai?' on':''}" role="tab" aria-selected="${i===ai}" data-a="${i}">${esc(a.n)}</button>`).join('');
@@ -502,7 +499,7 @@ let IQI=[],IQL=null,IQF='new',IQN=+(CFG.inqNew||0);
 const IQS={new:'새 문의',open:'확인 중',done:'해결'};
 const qImgs=q=>(q.img||[]).length?`<div class="ntimgs">${q.img.map(id=>`<a href="/me/qimg/${esc(id)}" target="_blank" rel="noopener"><img src="/me/qimg/${esc(id)}" alt="문의 사진" loading="lazy"></a>`).join('')}</div>`:'';
 const qReps=q=>(q.rep||[]).map(r=>`<div class="iqrep"><b>💬 제작자 답변</b> <small>${ntDate(r.at)}</small><div class="ntbody">${esc(r.body)}</div></div>`).join('');
-function iqBtn(){const el=$('iqw');if(!el)return;el.innerHTML=peek?'':(CFG.owner?`<button type="button" class="pnb iqboxb" id="iqboxopen">📥 문의함${IQN?` <i class="ntdot">${IQN}</i>`:''}</button>`:'')}
+function iqBtn(){const el=$('iqw');if(el)el.innerHTML='';if(CFG.owner&&!peek&&$('nav'))nav()}      // 문의하기는 사용 안내 창, 문의함은 왼쪽 메뉴 탭(배지)
 function iqiDraw(){const el=$('iqimgs');if(!el)return;el.innerHTML=IQI.map((x,i)=>`<span class="nti"><img src="${x.data}" alt=""><button type="button" data-iqirm="${i}" aria-label="사진 빼기">✕</button></span>`).join('')+(IQI.length<3?`<label class="ntiadd">＋ 사진<input type="file" id="iqfile" accept="image/*" multiple hidden></label>`:'');const f=$('iqfile');if(f)f.onchange=async()=>{for(const file of [...f.files].slice(0,3-IQI.length)){try{IQI.push({data:await shrink(file)})}catch(e){$('iqmsg').textContent=e.message}}iqiDraw()}}
 async function iqMine(){const el=$('iqmine');if(!el)return;try{const r=await api('inq_list');const L=r.list||[];el.innerHTML=L.length?`<h4 style="margin:14px 0 6px">내 문의</h4>${L.map(q=>`<div class="ntcard"><div class="h"><b>${esc(q.ti)}</b><span class="hr-chip${q.st==='done'?' ok':''}">${IQS[q.st]||''}</span></div><div class="ntm">${esc(q.gn||'')} · ${ntDate(q.at)}${q.url?` · <a href="${esc(q.url)}" target="_blank" rel="noopener">디스코드에서 보기</a>`:''}</div>${qReps(q)||'<p class="lead" style="margin:4px 0 0;font-size:12px">아직 답변이 없어요.</p>'}</div>`).join('')}`:''}catch(e){el.innerHTML=''}}
 /* 문의하기는 사용 안내 창(❓) 안에 둔다: 창이 열릴 때마다 맨 아래에 '도움이 더 필요하면' 칸을 붙인다 */
@@ -527,11 +524,12 @@ function iqBoxDraw(){const el=$('iqbb');if(!el)return;if(!IQL){el.innerHTML='<p 
   <div class="iqact"><textarea data-iqrt="${esc(q.id)}" maxlength="1500" placeholder="답변 (디스코드 스레드에도 올라가고 문의한 사람에게 알림이 가요)"></textarea>
   <div class="ea"><button class="btn sm pri" type="button" data-iqrep="${esc(q.id)}">답변 보내기</button>${q.st!=='open'?`<button class="btn sm" type="button" data-iqst="${esc(q.id)}:open">확인 중으로</button>`:''}${q.st!=='done'?`<button class="btn sm" type="button" data-iqst="${esc(q.id)}:done">해결로</button>`:''}${q.st!=='new'?`<button class="btn sm" type="button" data-iqst="${esc(q.id)}:new">새 문의로</button>`:''}<span class="sp"></span><button class="btn sm" type="button" data-iqdel="${esc(q.id)}">삭제</button></div></div></div>`).join(''):`<p class="lead">${IQF==='all'?'아직 문의가 없어요.':IQS[IQF]+' 문의가 없어요.'}</p>`)}
 async function iqBoxLoad(){try{const r=await api('inq_list');IQL=r.list||[];IQN=IQL.filter(q=>q.st==='new').length;iqBtn()}catch(e){IQL=IQL||[];$('iqbmsg').textContent=e.message}iqBoxDraw()}
-function iqBoxOpen(){$('iqpop').hidden=true;$('iqbox').hidden=false;$('iqbmsg').textContent='';iqBoxDraw();iqBoxLoad()}
+function iqTab(){$('t-inq').innerHTML=head('문의함','모든 서버의 문의(내정보·디스코드 /문의)를 한곳에서 보고 답해요. 답변은 그 문의의 디스코드 스레드에도 올라가요. 제작자만 보여요.')+'<p class="lead" id="iqbmsg" style="margin:0 0 6px;font-size:12.5px"></p><div id="iqbb"></div>';iqBoxDraw();iqBoxLoad()}
+function iqBoxOpen(){$('iqpop').hidden=true;tab='inq';show()}
 async function iqDo(op,n,ok){$('iqbmsg').textContent='';try{const r=await api(op,{n});IQL=r.list||[];IQN=IQL.filter(q=>q.st==='new').length;iqBtn();iqBoxDraw();$('iqbmsg').textContent=r.warn||ok||''}catch(e){$('iqbmsg').textContent=e.message}}
-function iqPop(k){if(!CFG.owner||peek||window.top!==window||!IQN)return;if(!$('iqbox').hidden)return;if(document.querySelector('.pg-dim')||!$('ntv').hidden){setTimeout(iqPop,1500);return}      // 사용 안내·공지 창이 떠 있으면 닫힌 뒤에
+function iqPop(k){if(!CFG.owner||peek||window.top!==window||!IQN)return;if(tab==='inq')return;if(document.querySelector('.pg-dim')||!$('ntv').hidden){setTimeout(iqPop,1500);return}      // 사용 안내·공지 창이 떠 있으면 닫힌 뒤에
  $('iqpopT').textContent=`📨 새 문의 ${IQN}건이 있어요`;$('iqpop').hidden=false}
-if(CFG.owner&&!peek&&window.top===window)setInterval(async()=>{if(document.hidden)return;try{const r=await api('inq_list');const L=r.list||[],n=L.filter(q=>q.st==='new').length;const up=n>IQN;IQL=L;IQN=n;iqBtn();if(!$('iqbox').hidden)iqBoxDraw();else if(up)iqPop()}catch(e){}},60000);      // 페이지를 열어 둔 동안 1분마다 새 문의 확인
+if(CFG.owner&&!peek&&window.top===window)setInterval(async()=>{if(document.hidden)return;try{const r=await api('inq_list');const L=r.list||[],n=L.filter(q=>q.st==='new').length;const up=n>IQN;IQL=L;IQN=n;iqBtn();if(tab==='inq')iqBoxDraw();else if(up)iqPop()}catch(e){}},60000);      // 페이지를 열어 둔 동안 1분마다 새 문의 확인
 function dnBtn(){$('dnw').innerHTML=peek||!CFG.donate?'':'<button type="button" class="dnb" id="dnopen">💝 후원하기</button>'}
 let DON=null;      // /추천 페이지와 같은 후원 안내(문구·QR·토스 송금 링크) — 처음 열 때 한 번 받아 온다
 async function dnOpen(){$('dnm').hidden=false;
@@ -689,7 +687,7 @@ function pk(){
 function show(){
  if(!navItems().some(x=>x[0]===tab)&&!(tab==='deck'&&cur()))tab='dash';      // 덱 구성은 메뉴에 없지만 대시보드 '내 편성 만들기'에서 연다
  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+tab));
- nav();top();({dash,act,alt,rank,deck,ally,bld:bldv,dex:dexv,kakao:kk,log:logv,peek:pk})[tab]();
+ nav();top();({dash,act,alt,rank,deck,ally,bld:bldv,dex:dexv,kakao:kk,log:logv,peek:pk,inq:iqTab})[tab]();
 }
 
 /* ---------- 시즌결산 ---------- */
@@ -770,9 +768,8 @@ document.addEventListener('click',async e=>{
  if(g('#pnbtn')){pushToggle();return}
  if(g('#dnopen')){dnOpen();return}
  if(g('#iqopen')){iqOpen();return}
- if(g('#iqboxopen')||g('#iqpopgo')){iqBoxOpen();return}
+ if(g('#iqpopgo')){iqBoxOpen();return}
  if(g('#iqpopx')){$('iqpop').hidden=true;return}
- if(g('#iqboxx')||e.target===$('iqbox')){$('iqbox').hidden=true;return}
  if(b=g('[data-iqf]')){IQF=b.dataset.iqf;iqBoxDraw();return}
  if(b=g('[data-iqirm]')){IQI.splice(+b.dataset.iqirm,1);iqiDraw();return}
  if(b=g('[data-iqst]')){const [id,st]=b.dataset.iqst.split(':');iqDo('inq_st',{id,st},st==='done'?'해결로 바꿨어요. 디스코드 스레드에도 알렸어요.':'');return}
