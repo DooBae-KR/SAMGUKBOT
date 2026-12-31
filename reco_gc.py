@@ -211,9 +211,8 @@ class _Page:
         for nat in sorted(byn, key=lambda x: NAT_O.get(x, 9)):
             ms = []
             for h in sorted(byn[nat], key=lambda x: x["n"]):
-                n = h["n"]; tm, a = self.hinfo(n); st = a.get("st") or []
-                stv = " / ".join(f"{l} {v}" for l, v in zip(["무력", "지력", "통솔", "선공"], st)) if st else ""
-                m = self.mem(n, [], [("고유", f'{a.get("sk", "")} ({a.get("sktype", "")}{", " + a["rate"] if a.get("rate") else ""})' if a.get("sk") else ""), ("병종", tm), ("스탯", stv), ("시즌", str(a.get("season") or ""))])
+                n = h["n"]; tm, a = self.hinfo(n)
+                m = self.mem(n, [], [("고유", f'{a.get("sk", "")} ({a.get("sktype", "")}{", " + a["rate"] if a.get("rate") else ""})' if a.get("sk") else ""), ("병종", tm), ("시즌", str(a.get("season") or ""))])
                 kb = " ".join(x for x in [n, a.get("nation"), a.get("pos"), a.get("troop"), a.get("sk")] if x).replace(" ", "")
                 k = kb + ("보유" if n in self.OWN_H else "")
                 m = m.replace('<div class="mem s3m">', f'<div class="mem s3m" data-hn="{e(n)}" data-kb="{e(kb)}" data-k="{e(k)}">', 1)
