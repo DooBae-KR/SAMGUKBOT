@@ -20,7 +20,7 @@ near(b[2].b.통솔,228.42,'여포 통솔(안형진 +20을 진영 5% 전에)');
 near(b[1].b.통솔+10,308.98,'진궁 통솔(병종 특성 강인 +10은 엔진에 없음)');
 near(b[0].b.무력,250.47,'악진 무력');
 // 병종 보너스: 궁병 3명 주는 피해 +5%, 받는 피해 변화 없음
-assert.deepEqual({...E.SIM_BONUS.궁병},{o:.05,d:0});
+assert.deepEqual({...E.SIM_BONUS.궁병[3]},{o:.05,d:0});
 // 전법 해석
 const P=n=>{const d=SKD[n];return E.simParse(n,d.type,d.rate,d.desc)},O=n=>{const h=HD[n];return E.simParse(h.sk,h.sktype,h.rate,h.desc)};
 assert.equal(P('강철의 의지').ct.lc,.2);assert.equal(P('결사의 다짐').ketsa.bd,.2);

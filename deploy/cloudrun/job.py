@@ -59,15 +59,20 @@ def main():
         last = [0.0]
 
         def log(*a):
-            msg = " ".join(str(x) for x in a).strip(); print(msg, file=sys.stderr)
-            if time.time() - last[0] > 20 and "부대" in msg:
-                last[0] = time.time()
-                try: call("POST", f"/api/opt/job/{JOB}", {"progress": msg}, timeout=20)
-                except Exception: pass
+            print(" ".join(str(x) for x in a).strip(), file=sys.stderr)
+
+        sent = [-1, ""]
+
+        def progress(pct, msg):                              # 분석 화면 진행률: 단계가 바뀌거나 8초가 지나면 보낸다
+            if msg == sent[1] and time.time() - last[0] < 8: return
+            if pct == sent[0] and msg == sent[1]: return
+            last[0] = time.time(); sent[0], sent[1] = pct, msg
+            try: call("POST", f"/api/opt/job/{JOB}", {"progress": msg, "pct": pct}, timeout=20)
+            except Exception: pass
 
         an = deck_optimizer.Analyzer(int(inp["season"]), inp.get("owned") or {}, int(inp.get("opponents") or 8),
                                      workers=int(os.environ.get("OPT_WORKERS") or 0) or os.cpu_count(), log=log, game=inp.get("game"),
-                                     report_opponents=int(inp.get("report_opponents") or 0), known=inp.get("known") or [], sides=int(inp.get("sides") or 2))
+                                     report_opponents=int(inp.get("report_opponents") or 0), known=inp.get("known") or [], sides=int(inp.get("sides") or 2), progress=progress)
         log(f"보유 장수 {len(an.heroes)}명 · 전법 {len(an.tactics)}개 · 상대 {len(an.opponents)}덱(고르기 {an.n_search}덱) · 모인 승률 {len(an.known)}개 · CPU {an.workers}개")
         if len(an.heroes) < 3: raise RuntimeError("겨룰 수 있는 보유 장수가 3명보다 적어요. 도감에서 보유 장수를 먼저 체크해 주세요.")
         keep = ("quick", "opt_battles", "final", "shortlist", "appear", "top_first", "top_next", "detail")           # 데모 서버 등에서 가볍게 돌릴 때

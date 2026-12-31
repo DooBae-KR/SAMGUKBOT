@@ -32,6 +32,7 @@ select{padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background
 .prod .pr{font-size:20px;font-weight:800;color:var(--p)}
 .prod .ds{color:var(--t2);font-size:13px;flex:1}
 .msg{margin-top:10px;font-size:14px}
+.pg{margin-top:8px;height:10px;border-radius:5px;background:#eee4d2;overflow:hidden}.pg i{display:block;height:100%;background:var(--warn);transition:width .6s ease}
 .msg.err{color:var(--bad)} .msg.ok{color:var(--ok)}
 .job{border-top:1px solid var(--bd);padding-top:12px;margin-top:12px}
 .job:first-child{border-top:0;padding-top:0;margin-top:0}
@@ -255,7 +256,12 @@ function renderJobs(js) {
   $('#jobs').innerHTML = js.map(j => {
     const lab = {queued: '준비 중', running: '분석 중', done: '완료', failed: '실패'}[j.status] || j.status;
     let body = '';
-    if (j.status === 'queued' || j.status === 'running') body = `<div class="msg"><span class="spin"></span>${esc(j.progress || '분석 중이에요')}</div>`;
+    if (j.status === 'queued' || j.status === 'running') {
+      const p = j.pct == null ? (j.status === 'queued' ? 0 : null) : +j.pct, t0 = j.started || j.created, el = t0 ? Math.max(0, Math.round(Date.now() / 1000 - t0)) : null;
+      const tm = el == null ? '' : ` · ${Math.floor(el / 60)}분 ${el % 60}초 지남`;
+      body = `<div class="msg"><span class="spin"></span>${esc(j.progress || '분석 중이에요')}${p != null ? ` <b>${p}%</b>` : ''}${tm}</div>`
+        + (p != null ? `<div class="pg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="분석 진행률"><i style="width:${p}%"></i></div>` : '');
+    }
     else if (j.status === 'failed') body = `<div class="msg err">${esc(j.error)}</div>`;
     else if (j.result) {
       const r = j.result, avg = r.units.reduce((a, u) => a + u.rate, 0) / (r.units.length || 1);
@@ -268,7 +274,7 @@ function renderJobs(js) {
   }).join('');
   const busy = js.some(j => j.status === 'queued' || j.status === 'running');
   $('#start').disabled = busy || !B.ready;
-  clearTimeout(timer); if (busy) timer = setTimeout(refresh, 15000);
+  clearTimeout(timer); if (busy) timer = setTimeout(refresh, 6000);   // 분석 중에는 6초마다 진행률을 새로 읽는다
 }
 
 async function refresh() {

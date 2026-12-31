@@ -10091,7 +10091,10 @@ async def web_opt_job(request):
             elif "error" in b:
                 j.update(status="failed", error=str(b["error"])[:300] + " 이용권은 돌려드렸어요.", finished=t); passes[j["did"]] = OPT.refund(passes.get(j["did"]), j["src"], t)
             else:
-                j["progress"] = str(b.get("progress") or "")[:120]; opt_save(jobs=jobs); return True
+                j["progress"] = str(b.get("progress") or "")[:120]
+                try: j["pct"] = max(0, min(100, int(b.get("pct"))))
+                except (TypeError, ValueError): pass
+                opt_save(jobs=jobs); return True
             j.pop("owned", None); opt_use(OPT.use_end, jid, t, j["status"])
             for k in OPT.trim_jobs(jobs, j["did"]): store_set(f"opt_det_{k}", opt_det_path(k), [])
             opt_save(passes=passes, jobs=jobs); return True

@@ -92,13 +92,26 @@ def norm_form(s):
     n = formations.names(s); return n[0] if n else ""
 
 
+TROOP_SUBS = {"창병": ("장창병", "단창병"), "기병": ("경기병", "중기병"), "방패병": ("중방패병", "검방패병"), "궁병": ("장궁병", "석궁병")}   # 병종 특화(시즌2에만)
+
+
+def troop_base(t):
+    t = t or ""
+    for b, subs in TROOP_SUBS.items():
+        if t == b or t in subs: return b
+    for b in TROOP_SUBS:
+        if b in t: return b
+    return ""
+
+
 class Analyzer:
     def __init__(self, season=2, owned=None, opponents=8, workers=None, seed=7, log=lambda *a: print(*a, file=sys.stderr), game=None,
-                 report_opponents=0, known=None, sides=2):
+                 report_opponents=0, known=None, sides=2, progress=None):
         """game: {"SD": {"HD", "SKD"}, "S<시즌>": 티어덱} — 봇이 쓰는 데이터(시트 능력치 반영)를 그대로 넘길 때. 없으면 tier_template.html.
         opponents: 고르는 단계(1~3단계)에서 겨룰 상위 티어덱 수. report_opponents: 최종 승률·상성표에 쓸 티어덱 수(0 = 그 시즌의 쓸 수 있는 덱 전부).
         known: 다른 분석에서 모인 부대 승률 [{"heroes","order","tac","form","rate","runs"}] — 보유한 장수·전법으로 만들 수 있으면 후보로 같이 겨룬다."""
         self.season, self.log, self.seed = season, log, seed
+        self.progress = progress                                               # progress(퍼센트 0~100, 단계 글) — 분석 화면 진행률(두배님 12-31)
         self.game = game or load_game(); self.hd, self.skd = self.game["SD"]["HD"], self.game["SD"]["SKD"]
         self.R = load_rules(self.game, season); self.skn = {_nk(k): k for k in self.skd}
         owned = owned or {}
@@ -135,7 +148,7 @@ class Analyzer:
         self.known = [k for k in (known or []) if isinstance(k, dict)]
         self.sides = 1 if int(sides or 2) == 1 else 2                  # 1: 상대마다 내 덱 왼쪽에서만 판수만큼(좌우 바꾸지 않음, 두배님 12-31)
         self.workers = workers or max(1, min(os.cpu_count() or 1, 8))
-        self.cache, self.battles = {}, 0; self.proc = None
+        self.cache, self.battles = {}, 0; self.proc = None; self.troop_tries = 0
 
     # ---------- 데이터 ----------
     def valid_hero(self, h):
@@ -168,6 +181,16 @@ class Analyzer:
             v = cells[k] if k < len(cells) else None
             if v: out[key] = v
         return out
+
+    def gear_for(self, h, trio):
+        """이 부대와 장수가 가장 많이 겹치는 티어덱(그 장수가 든 덱)의 칸. 상대 티어덱과 같은 설정이 되게(같은 덱끼리 붙으면 반반)."""
+        best, bn = None, 1
+        for d in self.game.get(f"S{self.season}") or []:
+            hs = [x.split("/")[0] for x in d.get("heroes") or []]
+            if h not in hs: continue
+            n = len(set(hs) & set(trio))
+            if n > bn: best, bn = self.deck_gear(d, hs.index(h)), n
+        return best
 
     def gear_plans(self):
         """장수마다 티어덱에 가장 자주 적힌 장비·병법·병종 칸(이 시즌 덱 우선). 두배님 12-31: 전수 분석에도 장비·병법을 넣는다."""
@@ -232,10 +255,48 @@ class Analyzer:
         return {"add": self.add.get(h, [0, 0, 0, 0]), "stone": self.stone.get(h, 0), "plan": self.plans.get(h, ""), "ti": self.gears.get(h, {})}
 
     def team_payload(self, u):
-        return [{"n": h, "sk": list(u["tac"].get(h, [])), "x": self.hero_x(h)} for h in u["order"]]
+        out = []
+        for h in u["order"]:
+            x = self.hero_x(h); g = self.gear_for(h, u["order"])
+            if g is not None: x = {**x, "ti": g}
+            t = (u.get("troop") or {}).get(h)
+            if t: x = {**x, "ti": {**(x.get("ti") or {}), "병종": [troop_base(t)], "병종 특화": [t if t in TROOP_SUBS.get(troop_base(t), ()) else ""]}}
+            out.append({"n": h, "sk": list(u["tac"].get(h, [])), "x": x})
+        return out
 
     @staticmethod
-    def key(u): return (tuple((h, tuple(u["tac"].get(h, []))) for h in u["order"]), u["form"])
+    def key(u): return (tuple((h, tuple(u["tac"].get(h, []))) for h in u["order"]), u["form"], tuple(sorted((u.get("troop") or {}).items())))
+
+    # ---------- 병종 특화(시즌2) ----------
+    def hero_troop(self, h):
+        """그 장수가 지금 쓰는 병종(특화가 적혀 있으면 특화): 티어덱 칸 → 장수 기본 병종."""
+        ti = self.gears.get(h) or {}
+        for key in ("병종 특화", "병종"):
+            txt = " ".join(v for v in (ti.get(key) or []) if isinstance(v, str)) if isinstance(ti.get(key), list) else str(ti.get(key) or "")
+            for b, subs in TROOP_SUBS.items():
+                for t in subs:
+                    if t in txt: return t
+            m = re.search(r"(창병|기병|방패병|궁병)\s*(?:으로|로)\s*전환", txt)
+            if m: return m.group(1)
+            for b in TROOP_SUBS:
+                if b in txt: return b
+        return troop_base(self.hd.get(h, {}).get("troop") or "")
+
+    def troop_tune(self, u, battles):
+        """시즌2: 장수마다 기본 병종·특화 2개를 바꿔 넣어 보고 가장 승률이 높은 것을 고른다(장수 차례대로 한 명씩, 두배님 12-31)."""
+        if self.season != 2: return u
+        best = {**u, "troop": dict(u.get("troop") or {})}
+        self.evaluate([best], battles, salt=1); bs = self.rate(best["score"][(battles, 1)])
+        for h in u["order"]:
+            base = troop_base(best["troop"].get(h) or self.hero_troop(h))
+            if not base: continue
+            tries = [{**best, "troop": {**best["troop"], h: t}} for t in [base] + list(TROOP_SUBS.get(base, ())) if t != best["troop"].get(h)]
+            self.evaluate(tries, battles, salt=1)
+            for c in tries:
+                r = self.rate(c["score"][(battles, 1)])
+                if r > bs: best, bs = c, r
+        self.troop_tries += 1
+        return best
 
     def evaluate(self, units, battles, salt=0):
         """battles = 상대 1덱·한쪽 배치당 전투 수, salt = 난수 묶음 번호. 결과는 u['score'][battles 또는 (battles, salt)]에 저장."""
@@ -367,14 +428,22 @@ class Analyzer:
             if len(out) >= limit: break
         return out
 
+    def _p(self, pct, msg):
+        if self.progress:
+            try: self.progress(max(0, min(100, int(pct))), msg)
+            except Exception: pass
+
     def run(self, units=5, quick=4, opt_battles=4, final=50, full_limit=2500, shortlist=18, appear=30, top_first=8, top_next=6, detail=10):
-        t0 = time.time(); self.start()
+        t0 = time.time(); self._p(1, "분석 준비 중"); self.start()
         try:
             heroes, pool = list(self.heroes), list(self.tactics)
             plan, stages, hscore, carry = [], [], None, []
             sel = (final, 1)
+            span = 82 / max(1, units)
             for k in range(units):
                 if len(heroes) < 3: break
+                base = 3 + span * k
+                self._p(base, f"{k + 1}부대: 장수 조합 고르는 중")
                 cands, hscore, info = self.combo_search(heroes, pool, quick, full_limit, shortlist, appear, hscore)
                 if not cands: break
                 m = top_first if k == 0 else top_next
@@ -391,7 +460,8 @@ class Analyzer:
                 info["known"] = len(kn)
                 info["optimized"] = len(trial)
                 results = []
-                for c in trial:
+                for i, c in enumerate(trial):
+                    self._p(base + span * (.25 + .6 * i / max(1, len(trial))), f"{k + 1}부대: 후보 {i + 1}/{len(trial)} 전법·진형 다듬는 중")
                     rule = {"heroes": list(c["heroes"]), "tac": self.rule_tactics(c["heroes"], pool), "order": self.order(c["heroes"]), "form": self.rule_form(c["heroes"]), "src": "규칙"}
                     start = rule if c.get("fresh") else {k2: c[k2] for k2 in ("heroes", "tac", "order", "form")}
                     opt = self.optimize(start, pool, opt_battles)
@@ -399,16 +469,20 @@ class Analyzer:
                     pick = opt if self.rate(opt["score"][sel]) >= self.rate(rule["score"][sel]) else rule
                     results.append({**pick, "rule": rule, **({"from_known": True} if c.get("known") else {})})
                 results.sort(key=lambda u: -self.rate(u["score"][sel]))
-                best = results[0]; carry = results[1:9]
+                if self.season == 2: self._p(base + span * .88, f"{k + 1}부대: 병종 특화 고르는 중")
+                best = self.troop_tune(results[0], final); carry = results[1:9]
                 plan.append(best); stages.append(info)
                 usedT = {t for ts in best["tac"].values() for t in ts}
                 heroes = [h for h in heroes if h not in best["heroes"]]
                 pool = [t for t in pool if t not in usedT]
                 self.log(f"  {k + 1}부대 {'·'.join(best['order'])} {self.rate(best['score'][sel]) * 100:.1f}%  ({time.time() - t0:.0f}초)")
+            self._p(86, "추천 부대 검증 전투 중")
             baseline = self.baseline(final)
             # 보고하는 승률은 고르는 데 쓰지 않은 새 전투(salt 2)로 다시 잰다 → 운 좋게 뽑힌 결과가 부풀려지지 않는다.
             self.evaluate(plan + [u["rule"] for u in plan] + baseline.get("units", []), final, salt=2)
+            self._p(95, "전보 만드는 중")
             det = self.details(plan, detail) if detail else []
+            self._p(100, "결과 정리 중")
             return self.report_data(plan, stages, hscore or {}, baseline, final, time.time() - t0, det)
         finally:
             self.close()
@@ -469,7 +543,8 @@ class Analyzer:
     def unit_json(self, u, final, det=None):
         res = u["score"][(final, 2)]
         out = {"heroes": [{"n": h, "nation": self.hd[h].get("nation"), "pos": self.hd[h].get("pos"), "style": self.hd[h].get("style"),
-                           "sktype": self.hd[h].get("sktype"), "tactics": u["tac"].get(h, [])} for h in u["order"]],
+                           "sktype": self.hd[h].get("sktype"), "tactics": u["tac"].get(h, []),
+                           **({"troop": (u.get("troop") or {}).get(h)} if (u.get("troop") or {}).get(h) else {})} for h in u["order"]],
                "form": u["form"], "rate": self.rate(res), "win": res["win"], "loss": res["loss"], "draw": res["draw"], "runs": res["runs"],
                "per": [{"name": o["name"], "tier": o["tier"], "win": w, "runs": final * self.sides} for o, w in zip(self.opponents, res["per"])]}
         out["eval"] = self.evaluation(out["per"], det)
