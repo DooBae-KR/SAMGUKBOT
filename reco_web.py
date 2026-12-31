@@ -134,6 +134,18 @@ h2{font-size:15px;color:var(--gold);margin:18px 0 8px}.chip{display:inline-block
   .reco-hero-card .pic{width:50px;margin:0}.reco-hero-card .tac .t{overflow-wrap:anywhere}
   .reco-detail .votes{margin-left:0}
 }
+
+.rk-head{position:relative;margin:6px 0 4px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(100deg,var(--card) 55%,var(--card2));border-left:4px solid var(--gold)}.rk-head h2{margin:0 0 2px;font-size:22px}
+.rk-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}.rk-hl{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}.rk-hl>b{font-size:14px}.rk-hl .rk-pics img{width:64px;height:82px}.rk-hl .sbtn{align-self:flex-start}
+.rk-big{font-size:30px;font-weight:800;color:var(--gold);line-height:1.1}.rk-big small{font-size:15px;color:var(--mute)}.rk-tier{align-self:flex-start;background:var(--gold);color:#2b2000;border-radius:10px;padding:0 9px;font-size:12px;font-weight:800}
+.rk-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}.rk-tools .sq{flex:1;min-width:200px}.sbtn.on{background:var(--gold);color:#2b2000;border-color:var(--gold);font-weight:700}
+.rk-hd,.rk-row{display:grid;grid-template-columns:34px minmax(0,2.2fr) minmax(0,1.6fr) 56px 128px;gap:10px;align-items:center}.rk-hd{color:var(--mute);font-size:11px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.rk-row{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px;cursor:pointer}.rk-row:hover{border-color:var(--gold)}
+.rk-no{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--mute)}.rk-no.n1{background:#c0443a;color:#fff}.rk-no.n2{background:#8aa0b4;color:#fff}.rk-no.n3{background:#a86b45;color:#fff}
+.rk-deck{display:flex;gap:8px;align-items:center;min-width:0}.rk-pics{display:flex;gap:3px;flex:none}.rk-pics img{width:40px;height:48px;object-fit:cover;object-position:top;border-radius:5px;border:1px solid var(--gold)}.rk-nm{display:flex;flex-direction:column;gap:2px;min-width:0}.rk-act{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}.rk-act .sbtn{padding:3px 9px;font-size:12px}
+.rk-tacs{display:flex;flex-direction:column;gap:2px;font-size:12px}.rk-tac{display:flex;align-items:center;gap:5px}.rk-tac img{width:18px;height:18px;border-radius:4px;object-fit:cover;object-position:top}.rk-t{font-weight:800;color:var(--gold)}
+.rk-ok{color:#2e9f5f;font-weight:700;font-size:12px}.rk-lack{color:var(--mute);font-size:12px}.rk-dt{background:var(--card2);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:8px 10px;margin-top:-4px}.rk-empty{padding:14px}
+@media(max-width:760px){.rk-top{grid-template-columns:minmax(0,1fr)}.rk-hd{display:none}.rk-row{grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"no deck t" ". tacs tacs" ". st st"}.rk-no{grid-area:no}.rk-deck{grid-area:deck}.rk-tacs{grid-area:tacs}.rk-t{grid-area:t}.rk-row>span:last-child{grid-area:st}.rk-pics img{width:34px;height:42px}}
 </style></head><body><div class="wrap" id="app"></div>
 <script>
 const PH='data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20104%20160%22%3E%3Crect%20width%3D%22104%22%20height%3D%22160%22%20rx%3D%228%22%20fill%3D%22%231d2430%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2298%22%20height%3D%22154%22%20rx%3D%226%22%20fill%3D%22none%22%20stroke%3D%22%235b6678%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%225%204%22%2F%3E%3Ccircle%20cx%3D%2252%22%20cy%3D%2258%22%20r%3D%2217%22%20fill%3D%22none%22%20stroke%3D%22%237a8599%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M52%2050v10l7%205%22%20fill%3D%22none%22%20stroke%3D%22%237a8599%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Ctext%20x%3D%2252%22%20y%3D%22102%22%20text-anchor%3D%22middle%22%20font-family%3D%22Malgun%20Gothic%2CApple%20SD%20Gothic%20Neo%2CNoto%20Sans%20KR%2Csans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20fill%3D%22%23c9d1de%22%3E%EC%9D%B4%EB%AF%B8%EC%A7%80%3C%2Ftext%3E%3Ctext%20x%3D%2252%22%20y%3D%22124%22%20text-anchor%3D%22middle%22%20font-family%3D%22Malgun%20Gothic%2CApple%20SD%20Gothic%20Neo%2CNoto%20Sans%20KR%2Csans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20fill%3D%22%23c9d1de%22%3E%EC%A4%80%EB%B9%84%EC%A4%91%3C%2Ftext%3E%3C%2Fsvg%3E';const IMS=b=>!b?'':(b.startsWith('/img/')||b.startsWith('data:'))?b:'data:image/jpeg;base64,'+b;const D=__DATA__;const ERR=__ERR__;const $=s=>document.querySelector(s);
@@ -151,7 +163,7 @@ function vote(i,scope,kind){const u=US()[i];if(scope==='h')post({op:'vote',scope
 function tg(k){const e=document.getElementById('dt'+k),a=document.getElementById('ar'+k);const o=e.style.display==='none';e.style.display=o?'':'none';a.textContent=o?'▾':'▸'}
 function acctSel(){if(!(D.accts||[]).length)return '';return `<select class="sbtn" style="margin-left:8px" onchange="acctGo(this.value)"><option value="">${esc(D.mainName||'본계')} (본계)</option>${D.accts.map(a=>`<option value="${esc(a.cid)}" ${a.cid===D.acct?'selected':''}>${esc(a.name)} (부계)</option>`).join('')}</select>`}
 function acctGo(v){const u=new URL(location.href);v?u.searchParams.set('acct',v):u.searchParams.delete('acct');location.href=u.toString()}
-let TRS=null,OWNS=null,OQ='',OF='all',DIRTY=false;
+let TRS=null,OWNS=null,OQ='',OF='all',DIRTY=false,RKQ='',RKS='tier',RKROWS=()=>'';
 async function setTr(name,k){TRS=TRS||Object.assign({},D.own.tr||{});const n=(TRS[name]||0)===k?k-1:k;
   try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,op:'tr',name,n})});const j=await r.json();if(!j.ok){alert(j.error||'실패');return}}catch(e){alert('네트워크 오류');return}
   TRS[name]=n;DIRTY=true;const y=scrollY;draw();scrollTo(0,y)}
@@ -526,15 +538,37 @@ function rank(){const R=D.rank;
     return `<div class="m" style="margin-bottom:6px">${fm(d.form)}${d.note?' · '+esc(d.note):''} · <span style="color:#2e9f5f;font-weight:700">✓</span> = 내가 보유한 전법 · 장수마다 추천 전법 2개</div><div class="hs">${d.cards.map(rhero).join('')}</div>${dinfo(d)}`};
   const sorted=R.decks.map((d,k)=>({d,k})).sort((a,b)=>tierNum(a.d.tier)-tierNum(b.d.tier)||a.d.idx-b.d.idx);let lastT=null;
   const stt=d=>{const st=deckStat(d);const miss=[...st.mh.map(m=>`<div>🔸 장수 <b>${esc(m.want)}</b> 없음 → 대체 후보 ${m.sub.length?m.sub.map(esc).join(', '):'없음'}</div>`),...st.mt.map(m=>`<div>🔹 ${esc(m.hero)}의 전법 <b>${esc(m.want)}</b> 없음 → 대체 후보 ${m.sub.length?m.sub.map(esc).join(', '):'없음'}</div>`)].join('');return{st,miss}};
-  const dk=`<table><tr><th>티어</th><th>덱 (눌러서 전법·부족한 것 보기)</th><th>내 상황</th><th>내 추천</th></tr>${sorted.map(({d,k})=>{const{st,miss}=stt(d);const g=d.tier!==lastT;lastT=d.tier;
-    const badge=st.full?'<span class="ownt"><b>✓ 바로 편성 가능</b></span>':`<span class="m">장수 ${st.hh}/${st.th} · 전법 ${st.ht}/${st.tt}</span>`;
-    return `<tr class="rw" onclick="tg(${k})"><td><b>${g?esc(d.tier):''}</b></td><td><b>${esc(d.name)}</b> <span class="m" id="ar${k}">▸</span><div class="m">${esc(d.heroes.join(' · '))}</div></td><td>${badge}</td><td><button class="pin ${d.pin?'on':''}" onclick="event.stopPropagation();pin('${esc(d.name).replace(/'/g,"\\'")}',${!d.pin})">${d.pin?'📌 적용 중':'적용'}</button></td></tr><tr class="dt" id="dt${k}" style="display:none"><td></td><td colspan="3">${miss?`<div class="flow"><div><b>부족한 것 메우기</b><span>${miss}</span></div></div>`:''}${detail(d)}</td></tr>`}).join('')}</table>`;
+  const qs=s=>esc(s).replace(/'/g,"\\'");
+  const pics=d=>`<div class="rk-pics">${d.cards.map(c=>`<img src="${c.img?IMS(c.img):PH}" alt="${esc(c.n)}" title="${esc(c.n)}">`).join('')}</div>`;
+  const tacs=d=>d.cards.map(c=>{const ts=c.tac.filter(t=>!t.memo).slice(0,2).map(t=>t.n);return `<div class="rk-tac"><img src="${c.img?IMS(c.img):PH}" alt=""><span>${ts.length?esc(ts.join(' · ')):'<span class="m">추천 전법 정보 없음</span>'}</span></div>`}).join('');
+  const sts=sorted.map(o=>Object.assign(o,stt(o.d))),fulls=sts.filter(o=>o.st.full),rate=o=>(o.st.hh+o.st.ht)/Math.max(1,o.st.th+o.st.tt);
+  const near=fulls[0]||sts.slice().sort((a,b)=>rate(b)-rate(a))[0];
+  const badge=st=>st.full?'<span class="rk-ok">✓ 바로 편성 가능</span>':`<span class="rk-lack">장수 ${st.hh}/${st.th} · 전법 ${st.ht}/${st.tt}</span>`;
+  const top=sts.length?`<div class="rk-top">
+    <div class="rk-hl"><div class="m">티어 1위</div><b>${esc(sts[0].d.heroes.join(' · '))}</b>${pics(sts[0].d)}<span class="rk-tier">${esc(sts[0].d.tier)}</span></div>
+    <div class="rk-hl"><div class="m">${fulls.length?'내 보유로 바로 가능':'내 보유에 가장 가까운 덱'}</div><b>${esc(near.d.heroes.join(' · '))}</b>${pics(near.d)}${badge(near.st)}</div>
+    <div class="rk-hl"><div class="m">내 보유로 가능한 덱</div><div class="rk-big">${fulls.length}<small> / ${sts.length}</small></div><div class="m">도감에 보유 장수·전법을 넣으면 덱마다 바로 가능 여부와 부족한 장수를 알려 드려요.</div><button type="button" class="sbtn" onclick="setTab('dex')">보유 등록 ›</button></div>
+  </div>`:'';
+  RKROWS=()=>{const q=RKQ.trim().split(/\s+/).filter(Boolean);
+    let l=sts.filter(o=>q.every(w=>(o.d.name+' '+o.d.heroes.join(' ')).includes(w)));
+    if(RKS==='own')l=l.slice().sort((a,b)=>(b.st.full-a.st.full)||rate(b)-rate(a)||tierNum(a.d.tier)-tierNum(b.d.tier));
+    if(!l.length)return '<div class="m rk-empty">찾는 장수가 들어간 덱이 없어요.</div>';
+    return `<div class="rk-hd"><span>#</span><span>덱</span><span>추천 전법</span><span>티어</span><span>내 상황</span></div>`+l.map((o,i)=>{const{d,k,st,miss}=o;
+      return `<div class="rk-row" onclick="tg(${k})"><span class="rk-no ${i<3?'n'+(i+1):''}">${i+1}</span>
+        <div class="rk-deck">${pics(d)}<div class="rk-nm"><b>${esc(d.heroes.join(' · '))}</b><span class="m">${esc(d.name)} <span id="ar${k}">▸</span></span>
+          <div class="rk-act"><button type="button" class="sbtn" onclick="event.stopPropagation();tierPut('${qs(d.name)}')">편성기에 담기 (전법까지) ›</button><button class="pin ${d.pin?'on':''}" onclick="event.stopPropagation();pin('${qs(d.name)}',${!d.pin})">${d.pin?'📌 적용 중':'내 추천에 적용'}</button></div></div></div>
+        <div class="rk-tacs">${tacs(d)}</div><span class="rk-t">${esc(d.tier)}</span><span>${badge(st)}</span></div>
+        <div class="rk-dt" id="dt${k}" style="display:none">${miss?`<div class="flow"><div><b>부족한 것 메우기</b><span>${miss}</span></div></div>`:''}${detail(d)}</div>`}).join('')};
+  const dk=`<div class="rk-tools"><input class="sq" type="search" id="rkq" placeholder="장수 이름으로 덱 찾기 (여러 명은 띄어 쓰기)" value="${esc(RKQ)}" oninput="RKQ=this.value;document.getElementById('rklist').innerHTML=RKROWS()"><button type="button" class="sbtn ${RKS==='tier'?'on':''}" onclick="RKS='tier';draw()">티어 순</button><button type="button" class="sbtn ${RKS==='own'?'on':''}" onclick="RKS='own';draw()">내 상황 순</button></div><div class="rk-list" id="rklist">${RKROWS()}</div>`;
   const tc='';
   const KN={ht:'장수↔전법',tt:'전법↔전법',hh:'장수↔장수'};
   const sy=R.syn.length?`<table><tr><th>종류</th><th>궁합</th><th>점수</th><th>메모</th></tr>${R.syn.map(s=>`<tr><td>${KN[s.kind]||s.kind}</td><td><b>${esc(s.a)}</b> ↔ <b>${esc(s.b)}</b></td><td>${s.score>0?'+':''}${s.score}</td><td class="m">${esc(s.note)}</td></tr>`).join('')}</table>`:'<div class="m">저장된 시너지가 없습니다.</div>';
-  return `<h2>티어덱 — 티어 순서 · 내 보유 기준 부족한 것</h2><div class="m" style="margin-bottom:6px">티어별로 묶었고, <b>내 상황</b>은 내가 가진 장수·전법으로 이 덱을 얼마나 채울 수 있는지입니다. 덱을 누르면 부족한 장수·전법과 <b>대체 후보</b>가 나옵니다. 5부대를 한 번에 짜려면 <b>편성기</b>의 <b>✨ 내 상황 맞춤 자동 편성</b>을 쓰세요.</div>
-  <div class="unit" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 12px"><div style="flex:1;min-width:220px"><b>📈 다른 유저들의 실전 덱 승률이 궁금하다면</b><div class="m" style="margin-top:2px">커뮤니티 사이트 <b>천하방주</b>에서 덱별 상대 승률·약한 상대·병종 흐름을 볼 수 있어요. 천하방주가 모은 자료라 이 표에는 넣지 않았고, 링크로만 안내합니다.</div><div class="m" style="font-size:11px;margin-top:2px">출처: 삼국지 : 천하방주 (cheonhabangju.com) · 외부 사이트</div></div><a class="sbtn on" href="https://cheonhabangju.com/decks/analysis/" target="_blank" rel="noopener noreferrer">천하방주 덱분석 보기 ↗</a></div>${dk}
+  return `<section class="rk-head"><h2>티어덱</h2><div class="m">덱 목록 · 추천 전법 · 내 보유 기준 · 시즌 ${esc(D.season)}</div></section>
+  <div class="m" style="margin:2px 0 8px">덱을 누르면 장수별 전법·부족한 장수와 <b>대체 후보</b>가 나와요. <b>편성기에 담기</b>를 누르면 빈 부대에 이 덱을 내 보유 기준으로 채워 편성기로 넘어가요.</div>
+  ${top}${dk}
   `}
+function tierPut(name){let i=BLD.findIndex(u=>!u.h.some(Boolean));if(i<0){if(!confirm('5부대가 모두 차 있어요. 5부대를 이 덱으로 바꿀까요?'))return;i=4}
+  fillTier(i,name);TAB='build';try{sessionStorage.setItem('rtab','build')}catch(e){}draw();scrollTo(0,0)}
 function ownList(){TRS=TRS||Object.assign({},D.own.tr||{});OWNS=OWNS||{h:new Set(D.own.h),s:new Set(D.own.s)};const q=OQ.replace(/\s/g,'');
   const keep=(n,o,ss,kwx)=>(ss||1)<=D.season&&(!q||n.replace(/\s/g,'').includes(q)||(kwx||'').replace(/\s/g,'').includes(q))&&(OF==='all'||(OF==='own')===o);
   const ko=(a,b)=>a.n.localeCompare(b.n,'ko');
