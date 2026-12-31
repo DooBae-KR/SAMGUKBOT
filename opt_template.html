@@ -53,9 +53,10 @@ select{padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background
 .ti{display:inline-flex;align-items:center;gap:4px;margin:3px 6px 0 0;font-size:12.5px;color:var(--t2)}.ti img{width:22px;height:22px;border-radius:5px;object-fit:cover;background:var(--ps)}
 .oh{display:inline-flex;gap:2px;margin-top:3px}.oh img{width:22px;height:22px;border-radius:6px;object-fit:cover;background:var(--ps)}
 .bt .tp{width:26px;height:26px;border-radius:7px;object-fit:cover;vertical-align:middle;margin-right:4px;background:var(--ps)}
-#pay{position:fixed;inset:0;background:rgba(10,25,18,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
-#pay.on{display:flex}#pay .box{background:var(--sf);border-radius:16px;max-width:560px;width:100%;padding:18px;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
-#pay h2{margin:0 0 4px;font-size:18px}#pay .x{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:var(--tm);line-height:1}
+#pay,#freeq{position:fixed;inset:0;background:rgba(10,25,18,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+#pay.on,#freeq.on{display:flex}#pay .box,#freeq .box{background:var(--sf);border-radius:16px;max-width:560px;width:100%;padding:18px;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+#freeq .box{max-width:420px}#freeq .bt{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+#pay h2,#freeq h2{margin:0 0 4px;font-size:18px}#pay .x,#freeq .x{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:var(--tm);line-height:1}
 @keyframes grow{from{width:0}}.anim .b i{animation:grow .9s cubic-bezier(.2,.8,.2,1) both}
 .anim .mt tr:nth-child(n) .b i{animation-delay:calc(var(--d,0)*40ms)}
 .tc{width:100%;height:auto;max-height:200px;display:block;margin:6px 0}.tc .ln{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.4s ease-out forwards}
@@ -85,8 +86,11 @@ select{padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background
 </head>
 <body>
 <div id="pay" role="dialog" aria-modal="true" aria-labelledby="payT"><div class="box"><button class="x" type="button" aria-label="닫기" onclick="payClose()">×</button>
-  <h2 id="payT">이용권이 필요해요</h2><p class="note" id="payMsg" style="margin:0 0 12px">무료 1회를 다 쓰셨어요. 이용권을 사면 바로 이어서 분석할 수 있어요.</p>
+  <h2 id="payT">이용권 구매</h2><p class="note" id="payMsg" style="margin:0 0 12px">무료 1회를 다 쓰셨어요. 재사용하려면 이용권을 구매해 주세요.</p>
   <div class="prods" id="payProds"></div><div class="msg" id="payBuyMsg"></div></div></div>
+<div id="freeq" role="dialog" aria-modal="true" aria-labelledby="freeT"><div class="box"><button class="x" type="button" aria-label="닫기" onclick="freeClose()">×</button>
+  <h2 id="freeT">덱추천</h2><p style="margin:6px 0 0;line-height:1.6">무료로 1회 가능합니다.<br>도감에 장수와 전법을 모두 추가했습니까?</p>
+  <div class="bt"><button class="btn ghost" type="button" onclick="freeClose()">아니요</button><button class="btn" type="button" id="freeYes">예</button></div></div></div>
 <div class="wrap">
   <h1>덱 전수 분석</h1>
   <p class="sub">보유한 장수·전법을 모두 겨뤄 최상의 5부대를 찾아 드려요. 분석은 서버에서 10~15분쯤 걸리고, 이 창을 닫아도 계속돼요.</p>
@@ -285,7 +289,8 @@ function payOpen(msg) {
   $('#pay').classList.add('on');
 }
 function payClose() { $('#pay').classList.remove('on'); }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') payClose(); });
+function freeClose() { $('#freeq').classList.remove('on'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { payClose(); freeClose(); } });
 const noPass = p => p && !p.free && !p.left && !p.credits;
 function renderProds() {
   $('#prods').innerHTML = B.products.map(p => {
@@ -318,17 +323,24 @@ async function buy(id, btn, where) {
   finally { btn.disabled = false; }
 }
 
-$('#start').onclick = async () => {
+const onlyFree = p => p && p.free && !p.left && !p.credits;
+async function runStart() {
   const m = $('#startMsg'); m.className = 'msg'; m.textContent = '';
-  if (noPass(PASS)) { payOpen(); return; }                       // 무료 1회를 쓴 뒤에는 누르면 바로 이용권 창
   $('#start').disabled = true;
   try { const s = await api('start', {season: +$('#season').value}); renderPass(s.pass); renderJobs(s.jobs); m.className = 'msg ok'; m.textContent = '분석을 시작했어요. 10~15분쯤 걸려요.'; }
   catch (e) { m.className = 'msg err'; m.textContent = e.message; $('#start').disabled = false; if (e.code === 'pass') { m.textContent = ''; payOpen(e.message); } }
+}
+$('#start').onclick = () => {
+  if (noPass(PASS)) { payOpen(); return; }                       // 무료 1회를 쓴 뒤에는 누르면 바로 이용권 구매 창
+  if (onlyFree(PASS)) { $('#freeq').classList.add('on'); return; }   // 무료 1회: 도감을 다 채웠는지 먼저 묻는다(두배님 12-31)
+  runStart();
 };
+$('#freeYes').onclick = () => { freeClose(); runStart(); };
 
 $('#season').innerHTML = B.seasons.map(s => `<option value="${s}"${s === B.season ? ' selected' : ''}>${({3:'W1',5:'W2'})[+s]||'시즌 '+s}</option>`).join('');
 if (!B.ready) { $('#start').disabled = true; $('#startMsg').className = 'msg'; $('#startMsg').textContent = '서버 분석을 준비하고 있어요.'; }
-renderProds(); refresh();
+renderProds();
+refresh().then(() => { if (new URLSearchParams(location.search).get('go') === '1' && B.ready && PASS && !$('#start').disabled) $('#start').click(); });   // 내정보 '덱추천' 버튼으로 들어오면 바로 무료 확인·이용권 창을 띄움
 </script>
 </body>
 </html>
