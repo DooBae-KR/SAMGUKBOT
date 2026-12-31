@@ -89,7 +89,7 @@ select{padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background
   <h2 id="payT">이용권 구매</h2><p class="note" id="payMsg" style="margin:0 0 12px">무료 1회를 다 쓰셨어요. 재사용하려면 이용권을 구매해 주세요.</p>
   <div class="prods" id="payProds"></div><div class="msg" id="payBuyMsg"></div></div></div>
 <div id="freeq" role="dialog" aria-modal="true" aria-labelledby="freeT"><div class="box"><button class="x" type="button" aria-label="닫기" onclick="freeClose()">×</button>
-  <h2 id="freeT">덱추천</h2><p style="margin:6px 0 0;line-height:1.6">무료로 1회 가능합니다.<br>도감에 장수와 전법을 모두 추가했습니까?</p>
+  <h2 id="freeT">덱추천</h2><p style="margin:6px 0 0;line-height:1.6"><span id="freeQ">무료로 1회 가능합니다.</span><br>도감에 장수와 전법을 모두 추가했습니까?</p>
   <div class="bt"><button class="btn ghost" type="button" onclick="freeClose()">아니요</button><button class="btn" type="button" id="freeYes">예</button></div></div></div>
 <div class="wrap">
   <h1>덱 전수 분석</h1>
@@ -142,7 +142,8 @@ function renderPass(p) {
   PASS = p;
   if ($('#pay').classList.contains('on') && !noPass(p)) { payClose(); $('#startMsg').className = 'msg ok'; $('#startMsg').textContent = '이용권이 들어왔어요. 분석 시작을 눌러 주세요.'; }
   const c = [];
-  if (p.free) c.push(`<div class="chip"><b>무료 1회</b><span>처음 한 번은 무료예요</span></div>`);
+  if (p.open) c.push(`<div class="chip"><b>테스트 기간 무료</b><span>이용권 없이 몇 번이든 분석할 수 있어요</span></div>`);
+  else if (p.free) c.push(`<div class="chip"><b>무료 1회</b><span>처음 한 번은 무료예요</span></div>`);
   if (p.plan) c.push(`<div class="chip"><b>${esc(p.plan)} · ${p.left}회 남음</b><span>${day(p.until)}까지 · ${day(p.reset)}에 ${p.period_runs}회로 다시 채워져요</span></div>`);
   if (p.credits) c.push(`<div class="chip"><b>횟수권 ${p.credits}회</b><span>기간 없이 쓸 수 있어요</span></div>`);
   if (!c.length) c.push(`<div class="chip"><b>0회</b><span>아래에서 이용권을 사면 바로 쓸 수 있어요</span></div>`);
@@ -291,7 +292,7 @@ function payOpen(msg) {
 function payClose() { $('#pay').classList.remove('on'); }
 function freeClose() { $('#freeq').classList.remove('on'); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { payClose(); freeClose(); } });
-const noPass = p => p && !p.free && !p.left && !p.credits;
+const noPass = p => p && !p.open && !p.free && !p.left && !p.credits;
 function renderProds() {
   $('#prods').innerHTML = B.products.map(p => {
     const ds = p.credits ? `${p.credits}회 쓸 수 있어요. 기간 제한이 없어요.` : `${p.days}일 동안 30일마다 ${B.period_runs}회까지 쓸 수 있어요.`;
@@ -323,7 +324,7 @@ async function buy(id, btn, where) {
   finally { btn.disabled = false; }
 }
 
-const onlyFree = p => p && p.free && !p.left && !p.credits;
+const onlyFree = p => p && (p.open || (p.free && !p.left && !p.credits));
 async function runStart() {
   const m = $('#startMsg'); m.className = 'msg'; m.textContent = '';
   $('#start').disabled = true;
@@ -332,7 +333,7 @@ async function runStart() {
 }
 $('#start').onclick = () => {
   if (noPass(PASS)) { payOpen(); return; }                       // 무료 1회를 쓴 뒤에는 누르면 바로 이용권 구매 창
-  if (onlyFree(PASS)) { $('#freeq').classList.add('on'); return; }   // 무료 1회: 도감을 다 채웠는지 먼저 묻는다(두배님 12-31)
+  if (onlyFree(PASS)) { $('#freeQ').innerHTML = PASS.open ? '지금은 테스트 기간이라 무료예요.' : '무료로 1회 가능합니다.'; $('#freeq').classList.add('on'); return; }   // 무료 1회: 도감을 다 채웠는지 먼저 묻는다(두배님 12-31)
   runStart();
 };
 $('#freeYes').onclick = () => { freeClose(); runStart(); };

@@ -10,6 +10,23 @@ T = 1_800_000_000
 CONF = {"userid": "seller", "linkkey": "LK", "linkval": "LV", "requestkey": "", "shopname": "삼국지봇", "live": True}
 
 
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _paid_mode(monkeypatch):
+    """이용권 규칙 테스트는 유료 모드로 돌린다(테스트 기간 무료 스위치 OPT_FREE와 무관하게)."""
+    monkeypatch.setattr(O, "OPEN_FREE", False)
+
+
+def test_open_free_uses_nothing(monkeypatch):
+    monkeypatch.setattr(O, "OPEN_FREE", True)
+    p0 = O.new_pass(); p, src = O.consume(p0, T)
+    assert src == "open" and p == p0 and O.can_use(p, T) and O.view(p, T)["open"]
+    p, src = O.consume(p, T); assert src == "open"
+    assert O.refund(p, "open", T) == p
+
+
 def test_free_first_then_none():
     p, src = O.consume(None, T)
     assert src == "free" and not O.view(p, T)["free"]

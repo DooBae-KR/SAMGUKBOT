@@ -36,6 +36,9 @@ def now(): return int(time.time())
 
 
 # ---------------- 이용권 ----------------
+OPEN_FREE = os.environ.get("OPT_FREE", "1").strip() not in ("0", "false", "off", "")   # 테스트 기간: 이용권 없이 누구나 무료(두배님 12-31). 환경변수 OPT_FREE=0 이면 다시 유료
+
+
 def new_pass(): return {"free": False, "credits": 0, "plan": "", "start": 0, "until": 0, "pidx": -1, "pused": 0, "log": []}
 
 
@@ -55,16 +58,17 @@ def view(p, t=None):
     if sub: _period(p, t)
     return {"free": not p["free"], "credits": p["credits"], "plan": PRODUCTS.get(p["plan"], {}).get("name", "") if sub else "",
             "until": p["until"] if sub else 0, "left": max(0, PERIOD_RUNS - p["pused"]) if sub else 0,
-            "reset": p["start"] + (p["pidx"] + 1) * PERIOD if sub else 0, "period_runs": PERIOD_RUNS}
+            "reset": p["start"] + (p["pidx"] + 1) * PERIOD if sub else 0, "period_runs": PERIOD_RUNS, "open": OPEN_FREE}
 
 
 def can_use(p, t=None):
-    v = view(p, t); return v["free"] or v["left"] > 0 or v["credits"] > 0
+    v = view(p, t); return OPEN_FREE or v["free"] or v["left"] > 0 or v["credits"] > 0
 
 
 def consume(p, t=None):
     """이용권 1회를 쓴다. → (바뀐 이용권, 쓴 종류 'free'|'sub'|'credit') 또는 (그대로, None)."""
     t = t or now(); p = _norm(p)
+    if OPEN_FREE: return p, "open"                   # 테스트 기간: 아무것도 쓰지 않는다
     if not p["free"]:
         p["free"] = True; return p, "free"
     if p["until"] > t:
