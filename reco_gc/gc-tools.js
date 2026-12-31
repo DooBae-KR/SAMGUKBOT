@@ -30,7 +30,7 @@ function subOf(t){var m=M();return (m.sub||{})[t]?t:''}
 function stTag(st){return st==='on'?'<i class="gx-ok">계산 반영</i>':st==='part'?'<i class="gx-pt">일부 반영</i>':st==='off'?'<i class="gx-no">설명만</i>':''}
 function trSt(n){var m=M();return (m.noTr||[]).indexOf(n)>=0?'off':'on'}
 function efSt(n){var m=M();return (m.noEf||[]).indexOf(n)>=0?'off':'on'}
-function troopSt(t){return baseOf(t)==='궁병'?'part':'on'}
+function troopSt(t){return 'on'}
 function pts(x){return 50+10*Math.max(0,Math.min(5,+(x&&x.stone)||0))}
 function isAuto(x){return !((x&&x.add)||[]).some(function(v){return +v})}
 function sumLine(x){var t=x.troop||'병종 없음',bs=(x.bs||[]).filter(Boolean),ef=(x.ef||[]).filter(Boolean);
@@ -63,11 +63,11 @@ function editor(side,u,k){var E=eng(),m=M(),n=u.h[k],x=u.x[k];if(!E||!n||!x)retu
  var r0=row('돌 · 스탯','<div>'+stn+'</div>'+sts,'on',sDesc);
  /* 병종 */
  var bl=(m.bases||[]).map(function(b){return [b,b]}),tB=(m.trBase||{})[base]||[];
- var tDesc=(base?tB.map(function(z){return esc(z)}).join('<br>'):'병종을 고르면 기본 특성이 나와요.')+(base==='궁병'?'<br><b>궁병 기본 특성은 아직 계산에 없고, 같은 병종 2명 보너스만 계산해요.</b>':'')+'<br><span class="gx-src">장수 기본 '+esc(def||'없음')+(src.troop==='티어덱'?' · 지금 값은 티어덱 정보에서 가져왔어요':'')+'</span>';
+ var tDesc=(base?tB.map(function(z){return esc(z)}).join('<br>'):'병종을 고르면 기본 특성이 나와요.')+'<br><span class="gx-src">장수 기본 '+esc(def||'없음')+(src.troop==='티어덱'?' · 지금 값은 티어덱 정보에서 가져왔어요':'')+'</span>';
  var r1=row('병종',seg(side,k,'base',bl,base,'병종'),base?troopSt(x.troop):'',tDesc);
  /* 병종 특화 */
- var subs=Object.keys(m.sub||{}).filter(function(z){return m.sub[z]===base});
- var r2=row('병종 특화',subs.length?seg(side,k,'sub',[['','없음']].concat(subs.map(function(z){return [z,z]})),sub,'병종 특화'):'<span class="gx-d">'+(base?esc(base)+'은 특화가 없어요.':'병종부터 골라 주세요.')+'</span>',sub?'on':'',
+ var s2=!m.season||m.season===2,subs=s2?Object.keys(m.sub||{}).filter(function(z){return m.sub[z]===base}):[];
+ var r2=row('병종 특화',subs.length?seg(side,k,'sub',[['','없음']].concat(subs.map(function(z){return [z,z]})),sub,'병종 특화'):'<span class="gx-d">'+(!s2?'병종 특화는 시즌2에만 있어요.':base?esc(base)+'은 특화가 없어요.':'병종부터 골라 주세요.')+'</span>',sub?'on':'',
   sub?((m.trSub||{})[sub]||[]).slice(1).map(function(z){return esc(z)}).join('<br>'):'');
  /* 병법 */
  var bo=E.bfOpts(n);
@@ -133,7 +133,7 @@ function cfgView(box,o){var E=eng();if(!E)return '';var rows=[];
   var bs=(x.bs||[]).filter(Boolean).map(function(b){var st=E.bfState(b,n);return esc(b)+(st==='off'?' <i class="gx-no">설명만</i>':st==='part'?' <i class="gx-pt">일부</i>':'')}).join(', ')||'-';
   var tr=x.tr?esc(x.tr)+(trSt(x.tr)==='off'?' <i class="gx-no">설명만</i>':''):'-';
   var ef=(x.ef||[]).filter(Boolean).map(function(z){return esc(z)+(efSt(z)==='off'?' <i class="gx-no">설명만</i>':'')}).join(', ')||'-';
-  rows.push('<tr><td>'+(sd==='L'?'왼쪽':'오른쪽')+'</td><td><b>'+esc(n)+'</b></td><td>'+esc(x.troop||'-')+(baseOf(x.troop)==='궁병'?' <i class="gx-pt">일부</i>':'')+'</td><td>'+bs+'</td><td>'+tr+'</td><td>'+ef+'</td></tr>')})});
+  rows.push('<tr><td>'+(sd==='L'?'왼쪽':'오른쪽')+'</td><td><b>'+esc(n)+'</b></td><td>'+esc(x.troop||'-')+'</td><td>'+bs+'</td><td>'+tr+'</td><td>'+ef+'</td></tr>')})});
  var ref=[].concat((o.ref||[])[0]||[],(o.ref||[])[1]||[]).filter(function(r){return r&&r.k==='열전'});
  return '<div class="gj-w" style="margin-top:14px">계산에 넣은 설정</div><div class="scroll"><table class="t gtab gx-cfg"><tr><th>쪽</th><th>장수</th><th>병종</th><th>병법</th><th>특기</th><th>이펙트</th></tr>'+rows.join('')+'</table></div>'
   +(ref.length?'<p class="cp-hint">열전 인연도 계산했어요: '+ref.map(function(r){return esc(r.n)+'('+esc((r.who||[]).join(', '))+')'}).join(' · ')+'</p>':'')}

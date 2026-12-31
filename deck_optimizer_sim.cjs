@@ -10,13 +10,14 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 
-function loadEngine(HD, SKD, gref) {
+function loadEngine(HD, SKD, gref, season) {
   const src = fs.readFileSync(path.join(__dirname, 'reco_web.py'), 'utf8');
   const a = src.indexOf('const SIM='), b = src.indexOf('/* ===== 편성 저장');
   if (a < 0 || b < 0) throw new Error('reco_web.py에서 전투 엔진을 찾지 못했습니다.');
   const ctx = vm.createContext({ Math, JSON, console });
   vm.runInContext(src.slice(a, b), ctx);
   if (typeof ctx.simRun !== 'function') throw new Error('simRun이 없습니다.');
+  if (+season) ctx.SIM_SEASON = +season;   // 병종 특화는 시즌2에만
   if (gref && typeof gref === 'object') ctx.GREF = { yj: gref.yj || [], gbf: gref.gbf || [] };   // 금병법 목록·열전 인연(봇의 game_ref)
   return ctx;
 }
@@ -88,7 +89,7 @@ function detailJob(ctx, HD, SKD, opponents, job, battles) {
 }
 
 if (!isMainThread) {
-  const { HD, SKD, sides, gref } = workerData; const ctx = loadEngine(HD, SKD, gref);
+  const { HD, SKD, sides, gref } = workerData; const ctx = loadEngine(HD, SKD, gref, workerData.season);
   const opponents = workerData.opponents.map(o => ({ ...o, team: gearTeam(ctx, HD, SKD, o.team) }));
   parentPort.on('message', ({ jobs, battles, salt, n, id, op }) => {
     try { parentPort.postMessage({ id, results: jobs.map(j => op === 'detail' ? detailJob(ctx, HD, SKD, opponents, j, battles) : evalJob(ctx, HD, SKD, opponents, j, battles, salt, n, sides)) }); }
@@ -103,8 +104,8 @@ if (!isMainThread) {
   async function handle(msg) {
     if (msg.op === 'init') {
       for (const w of pool) await w.terminate();
-      state = { HD: msg.HD, SKD: msg.SKD, opponents: msg.opponents, sides: +msg.sides === 1 ? 1 : 2, gref: msg.gref || null };
-      loadEngine(state.HD, state.SKD, state.gref);    // 엔진을 읽을 수 있는지 먼저 확인
+      state = { HD: msg.HD, SKD: msg.SKD, opponents: msg.opponents, sides: +msg.sides === 1 ? 1 : 2, gref: msg.gref || null, season: +msg.season || 0 };
+      loadEngine(state.HD, state.SKD, state.gref, state.season);    // 엔진을 읽을 수 있는지 먼저 확인
       const n = Math.max(1, Math.min(+msg.workers || 1, 16));
       pool = Array.from({ length: n }, () => {
         const w = new Worker(__filename, { workerData: state });

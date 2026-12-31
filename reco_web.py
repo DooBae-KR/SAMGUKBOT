@@ -1084,6 +1084,7 @@ const SIM_TSUB={장창병:'창병',단창병:'창병',경기병:'기병',중기�
    효과 문장에서 조건 없는 고정 수치(스탯 포인트·%, 받는 피해 감소, 피해 증가, 관통·간파·피신·회심·회유·발동률 등)만 계산에 넣는다.
    턴·확률·발동 후·특정 대상이 붙은 구절은 아래 SIM_COND 규칙으로 전투 중에 계산한다(엔진에 없는 상태는 설명만). */
 var GREF=(typeof D!=='undefined'&&D&&D.gref)||{yj:[],gbf:[]};
+var SIM_SEASON=(typeof D!=='undefined'&&D&&+D.season)||0;   /* 병종 특화(장창병·경기병 등)는 시즌2에만 있다(두배님 12-31). 0 = 모름(그대로 계산) */
 const simNk=s=>String(s||'').replace(/\s+/g,'').replace(/^sp/i,'SP');
 const SIM_BF_HC=new Set(['철기령','치국론','대략','도발','상련','신용','한녀전','맹덕신서','논무','역전']);   /* 이미 simFx에 따로 넣어 둔 금인장 병법(기존 값 유지) */
 const SIM_REF_COND=/턴|확률로|발동\s*후|발동\s*성공|발동\s*시|시전|매번|때[,\s]|때$|경우|이면|면,|마다|중첩|고유|전열|후열|상태|등극|대신|처음|가장|랜덤|우군|적군|기병|여성|탈취|목표|대상|반격|연타|탈주병|만큼|계수|다음|후[,\s]|후$|시[,\s]|시$|중,/;
@@ -1255,6 +1256,7 @@ function simTroopOf(t){t=(Array.isArray(t)?t.join(' '):(t||'')).trim();if(!t)ret
 function simGear(n,ti,tacs,HD,SKD,eq,cur){ti=ti||{};const src={},o={};const cell=v=>(Array.isArray(v)?v.join(' '):(v||'')).trim();
   const t=simTroopOf(ti['병종 특화'])||simTroopOf(ti['병종']),c0=cur||((HD[n]||{}).troop)||'';
   if(t){const base=SIM_TSUB[t]||t;o.troop=SIM_TSUB[t]?t:(SIM_TSUB[c0]===base?c0:base);src.troop='티어덱'}else{o.troop=c0;if(c0)src.troop='장수 기본'}
+  if(SIM_SEASON&&SIM_SEASON!==2&&SIM_TSUB[o.troop])o.troop=SIM_TSUB[o.troop];   /* 병종 특화는 시즌2에만 */
   const okTr=tr=>!SIM_EXH[tr]||SIM_EXH[tr]===n;let tr='',ef=[];
   [ti['장비 특성'],ti['장비 특기']].forEach(c=>cell(c).split(/\s+/).map(g=>g.split('/')[0].trim()).filter(Boolean).forEach(w=>{
     if(!tr&&(SIM_BASE.includes(w)||(SIM_EXC.includes(w)&&okTr(w))))tr=w;else if(SIM_EFF.includes(w)&&ef.length<2&&!ef.includes(w))ef.push(w)}));
@@ -1283,11 +1285,12 @@ function simFx(X,n,slot,troop){
     case'작전':f.k.병기+=.065;break;case'승전':f.k.병기+=.05;break;case'상련':f.pierce+=.09;break;
     case'신용':f.dodge+=.032;f.leechK.병기+=.05;f.leechK.책략+=.05;break;case'한녀전':f.dodge+=.14;break;
     case'풍속통의':f.stat+=17;break;case'맹덕신서':f.stat+=12;break}});
-  const sub=Object.keys(SIM_TSUB).find(t=>troop&&troop.includes(t))||'',base=sub?SIM_TSUB[sub]:(['창병','기병','방패병'].find(t=>troop&&troop.includes(t))||'');
+  const sub0=Object.keys(SIM_TSUB).find(t=>troop&&troop.includes(t))||'',sub=(SIM_SEASON&&SIM_SEASON!==2)?'':sub0,base=sub0?SIM_TSUB[sub0]:(['창병','기병','방패병','궁병'].find(t=>troop&&troop.includes(t))||'');
   f.tsub=sub;f.tbase=base;
   if(base==='창병'){f.ichase+=.08;f.pierce+=.04;f.norm+=.08;f.vs.기병=.08}
   if(base==='기병'){f.rateOwn+=.05;f.critDK.병기+=.08;f.ik.책략+=.06;f.vs.방패병=.08}
   if(base==='방패병'){f.ik.병기+=.06;f.healOut+=.10;f.act+=.06;f.vs.궁병=.08}
+  if(base==='궁병'){f.chase3=(f.chase3||0)+.05;f.critDK.책략+=.08;f.vs.창병=.08;f.iact+=.08}   /* 궁병 정통(두배님 12-31): 완벽한 사격·빗발치는 화살·날카로운 화살·공수 겸비. 치밀한 계획은 giveSt */
   if(sub==='단창병'){f.dr+=.06;f.outS+=.03}
   if(sub==='중기병')f.stat+=10;
   return f}
@@ -1384,7 +1387,7 @@ function simOnce(A,B,opt,logOn){
     if(ts==='단창병'&&turn>=4)v+=.08;
     if(ts==='경기병'){if(turn<=3)v+=.05;if(d.hp/d.mx<.5)v+=.06}
     if(ts==='검방패병'&&a.bloodT>=turn)v+=.04*a.blood;
-    if(ts==='석궁병')v+=.05+.01*Math.min(3,nSt(d));   /* 강노: 주는 피해 5%, 목표의 이상 상태 1개당 1% 더(3회까지) */
+    if(ts==='석궁병'){v+=.05+.01*Math.min(3,nSt(d));if(d.slot>=1)v+=.05}   /* 후방 와해: 후열 적군에게 주는 피해 5% */   /* 강노: 주는 피해 5%, 목표의 이상 상태 1개당 1% 더(3회까지) */
     if(f.tr==='혈투'&&turn>=3)v+=.14;if(f.tr==='효희'&&turn<=3&&d.slot>=1)v+=.05;
     if(a.dbT>=turn)v-=.06;v+=cxv(a,'out')+cxv(a,'out.'+kind)+cxv(a,'out.'+ty)+hv('oB',a,d,kind,ty);return v};
   const iB=(d,a,kind,ty)=>{const f=d.fx;let v=(f.ik[kind]||0)+(d.au.inAll||0)+(d.au.in[kind]||0);
@@ -1403,7 +1406,8 @@ function simOnce(A,B,opt,logOn){
     if(kind==='책략'){if(d.tianqi)v-=.12;if(d.hwT>=turn)v-=.08*d.hw}
     v+=cxv(d,'in')+cxv(d,'in.'+kind)+cxv(d,'in.'+ty)+hv('iB',d,a,kind,ty);
     return Math.max(-1,Math.min(.85,v))};
-  const healTo=(src,t,v,tag)=>{if(src.sk.some(q=>q.dbl&&rnd()<q.dbl+(src.pcr||0)*0))v*=2;v=Math.min(t.mx-t.hp,Math.round(v*(1+(src.fx.healOut||0)+cxv(src,'healOut'))*(1+(t.fx.healIn||0))));if(v>0){t.hp+=v;src.healed+=v;hk('heal',src,t);if(logOn)L.push({k:'heal',r:round,t:turn,a:src.name,at:src.team,d:t.name,tag,v,hp:t.hp,mx:t.mx})}};
+  const healTo=(src,t,v,tag)=>{if(src.sk.some(q=>q.dbl&&rnd()<q.dbl+(src.pcr||0)*0))v*=2;v=Math.min(t.mx-t.hp,Math.round(v*(1+(src.fx.healOut||0)+cxv(src,'healOut'))*(1+(t.fx.healIn||0))));if(v>0){t.hp+=v;src.healed+=v;hk('heal',src,t);if(logOn)L.push({k:'heal',r:round,t:turn,a:src.name,at:src.team,d:t.name,tag,v,hp:t.hp,mx:t.mx})}
+    if(v>0&&src.fx&&src.fx.tsub==='장궁병'&&t.team===src.team&&tag!=='전우 동심'&&t.hp>0){if(src.wdT!==turn){src.wdT=turn;src.wdN=0}if(src.wdN<2&&rnd()<.6){src.wdN++;healTo(src,t,.5*S(src,'지력')*1.5,'전우 동심')}}};   /* 전우 동심 */
   const giveSt=(d,kind)=>{
     if(CH.blk&&hv('blk',d,kind)>0)return;
     if(kind==='dis'&&((d.fx.tr==='무외'&&turn===1)))return;
@@ -1412,6 +1416,7 @@ function simOnce(A,B,opt,logOn){
     if(kind==='dis')d.disT=turn;else if(kind==='sil'){d.silT=turn;d.prepT={}}
     if(d.fx.tsub==='검방패병'&&!d.jzU){d.jzU=1;if(rnd()<.55){d.jzT=turn;d.disT=-1;d.silT=-1}}   /* 정신 집중: 처음 제어 상태를 받으면 55%로 1턴 정신 회복(제어 풀림) */
     if(logOn)L.push({k:'st',r:round,t:turn,d:d.name,dt:d.team,tag:kind==='dis'?'무장 해제':'침묵'});hk('st',C.cur,d,kind);
+    if(C.cur&&C.cur.team!==d.team&&C.cur.fx.tbase==='궁병'&&rnd()<.65){d.mod=d.mod||[];d.mod.push({k:'지력',v:-10,t:turn},{k:'통솔',v:-10,t:turn})}   /* 치밀한 계획 */
     if(d.fx.tsub==='검방패병'&&rnd()<.65){d.blood=Math.min(2,(d.bloodT>=turn?d.blood:0)+1);d.bloodT=turn+1}};
   const hit=(a,d,coef,kind,pierce,tag,cr0,nocr)=>{
     if(d.hp<=0)return 0;const own=cr0||a,ty=tyOf(own,tag);
@@ -1466,7 +1471,7 @@ function simOnce(A,B,opt,logOn){
     if(a.fx.tr==='깃털')a.feather=Math.min(4,(a.feather||0)+1);
     if(r===2)critChase(a,dd);
     const chK=round*100+turn,chOk=tg==='일반 공격'&&a.chT!==chK;if(chOk)a.chT=chK;   /* 추격 전법은 그 턴의 일반 공격 한 번에만(연타·무쌍 등 추가 일반 공격에는 안 붙음, 두배님 12-31) */
-    a.sk.filter(s=>{if(!chOk||s.type!=='추격'||!s.dmg.length)return false;const pr=Math.min(1,s.rate+a.fx.chase+(a.fx.chaseR||0)+a.fx.rateAll+SIM.CB+(has(a,'질투')&&turn<=4?.05:0)+(has(a,'돌투')?.035:0)+cxv(a,'chaseR')+hv('cha',a));
+    a.sk.filter(s=>{if(!chOk||s.type!=='추격'||!s.dmg.length)return false;const pr=Math.min(1,s.rate+a.fx.chase+(a.fx.chaseR||0)+(turn<=3?a.fx.chase3||0:0)+a.fx.rateAll+SIM.CB+(has(a,'질투')&&turn<=4?.05:0)+(has(a,'돌투')?.035:0)+cxv(a,'chaseR')+hv('cha',a));
       const nr=1+(s.rr!=null?s.rr:SIM.RR);for(let i=0;i<nr;i++)if(rnd()<pr)return true;hk('miss',a,s);return false}).forEach(s=>{dealSkill(a,s,s.name);hk('chased',a,s)});
     a.sk.forEach(s=>{if(s.gw){const al=alive(a.team).slice();for(let q=0;q<s.gw.n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];t.guard=Math.max(t.guard||0,1);t.gwT=turn+1;t.gwX=s.gw.dr}}});
     if(a.dajim&&rnd()<0.5){const t2=targets(a,1)[0];if(t2)hit(a,t2,1.0,'병기',false,'다짐')}return r};
@@ -1628,8 +1633,8 @@ const SIMRUNS=100;
 const SHD=Object.fromEntries(D.all.h.map(h=>[h.n,{nation:h.nation,troop:h.troop,style:h.style||'',st:h.st&&h.st.length?h.st:(h.bs||[]),sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.sdesc||'',season:h.season}]));
 const SSKD=Object.fromEntries(D.all.s.map(s=>[s.n,{type:s.type,rate:s.rate||'',desc:s.sdesc||s.desc||'',season:s.season}]));
 const normForm=s=>(s||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추행진':'추형진','기영진':'기형진','구형진':'구행진'}[x.trim()]||x.trim())).find(x=>D.forms[x])||'';
-const TRBASE={'창병':['창벽: 받는 추격 전법 피해 8% 감소','적진 제압: 관통 4% 증가','초지일관: 턴 행동 시마다 40% 확률(이미 손실된 병력 영향)로 방어 1스택 획득','예리한 공격: 일반 공격 피해 8% 증가','장창거마: 기병에게 주는 피해 8% 증가'],'기병':['용맹한 용사: 고유 액티브 전법 발동률 5% 증가','기병 돌진: 회심 피해 8% 증가','적진 돌격: 받는 책략 피해 6% 감소','여유만만: 피신 발동 후, 자신의 병력 회복(치유율 55%, 통솔 영향), 매 턴 최대 2회','방패 파괴: 방패병에게 주는 피해 8% 증가'],'방패병':['철벽 방어: 받는 병기 피해 6% 감소','확고한 정비: 주는 치유 효과 10% 증가','백전백승: 액티브 전법 피해 6% 증가','보보위영: 통솔이 자신보다 낮은 적군으로부터 받는 피해 4% 감소','포진 대기: 궁병에게 주는 피해 8% 증가']};
-const TRSUB={'장궁병':['궁병','통찰: 매 턴 최초 피해를 준 후, 1턴 동안 목표가 받는 피해 5% 증가'],'석궁병':['궁병','강노: 목표에게 주는 피해 5% 증가, 목표가 보유한 이상 상태 1개당 추가로 1% 증가(3회까지)'],'장창병':['창병','파훼: 일반 공격 후, 65% 확률로 2턴 동안 목표의 받는 피해 3.5% 증가, 2회까지 중첩','타오르는 투지: 피해를 받을 때마다 50% 확률로 자신이 받는 피해 4% 감소, 2턴 지속, 최대 2회 중첩'],'단창병':['창병','격전: 받는 피해 3% 감소. 4번째 턴부터 전투 종료까지 주는 피해 8% 증가','완전 무장: 주는 피해 3% 증가, 받는 피해 3% 감소'],'경기병':['기병','질주: 전투 시작 초반 3턴까지, 피신 확률 3%, 피해 5% 증가','승세추격: 병력이 50% 미만인 적군에게 주는 피해 6% 증가'],'중기병':['기병','강인: 통솔 10포인트 증가. 자신이 이상 상태일 때, 받는 피해 5% 감소','철마금과: 전열 무장일 때, 후열 적군에게 받는 피해 6% 감소'],'중방패병':['방패병','불굴: 턴이 시작될 때마다 1턴 동안 자신의 받는 피해 8% 감소. 자신의 행동이 끝나면 4%까지 감소','굳건한 태세: 자신이 피해를 받을 때마다 50% 확률로 병력 회복(치유율 40%, 통솔 영향), 턴마다 최대 2회'],'검방패병':['방패병','정신 집중: 제어 상태를 처음 받으면 55% 확률로 1턴 동안 자신이 정신 회복 효과 획득','핏빛 전투: 자신에게 이상 상태가 부여되면 65% 확률로 자신이 주는 피해 4% 증가, 2턴 지속, 2회까지 중첩']};
+const TRBASE={'궁병':['완벽한 사격: 전투 시작 후 최초 3턴 동안 추격 전법 발동률 5% 증가','빗발치는 화살: 묘책 피해 8% 증가','날카로운 화살: 창병에게 주는 피해 8% 증가','공수 겸비: 받는 액티브 전법 피해 8% 감소','치밀한 계획: 적군에게 제어 상태 부여 시 65% 확률로 목표의 지력·통솔 10포인트 추가 감소, 1턴 지속'],'창병':['창벽: 받는 추격 전법 피해 8% 감소','적진 제압: 관통 4% 증가','초지일관: 턴 행동 시마다 40% 확률(이미 손실된 병력 영향)로 방어 1스택 획득','예리한 공격: 일반 공격 피해 8% 증가','장창거마: 기병에게 주는 피해 8% 증가'],'기병':['용맹한 용사: 고유 액티브 전법 발동률 5% 증가','기병 돌진: 회심 피해 8% 증가','적진 돌격: 받는 책략 피해 6% 감소','여유만만: 피신 발동 후, 자신의 병력 회복(치유율 55%, 통솔 영향), 매 턴 최대 2회','방패 파괴: 방패병에게 주는 피해 8% 증가'],'방패병':['철벽 방어: 받는 병기 피해 6% 감소','확고한 정비: 주는 치유 효과 10% 증가','백전백승: 액티브 전법 피해 6% 증가','보보위영: 통솔이 자신보다 낮은 적군으로부터 받는 피해 4% 감소','포진 대기: 궁병에게 주는 피해 8% 증가']};
+const TRSUB={'장궁병':['궁병','통찰: 매 턴 최초 피해를 준 후, 1턴 동안 목표가 받는 피해 5% 증가','전우 동심: 아군에게 치유 효과 부여 시 60% 확률로 목표의 병력 추가 회복(치유율 50%, 지력 영향), 매 턴 최대 2회'],'석궁병':['궁병','강노: 목표에게 주는 피해 5% 증가, 목표가 보유한 이상 상태 1개당 추가로 1% 증가(3회까지)','후방 와해: 후열 적군에게 주는 피해 5% 증가'],'장창병':['창병','파훼: 일반 공격 후, 65% 확률로 2턴 동안 목표의 받는 피해 3.5% 증가, 2회까지 중첩','타오르는 투지: 피해를 받을 때마다 50% 확률로 자신이 받는 피해 4% 감소, 2턴 지속, 최대 2회 중첩'],'단창병':['창병','격전: 받는 피해 3% 감소. 4번째 턴부터 전투 종료까지 주는 피해 8% 증가','완전 무장: 주는 피해 3% 증가, 받는 피해 3% 감소'],'경기병':['기병','질주: 전투 시작 초반 3턴까지, 피신 확률 3%, 피해 5% 증가','승세추격: 병력이 50% 미만인 적군에게 주는 피해 6% 증가'],'중기병':['기병','강인: 통솔 10포인트 증가. 자신이 이상 상태일 때, 받는 피해 5% 감소','철마금과: 전열 무장일 때, 후열 적군에게 받는 피해 6% 감소'],'중방패병':['방패병','불굴: 턴이 시작될 때마다 1턴 동안 자신의 받는 피해 8% 감소. 자신의 행동이 끝나면 4%까지 감소','굳건한 태세: 자신이 피해를 받을 때마다 50% 확률로 병력 회복(치유율 40%, 통솔 영향), 턴마다 최대 2회'],'검방패병':['방패병','정신 집중: 제어 상태를 처음 받으면 55% 확률로 1턴 동안 자신이 정신 회복 효과 획득','핏빛 전투: 자신에게 이상 상태가 부여되면 65% 확률로 자신이 주는 피해 4% 증가, 2턴 지속, 2회까지 중첩']};
 const trInfo=t=>{const sub=Object.keys(TRSUB).find(k=>t&&t.includes(k)),base=sub?TRSUB[sub][0]:Object.keys(TRBASE).find(k=>t&&t.includes(k));if(!base)return '';const r=[];if(sub)r.push(`<b>${esc(sub)}</b> 고급 특성 · ${esc(TRSUB[sub][1])}`,`<b>${esc(sub)}</b> 특수 정통 · ${esc(TRSUB[sub][2])}`);r.push(`<b>${esc(base)}</b> 기본 · `+TRBASE[base].map(esc).join(' / '));return `<div class="m" style="font-size:11px;line-height:1.5">${r.join('<br>')}</div>`};
 const EXD={'무쌍':'방천극 전용 특기, 여포가 장착 시 고유 전법 발동률 15% 증가. 발동 성공 후 사라진다.','숙고':'여장군 갑옷 전용 특기, 사마의가 장착 시 4번째 턴 시작 후 묘책 확률과 묘책 피해 15% 증가.','완벽':'화씨벽 전용 특기, 자신이 현재 병력의 5%를 초과하는 피해를 받으면 55% 확률로 이번 피해를 면역. 최대 2회 발동.','천기':'칠성등 전용 특기, 제갈량이 장착 시 자신이 고유 전법으로 피해를 준 후 목표가 다음에 받는 책략 피해 12% 증가.','반석':'황금중갑 전용 특기, 전투 시작 후 첫 2턴 동안 자신의 통솔 35포인트 증가.','무성':'청룡언월도 전용 특기, 관우가 장착 시 전투 1번째 턴에 고유 전법 발동률 8% 증가, 침묵 면역.','인덕':'자웅쌍고검 전용 특기, 유비가 장착 시 전투 시작 시 우군 2명의 전체 속성 3% 증가.','간계':'상아 바둑돌 전용 특기, 가후가 장착 시 적군 전체가 자신들의 우군에게 주는 피해 30% 증가.','간웅':'청강검 전용 특기, 조조가 장착 시 전투 1번째 턴에 랜덤 적군 2명의 최고 속성이 2턴 동안 8% 감소.','풍운':'공작털 부채 전용 특기, 주유가 장착 시 묘책 확률 10% 증가.','계승':'기린 갑옷 전용 특기, 강유가 장착 시 고유 전법 발동 시 해당 턴에 아군 전체가 이미 9회 피해를 입혔다면 25% 확률로 토벌을 1회 추가 발동.','효희':'홍란궁 전용 특기, 손상향이 장착 시 전투 시작 후 3턴 동안 회심 확률 15% 증가, 후열에게 주는 피해 5% 증가.','혈투':'현철 건갑 전용 특기, 하후돈이 장착 시 3번째 턴부터 주는 피해와 무력 14% 증가.','깃털':'천운궁 전용 특기, 태사자가 장착 시 일반 공격 후 추격 전법 피해 4% 증가. 최대 4회 중첩, 턴 종료 시까지 지속.','묘책':'자오의 칼 전용 특기, 위연이 장착 시 첫 턴 시작 후 랜덤 적군 2명에게 3턴 동안 지속되는 위협을 부여한다.','설한':'황금 지팡이 전용 특기, 왕이가 장착 시 이성에게 주는 피해 10% 증가, 연타율 10% 증가.','황천':'구원자의 도포 전용 특기, 장각이 장착 시 고유 전법을 발동할 경우 전체 적군이 받는 책략 피해 8% 2턴 동안 증가. 2회 중첩 가능.','근학':'영웅 장비의 전용 특기, 토지 수비군과 교전 시 전체 부대의 획득 경험치 3% 증가. 효과 중첩 가능.','선술':'둔갑천서 전용 특기, 좌자가 장착 시 전투 시작 후 3턴 동안 턴 종료 시마다 병력이 가장 낮은 아군 단일 목표가 방어 1스택 획득.'};
 const BSD={'책정':'전투 7번째 턴에 회심과 묘책 확률 12% 증가, 전투 종료까지 지속.','의지':'전투 4번째 턴에 자신이 턴 종료 시까지 지속되는 정신 회복 상태를 획득.','무외':'전투 1번째 턴에 1턴 동안 자신이 무장 해제 상태로부터 면역.','지혜':'전투 3번째 턴에 자신이 1턴 동안 침묵 상태로부터 면역.','선방':'전투 2번째 턴에 자신이 방어 1스택을 획득.','패기':'책략 피해를 준 후, 30% 확률로 목표의 통솔 1턴 동안 6포인트 감소.','신궁':'전투 4번째 턴에 자신이 턴 종료 시까지 지속되는 백발백중 상태를 획득.','호위':'전투 3번째 턴에 랜덤 적군 단일 목표를 1턴 동안 조롱.','극복':'전투 4번째 턴에 회유와 심리 공격 2턴 동안 9% 증가.','신위':'누적 병기 피해를 준 뒤 자신의 무력 1포인트 증가. 최대 10회 중첩, 전투 종료까지 지속.','무형':'전투 2번째 턴에 병력이 가장 낮은 적군에게 30%의 병기 피해를 준다.','침착':'전투 1번째 턴에 1턴 동안 자신이 혼란 상태로부터 면역.','지원':'전투 2번째 턴에 랜덤 우군 단일 목표의 병력 회복(치유율 60%).','궤술':'전투 4번째 턴에 랜덤 적군 단일 목표에게 1턴 동안 지속되는 무장 해제 또는 침묵을 부여.','비공':'전투 2번째 턴에 랜덤 적군 단일 목표의 주는 피해 2턴 동안 6% 감소.'};

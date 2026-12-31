@@ -208,7 +208,7 @@ class Analyzer:
     def start(self):
         self.proc = subprocess.Popen(["node", str(ROOT / "deck_optimizer_sim.cjs")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      text=True, encoding="utf-8", cwd=str(ROOT))
-        r = self._call({"op": "init", "HD": self.hd, "SKD": self.skd, "workers": self.workers, "sides": self.sides, "gref": self.game.get("gref") or {},
+        r = self._call({"op": "init", "HD": self.hd, "SKD": self.skd, "workers": self.workers, "sides": self.sides, "gref": self.game.get("gref") or {}, "season": self.season,
                         "opponents": [{"name": o["name"], "form": o["form"], "team": o["team"]} for o in self.opponents]})
         if not r.get("ok"): raise RuntimeError(r.get("error"))
 

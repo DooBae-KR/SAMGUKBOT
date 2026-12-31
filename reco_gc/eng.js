@@ -21,7 +21,7 @@ window.ENG=(function(){
   run:function(L,R,up){var mk=function(u){return u.h.map(function(n,k){return n?{n:n,sk:(u.t[k]||[]).filter(Boolean),x:u.x[k]}:null}).filter(Boolean)};
    return simRun(mk(L),mk(R),SHD,SSKD,{up:up||0,troops:10000,f0:L.f,f1:R.f},SIMRUNS)},
   runs:SIMRUNS,
-  meta:{bases:BASES,sub:SIM_TSUB,trBase:TRBASE,trSub:TRSUB,base:SIM_BASE,exc:SIM_EXC,exh:SIM_EXH,bsd:BSD,exd:EXD,eff:SIM_EFF,efd:EFD,noTr:NOTR,noEf:NOEF,win:SIM_WIN,bonus:SIM_BONUS,tm:SIM.TM},
+  meta:{season:SIM_SEASON,bases:BASES,sub:SIM_TSUB,trBase:TRBASE,trSub:TRSUB,base:SIM_BASE,exc:SIM_EXC,exh:SIM_EXH,bsd:BSD,exd:EXD,eff:SIM_EFF,efd:EFD,noTr:NOTR,noEf:NOEF,win:SIM_WIN,bonus:SIM_BONUS,tm:SIM.TM},
   heroTroop:function(n){return (SHD[n]||{}).troop||''},
   forms:function(){return Object.keys(D.forms||{})},
   base:function(n){var st=((SHD[n]||{}).st||[]).slice(0,4).map(function(v){return parseFloat(v)||0});while(st.length<4)st.push(0);return st},
