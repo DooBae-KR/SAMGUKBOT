@@ -1249,6 +1249,11 @@ Object.assign(SIM_COND,{
   '전법:난공불락':{d:'자신의 통솔 20% 증가',x:'조롱',init:(o,C)=>C.buff(o,'ng|'+o.name,1,99,'st.통솔',.2*(o.b.통솔||0))},
   '전법:서량 웅거':{d:'첫 3턴 우군 2명 추격 전법 피해 20% 증가',x:'턴 끝 추가 일반 공격',
     init:(o,C)=>C.pick(C.alive(o.team).filter(x=>x!==o),2).forEach(x=>C.buff(x,'',1,3,'out.추격',.20))},
+  '전법:선봉의 사수':{d:'발동 시 1턴 동안 자신·랜덤 우군 1명 받는 피해 20% 감소, 자신이 전열(부장)이면 자기 회복(치유율 120%, 지력·선공)',
+    acted:(o,a,s,C)=>{if(a!==o||s.name!=='선봉의 사수')return;[o].concat(C.pick(C.alive(o.team).filter(x=>x!==o),1)).forEach(x=>C.buff(x,'',C.turn,C.turn,'dr',.20));
+      if(o.slot>0)C.heal(o,o,1.2*(C.S(o,'지력')+C.S(o,'선공'))/2*1.07,'선봉의 사수')}},
+  '전법:형주 분할':{d:'발동 시 적·아군 전체 중 랜덤 4명 무장 해제 1턴, 아군은 받는 피해 20% 감소·적군은 20% 증가(1턴)',
+    acted:(o,a,s,C)=>{if(a!==o||s.name!=='형주 분할')return;C.pick(C.alive(0).concat(C.alive(1)),4).forEach(x=>{C.st(x,'dis');C.buff(x,'',C.turn,C.turn,x.team===o.team?'dr':'in',x.team===o.team?.20:-.20)})}},
   '전법:우천의 흑운':{d:'자신이 받는 피해 20%→ 운신 스택이 줄며 감소(평균 15%로 계산)',x:'우군 액티브 재판정',
     init:(o,C)=>C.buff(o,'uc|'+o.name,1,99,'in',.15)}
 });
@@ -1409,7 +1414,7 @@ function simOnce(A,B,opt,logOn){
     top:(t,k)=>alive(t).sort((x,y)=>S(y,k)-S(x,k))[0],hi:h=>['무력','지력','통솔','선공'].sort((x,y)=>S(h,y)-S(h,x))[0],
     pick:(a,n)=>{a=a.slice();const r=[];while(r.length<n&&a.length)r.push(a.splice(Math.floor(rnd()*a.length),1)[0]);return r},
     buff:(h,id,f,t,k,v)=>{h.cx=h.cx||[];if(id)h.cx=h.cx.filter(e=>e.id!==id);h.cx.push({id,f,t,k,v})},
-    hit:(a,d,c,kind,p,tag)=>hit(a,d,c,kind,p,tag,a),heal:(src,t,v,tag)=>healTo(src,t,v,tag),clean:h=>{h.disT=-1;h.silT=-1;h.taunt=null;h.dbT=-1;h.smT=-1;h.leadDebT=-1},
+    hit:(a,d,c,kind,p,tag)=>hit(a,d,c,kind,p,tag,a),heal:(src,t,v,tag)=>healTo(src,t,v,tag),st:(d,k)=>giveSt(d,k),clean:h=>{h.disT=-1;h.silT=-1;h.taunt=null;h.dbT=-1;h.smT=-1;h.leadDebT=-1},
     bad:d=>nSt(d)>0||d.fireT>=turn||d.floodT>=turn||d.stormT>=turn||d.yaoT>=turn||(d.bnT>=turn&&d.bn>0)};
   const tyOf=(a,tag)=>{if(tag==='일반 공격')return'일반';if(/\(추격\)$/.test(tag))return'추격';const s=a.sk.find(x=>x.name===tag);return s?s.type:''};
   const oB=(a,d,kind,ty)=>{const f=a.fx;let v=(f.k[kind]||0)+f.outS+(a.au.outAll||0)+(a.au.out[kind]||0)+.01*(T[a.team].jb||0)+(f.vs[d.fx.tbase]||0);

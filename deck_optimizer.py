@@ -438,6 +438,7 @@ class Analyzer:
         try:
             heroes, pool = list(self.heroes), list(self.tactics)
             plan, stages, hscore, carry = [], [], None, []
+            pool_all = []                                                      # 단계마다 다듬은 후보 전부(나중에 5부대를 고르게 다시 고를 때 씀)
             sel = (final, 1)
             span = 82 / max(1, units)
             for k in range(units):
@@ -469,6 +470,7 @@ class Analyzer:
                     pick = opt if self.rate(opt["score"][sel]) >= self.rate(rule["score"][sel]) else rule
                     results.append({**pick, "rule": rule, **({"from_known": True} if c.get("known") else {})})
                 results.sort(key=lambda u: -self.rate(u["score"][sel]))
+                pool_all.extend(results)
                 if self.season == 2: self._p(base + span * .88, f"{k + 1}부대: 병종 특화 고르는 중")
                 best = self.troop_tune(results[0], final); carry = results[1:9]
                 plan.append(best); stages.append(info)
@@ -476,14 +478,18 @@ class Analyzer:
                 heroes = [h for h in heroes if h not in best["heroes"]]
                 pool = [t for t in pool if t not in usedT]
                 self.log(f"  {k + 1}부대 {'·'.join(best['order'])} {self.rate(best['score'][sel]) * 100:.1f}%  ({time.time() - t0:.0f}초)")
-            self._p(86, "추천 부대 검증 전투 중")
+            self._p(84, "추천 부대 고르게 나누는 중")
             baseline = self.baseline(final)
+            plan, pick_info = self.balance(plan + pool_all + list(getattr(self, "_base_all", [])), final, units)
+            self._p(86, "추천 부대 검증 전투 중")
             # 보고하는 승률은 고르는 데 쓰지 않은 새 전투(salt 2)로 다시 잰다 → 운 좋게 뽑힌 결과가 부풀려지지 않는다.
             self.evaluate(plan + [u["rule"] for u in plan] + baseline.get("units", []), final, salt=2)
             self._p(95, "전보 만드는 중")
             det = self.details(plan, detail) if detail else []
             self._p(100, "결과 정리 중")
-            return self.report_data(plan, stages, hscore or {}, baseline, final, time.time() - t0, det)
+            out = self.report_data(plan, stages, hscore or {}, baseline, final, time.time() - t0, det)
+            out["pick"] = pick_info
+            return out
         finally:
             self.close()
 
@@ -508,6 +514,7 @@ class Analyzer:
             units.append({"heroes": hs, "order": hs, "tac": tac, "form": norm_form((deck or {}).get("form", "")), "deck": (deck or {}).get("name", "자유 편성")})
         self.evaluate(units, final, salt=1)
         units.sort(key=lambda u: -self.rate(u["score"][(final, 1)]))
+        self._base_all = units
         H, S, out = set(), set(), []
         for u in units:
             ss = [_nk(t) for ts in u["tac"].values() for t in ts]
@@ -515,6 +522,48 @@ class Analyzer:
             H |= set(u["heroes"]); S |= set(ss); out.append(u)
             if len(out) == 5: break
         return {"candidates": len(units), "units": out}
+
+    PASS = 0.5     # 추천 부대 모두 이 승률 이상이 되게(두배님 12-31)
+
+    def balance(self, pool, final, units=5):
+        """1부대에 몰아주지 않고 장수·전법이 겹치지 않는 부대 K개를 고른다: 가장 약한 부대의 승률이 가장 높은 조합(같으면 합이 큰 쪽).
+        K=5부터 시작해 가장 약한 부대가 50% 미만이면 4·3·2부대로 줄인다(두배님 12-31). 승률은 고르기용 전투(salt 1)."""
+        sel = (final, 1)
+        self.evaluate(pool, final, salt=1)
+        seen, cands = set(), []
+        for u in sorted(pool, key=lambda u: -self.rate(u["score"][sel])):
+            k = self.key(u)
+            if k in seen: continue
+            ss = [_nk(t) for ts in u["tac"].values() for t in ts]
+            if len(ss) != len(set(ss)) or len(u["heroes"]) != 3: continue
+            seen.add(k); cands.append((u, set(u["heroes"]), set(ss), self.rate(u["score"][sel])))
+        cands = cands[:60]
+
+        def best_set(K):
+            best = [None, -1.0, -1.0]                                      # [고른 것, 가장 약한 승률, 합]
+            def go(i, H, S, chosen, total):
+                if len(chosen) == K:
+                    mn = chosen[-1][3]
+                    if mn > best[1] or (mn == best[1] and total > best[2]): best[0], best[1], best[2] = list(chosen), mn, total
+                    return
+                for j in range(i, len(cands)):
+                    c = cands[j]
+                    if c[3] <= best[1]: break                              # 승률 순이라 더 내려가면 가장 약한 부대가 나아질 수 없다
+                    if len(cands) - j < K - len(chosen): break
+                    if H & c[1] or S & c[2]: continue
+                    chosen.append(c); go(j + 1, H | c[1], S | c[2], chosen, total + c[3]); chosen.pop()
+            go(0, set(), set(), [], 0.0)
+            return best
+        tried = []
+        for K in range(min(units, 5), 1, -1):
+            b = best_set(K)
+            if b[0] is None: tried.append({"k": K, "min": None}); continue
+            tried.append({"k": K, "min": round(b[1], 4)})
+            if b[1] >= self.PASS:
+                return [c[0] for c in b[0]], {"k": K, "min": round(b[1], 4), "pass": True, "tried": tried}
+        b = best_set(2) if len(cands) >= 2 else [None]
+        if b[0] is None: b = [[cands[0]] if cands else [], cands[0][3] if cands else 0]
+        return [c[0] for c in b[0]], {"k": len(b[0]), "min": round(b[1], 4) if b[0] else None, "pass": False, "tried": tried}
 
     @staticmethod
     def grade(r): return "S" if r >= .85 else "A" if r >= .7 else "B" if r >= .55 else "C" if r >= .4 else "D"
