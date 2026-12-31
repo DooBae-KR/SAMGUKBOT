@@ -259,7 +259,7 @@ function renderJobs(js) {
         + `<div class="msg">5부대 평균 <b>${pct(avg)}</b>${bavg != null ? ` (기존 /추천 5부대 평균 ${pct(bavg)})` : ''}</div>`
         + r.units.map((u, k) => unitHtml(u, k + 1, j.id)).join('');
     }
-    return `<div class="job"><div class="row"><span class="st ${esc(j.status)}">${lab}</span><b>${esc(({3:'W1',4:'W2'})[+j.season]||'시즌 '+j.season)}</b><span class="note" style="margin:0">${j.created ? day(j.created) : ''}</span></div>${body}</div>`;
+    return `<div class="job"><div class="row"><span class="st ${esc(j.status)}">${lab}</span><b>${esc(({3:'W1',5:'W2'})[+j.season]||'시즌 '+j.season)}</b><span class="note" style="margin:0">${j.created ? day(j.created) : ''}</span></div>${body}</div>`;
   }).join('');
   const busy = js.some(j => j.status === 'queued' || j.status === 'running');
   $('#start').disabled = busy || !B.ready;
@@ -326,7 +326,7 @@ $('#start').onclick = async () => {
   catch (e) { m.className = 'msg err'; m.textContent = e.message; $('#start').disabled = false; if (e.code === 'pass') { m.textContent = ''; payOpen(e.message); } }
 };
 
-$('#season').innerHTML = B.seasons.map(s => `<option value="${s}"${s === B.season ? ' selected' : ''}>${({3:'W1',4:'W2'})[+s]||'시즌 '+s}</option>`).join('');
+$('#season').innerHTML = B.seasons.map(s => `<option value="${s}"${s === B.season ? ' selected' : ''}>${({3:'W1',5:'W2'})[+s]||'시즌 '+s}</option>`).join('');
 if (!B.ready) { $('#start').disabled = true; $('#startMsg').className = 'msg'; $('#startMsg').textContent = '서버 분석을 준비하고 있어요.'; }
 renderProds(); refresh();
 </script>

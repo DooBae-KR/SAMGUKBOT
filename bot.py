@@ -8044,8 +8044,8 @@ _TIER = {}
 
 
 def season_label(k):
-    """시즌3은 W1, 시즌4는 W2로 부른다(두배님 12-31). 화면·메시지 표기용."""
-    return {"3": "W1", "4": "W2"}.get(str(k), f"시즌{k}")
+    """시즌3은 W1, 시즌5는 W2로 부른다(두배님 12-31). 화면·메시지 표기용."""
+    return {"3": "W1", "5": "W2"}.get(str(k), f"시즌{k}")
 
 
 RECO_SEASONS = (1, 2, 3, 5)          # /추천에서 고를 수 있는 시즌(tier_template.html 에 티어덱 S1·S2·S3·S5가 있다. 시즌4는 데이터 없음)
@@ -10274,7 +10274,7 @@ class SeasonPick(CtxView):
     @discord.ui.button(label="W1", style=discord.ButtonStyle.primary)
     async def s3(self, it, _): await self._pick(it, 3)
 
-    @discord.ui.button(label="시즌5", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="W2", style=discord.ButtonStyle.primary)
     async def s5(self, it, _): await self._pick(it, 5)
 
 
@@ -10329,7 +10329,7 @@ def dex_edit(did, add_h="", add_s="", del_h="", del_s=""):
 
 
 @bot.tree.command(name="추천", description="내 보유 장수·전법으로 PvP·개척 5부대를 편성해 주는 개인 페이지 링크(장수·전법·도감·상성도 여기서)")
-@app_commands.describe(시즌="시즌1 / 시즌2 / W1 / 시즌5 (처음 한 번 고르면 기억하고, 바꿀 때만 지정)")
+@app_commands.describe(시즌="시즌1 / 시즌2 / W1 / W2 (처음 한 번 고르면 기억하고, 바꿀 때만 지정)")
 @app_commands.choices(시즌=[app_commands.Choice(name=season_label(k), value=k) for k in RECO_SEASONS])
 async def cmd_reco(it: discord.Interaction, 시즌: app_commands.Choice[int] = None):
     if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
