@@ -9844,6 +9844,9 @@ import opt_service as OPT
 import sys
 OPT_JOB = os.environ.get("OPT_JOB", "").strip()          # projects/P/locations/R/jobs/J — 비우면 서버 분석을 시작하지 않음
 OPT_LOCAL = os.environ.get("OPT_LOCAL") == "1"           # 개발용: Cloud Run 대신 이 컴퓨터에서 작업 스크립트를 돌림(Node 필요)
+OPT_PAUSE = os.environ.get("OPT_PAUSE", "1").strip() not in ("0", "false", "off", "")   # 엔진 고치는 동안 Cloud Run 분석 멈춤(두배님 12-31). 다시 켜려면 OPT_PAUSE=0
+OPT_PAUSE_MSG = "작업중..."
+_OPT_CANCELLED = set()
 OPT_PASS_PATH, OPT_ORDER_PATH, OPT_JOB_PATH = Path("opt_pass.json"), Path("opt_order.json"), Path("opt_job.json")
 OPT_STATS_PATH = Path("opt_stats.json")                  # 모인 부대 승률(누가 돌렸는지는 저장하지 않음)
 
@@ -9906,9 +9909,39 @@ def opt_save(passes=None, orders=None, jobs=None):
     if jobs is not None: store_set("opt_job", OPT_JOB_PATH, jobs)
 
 
+def opt_pause_sweep(passes, jobs):
+    """멈춤 중: 대기·진행 중 작업을 실패로 바꾸고 이용권을 돌려준다. → 바뀐 작업 번호들."""
+    if not OPT_PAUSE: return []
+    t = OPT.now(); out = []
+    for k, j in jobs.items():
+        if j["status"] in ("queued", "running"):
+            j.update(status="failed", error="작업중이라 분석을 멈췄어요. 이용권은 돌려드렸어요.", finished=t); j.pop("owned", None)
+            passes[j["did"]] = OPT.refund(passes.get(j["did"]), j.get("src"), t); out.append(k)
+    return out
+
+
+def opt_cancel_runs():
+    """멈춤 중: Cloud Run에서 돌고 있는 실행을 취소한다(실패해도 결과는 받지 않음)."""
+    if not (OPT_PAUSE and OPT_JOB): return
+    try:
+        tok = _gcp_token(); h = {"Authorization": "Bearer " + tok}
+        with urllib.request.urlopen(urllib.request.Request(f"https://run.googleapis.com/v2/{OPT_JOB}/executions", headers=h), timeout=20) as r:
+            ex = json.loads(r.read()).get("executions") or []
+        for e in ex:
+            nm = e.get("name") or ""
+            if not nm or nm in _OPT_CANCELLED or e.get("completionTime") or e.get("cancelledCount"): continue
+            try:
+                urllib.request.urlopen(urllib.request.Request(f"https://run.googleapis.com/v2/{nm}:cancel", data=b"{}", method="POST", headers={**h, "Content-Type": "application/json"}), timeout=20).read()
+                _OPT_CANCELLED.add(nm); log.info("전수 분석 멈춤: Cloud Run 실행 취소 %s", nm)
+            except Exception as x: log.warning("전수 분석 멈춤: Cloud Run 실행 취소 실패 %s: %s", nm, x)
+    except Exception as x: log.warning("전수 분석 멈춤: Cloud Run 실행 목록 실패: %s", x)
+
+
 def opt_state(did):
     passes, _o, jobs = opt_load()
-    if OPT.expire(jobs, passes): opt_save(passes=passes, jobs=jobs)
+    sw = opt_pause_sweep(passes, jobs)
+    for k in sw: opt_use(OPT.use_end, k, OPT.now(), "failed")
+    if OPT.expire(jobs, passes) or sw: opt_save(passes=passes, jobs=jobs)
     mine = sorted(((k, j) for k, j in jobs.items() if j["did"] == str(did)), key=lambda x: -x[1].get("created", 0))[:OPT.KEEP_JOBS]
     return {"pass": OPT.view(passes.get(str(did))), "jobs": [OPT.job_view(k, j) for k, j in mine]}
 
@@ -9959,7 +9992,7 @@ async def web_opt(request):
             "season": reco_season(pref_get(did).get("season"), 1), "live": conf["live"], "ready": bool(OPT_JOB or OPT_LOCAL),
             "owner": bool(OWNER_ID) and str(did) == str(OWNER_ID),
             "products": [{"id": k, "name": v["name"], "price": v["price"], "credits": v.get("credits", 0), "days": v.get("days", 0)} for k, v in OPT.PRODUCTS.items()],
-            "period_runs": OPT.PERIOD_RUNS, "imgv": _opt_imgv()}
+            "period_runs": OPT.PERIOD_RUNS, "imgv": _opt_imgv(), "paused": OPT_PAUSE_MSG if OPT_PAUSE else ""}
     html = (Path(__file__).parent / "opt_template.html").read_text("utf-8").replace("/*__BOOT__*/null", json.dumps(boot, ensure_ascii=False).replace("</", "<\\/"))
     return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
 
@@ -9990,6 +10023,7 @@ async def web_opt_api(request):
     if op == "start":
         season = reco_season(b.get("season"), 0)
         if not season: return web.json_response({"ok": False, "error": "시즌을 골라 주세요."}, status=400)
+        if OPT_PAUSE: return web.json_response({"ok": False, "code": "paused", "error": OPT_PAUSE_MSG}, status=503)   # 서버 쪽 검사: 멈춤 중엔 Cloud Run을 켜지 않음
         if not (OPT_JOB or OPT_LOCAL): return web.json_response({"ok": False, "error": "서버 분석을 준비하고 있어요. 조금만 기다려 주세요."}, status=503)
         dex = await asyncio.to_thread(lambda: store_get(f"dex_{cid}", dex_path(cid), {}) or {})
         if len(dex.get("own") or []) < 3: return web.json_response({"ok": False, "error": "추천 페이지의 장수 도감·전법 탭에서 보유 장수와 전법을 먼저 체크해 주세요."}, status=400)
@@ -10063,6 +10097,15 @@ async def web_opt_job(request):
     jid = request.match_info["jid"]; g = OPT.job_gid(jid)
     if g is None or not OPT.check_token(jid, request.headers.get("X-Opt-Token")): return web.json_response({"ok": False, "error": "권한 없음"}, status=403)
     set_gid(g)
+    if OPT_PAUSE:                                                 # 멈춤 중: 작업에 입력·결과를 받지 않고, 남은 실행은 취소
+        async with OPT_LOCK:
+            def stop():
+                passes, _o, jobs = opt_load(); sw = opt_pause_sweep(passes, jobs)
+                for k in sw: opt_use(OPT.use_end, k, OPT.now(), "failed")
+                if sw: opt_save(passes=passes, jobs=jobs)
+            await asyncio.to_thread(stop)
+        asyncio.create_task(asyncio.to_thread(opt_cancel_runs))
+        return web.json_response({"ok": False, "error": OPT_PAUSE_MSG}, status=404)
     if request.method == "GET":
         async with OPT_LOCK:
             def mark():

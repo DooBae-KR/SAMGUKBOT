@@ -267,7 +267,7 @@ function renderJobs(js) {
     return `<div class="job"><div class="row"><span class="st ${esc(j.status)}">${lab}</span><b>${esc(({3:'W1',5:'W2'})[+j.season]||'시즌 '+j.season)}</b><span class="note" style="margin:0">${j.created ? day(j.created) : ''}</span></div>${body}</div>`;
   }).join('');
   const busy = js.some(j => j.status === 'queued' || j.status === 'running');
-  $('#start').disabled = busy || !B.ready;
+  $('#start').disabled = !B.paused && (busy || !B.ready);
   clearTimeout(timer); if (busy) timer = setTimeout(refresh, 15000);
 }
 
@@ -329,9 +329,10 @@ async function runStart() {
   const m = $('#startMsg'); m.className = 'msg'; m.textContent = '';
   $('#start').disabled = true;
   try { const s = await api('start', {season: +$('#season').value}); renderPass(s.pass); renderJobs(s.jobs); m.className = 'msg ok'; m.textContent = '분석을 시작했어요. 10~15분쯤 걸려요.'; }
-  catch (e) { m.className = 'msg err'; m.textContent = e.message; $('#start').disabled = false; if (e.code === 'pass') { m.textContent = ''; payOpen(e.message); } }
+  catch (e) { m.className = 'msg err'; m.textContent = e.message; $('#start').disabled = false; if (e.code === 'paused') { B.paused = e.message; alert(e.message); return; } if (e.code === 'pass') { m.textContent = ''; payOpen(e.message); } }
 }
 $('#start').onclick = () => {
+  if (B.paused) { alert(B.paused); $('#startMsg').className = 'msg'; $('#startMsg').textContent = B.paused; return; }   // 엔진 고치는 동안 멈춤(서버도 막음)
   if (noPass(PASS)) { payOpen(); return; }                       // 무료 1회를 쓴 뒤에는 누르면 바로 이용권 구매 창
   if (onlyFree(PASS)) { $('#freeQ').innerHTML = PASS.open ? '지금은 테스트 기간이라 무료예요.' : '무료로 1회 가능합니다.'; $('#freeq').classList.add('on'); return; }   // 무료 1회: 도감을 다 채웠는지 먼저 묻는다(두배님 12-31)
   runStart();
@@ -342,9 +343,10 @@ const Q = new URLSearchParams(location.search), QS = +Q.get('s'), LOCK = Q.get('
 if (LOCK) B.season = QS;
 $('#season').innerHTML = B.seasons.map(s => `<option value="${s}"${s === B.season ? ' selected' : ''}>${({3:'W1',5:'W2'})[+s]||'시즌 '+s}</option>`).join('');
 if (LOCK) { $('#season').disabled = true; $('#season').title = '내정보 덱추천은 현재 시즌으로 분석해요'; }
-if (!B.ready) { $('#start').disabled = true; $('#startMsg').className = 'msg'; $('#startMsg').textContent = '서버 분석을 준비하고 있어요.'; }
+if (!B.ready && !B.paused) { $('#start').disabled = true; $('#startMsg').className = 'msg'; $('#startMsg').textContent = '서버 분석을 준비하고 있어요.'; }
 renderProds();
-refresh().then(() => { if (new URLSearchParams(location.search).get('go') === '1' && B.ready && PASS && !$('#start').disabled) $('#start').click(); });   // 내정보 '덱추천' 버튼으로 들어오면 바로 무료 확인·이용권 창을 띄움
+if (B.paused) { $('#startMsg').className = 'msg'; $('#startMsg').textContent = B.paused; if (Q.get('go') === '1') alert(B.paused); }
+refresh().then(() => { if (!B.paused && new URLSearchParams(location.search).get('go') === '1' && B.ready && PASS && !$('#start').disabled) $('#start').click(); });   // 내정보 '덱추천' 버튼으로 들어오면 바로 무료 확인·이용권 창을 띄움
 </script>
 </body>
 </html>
