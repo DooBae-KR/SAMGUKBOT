@@ -973,3 +973,16 @@ table.g2dt td.lv{width:52px}
 @media (max-width:1279px){.g5{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:960px){.g5{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.g5{grid-template-columns:minmax(0,1fr)}}
+/* 08장 장수 칸: 사진 왼쪽, 이름과 전법 그림 오른쪽, 세팅 표는 아래 */
+.g5 .mem{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:8px;row-gap:4px;align-items:start}
+.g5 .mem .por{display:contents}
+.g5 .mem .pimg{grid-column:1;grid-row:1/3}
+.g5 .mem .por>div:not(.pimg){grid-column:2;grid-row:1}
+.g5 .mem .pos,.g5 .mem .tl{display:none}
+.g5 .mem .nm{margin:0}
+.g5 .mem .slots{grid-column:2;grid-row:2;margin:0;gap:4px}
+.g5 .mem .slot{flex:0 0 auto}
+.g5 .mem .slot.multi{flex-basis:auto;padding:2px}
+.g5 .mem .slot .tac{width:42px;flex:none}
+.g5 .mem .slot .tac span{font-size:10px;line-height:1.2}
+.g5 .s3m dl.dh-t{grid-column:1/-1;margin-top:6px}
