@@ -18,6 +18,14 @@ ASSETS = {"gc-extra.css", "gc-anim.css", "gc-tools.js", "gc-anim.js", "gc-reg.js
 _SK = []
 
 
+
+_AR = re.compile(r"[\d.]+\s*%?\s*(?:→|->)\s*(?=[\d.])")
+
+
+def _ar(t):
+    """전법 설명은 → 뒤 수치만 보여 준다(두배님 12-31)."""
+    return _AR.sub("", str(t or ""))
+
 def asset_ver():
     try: return str(int(max((ASSET_DIR / f).stat().st_mtime for f in ASSETS)))
     except OSError: return "0"
@@ -75,12 +83,12 @@ class _Page:
         tm = " · ".join(x for x in [a.get("nation") or h.get("nation"), a.get("pos") or h.get("pos"), a.get("troop") or h.get("troop")] if x)
         sk = a.get("sk") or h.get("sk")
         ts = f'고유 전법 · {sk} ({" · ".join(x for x in [a.get("sktype") or h.get("sktype"), ("발동률 " + a["rate"]) if a.get("rate") else ""] if x)})' if sk else ""
-        return f'tabindex="0" data-tt="{e(n)}"' + (f' data-tm="{e(tm)}"' if tm else "") + (f' data-ts="{e(ts)}"' if ts else "") + f' data-td="{e(a.get("sdesc") or "설명 자료가 없는 장수입니다.")}"'
+        return f'tabindex="0" data-tt="{e(n)}"' + (f' data-tm="{e(tm)}"' if tm else "") + (f' data-ts="{e(ts)}"' if ts else "") + f' data-td="{e(_ar(a.get("sdesc")) or "설명 자료가 없는 장수입니다.")}"'
 
     def tac(self, t, extra=""):
         n = t["n"] if isinstance(t, dict) else t; s = self.SA.get(n) or self.SAK.get(nk(n)) or {}
         tm = " · ".join(x for x in [s.get("grade"), s.get("type") or (t.get("type") if isinstance(t, dict) else ""), s.get("trait") or (t.get("trait") if isinstance(t, dict) else ""), ("발동률 " + s["rate"]) if s.get("rate") else ""] if x)
-        td = (s.get("desc") or s.get("sdesc") or "설명 자료가 없는 전법입니다.") + extra
+        td = (_ar(s.get("desc") or s.get("sdesc")) or "설명 자료가 없는 전법입니다.") + extra
         src = self.pic("SKI", s.get("n") or n, 104, 160)
         im = f'<img loading="lazy" src="{e(src)}" width="104" height="160" alt="{e(n)}">' if src else f'<div class="ph"><b>{e(n)}</b></div>'
         return f'<div class="slot"><div class="tac" tabindex="0" data-tt="{e(n)}"' + (f' data-tm="{e(tm)}"' if tm else "") + f' data-td="{e(td)}">{im}<span>{e(n)}</span></div></div>'
@@ -219,7 +227,7 @@ class _Page:
             kb = " ".join(x for x in [n, s.get("type"), s.get("trait"), s.get("grade")] if x).replace(" ", "")
             k = kb + ("보유" if nk(n) in self.OWN_S else "")
             rows.append(f'<tr data-sn="{e(n)}" data-kb="{e(kb)}" data-k="{e(k)}"><td class="lv">{e(s.get("type") or "-")}</td><td>{im}<b>{e(n)}</b><span class="chk"{"" if nk(n) in self.OWN_S else " hidden"}>보유</span><br>'
-                        f'{e(" · ".join(x for x in [s.get("grade"), s.get("trait"), ("발동률 " + s["rate"]) if s.get("rate") else ""] if x))}</td><td class="cp">{e(s.get("desc") or s.get("sdesc") or "")}</td></tr>')
+                        f'{e(" · ".join(x for x in [s.get("grade"), s.get("trait"), ("발동률 " + s["rate"]) if s.get("rate") else ""] if x))}</td><td class="cp">{e(_ar(s.get("desc") or s.get("sdesc")))}</td></tr>')
         dex_s = f'<div class="panel" id="dx-s"><div class="scroll"><table class="t gtab"><tr><th>종류</th><th>전법</th><th>효과</th></tr>{"".join(rows)}</table></div></div>'
         nh, ns = len(D["all"]["h"]), len(D["all"]["s"])
         srch = (f'<div class="panel"><div class="note">장수 {nh}명 · 전법 {ns}개. 이름, 국가, 병종, 종류로 찾을 수 있고 <b>보유</b>라고 치면 가진 것만 나와요. 보유 표시는 03장 등록과 함께 바뀌어요. 초상에 손가락을 대거나 마우스를 올리면 고유 전법 설명이 나와요.</div>'
@@ -267,11 +275,11 @@ class _Page:
         himg = {}; hinf = {}
         for h in D["all"]["h"]:
             n = h["n"]; tm, a = self.hinfo(n); himg[n] = self.pic("HERO", n, 120, 188)
-            hinf[n] = {"tm": tm, "sk": a.get("sk") or "", "skx": " · ".join(x for x in [a.get("sktype"), ("발동률 " + a["rate"]) if a.get("rate") else ""] if x), "td": a.get("sdesc") or ""}
+            hinf[n] = {"tm": tm, "sk": a.get("sk") or "", "skx": " · ".join(x for x in [a.get("sktype"), ("발동률 " + a["rate"]) if a.get("rate") else ""] if x), "td": _ar(a.get("sdesc"))}
         tinf = {}
         for s in D["all"]["s"]:
             tinf[s["n"]] = {"tm": " · ".join(x for x in [s.get("grade"), s.get("type"), s.get("trait"), ("발동률 " + s["rate"]) if s.get("rate") else ""] if x),
-                            "td": s.get("desc") or s.get("sdesc") or "", "img": self.pic("SKI", s["n"], 104, 160)}
+                            "td": _ar(s.get("desc") or s.get("sdesc")), "img": self.pic("SKI", s["n"], 104, 160)}
         return {"api": {"t": D.get("t"), "acct": D.get("acct") or "", "season": D.get("season")},
                 "own": {"h": sorted(self.OWN_H), "s": [x["n"] for x in D["all"]["s"] if nk(x["n"]) in self.OWN_S], "tr": D["own"].get("tr") or {}},
                 "pvp": [], "dev": [], "tacs": [[t, grp[t]] for t in grp], "tacIdx": {s["n"]: 1 for s in ss},

@@ -166,7 +166,7 @@ function statHtml(u) {
   if (!u.stats || !u.stats.length) return '<div class="note">이 결과에는 스탯 기록이 없어요(새로 분석하면 보여요).</div>';
   return `<div class="sg">${u.stats.map(x => {
     const cap = 50 + 10 * (x.stone || 0), sum = (x.add || []).reduce((a, b) => a + b, 0);
-    return `<div class="hero"><b>${esc(x.n)}</b><small>돌 ${x.stone || 0}단계 · 포인트 ${sum}/${cap}${x.auto ? ' · 티어덱 배분대로 자동' : ' · 내가 넣은 배분'}</small><div>${SN.map((k, q) => `<span>${k} ${x.b[q]}${x.add[q] ? `<em> +${x.add[q]}</em>` : ''}</span>`).join('')}</div></div>`;
+    return `<div class="hero"><b>${esc(x.n)}</b><small>돌 ${x.stone || 0}단계 · 포인트 ${sum}/${cap}${x.auto ? ' · 티어덱 배분대로 자동' : ' · 내가 넣은 배분'}</small><div>${SN.map((k, q) => `<span>${k} ${Math.round(x.b[q])}${x.add[q] ? `<em> +${x.add[q]}</em>` : ''}</span>`).join('')}</div></div>`;
   }).join('')}</div><div class="note">레벨 50 = 50포인트, 돌 1개당 10포인트. 표시한 능력치는 진영·건물 기술(+20)까지 더한 전투 시작 값이에요.</div>`;
 }
 

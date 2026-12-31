@@ -591,6 +591,8 @@ function stat(d){
   const total=hn.length+ex.length+sk.length,have=own.length+oex.length+osk.length;
   return {hp:Math.round(own.length/hn.length*100),tp:Math.round(have/total*100),own,miss:hn.filter(n=>!OWN.has(n)),nh:hn.length,ex:ex.length,oex:oex.length,st:sk.length,os:osk.length,sp:sk.length?Math.round(osk.length/sk.length*100):null,needSk:sk.filter(s=>!OWNSK.has(s.split('|')[1])).map(s=>s.split('|')[1])};
 }
+const AR=t=>String(t||'').replace(/[\d.]+\s*%?\s*(?:→|->)\s*(?=[\d.])/g,'');   /* 전법 설명은 → 뒤 수치만(두배님 12-31) */
+const R0=v=>{const n=parseFloat(v);return Number.isFinite(n)?Math.round(n):v};   /* 능력치 소수점 반올림 */
 const brk=s=>`장수 ${s.own.length}/${s.nh} · 전용 전법 ${s.oex}/${s.ex}${s.st?` · 학습 전법 ${s.os}/${s.st}`:''}`;
 function pctBadge(d){if(!OWN.size)return '';const s=stat(d);return `<span class="pc ${s.tp===100?'full':''}">${s.tp}%</span>`}
 /* ───── 화면 ───── */
@@ -1071,7 +1073,7 @@ dogam(){
   return `<h1>장수 도감</h1><p class="sub">${dsBar()}가지고 있는 장수를 눌러 켜세요. 정렬은 <b>미보유 장수 → 나라별(촉·위·오·군) → 이름순</b>입니다. 장수 전용 전법은 장수를 가지면 자동 보유입니다. 그 외 학습 전법은 전법 도감에서 따로 눌러야 하고, 덱 진행도(%)는 장수 + 전용 전법 + 학습 전법을 모두 합쳐 계산합니다. 선택은 자동으로 저장됩니다.</p>
   <div class="bar"><b>보유 ${[...OWN].length}명 · 직접 고른 전법 ${OWNSK.size}개</b><button data-all>전체 선택</button><button data-clear>초기화</button><button data-scan="hero">📷 사진으로 채우기</button></div>
   <div class="dogam">${used.map(n=>{const on=OWN.has(n);const sk=EXCL[n]?['전용: '+EXCL[n]]:[];
-    const x=HD[n]||{};return `<div class="dg ${on?'on':''}" data-own="${n}" title="${esc(((x.sk||'')+' — '+(x.desc||'')).slice(0,300))}">${IMG(n)?`<img src="${IMG(n)}" loading="lazy" onerror="this.onerror=null;this.src=PH">`:`<img src="${PH}">`}<b>${n}${x.season==2?' <i class="s2">S2</i>':''}</b><span class="hi">${[x.nation,x.pos,x.troop].filter(Boolean).join(' · ')}</span><span>${on?(sk.length?sk.join(' · '):'전용 전법 미확인'):'미보유'}</span>${on?`<span class="trs" data-trs="${n}"><span class="gms">${[1,2,3,4,5].map(k=>`<b class="gm${trN(n)>=k?' on':''}" data-gem="${n}|${k}" title="돌 ${k}단계"></b>`).join('')}</span><button class="trb" data-trb="${n}">스탯 조율 · 남은 ${50+trN(n)*10-trA(n).reduce((a,b)=>a+b,0)}</button></span>`:''}</div>`}).join('')}</div>
+    const x=HD[n]||{};return `<div class="dg ${on?'on':''}" data-own="${n}" title="${esc(((x.sk||'')+' — '+AR(x.desc)).slice(0,300))}">${IMG(n)?`<img src="${IMG(n)}" loading="lazy" onerror="this.onerror=null;this.src=PH">`:`<img src="${PH}">`}<b>${n}${x.season==2?' <i class="s2">S2</i>':''}</b><span class="hi">${[x.nation,x.pos,x.troop].filter(Boolean).join(' · ')}</span><span>${on?(sk.length?sk.join(' · '):'전용 전법 미확인'):'미보유'}</span>${on?`<span class="trs" data-trs="${n}"><span class="gms">${[1,2,3,4,5].map(k=>`<b class="gm${trN(n)>=k?' on':''}" data-gem="${n}|${k}" title="돌 ${k}단계"></b>`).join('')}</span><button class="trb" data-trb="${n}">스탯 조율 · 남은 ${50+trN(n)*10-trA(n).reduce((a,b)=>a+b,0)}</button></span>`:''}</div>`}).join('')}</div>
   <div hidden>${recHTML()}
   <div class="sec">내 덱 완성도 <small style="font-weight:400">(장수 + 전용 전법 + 학습 전법)</small></div>
   <div class="comp">${rows.map(({d,s})=>`<div class="cp ${s.tp===100?'full':''}"><div class="cph"><b>${d.name}</b><span class="tag ${d.menu==='pvp'?'pvp':'dev'}">${d.menu==='pvp'?'PvP 0티어':'개척'}</span><span class="big">${s.tp}%</span></div>
@@ -1166,10 +1168,10 @@ function tipHTML(s){
   const [k,a,b]=s.split('|');
   if(k==='h'){
     const d=DECKS.find(x=>x.id===a),h=d.heroes.find(x=>x.n===b);
-        const x=HD[b];return `<h4>${b}</h4><em>${h.role}</em>${h.stat?`<div>육성 스탯: <b>${h.stat}</b></div>`:''}`+(x?`<div class="src"><small>${x.nation} · ${x.pos} · ${x.style} · ${x.troop}</small>무 ${x.st[0]} · 지 ${x.st[1]} · 통 ${x.st[2]} · 선 ${x.st[3]}<br><b style="color:var(--gold)">${x.sk}</b> <em>(${x.sktype}·${x.sktrait}·${x.rate})</em></div>`:'');
+        const x=HD[b];return `<h4>${b}</h4><em>${h.role}</em>${h.stat?`<div>육성 스탯: <b>${h.stat}</b></div>`:''}`+(x?`<div class="src"><small>${x.nation} · ${x.pos} · ${x.style} · ${x.troop}</small>무 ${R0(x.st[0])} · 지 ${R0(x.st[1])} · 통 ${R0(x.st[2])} · 선 ${R0(x.st[3])}<br><b style="color:var(--gold)">${x.sk}</b> <em>(${x.sktype}·${x.sktrait}·${x.rate})</em></div>`:'');
   }
-  if(k==='x'){const x=HD[a];return `<h4>${x.sk}</h4><em>${a} 전용 · ${x.sktype}·${x.sktrait}·발동 ${x.rate}</em><div class="src">${esc(x.desc)}</div>`}
-  if(k==='s'){const hs=heroOfSkill(a),x=SKD[a];return `${SKI[a]?`<img class="sktip" src="${SKIMG(a)}">`:''}<h4>${a}</h4>${x?`<em>${x.grade} · ${x.type}·${x.trait}·발동 ${x.rate}</em><div>${esc(x.desc)}</div>`:''}<div class="src"><em>추천 장수: ${hs.join(', ')||'—'}</em></div>`}
+  if(k==='x'){const x=HD[a];return `<h4>${x.sk}</h4><em>${a} 전용 · ${x.sktype}·${x.sktrait}·발동 ${x.rate}</em><div class="src">${esc(AR(x.desc))}</div>`}
+  if(k==='s'){const hs=heroOfSkill(a),x=SKD[a];return `${SKI[a]?`<img class="sktip" src="${SKIMG(a)}">`:''}<h4>${a}</h4>${x?`<em>${x.grade} · ${x.type}·${x.trait}·발동 ${x.rate}</em><div>${esc(AR(x.desc))}</div>`:''}<div class="src"><em>추천 장수: ${hs.join(', ')||'—'}</em></div>`}
   if(k==='c'){return `<h4>${b}</h4><em>손상향덱 후보 장수 — 영상에서 보조 슬롯 후보로 제시</em>`}
   if(k==='d'){const d=DECKS.find(x=>x.id===a);return `<h4>${d.name}</h4>${d.sum}${d.win?`<div class="src"><small>이길 때</small>${d.win}</div>`:''}${d.lose?`<div class="src"><small>질 때</small>${d.lose}</div>`:''}`}
   if(k==='g'){const u=DECKS.filter(d=>d.heroes.some(h=>h.n===a)||(d.cand||[]).includes(a));return `<h4>${a}</h4>${u.map(d=>`<div>${d.menu==='pvp'?'PvP':'개척'} · ${d.name}${(d.cand||[]).includes(a)?' (후보)':''}</div>`).join('')}`}
@@ -1212,8 +1214,8 @@ function trModal(n){
   m.dataset.n=n;
   m.innerHTML=`<div class="trp"><h3><span>${n} · 돌 ${k}/5</span><button data-trm="close" style="background:#2a3138;color:#e8e2d0;border:1px solid #4a525a;border-radius:6px;padding:4px 10px;cursor:pointer">돌아가기</button></h3>
   <div class="bar"><button data-trm="reset">↺ 초기화</button><div class="av">사용 가능<b>${cap-used}</b></div></div>
-  ${L.map((l,i)=>`<div class="r"><span class="l">${l}</span><span class="v">${b?b[i]+a[i]:'-'}${a[i]?`<em>(+${a[i]})</em>`:''}</span><button data-trm="m|${i}"${a[i]?'':' disabled'}>−</button><button data-trm="p|${i}"${used>=cap?' disabled':''}>+</button></div>`).join('')}
-  ${b?'':'<div style="font-size:12px;color:#9bb">기본 스탯 정보가 없어 증가분만 표시됩니다.</div>'}</div>`;
+  ${L.map((l,i)=>`<div class="r"><span class="l">${l}</span><span class="v">+${a[i]}</span><button data-trm="m|${i}"${a[i]?'':' disabled'}>−</button><button data-trm="p|${i}"${used>=cap?' disabled':''}>+</button></div>`).join('')}
+  </div>`;
 }
 function trSet(n,lv,a){a=a||trA(n);if(lv>0||a.some(x=>x>0))TR[n]={n:lv,a};else delete TR[n]}
 function trRefresh(){const y=scrollY;saveOwn();render();scrollTo(0,y)}
