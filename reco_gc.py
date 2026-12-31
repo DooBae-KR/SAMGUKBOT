@@ -125,12 +125,16 @@ class _Page:
         return " · ".join(x for x in [a.get("nation"), a.get("pos"), a.get("troop")] if x), a
 
     # ---------- 장 ----------
-    def ch_mine(self):
+    def ch_mine(self, opt_url=""):
         D = self.D; nh, ns = len(D["own"]["h"]), len(D["own"]["s"])
         base = f"{season_label(D.get('season'))} · 보유 장수 {nh}명 · 보유 전법 {ns}개 기준"
-        b = ('<div class="panel"><div class="note" id="rp"><b>PvP 추천</b> · 티어덱 상대 모의 승률 순, 장수가 겹치지 않게 최대 5부대.</div><div data-gc="pvp"></div></div><div data-gc="pvp-cards"></div>'
+        go = (opt_url + ("&" if "?" in opt_url else "?") + urlencode({"s": D.get("season") or "", "go": 1})) if opt_url else ""
+        top = (f'<div class="panel" id="rk"><div class="note"><b>내 덱 추천</b> · 아래 PvP 추천은 이 화면(브라우저)에서 바로 계산한 결과예요. '
+               '<b>덱 전수 분석</b>은 보유한 장수·전법을 전부 서버에서 겨뤄 최상의 5부대와 상성표·전보를 보여 드려요(6분 안팎, 장비·병법·병종 포함). 지금 시즌으로 분석해요.</div>'
+               f'<p style="margin:10px 0 0"><a class="cc-go" href="{e(go)}">덱 전수 분석 하기</a></p></div>') if go else ""
+        b = (top + '<div class="panel"><div class="note" id="rp"><b>PvP 추천</b> · 티어덱 상대 모의 승률 순, 장수가 겹치지 않게 최대 5부대.</div><div data-gc="pvp"></div></div><div data-gc="pvp-cards"></div>'
              '<div class="panel"><div class="note" id="rd"><b>개척 추천</b> · 보유 장수와 전법에 맞춘 개척용 부대.</div><div data-gc="dev"></div></div><div data-gc="dev-cards"></div>')
-        return self.sec(1, "e-ram", "내 추천 편성", base + " · 계산 중", "PvP 추천:rp|개척 추천:rd", b, f' data-gc="sub1" data-base="{e(base)}"')
+        return self.sec(1, "e-ram", "내 추천 편성", base + " · 계산 중", ("덱 전수 분석:rk|" if go else "") + "PvP 추천:rp|개척 추천:rd", b, f' data-gc="sub1" data-base="{e(base)}"')
 
     def ch_tier(self, old_url=""):
         """02 티어덱: 요약 카드 3개 · 장수 이름 찾기 · 정렬 · 덱마다 한 줄(장수 사진·추천 전법·티어·내 상황), 누르면 부대 카드가 펼쳐진다."""
@@ -247,12 +251,11 @@ class _Page:
         optL = optT(True)
         b = ('<div class="panel" id="sm"><div class="note">왼쪽은 <b>내 추천이나 티어덱</b>, 오른쪽은 <b>티어덱</b>을 골라 붙여 봐요. 전법 칸을 바꿔 비교할 수 있고, 장수마다 <b>병종·병종 특화·병법·특기·이펙트</b>를 고를 수 있어요. '
              '처음 값은 티어덱 정보와 추천 장비에서 가져와요. 병법은 <b>그 장수에 매핑된 금병법</b>(병법 시트)과 <b>공통 병법</b>만 고를 수 있고, 티어덱 원문 중 둘 다 아닌 이름은 빼고 시작해요. 내 추천은 01장 계산이 끝나면 목록에 들어와요. 한 번 누르면 100번 싸운 결과가 나와요.</div>'
-             '<div class="note" style="margin-top:8px">계산은 추천 페이지의 시뮬레이터를 그대로 써요. 아직 계산에 없는 것: 궁병 기본 특성, 병종 상성 배율, 특기 중 간계·설한·묘책·의지·신궁·침착, 금인장 병법 일부(설정 칸에 <i>설명만</i>으로 표시), 탈것 특기.</div></div>'
+             '<div class="note" style="margin-top:8px">계산은 덱 전수 분석과 같은 시뮬레이터예요. 진형과 장수마다 돌 단계·스탯 배분도 고를 수 있어요. 병종 정통·특화는 시즌2에서만 계산해요. 아직 계산에 없는 것: 특기 중 간계·설한·묘책·의지·신궁·침착, 효과 자료가 없는 병법(설정 칸에 <i>설명만</i>으로 표시), 탈것 특기.</div></div>'
              '<div class="gcsim">'
              f'<div class="gver"><div class="gv"><span class="gv-t">왼쪽 · 내 편</span>{sel("L", optL)}<div class="gcs-deck" data-side="L"></div></div>'
              f'<div class="gv sp"><span class="gv-t">오른쪽 · 상대</span>{sel("R", optT(True))}<div class="gcs-deck" data-side="R"></div></div></div>'
-             + (f'<div class="panel" id="sm-opt"><div class="note"><b>덱 전수 분석</b>: 보유한 장수·전법을 전부 겨뤄 최상의 5부대를 서버에서 찾아 드려요(10~15분, 처음 1회 무료).</div>'
-                f'<p style="margin:10px 0 0"><a class="cc-go" href="{e(opt_url)}">전수 분석 열기</a></p></div>' if opt_url else '') +
+             +
              '<div class="panel" id="sm-run"><div class="gx-match"></div><p style="margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label>스탯 보정 + <input class="gcs-up" type="number" min="0" max="200" value="0" style="font:inherit;width:70px;padding:4px 6px"> %</label>'
              '<button type="button" class="cc-go" style="border:0;cursor:pointer;font:inherit;font-weight:700" onclick="GCS.run(this)">⚔ 시뮬레이션 실행 (100회)</button></p><div class="gcs-res" id="sm-res"></div></div></div>')
         return self.sec(6, "e-treb", "시뮬레이션", "내 덱과 티어덱을 붙여 100번 싸워 보기 · 병종·병법·특기·이펙트까지 고르기 · 첫 전투 재생", "덱 고르기:sm|실행·결과:sm-run", b)
@@ -304,7 +307,7 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
     byn = {}
     for h in D["all"]["h"]: byn.setdefault(h.get("nation") or "기타", []).append(h)
     ss = sorted(D["all"]["s"], key=lambda s: (TO.index(s.get("type")) if s.get("type") in TO else 9, GO.get(s.get("grade"), 5), s["n"]))
-    secs = P.ch_mine() + P.ch_tier(old_url) + P.ch_reg(byn, ss) + P.ch_equip() + P.ch_dex(byn, ss) + P.ch_sim(opt_url) + P.ch_tools(old_url)
+    secs = P.ch_mine(opt_url) + P.ch_tier(old_url) + P.ch_reg(byn, ss) + P.ch_equip() + P.ch_dex(byn, ss) + P.ch_sim(opt_url) + P.ch_tools(old_url)
     names = ["내 추천 편성", "티어덱", "장수·전법 등록", "장비 추천", "도감", "시뮬레이션", "도구 모음"]
     brief = '<div class="brief">' + "".join(f'<a href="#s{k + 1}"><i>{k + 1:02d}</i><b>{n}</b></a>' for k, n in enumerate(names)) + "</div>"
     # 머리
