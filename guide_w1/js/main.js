@@ -93,12 +93,13 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');i
  goTo(el,top);try{history.replaceState(null,'','#'+(id||'top'))}catch(err){}});
 const brief=$$('.brief a');
 const names=brief.map(a=>a.querySelector('b').textContent);
+const nums=brief.map((a,i)=>{const e=a.querySelector('i');return e?e.textContent.trim():('0'+(i+1)).slice(-2)});
 const N=names.length,STEP=360/N;let sel=0,shownCard=-1;const dst={rot:0};
 const dial=$('#dial'),face=dial.querySelector('.face'),wrap=$('#dnodes'),ticks=$('#ticks'),svgns='http://www.w3.org/2000/svg';
 for(let k=0;k<N*8;k++){const a=k*STEP/8,l=document.createElementNS(svgns,'line'),maj=k%8===0,r1=maj?126:136,rad=a*Math.PI/180;
  l.setAttribute('x1',(r1*Math.cos(rad)).toFixed(1));l.setAttribute('y1',(r1*Math.sin(rad)).toFixed(1));l.setAttribute('x2',(146*Math.cos(rad)).toFixed(1));l.setAttribute('y2',(146*Math.sin(rad)).toFixed(1));
  l.setAttribute('stroke-width',maj?'2':'1');ticks.appendChild(l)}
-const nodes=names.map((n,i)=>{const b=document.createElement('button');b.type='button';b.className='dnode';b.textContent=('0'+(i+1)).slice(-2);b.setAttribute('aria-label',n);
+const nodes=names.map((n,i)=>{const b=document.createElement('button');b.type='button';b.className='dnode';b.textContent=nums[i];b.setAttribute('aria-label',n);
  b.addEventListener('click',()=>{if(i===sel)jump(i);else pick(i)});wrap.appendChild(b);return b});
 const dno=$('#dno'),dname=$('#dname'),dgo=$('#dgo'),dread=dno.parentNode;
 const radius=()=>dial.clientWidth*.405;
@@ -117,7 +118,7 @@ function fillCard(i){const s=document.getElementById('s'+(i+1));if(!s||!chcard)r
  const title=h?(h.getAttribute('aria-label')||h.textContent):names[i];
  chcard.innerHTML='';
  const hd=mk('div','cv-head');
- hd.appendChild(mk('div','cc-no',no?no.textContent:'CHAPTER '+('0'+(i+1)).slice(-2)));
+ hd.appendChild(mk('div','cc-no',no?no.textContent:'CHAPTER '+nums[i]));
  hd.appendChild(mk('div','cc-t',title));
  if(sub)hd.appendChild(mk('div','cc-s',sub.textContent));
  cvChips=[];const d=s.dataset.chips;
@@ -142,7 +143,7 @@ if(chcard)chcard.addEventListener('click',e=>{
  const f=e.target.closest('figure.shot');if(f){const im=f.querySelector('img');if(im){li.src=im.src;lb.classList.add('on')}}
 });
 let idx=[];
-function show(light){idx.forEach((b,i)=>{const on=i===sel;b.classList.toggle('on',on);b.setAttribute('aria-current',on?'true':'false');if(on&&chips){const p=chips;const l=b.offsetLeft-p.clientWidth/2+b.clientWidth/2;try{p.scrollTo({left:l,behavior:'smooth'})}catch(e){p.scrollLeft=l}}});dial.setAttribute('aria-valuenow',sel+1);dial.setAttribute('aria-valuetext',names[sel]);if(!light)fillCard(sel);dno.textContent=('0'+(sel+1)).slice(-2);dname.textContent=names[sel];dgo.href='#s'+(sel+1);
+function show(light){idx.forEach((b,i)=>{const on=i===sel;b.classList.toggle('on',on);b.setAttribute('aria-current',on?'true':'false');if(on&&chips){const p=chips;const l=b.offsetLeft-p.clientWidth/2+b.clientWidth/2;try{p.scrollTo({left:l,behavior:'smooth'})}catch(e){p.scrollLeft=l}}});dial.setAttribute('aria-valuenow',sel+1);dial.setAttribute('aria-valuetext',names[sel]);if(!light)fillCard(sel);dno.textContent=nums[sel];dname.textContent=names[sel];dgo.href='#s'+(sel+1);
  nodes.forEach((b,i)=>b.classList.toggle('on',i===sel));brief.forEach((a,i)=>a.classList.toggle('on',i===sel));
  if(!light&&hasG&&!reduce)G.fromTo([dno,dname],{y:16,autoAlpha:0},{y:0,autoAlpha:1,duration:.45,stagger:.06,ease:'power2.out',overwrite:true})}
 function pick(i){let d=((i-sel)%N+N)%N;if(d>N/2)d-=N;const target=Math.round(dst.rot/STEP)*STEP-d*STEP;sel=i;
@@ -192,7 +193,7 @@ dial.addEventListener('keydown',e=>{const k=e.key;
  else if(k==='Home'){pick(0)}else if(k==='End'){pick(N-1)}else if(k==='Enter'||k===' '){jump(sel)}else return;e.preventDefault()});
 window.addEventListener('resize',place);
 if(chips){chips.innerHTML='';chips.setAttribute('aria-label','챕터 목록');
- idx=names.map((n,i)=>{const b=document.createElement('button');b.type='button';b.className='ix';b.innerHTML='<i>'+('0'+(i+1)).slice(-2)+'</i>'+n;
+ idx=names.map((n,i)=>{const b=document.createElement('button');b.type='button';b.className='ix';b.innerHTML='<i>'+nums[i]+'</i>'+n;
   b.addEventListener('click',()=>{pick(i);const h=$('.hero');if(h&&h.getBoundingClientRect().top<-40)goTo(h,true)});chips.appendChild(b);return b})}
 place();shownCard=sel;show();
 const dbox=$('#dialbox'),heroEl=$('.hero');
