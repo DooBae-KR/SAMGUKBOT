@@ -1695,6 +1695,7 @@ function draw(){
   <div class="sbar"><span class="m">현재: <b>${esc(NAME[TAB]||'')}</b></span><span class="sp"></span>
   <a class="sbtn ${D.season===1?'on':''}" href="${q(1)}">시즌1</a><a class="sbtn ${D.season===2?'on':''}" href="${q(2)}">시즌2</a><a class="sbtn ${D.season===3?'on':''}" href="${q(3)}">시즌3</a></div>
   ${GRP.includes(TAB)?mineBar():''}${TAB==='dex'?dexView():TAB==='sim'?sim():TAB==='mine'?mine():TAB==='board'?board():TAB==='build'?`<div class="bwrap">${build()}</div>`:TAB==='market'?market():TAB==='strat'?strat():TAB==='rank'?rank():TAB==='equip'?equip():FR[TAB]?frame(TAB):rank()}${nav}${sheet}`}
+{const qp=(location.search.match(/[?&]put=([^&]*)/)||[])[1];if(qp){try{const n=decodeURIComponent(qp.replace(/\+/g,' '));history.replaceState(null,'',location.pathname+location.search.replace(/[?&]put=[^&]*/,'').replace(/^&/,'?')+location.hash);if(((D.rank||{}).decks||[]).some(d=>d.name===n)){tierPut(n)}}catch(e){}}}      // 새 화면 티어덱의 '편성기에 담기'(?tab=build&put=덱 이름)
 draw();
 </script>
 <link rel="stylesheet" href="/pg/pageguide.css"><script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="recotools" defer></script>
