@@ -25,7 +25,7 @@ body>header{display:none}
 .acx{display:flex;gap:6px;align-items:center;margin-left:auto}
 @media(min-width:900px){
  .ops nav.hr-nav{height:100vh}
- .accbox{display:none}      /* PC: 계정 고르기는 메뉴 맨 위, 후원·알림·모바일 보기는 메뉴 맨 아래에 고정(가운데 메뉴만 스크롤) */
+ .accbox:empty{display:none}      /* PC: 계정 고르기는 메뉴 맨 위, 후원·알림·모바일 보기는 메뉴 맨 아래에 고정(가운데 메뉴만 스크롤) */
  .ops nav.hr-nav{display:flex;flex-direction:column;padding:0}.ops nav.hr-nav>#nav{flex:1;min-height:0;overflow-y:auto;padding:8px 0;align-content:start}
  .navacc{flex:none;display:flex;flex-direction:column;gap:8px;padding:10px}.navacc:empty{display:none}#navtop{border-bottom:1px solid var(--border)}#navbot{border-top:1px solid var(--border);padding-bottom:58px}
  .acs{flex-direction:column;align-items:stretch;flex:none}.acs .btn,.acs select{width:100%}.navacc .acx{flex-direction:column;align-items:stretch;margin:0}
@@ -312,7 +312,7 @@ function goUrl(k){const a=cur();if(k==='go:reco')return bldUrl(a).replace('&tab=
 function nav(){const it=navItems();
  $('nav').innerHTML=it.map(([k,ic,n,mob])=>k.startsWith('go:')?`<a class="${mob?'':'xp'} navgo" href="${esc(goUrl(k))}" target="_blank" rel="noopener"><span class="pl">${ic}</span>${n}<span class="ext">↗</span></a>`:`<button data-t="${k}" class="${mob?'':'xp'}${k===tab?' on':''}"><span class="pl">${ic}</span>${n}${k==='inq'&&IQN?` <i class="ntdot">${IQN}</i>`:''}</button>`).join('')+`<button class="mo${it.some(x=>!x[3]&&x[0]===tab)?' on':''}" data-more="1"><span class="pl">⋯</span>더보기</button>`;
  $('sheet').innerHTML=it.filter(x=>!x[3]).map(([k,ic,n])=>k.startsWith('go:')?`<a href="${esc(goUrl(k))}" target="_blank" rel="noopener">${ic} ${n} ↗</a>`:`<button data-t="${k}">${ic} ${n}${k==='inq'&&IQN?` <i class="ntdot">${IQN}</i>`:''}</button>`).join('')}
-function placeAcc(){const w=window.matchMedia&&matchMedia('(min-width:900px)').matches&&!document.body.classList.contains('inmv'),P=['hacc','dnw','pnw','iqw'].map($).concat([document.querySelector('.acx')]).filter(Boolean);      // PC면 메뉴 안(위·아래 고정), 폰이면 본문 맨 위
+function placeAcc(){const w=!!(window.matchMedia&&matchMedia('(min-width:900px)').matches),P=['hacc','dnw','pnw','iqw'].map($).concat([document.querySelector('.acx')]).filter(Boolean);      // PC면 메뉴 안(위·아래 고정), 폰이면 본문 맨 위
  if(w){$('navtop').append(P[0]);$('navbot').append(...P.slice(1))}else $('accbox').append(...P)}
 if(window.matchMedia)matchMedia('(min-width:900px)').addEventListener?.('change',placeAcc);
 function top(){
