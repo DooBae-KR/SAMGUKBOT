@@ -8044,8 +8044,8 @@ _TIER = {}
 
 
 def season_label(k):
-    """시즌3은 W1로 부른다(두배님 12-31). 화면·메시지 표기용."""
-    return "W1" if str(k) == "3" else f"시즌{k}"
+    """시즌3은 W1, 시즌4는 W2로 부른다(두배님 12-31). 화면·메시지 표기용."""
+    return {"3": "W1", "4": "W2"}.get(str(k), f"시즌{k}")
 
 
 RECO_SEASONS = (1, 2, 3, 5)          # /추천에서 고를 수 있는 시즌(tier_template.html 에 티어덱 S1·S2·S3·S5가 있다. 시즌4는 데이터 없음)

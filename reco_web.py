@@ -662,7 +662,7 @@ function slotT(u,k,j) {
 
 
 const CAN_HOVER=window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches;let PD=null;
-const SNM=k=>+k===3?'W1':'시즌'+k;   /* 시즌3은 W1로 부른다(두배님 12-31) */
+const SNM=k=>({3:'W1',4:'W2'})[+k]||'시즌'+k;   /* 시즌3은 W1, 시즌4는 W2로 부른다(두배님 12-31) */
 const AR=t=>String(t||'').replace(/[\d.]+\s*%?\s*(?:→|->)\s*(?=[\d.])/g,'');   /* 전법 설명은 → 뒤 수치만 보여 준다(두배님 12-31) */
 const tipOf=x=>`${x.n} · ${x.grade}·${x.type}·${x.trait}${(x.kw||[]).length?'\n키워드: '+x.kw.join(', '):''}\n${AR(x.desc)}`;
 function tacClick(n){if(CAN_HOVER){assign(n);return}PD=PD===n?null:n;const e=document.getElementById('pl'),d=document.getElementById('pdet');if(e)e.innerHTML=pickBody();if(d)d.innerHTML=pdetBody()}

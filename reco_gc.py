@@ -20,8 +20,8 @@ _SK = []
 
 
 def season_label(k):
-    """시즌3은 W1로 부른다(두배님 12-31)."""
-    return "W1" if str(k) == "3" else f"시즌{k}"
+    """시즌3은 W1, 시즌4는 W2로 부른다(두배님 12-31)."""
+    return {"3": "W1", "4": "W2"}.get(str(k), f"시즌{k}")
 
 
 _AR = re.compile(r"[\d.]+\s*%?\s*(?:→|->)\s*(?=[\d.])")
