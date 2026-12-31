@@ -955,6 +955,7 @@ table.g2dt td.lv{width:52px}
 /* 08장 5군·시즌3 티어덱: 한 줄에 2부대, 부대 안 장수 3명은 가로로(두배님 예시 그림 형태). 사진 왼쪽, 이름·전법 그림 오른쪽, 세팅 표 아래. 760px 이하는 기존 모바일 칸 그대로 1부대씩 */
 .g5{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
 .g5 .combo{margin:0}
+.g5 .mem .pos,.g5 .mem .tl{display:none}
 @media (min-width:761px){
  .g5 .combo{padding:10px}
  .g5 .combo-h{gap:6px;margin-bottom:8px}
@@ -967,7 +968,6 @@ table.g2dt td.lv{width:52px}
  .g5 .mem .por{display:contents}
  .g5 .mem .pimg{grid-column:1;grid-row:1/3}
  .g5 .mem .por>div:not(.pimg){grid-column:2;grid-row:1}
- .g5 .mem .pos,.g5 .mem .tl{display:none}
  .g5 .mem .nm{font-size:14px;margin:0}
  .g5 .mem .slots{grid-column:2;grid-row:2;margin:0;gap:3px}
  .g5 .mem .slot{flex:0 0 auto;gap:3px}
