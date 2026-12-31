@@ -997,7 +997,9 @@ function strat(){const r=D.mk.rank;const md=['🥇','🥈','🥉'];
   return `<div class="m" style="margin-bottom:8px"><b>점수 = 받은 👍 + 채택×${D.mk.adopt_bonus}</b> 순위입니다(의뢰에 짜 준 편성·공유한 편성 모두 포함). <b>TOP3는 🧠 지략가</b>가 되어 마켓에 배지가 붙고, 디스코드 서버에서 <b>지략가 역할</b>을 받습니다(순위가 바뀌면 자동 회수·부여).</div>
   <table><tr><th>#</th><th>유저</th><th>점수</th><th>받은 👍</th><th>채택</th><th>공유 편성</th><th></th></tr>${r.map((x,i)=>`<tr ${x.me?'style="background:var(--card2)"':''}><td>${md[i]||i+1}</td><td><b>${esc(x.by)}</b>${x.me?' <span class="m">(나)</span>':''}</td><td><b>${x.score}</b></td><td>${x.likes}</td><td>${x.adopt}</td><td>${x.posts}</td><td>${x.strat?'<span class="strat">🧠 지략가</span>':''}</td></tr>`).join('')||'<tr><td colspan="7" class="m">아직 순위가 없습니다</td></tr>'}</table>`}
 /* ===== 전투 시뮬레이터 (BETA) 엔진 ===== */
-const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1};
+const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1,LOSS:0.43};
+/* LOSS: 받은 피해 중 '손실'(죽은 병사)이 되는 비율. 나머지는 부상병이라 다음 라운드(다음 전투)에 돌아온다.
+   다음 라운드는 각 장수가 (처음 병력 - 지금까지 손실)로 다시 시작(두배님 12-31). 0.43은 전투 결과 화면 2장의 손실/피해 비율(46.9%·39.2%·43.6%) 평균 근사. */
 function simParse(name,type,rate,desc){
   const s={name,type,rate:(parseFloat(rate)||100)/100,dmg:[],crit:0,dr:0,drAll:false,heal:0,heal1:false,grow:null,pierce:false,rep:1,guard:null,leech:0,react:null,ketsa:null};
   desc=(desc||'').replace(/\s+/g,' ');
@@ -1438,7 +1440,11 @@ function simOnce(A,B,opt,logOn){
         if(h.fx.tr==='인덕')o.forEach(x=>x.sm*=1.03)})});
     C.turn=0;C.cur=null;hk('init');
   };
+  all().forEach(h=>{h.lost=0;h.tk0=0});
+  const settle=()=>all().forEach(h=>{h.lost=Math.min(h.mx,h.lost+Math.round((h.taken-h.tk0)*SIM.LOSS));h.tk0=h.taken});   /* 라운드 끝: 받은 피해의 LOSS만큼 손실 */
   for(round=1;round<=SIM.ROUNDS&&!end;round++){
+    if(round>1){settle();all().forEach(h=>{h.hp=Math.max(0,h.mx-h.lost)});   /* 부상병은 돌아오고 손실만 빼고 다시 싸운다 */
+      if(logOn)L.push({k:'rnd',r:round,h:all().map(h=>({n:h.name,tm:h.team,hp:h.hp,mx:h.mx,lost:h.lost}))})}
     initRound();
     
     for(turn=1;turn<=SIM.TURNS&&!end;turn++){
@@ -1529,17 +1535,18 @@ function simOnce(A,B,opt,logOn){
       }
     if(!alive(0).length||!alive(1).length)end=true;
   }
+  settle();
   const r0=alive(0).reduce((t,h)=>t+h.hp,0),r1=alive(1).reduce((t,h)=>t+h.hp,0);
   const w=!alive(1).length&&alive(0).length?0:!alive(0).length&&alive(1).length?1:(r0===r1?2:r0>r1?0:1);
-  return{w,turns:(round-1>0?(round-2)*SIM.TURNS:0)+Math.min(turn,SIM.TURNS),r:[r0,r1],H:all().map(h=>({tags:h.tags||{},n:h.name,t:h.team,dealt:h.dealt,taken:h.taken,healed:h.healed,hp:h.hp,mx:h.mx})),log:L};
+  return{w,turns:(round-1>0?(round-2)*SIM.TURNS:0)+Math.min(turn,SIM.TURNS),r:[r0,r1],H:all().map(h=>({tags:h.tags||{},n:h.name,t:h.team,dealt:h.dealt,taken:h.taken,healed:h.healed,hp:h.hp,mx:h.mx,lost:h.lost})),log:L};
 }
 function simRun(side0,side1,HD,SKD,opt,runs){
   const A=simBuild(side0,HD,SKD,opt,opt.f0),B=simBuild(side1,HD,SKD,opt,opt.f1);
   const out={runs,win:0,loss:0,draw:0,turns:0,rem:[0,0],hero:{},sample:null,ref:[A.ref||[],B.ref||[]],stats:[A,B].map(T=>T.map(h=>({n:h.name,add:h.ad,auto:h.auto,b:SIM_STN.map(k=>Math.round(h.b[k]*10)/10)})))};
   for(let i=0;i<runs;i++){const r=simOnce(A,B,opt,i===0);if(i===0)out.sample=r;
     if(r.w===0)out.win++;else if(r.w===1)out.loss++;else out.draw++;out.turns+=r.turns;out.rem[0]+=r.r[0];out.rem[1]+=r.r[1];
-    r.H.forEach((h,j)=>{const o=out.hero[j]||(out.hero[j]={n:h.n,t:h.t,dealt:0,taken:0,healed:0,surv:0});o.dealt+=h.dealt;o.tags=o.tags||{};for(const k in h.tags)o.tags[k]=(o.tags[k]||0)+h.tags[k];o.taken+=h.taken;o.healed+=h.healed;o.surv+=h.hp>0?1:0})}
-  out.turns/=runs;out.rem=out.rem.map(x=>x/runs);Object.values(out.hero).forEach(o=>{o.dealt/=runs;for(const k in (o.tags||{}))o.tags[k]/=runs;o.taken/=runs;o.healed/=runs;o.surv/=runs});
+    r.H.forEach((h,j)=>{const o=out.hero[j]||(out.hero[j]={n:h.n,t:h.t,dealt:0,taken:0,healed:0,surv:0,lost:0});o.lost+=h.lost||0;o.dealt+=h.dealt;o.tags=o.tags||{};for(const k in h.tags)o.tags[k]=(o.tags[k]||0)+h.tags[k];o.taken+=h.taken;o.healed+=h.healed;o.surv+=h.hp>0?1:0})}
+  out.turns/=runs;out.rem=out.rem.map(x=>x/runs);Object.values(out.hero).forEach(o=>{o.dealt/=runs;for(const k in (o.tags||{}))o.tags[k]/=runs;o.taken/=runs;o.healed/=runs;o.lost/=runs;o.surv/=runs});
   return out;
 }
 

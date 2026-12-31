@@ -44,7 +44,7 @@ function evalJob(ctx, HD, SKD, opponents, job, battles, salt, n) {
 
 
 // 전보: 한 부대(job)가 상대마다 어떻게 싸웠는지. 상대마다 battles판(내 덱 왼쪽)을 돌려 장수별 평균과 능력치·투자, 첫 판의 전투 기록을 줄여서 돌려준다.
-// 기록 한 줄: ['h',라운드,턴,공격자,대상,태그,피해,회심(1),대상 남은 병력%] · ['+',r,t,a,d,태그,회복,%] · ['d',r,t,a,d,태그](피신) · ['s',r,t,대상,태그](상태) · ['n',r,t,[6명 병력]]
+// 기록 한 줄: ['r',라운드,0,[[병력,누적 손실]×6]](라운드 시작) · ['h',라운드,턴,공격자,대상,태그,피해,회심(1),대상 남은 병력%] · ['+',r,t,a,d,태그,회복,%] · ['d',r,t,a,d,태그](피신) · ['s',r,t,대상,태그](상태) · ['n',r,t,[6명 병력]]
 // 장수 번호는 0~2 = 내 덱, 3~5 = 상대 덱(편성 순서).
 const LOG_MAX = 1500;   // 3라운드(24턴)까지 다 담을 만큼
 function packLog(sample) {
@@ -58,6 +58,7 @@ function packLog(sample) {
     else if (e.k === 'heal') ev.push(['+', e.r, e.t, idx(e.a, e.at), idx(e.d, e.at), tg(e.tag), e.v, pc(e.hp, e.mx)]);
     else if (e.k === 'dodge') ev.push(['d', e.r, e.t, idx(e.a, e.at), idx(e.d, 1 - e.at), tg(e.tag)]);
     else if (e.k === 'st') ev.push(['s', e.r, e.t, idx(e.d, e.dt), tg(e.tag)]);
+    else if (e.k === 'rnd') ev.push(['r', e.r, 0, H.map(h => { const x = (e.h || []).find(y => y.n === h.n && y.tm === h.t); return x ? [x.hp, x.lost] : [0, 0]; })]);
     else if (e.k === 'snap') ev.push(['n', e.r, e.t, H.map(h => { const x = (e.h || []).find(y => y.n === h.n && y.tm === h.t); return x ? x.hp : 0; })]);
   }
   return { tags, ev, cut, w: sample.w, turns: sample.turns, rem: sample.r };
@@ -67,7 +68,7 @@ function detailJob(ctx, HD, SKD, opponents, job, battles) {
   return opponents.map((o, j) => {
     const random = seeded(31337 + j);
     const r = ctx.simRun(job.team, o.team, HD, SKD, { up: 0, troops: 10000, f0: job.form, f1: o.form, random }, battles);
-    const H = Object.values(r.hero).map(h => ({ n: h.n, t: h.t, dealt: Math.round(h.dealt), taken: Math.round(h.taken), healed: Math.round(h.healed), surv: Math.round(h.surv * 100) / 100 }));
+    const H = Object.values(r.hero).map(h => ({ n: h.n, t: h.t, dealt: Math.round(h.dealt), taken: Math.round(h.taken), healed: Math.round(h.healed), lost: Math.round(h.lost || 0), surv: Math.round(h.surv * 100) / 100 }));
     return { win: r.win, loss: r.loss, draw: r.draw, runs: r.runs, turns: Math.round(r.turns * 10) / 10, H, stats: r.stats, log: packLog(r.sample || {}) };
   });
 }

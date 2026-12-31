@@ -177,9 +177,10 @@ function battleHtml(d, q, o) {
     const sk = t ? (((o || {}).team || [])[i] || {}).sk || [] : [];
     return `<tr><td class="a${t}">${esc(x.n)}</td><td>${SN.map((s, k) => `${s[0]} ${x.b[k]}`).join(' · ')}</td><td class="note" style="margin:0">${x.add.some(Boolean) ? SN.map((s, k) => x.add[k] ? `${s} +${x.add[k]}` : '').filter(Boolean).join(' ') : ''}${sk.length ? ' · ' + sk.map(esc).join(', ') : ''}</td></tr>`;
   }).join('');
-  const hero = H.map((h, i) => `<tr><td class="a${side(i)}">${esc(h.n)}</td><td>${h.dealt.toLocaleString()}</td><td>${h.taken.toLocaleString()}</td><td>${h.healed.toLocaleString()}</td><td>${Math.round(h.surv * 100)}%</td></tr>`).join('');
+  const hero = H.map((h, i) => `<tr><td class="a${side(i)}">${esc(h.n)}</td><td>${h.dealt.toLocaleString()}</td><td>${h.taken.toLocaleString()}</td><td>${(h.lost || 0).toLocaleString()}</td><td>${h.healed.toLocaleString()}</td><td>${Math.round(h.surv * 100)}%</td></tr>`).join('');
   const L = b.log || {}, tg = L.tags || [], ev = L.ev || [], res = L.w === 0 ? '<b class="a0">승리</b>' : L.w === 1 ? '<b class="a1">패배</b>' : '<b>무승부</b>';
-  const turns = []; ev.forEach(e => { const id = e[1] + '-' + e[2]; let t = turns.find(x => x.id === id); if (!t) turns.push(t = {id, r: e[1], t: e[2], es: []}); t.es.push(e); });
+  const RS = {}; ev.forEach(e => { if (e[0] === 'r') RS[e[1]] = e[3]; });
+  const turns = []; ev.forEach(e => { if (e[0] === 'r') return; const id = e[1] + '-' + e[2]; let t = turns.find(x => x.id === id); if (!t) turns.push(t = {id, r: e[1], t: e[2], es: []}); t.es.push(e); });
   const line = e => {
     if (e[0] === 'h') return `<div class="e"><span><span class="a${side(e[3])}">${esc(nm(e[3]))}</span> → <span class="a${side(e[4])}">${esc(nm(e[4]))}</span> ${esc(tg[e[5]])}${e[7] ? ' <span class="cr">★회심·묘책</span>' : ''}</span><span>-${e[6].toLocaleString()} (${e[8]}%)</span></div>`;
     if (e[0] === '+') return `<div class="e"><span><span class="a${side(e[3])}">${esc(nm(e[3]))}</span> → ${esc(nm(e[4]))} ${esc(tg[e[5]])}</span><span class="a0">+${e[6].toLocaleString()}</span></div>`;
@@ -188,11 +189,11 @@ function battleHtml(d, q, o) {
     if (e[0] === 'n') return `<div class="e note" style="margin:0"><span>남은 병력: ${e[3].map((v, i) => `<span class="a${side(i)}">${esc(nm(i))} ${v.toLocaleString()}</span>`).join(' · ')}</span></div>`;
     return '';
   };
-  const lg = turns.map((t, i) => { const head = t.r > 1 && (i === 0 || turns[i - 1].r !== t.r) ? `<div class="rd">${t.r}라운드 · 앞 라운드에서 양쪽 다 병력이 남아 이어서 싸워요</div>` : ''; const dm = [0, 1].map(s => t.es.filter(e => e[0] === 'h' && side(e[3]) === s).reduce((a, e) => a + e[6], 0));
+  const lg = turns.map((t, i) => { const head = t.r > 1 && (i === 0 || turns[i - 1].r !== t.r) ? `<div class="rd">${t.r}라운드 · 부상병은 돌아오고 손실만 빼고 다시 싸워요${RS[t.r] ? `<div class="note" style="margin:4px 0 0;font-weight:400">${RS[t.r].map((x, i) => `<span class="a${side(i)}">${esc(nm(i))} ${x[0].toLocaleString()}</span> (손실 ${x[1].toLocaleString()})`).join(' · ')}</div>` : ''}</div>` : ''; const dm = [0, 1].map(s => t.es.filter(e => e[0] === 'h' && side(e[3]) === s).reduce((a, e) => a + e[6], 0));
     return head + `<details><summary>${t.r}라운드 ${t.t}턴 · <span class="a0">내 덱 ${dm[0].toLocaleString()}</span> · <span class="a1">상대 ${dm[1].toLocaleString()}</span></summary>${t.es.map(line).join('')}</details>`; }).join('');
   return `<div class="bt"><b>${esc((o || {}).name || '')}</b> <span class="note">${esc((o || {}).form || '')}</span><table>${team(0)}${team(1)}</table>`
     + `<div class="note">내 덱 왼쪽으로 ${b.runs}판: ${b.win}승 ${b.loss}패 ${b.draw}무 · 평균 ${b.turns}턴</div>`
-    + `<table><tr><th>장수</th><th>준 피해</th><th>받은 피해</th><th>회복</th><th>생존</th></tr>${hero}</table>`
+    + `<table><tr><th>장수</th><th>준 피해</th><th>받은 피해</th><th>손실</th><th>회복</th><th>생존</th></tr>${hero}</table>`
     + `<div style="margin-top:8px"><b>첫 판 전보</b> ${res} · ${Math.max(1, ...turns.map(t => t.r))}라운드 ${L.turns}턴 · 남은 병력 ${(L.rem || []).map(x => x.toLocaleString()).join(' : ')}${L.cut ? ' · 길어서 앞부분만' : ''}</div><div class="lg">${lg}</div></div>`;
 }
 
