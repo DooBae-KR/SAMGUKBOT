@@ -62,7 +62,18 @@ function deckStats(){var E=eng();if(!E||!E.deckStat)return;
   var t=s.full?'✓ 바로 편성 가능':'장수 '+s.hh+'/'+s.th+' · 전법 '+s.ht+'/'+s.tt;
   if(el.getAttribute('data-dk')==='miss'){var L=s.mh.map(function(m){return '장수 '+m.want+' 없음 → 대체 후보 '+((m.sub||[]).join(', ')||'없음')}).concat(s.mt.map(function(m){return m.hero+'의 전법 '+m.want+' 없음 → 대체 후보 '+((m.sub||[]).join(', ')||'없음')}));
    el.innerHTML=L.length?L.map(esc).join('<br>'):'부족한 것이 없어요.';return}
-  el.innerHTML=s.full?'<b>'+esc(t)+'</b>':esc(t)})}
+  el.innerHTML=s.full?'<b>'+esc(t)+'</b>':esc(t)})
+ rkxSum()}
+/* 02 티어덱: 요약 카드 · 찾기 · 정렬 */
+function rkxSum(){var E=eng();if(!E||!E.deckStat)return;var L=[].slice.call(document.querySelectorAll('details.rkx')),n=0,best=null,bs=-1;
+ L.forEach(function(d){var nm=(d.querySelector('[data-ds]')||{}).getAttribute&&d.querySelector('[data-ds]').getAttribute('data-ds'),s=nm&&E.deckStat(nm);if(!s)return;var r=s.full?2:(s.hh+s.ht)/Math.max(1,s.th+s.tt);d.setAttribute('data-r',r);if(s.full)n++;if(r>bs){bs=r;best=d}});
+ var c=document.querySelector('[data-rkx="cnt"]');if(c)c.textContent=n;var h=document.querySelector('[data-rkx="near"]');
+ if(h&&best){var b=best.querySelector('.rkx-nm b'),p=best.querySelector('.rkx-pics'),ds=best.querySelector('.rkx-ds');h.innerHTML='<small>'+(n?'내 보유로 바로 가능':'내 보유에 가장 가까운 덱')+'</small><b>'+esc(b?b.textContent:'')+'</b><div class="rkx-pics big">'+(p?p.innerHTML:'')+'</div><span class="rkx-ds">'+(ds?ds.innerHTML:'')+'</span>'}}
+window.RKX={find:function(v){var q=String(v||'').trim().split(/\s+/).filter(Boolean).map(function(w){return w.replace(/[\s·\-*]/g,'')}),k=0;
+  [].forEach.call(document.querySelectorAll('details.rkx'),function(d){var t=d.getAttribute('data-q')||'',ok=q.every(function(w){return t.indexOf(w)>=0});d.style.display=ok?'':'none';if(ok)k++});var no=document.querySelector('.rkx-none');if(no)no.hidden=k>0},
+ sort:function(m){var box=document.querySelector('.rkx-list');if(!box)return;var L=[].slice.call(box.children);
+  L.sort(function(a,b){return m==='own'?((+b.getAttribute('data-r')||0)-(+a.getAttribute('data-r')||0))||(a.getAttribute('data-i')-b.getAttribute('data-i')):(a.getAttribute('data-i')-b.getAttribute('data-i'))});
+  L.forEach(function(d,i){box.appendChild(d);var no=d.querySelector('.rkx-no');if(no)no.textContent=i+1});[].forEach.call(document.querySelectorAll('.rkx-sb'),function(x){x.classList.toggle('on',x.getAttribute('data-s')===m)})}};
 
 /* ---------- 계산기가 준비되면 추천을 불러온다 ---------- */
 function load(mode){var E=eng();ST[mode]={status:'loading',progress:'추천을 불러오는 중이에요…'};paint();

@@ -119,23 +119,40 @@ class _Page:
              '<div class="panel"><div class="note" id="rd"><b>개척 추천</b> · 보유 장수와 전법에 맞춘 개척용 부대.</div><div data-gc="dev"></div></div><div data-gc="dev-cards"></div>')
         return self.sec(1, "e-ram", "내 추천 편성", base + " · 계산 중", "PvP 추천:rp|개척 추천:rd", b, f' data-gc="sub1" data-base="{e(base)}"')
 
-    def ch_tier(self):
-        D = self.D; decks = D["rank"]["decks"]; groups = []; rows = []; cards = []
+    def ch_tier(self, old_url=""):
+        """02 티어덱: 요약 카드 3개 · 장수 이름 찾기 · 정렬 · 덱마다 한 줄(장수 사진·추천 전법·티어·내 상황), 누르면 부대 카드가 펼쳐진다."""
+        D = self.D; decks = D["rank"]["decks"]; groups = []; rows = []
+        put = lambda n: (old_url + ("&" if "?" in old_url else "?") + urlencode({"tab": "build", "put": n})) if old_url else ""
+        pics = lambda d, w, h: "".join((f'<img loading="lazy" src="{e(self.pic("HERO", c["n"], w, h))}" alt="{e(c["n"])}" title="{e(c["n"])}">' if self.pic("HERO", c["n"], w, h) else f'<span class="ph" title="{e(c["n"])}">{e(c["n"][:2])}</span>') for c in d.get("cards") or [])
         for k, d in enumerate(decks):
             first = not groups or groups[-1][0] != d.get("tier")
             if first: groups.append((d.get("tier"), f"rk{k + 1}"))
-            rows.append(f'<tr><td class="cp">{"<b>" + e(d.get("tier")) + "</b>" if first else ""}</td><td><a href="#rk{k + 1}"><b>{e(d["name"])}</b></a><br>{e(" · ".join(d.get("heroes") or []))}</td>'
-                        f'<td>{e(d.get("form", ""))}</td><td data-ds="{e(d["name"])}">확인 중…</td></tr>')
             mems = []; I = d.get("info") or {}
             for i, c in enumerate(d.get("cards") or []):
                 g = lambda key: " / ".join(x for x in ((I.get(key) or [])[i] if i < len(I.get(key) or []) else []) if x)
                 mems.append(self.mem(c["n"], c.get("tac") or [], [("병종", g("병종")), ("스탯", g("스탯")), ("병법", g("병법")), ("장비", g("장비 속성"))], c))
-            cards.append(self.combo(f"rk{k + 1}", k + 1, d["name"], d.get("tier") or "", d.get("form", ""), mems,
-                                    [("내 상황", f'<span data-ds="{e(d["name"])}">확인 중…</span>'), ("부족한 것 메우기", f'<span data-ds="{e(d["name"])}" data-dk="miss">확인 중…</span>'), ("비고", e(d.get("note", "")))]))
+            card = self.combo(f"rkc{k + 1}", k + 1, d["name"], d.get("tier") or "", d.get("form", ""), mems,
+                              [("부족한 것 메우기", f'<span data-ds="{e(d["name"])}" data-dk="miss">확인 중…</span>'), ("비고", e(d.get("note", "")))])
+            ti = lambda src: ('<img loading="lazy" src="' + e(src) + '" alt="">') if src else ""
+            tacs = "".join(f'<div class="rkx-tc">{ti(self.pic("HERO", c["n"], 60, 94))}<span>{e(" · ".join(t["n"] if isinstance(t, dict) else t for t in (c.get("tac") or [])[:2]) or "추천 전법 정보 없음")}</span></div>' for c in d.get("cards") or [])
+            heroes = " · ".join(c["n"] for c in d.get("cards") or []) or " · ".join(d.get("heroes") or [])
+            pu = put(d["name"])
+            rows.append(f'<details class="rkx" id="rk{k + 1}" data-i="{k}" data-q="{e(nk(d["name"] + heroes + " ".join(d.get("heroes") or [])))}"><summary class="rkx-row">'
+                        f'<span class="rkx-no">{k + 1}</span><div class="rkx-deck"><div class="rkx-pics">{pics(d, 120, 188)}</div><div class="rkx-nm"><b>{e(heroes)}</b><span>{e(d["name"])}{(" · " + e(d.get("form"))) if d.get("form") else ""}</span>'
+                        + (f'<a class="rkx-put" href="{e(pu)}" onclick="event.stopPropagation()">편성기에 담기 (전법까지) ›</a>' if pu else "")
+                        + f'</div></div><div class="rkx-tacs">{tacs}</div><span class="rkx-t">{e(d.get("tier") or "")}</span><span class="rkx-ds" data-ds="{e(d["name"])}">확인 중…</span></summary>{card}</details>')
         short = lambda t: re.sub(r"\s*\(.*\)", "", t or "")
-        b = (f'<div class="panel" id="rk"><div class="note">티어별로 묶었고, <b>내 상황</b>은 가진 장수·전법으로 이 덱을 얼마나 채울 수 있는지예요. 덱 이름을 누르면 아래 부대 카드로 가요.</div>'
-             f'<div class="scroll"><table class="t gtab"><tr><th>티어</th><th>덱</th><th>진형</th><th>내 상황</th></tr>{"".join(rows)}</table></div></div>' + "".join(cards))
-        return self.sec(2, "e-tower", "티어덱", f"시즌 {D.get('season')} 티어덱 {len(decks)}개 · 티어 순서 · 내 보유 기준 부족한 것", "표:rk|" + "|".join(f"{short(t)}:{i}" for t, i in groups), b)
+        top = ""
+        if decks:
+            d0 = decks[0]
+            top = (f'<div class="rkx-top"><div class="rkx-hl"><small>추천 1위</small><b>{e(" · ".join(c["n"] for c in d0.get("cards") or []))}</b><div class="rkx-pics big">{pics(d0, 120, 188)}</div><em>{e(d0.get("tier") or "")}</em></div>'
+                   f'<div class="rkx-hl" data-rkx="near"><small>내 보유로 바로 가능</small><b>확인 중…</b></div>'
+                   f'<div class="rkx-hl"><small>내 보유로 가능한 덱</small><div class="rkx-big"><span data-rkx="cnt">–</span><small> / {len(decks)}</small></div><p>등록한 장수·전법으로 덱마다 바로 가능한지, 무엇이 부족한지 알려 드려요.</p><a class="rkx-put" href="#s3">보유 등록 ›</a></div></div>')
+        tools = ('<div class="rkx-tools"><input type="search" class="rkx-q" placeholder="장수 이름으로 덱 찾기 (여러 명은 띄어 쓰기)" aria-label="덱 찾기" oninput="window.RKX&&RKX.find(this.value)">'
+                 '<button type="button" class="rkx-sb on" data-s="tier" onclick="window.RKX&&RKX.sort(\'tier\')">추천 순</button><button type="button" class="rkx-sb" data-s="own" onclick="window.RKX&&RKX.sort(\'own\')">내 상황 순</button></div>')
+        b = (f'<div class="panel" id="rk"><div class="note">덱을 누르면 장수별 전법·병종·병법과 <b>부족한 것</b>이 펼쳐져요. <b>편성기에 담기</b>를 누르면 빈 부대에 이 덱을 내 보유 기준으로 채워 편성기로 넘어가요.</div>'
+             f'{top}{tools}<div class="rkx-hd"><span>#</span><span>덱</span><span>추천 전법</span><span>티어</span><span>내 상황</span></div><div class="rkx-list">{"".join(rows)}</div><p class="rkx-none" hidden>찾는 장수가 들어간 덱이 없어요.</p></div>')
+        return self.sec(2, "e-tower", "티어덱", f"시즌 {D.get('season')} 티어덱 {len(decks)}개 · 추천 순 · 내 보유 기준 부족한 것", "표:rk|" + "|".join(f"{short(t)}:{i}" for t, i in groups), b)
 
     def ch_reg(self, byn, ss):
         D = self.D
@@ -275,7 +292,7 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
     byn = {}
     for h in D["all"]["h"]: byn.setdefault(h.get("nation") or "기타", []).append(h)
     ss = sorted(D["all"]["s"], key=lambda s: (TO.index(s.get("type")) if s.get("type") in TO else 9, GO.get(s.get("grade"), 5), s["n"]))
-    secs = P.ch_mine() + P.ch_tier() + P.ch_reg(byn, ss) + P.ch_equip() + P.ch_dex(byn, ss) + P.ch_sim(opt_url) + P.ch_tools(old_url)
+    secs = P.ch_mine() + P.ch_tier(old_url) + P.ch_reg(byn, ss) + P.ch_equip() + P.ch_dex(byn, ss) + P.ch_sim(opt_url) + P.ch_tools(old_url)
     names = ["내 추천 편성", "티어덱", "장수·전법 등록", "장비 추천", "도감", "시뮬레이션", "도구 모음"]
     brief = '<div class="brief">' + "".join(f'<a href="#s{k + 1}"><i>{k + 1:02d}</i><b>{n}</b></a>' for k, n in enumerate(names)) + "</div>"
     # 머리
