@@ -1008,7 +1008,7 @@ function strat(){const r=D.mk.rank;const md=['🥇','🥈','🥉'];
   return `<div class="m" style="margin-bottom:8px"><b>점수 = 받은 👍 + 채택×${D.mk.adopt_bonus}</b> 순위입니다(의뢰에 짜 준 편성·공유한 편성 모두 포함). <b>TOP3는 🧠 지략가</b>가 되어 마켓에 배지가 붙고, 디스코드 서버에서 <b>지략가 역할</b>을 받습니다(순위가 바뀌면 자동 회수·부여).</div>
   <table><tr><th>#</th><th>유저</th><th>점수</th><th>받은 👍</th><th>채택</th><th>공유 편성</th><th></th></tr>${r.map((x,i)=>`<tr ${x.me?'style="background:var(--card2)"':''}><td>${md[i]||i+1}</td><td><b>${esc(x.by)}</b>${x.me?' <span class="m">(나)</span>':''}</td><td><b>${x.score}</b></td><td>${x.likes}</td><td>${x.adopt}</td><td>${x.posts}</td><td>${x.strat?'<span class="strat">🧠 지략가</span>':''}</td></tr>`).join('')||'<tr><td colspan="7" class="m">아직 순위가 없습니다</td></tr>'}</table>`}
 /* ===== 전투 시뮬레이터 (BETA) 엔진 ===== */
-const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,DT:1300,DB:0,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1,LOSS:0.43};
+const SIM={K:1.0,KB:1.35,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,DT:1300,DB:100,DR:200,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1,LOSS:0.43};
 /* LOSS: 받은 피해 중 '손실'(죽은 병사)이 되는 비율. 나머지는 부상병이라 다음 라운드(다음 전투)에 돌아온다.
    다음 라운드는 각 장수가 (처음 병력 - 지금까지 손실)로 다시 시작(두배님 12-31). 0.43은 전투 결과 화면 2장의 손실/피해 비율(46.9%·39.2%·43.6%) 평균 근사. */
 function simParse(name,type,rate,desc){
@@ -1372,6 +1372,8 @@ function simAutoAdd(hs,HD){
 const SIM_FGRID={일자진:[[1,1,1],[0,0,0]],기형진:[[0,1,0],[0,1,1]],안형진:[[0,1,1],[1,0,0]],방원진:[[1,1,0],[0,0,1]],추형진:[[0,1,0],[1,0,1]],어린진:[[1,0,0],[0,1,1]],구행진:[[0,1,0],[1,0,1]],언월진:[[1,0,1],[0,1,0]]};
 function simFront(form){const g=SIM_FGRID[form];if(!g)return[true,false,false];const o=[];for(let c=0;c<3;c++)for(let r=0;r<2;r++)if(g[r][c])o.push(r===0);return o}
 function simDef(v,k){return k?Math.max(.2,1-v/k):1}
+/* 병기 방어: (1+200/100)/(1+통솔/100). 통솔 200이면 1, 높을수록 크게 준다. '통솔을 무시하는' 피해는 이 값 없이 PM배(전투기록 01-01: 마초 기병 돌격 척살 60%가 일반 공격의 3.4배, 조운 용담이 통솔 479 주태에게 통솔 286 원소의 0.52배) */
+function simDefB(v){return SIM.DB?(1+SIM.DR/SIM.DB)/(1+Math.max(0,v)/SIM.DB):1}
 const SIM_FORM={일자진:{전:{dr:.08}},기형진:{전:{dr:.06},후:{out:.12}},안형진:{후:{out:.15}},방원진:{전:{dr:.05},후:{yt:.40}},추형진:{전:{out:.16},후:{dr:.05}},어린진:{전:{dod:.12},후:{cr:.08}},구행진:{전:{dr:.08},후:{yt:.25}},언월진:{전:{out:.14},후:{dr:.05}}};
 function simBuild(side,HD,SKD,opt,form){
   const hs=side.filter(x=>x&&x.n&&HD[x.n]),AA=simAutoAdd(hs,HD);
@@ -1461,7 +1463,7 @@ function simOnce(A,B,opt,logOn){
     if(d.fx.tsub==='검방패병'&&rnd()<.65){d.blood=Math.min(2,(d.bloodT>=turn?d.blood:0)+1);d.bloodT=turn+1}};
   const hit=(a,d,coef,kind,pierce,tag,cr0,nocr)=>{
     if(d.hp<=0)return 0;const own=cr0||a,ty=tyOf(own,tag);
-    const atk=(SIM.A+SIM.B*S(a,kind==='병기'?'무력':'지력'))*simDef(S(d,kind==='병기'?'통솔':'지력'),kind==='병기'?SIM.DB:SIM.DT);   /* 방어: 책략은 목표 지력만큼 줄어든다(전투기록 12-31 맹렬한 화염·예측의 신: 지력 135·303·346 목표 피해가 1-지력/1300에 맞음). 병기·통솔은 자료 부족이라 아직 없음 */
+    const atk=(SIM.A+SIM.B*S(a,kind==='병기'?'무력':'지력'))*(pierce&&tag!=='연소'?1:kind==='병기'?simDefB(S(d,'통솔')):simDef(S(d,'지력'),SIM.DT));   /* 방어: 책략은 1-목표 지력/1300(전투기록 맹렬한 화염·예측의 신), 병기는 simDefB(목표 통솔). 무시하는 피해는 방어 없음 */
     const dp=d.fx.dodge+(d.fdod||0)+(d.stormT>=turn&&d.sk.some(q=>q.cl)?.10:0)+d.sk.reduce((t,q)=>t+(q.dodSelf||0),0)+(d.dodT>=turn?d.dodX:0)+(has(d,'금고')&&turn<=4?.06:0)+(has(d,'승민')?0:0)+(d.fx.tsub==='경기병'&&turn<=3?.03:0)-(a.fx.ganpa+(a.pgan||0))-cxv(a,'ganpa');
     if(dp>0&&rnd()<dp){if(d.fx.tj&&d.fx.tbase==='기병'&&(d.yc||0)<2&&d.hp>0){d.yc=(d.yc||0)+1;healTo(d,d,.55*S(d,'통솔')*1.5,'여유만만')}
       if(logOn)L.push({k:'dodge',r:round,t:turn,a:a.name,at:a.team,d:d.name,tag});hk('dodge',d,a);if(d.hp>0)d.sk.forEach(q=>{if(q.yd)yong(d,q)});return 0}

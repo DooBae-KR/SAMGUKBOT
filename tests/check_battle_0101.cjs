@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 fs.readFileSync(0,'utf8');
 const src=fs.readFileSync('reco_web.py','utf8');
 const engine=src.slice(src.indexOf('const SIM='),src.indexOf('/* ===== 편성 저장'));
-const ctx=vm.createContext({D:{season:3}});vm.runInContext(engine+';this.E={SIM,simDef,simFront};',ctx);const {SIM,simDef,simFront}=ctx.E;
+const ctx=vm.createContext({D:{season:3}});vm.runInContext(engine+';this.E={SIM,simDef,simDefB,simFront};',ctx);const {SIM,simDef,simDefB,simFront}=ctx.E;
 // 진형 칸: 기형진은 1번 전열, 2·3번 후열(노숙·하후돈이 전열 받는 피해 6%), 안형진은 1번 후열, 2·3번 전열(12-30)
 assert.deepEqual([...simFront('기형진')],[true,false,false]);assert.deepEqual([...simFront('안형진')],[false,true,true]);
 // 책략 피해 = 계수 × (76+0.91×공격 지력) × KT × (1-목표 지력/1300) — 기록값(공급·받는 피해·주는 피해 되돌림)과 3% 안
@@ -17,4 +17,13 @@ const cases=[
   ['노숙 예측의 신 → 하후돈',eng(1.8,279.93,134.80),rec(187,-.6043,.10)],
   ['노숙 예측의 신 → 사마의',eng(1.8,279.93,359.67),rec(152,-.3662,-.30)]];
 for(const [m,e,r] of cases)assert(Math.abs(e/r-1)<.03,`${m}: 엔진 ${e.toFixed(1)} / 기록 ${r.toFixed(1)}`);
+// 두 번째 기록(감부인·조운·초선 창병 추형진 vs 마초·주태·원소 궁병 안형진): 추형진은 1번 후열·2번 전열·3번 후열, 안형진 1번 후열
+assert.deepEqual([...simFront('추형진')],[false,true,false]);
+// 병기 방어: 같은 용담 한 번에 맞은 두 목표의 피해 비 = 받는 피해 비 × 통솔 방어 비 (10% 안)
+const yd=(a,b,ra,rb,ta,tb)=>(a/b)/((1+ra)/(1+rb))/(simDefB(ta)/simDefB(tb));
+const bcases=[['용담 주태(통솔 479)/원소(286)',yd(83,160,-.4092,-.05-.212,479.13,286.18)],['용담 주태 /원소 다음 번',yd(73,140,-.4092,-.05-.212,479.13,286.18)],
+  ['용담 주태/마초(219)',yd(98,297,-.4092,-.05,479.13,219.10)],
+  ['통솔 무시 60%(척살 1333) ÷ 일반 공격(295, 회심 1.65·방어 73%)',(1333/.6)/(295/1.65/.27)/(SIM.PM/simDefB(259.41))]];
+for(const [m,r] of bcases)assert(Math.abs(r-1)<.12,`${m}: 기록/엔진 ${r.toFixed(3)}`);
+console.log('ok 0101 병기 방어',bcases.map(c=>c[1].toFixed(3)).join(' '));
 console.log('ok 0101 책략 방어',cases.map(c=>(c[1]/c[2]).toFixed(3)).join(' '));
