@@ -54,7 +54,7 @@ NOT_USED = {s.strip() for s in os.environ.get("NOT_USED", "화웅,안량,감녕"
 POS_ORDER = {"전열": 0, "균형": 1, "후열": 2}
 
 
-def _nk(x): return re.sub(r"[\s·\-]", "", x or "")
+def _nk(x): return re.sub(r"[\s·\-*]", "", x or "")
 
 
 def load_game():

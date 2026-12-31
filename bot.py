@@ -523,6 +523,21 @@ def store_warm(gid):
     return n
 
 
+SK_RENAMED = {f"{n}*": n for n in ("군자의 복수", "결사 돌진", "선봉의 사수", "끝없는 대응", "음양 조화", "적시의 행동", "심연의 잠룡",
+                                    "천군돌파", "맹호의 걸음", "군웅 격돌", "촉의 의지", "위의 출정", "오의 불길")}   # 예전 이름(별표) → 실제 게임 전법 이름(12-31)
+
+
+def sk_rename(o):
+    """저장된 도감·편성 데이터 안의 옛 전법 이름(별표 붙은 시즌5 전법)을 실제 이름으로 바꾼다. 같은 목록 안에서 겹치면 하나만 남긴다."""
+    if isinstance(o, str): return SK_RENAMED.get(o, o)
+    if isinstance(o, list):
+        out = [sk_rename(x) for x in o]
+        if any(isinstance(x, str) and x in SK_RENAMED for x in o): out = list(dict.fromkeys(out))
+        return out
+    if isinstance(o, dict): return {SK_RENAMED.get(k, k): sk_rename(v) for k, v in o.items()}
+    return o
+
+
 def store_get(name, path, default):
     gid = cur_gid(); path = _lpath(path, gid); key = (gid, name)
     with _lock:
@@ -548,6 +563,7 @@ def store_get(name, path, default):
         if data is None and path.exists():
             try: data = json.loads(path.read_text("utf-8"))
             except Exception: pass
+        if data is not None and (name.startswith("dex_") or name == "pref"): data = sk_rename(data)
         if migrate and data is not None: _outq.put((gid, name, copy.deepcopy(data))); log.info("Supabase로 이전: %s/%s", gid, name)
         with _lock:
             if key not in _cache: _cache[key] = data if data is not None else default    # 불러오는 사이 store_set 된 값이 있으면 그대로 둔다
@@ -3931,7 +3947,7 @@ def member_rank_data(gid, cids, detail=False):
     sno = int(season_get().get("no") or 1)                           # 시즌을 시작해 시즌2가 되면 시즌2 덱·시즌2까지의 장수·전법 기준으로 판정
     if SB_ON:
         try:
-            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = r.get("data") or {}
+            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = sk_rename(r.get("data") or {})
             bulk_ok = True
         except Exception: log.exception("도감 일괄 조회 실패")
     out = {}
@@ -8046,7 +8062,7 @@ def tier_data():
     return _TIER
 
 
-def _nk(x): return re.sub(r"[\s·\-]", "", x or "")
+def _nk(x): return re.sub(r"[\s·\-*]", "", x or "")         # 이름 비교용: 띄어쓰기·가운뎃점·하이픈·별표(옛 시즌5 표기 '군자의 복수*')는 무시
 
 
 STS = ["혼란", "허약", "침묵", "무장 해제", "공포", "위협", "군량 고갈", "화공", "홍수", "폭풍", "연소", "짐독", "요술", "조롱"]
@@ -8228,6 +8244,9 @@ def pin_tactics(st, own_s, used, hd, skd, skn):
     if "여포" in names:
         counter = "반격" in (st.get("dname") or "")
         for k in (LU_COUNTER if counter else LU_COMBO): put(k, "여포", "여포 반격" if counter else "여포 연타")
+
+
+TAC_NONE = {"-", "대체 없음", "(위키에서 못 읽음)"}                     # 티어덱 전법 칸에서 전법이 아닌 빈칸 표시
 
 
 def tier_cells(deck, kind):
@@ -8832,10 +8851,13 @@ def _reco_page_core(did, season, token, with_units=True, only_units=False, candi
             extra = list((rows.get("대체 전법") or [[]] * 3)[k] if k < len(rows.get("대체 전법") or []) else [])
             tac = []
             for c in cells + extra:
-                toks = [t.strip() for t in re.split(r"[/>+,]", c) if t.strip()]
+                toks = [t.strip() for t in re.split(r"[/>+,]", c) if t.strip() and t.strip() not in TAC_NONE]
                 if not toks or len(tac) >= 2: continue
-                nm = skn_.get(_nk(toks[0])) or toks[0]; ti = tact_info(nm, skd) if nm in skd else {"kind": "", "type": "", "trait": ""}
-                tac.append({"n": nm, "img": reco_img.url("SKI", nm), "kind": ti["kind"], "type": ti["type"], "trait": ti["trait"], "alt": [skn_.get(_nk(t)) or t for t in toks[1:4]]})
+                real = [skn_[_nk(t)] for t in toks if _nk(t) in skn_]
+                if not real:                                                         # 게임에 없는 이름(설명 문구·한국 미확인 전법)은 전법 카드가 아닌 메모로 보여 준다
+                    tac.append({"n": toks[0], "memo": True, "img": "", "kind": "", "type": "", "trait": "", "alt": toks[1:4]}); continue
+                nm = real[0]; ti = tact_info(nm, skd)
+                tac.append({"n": nm, "img": reco_img.url("SKI", nm), "kind": ti["kind"], "type": ti["type"], "trait": ti["trait"], "alt": [t for t in real[1:4]]})
             cards.append({"n": n, "alts": alts[1:], "nation": v.get("nation", ""), "pos": v.get("pos", ""), "troop": v.get("troop", ""), "sk": v.get("sk", ""), "sktype": v.get("sktype", ""), "img": reco_img.url("HERO", n), "tac": tac, "bf": (tier_cells(d, "병법")[k] if k < len(tier_cells(d, "병법")) else [])})
         return cards
     rk = [{"name": d["name"], "tier": d.get("tier", ""), "heroes": d["heroes"], "u": len(votes.get(vote_key(season, d["name"]), {}).get("u", [])), "d": len(votes.get(vote_key(season, d["name"]), {}).get("d", [])),
@@ -10443,7 +10465,7 @@ def rankme_build(gid):
     dexes = {}
     if SB_ON:
         try:
-            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = r.get("data") or {}
+            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = sk_rename(r.get("data") or {})
         except Exception: log.exception("도감 일괄 조회 실패")
     for c, v in out.items():
         dx = dexes.get(c) or {}; vals = _deck_values(dx.get("own"), dx.get("ownsk"), sno, hd, skd)
