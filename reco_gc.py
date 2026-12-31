@@ -50,6 +50,10 @@ TOOL_TABS = [("t0", "편성기", "시뮬레이션", "build", "5부대를 직접 
              ("t2", "개척 가이드", "가이드", "devg", "시즌 개척 순서와 토지 수비군 정보를 봐요.", ["개척 가이드 열기"])]
 
 
+# 페이지 사용 안내(bot_server의 pageguide/, /pg/ 주소). 글은 pageguide/guides.json 의 "reco".
+PG_TAGS = '<link rel="stylesheet" href="/pg/pageguide.css"><script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="reco" defer></script>'
+
+
 class _Page:
     def __init__(self, D):
         self.D = D
@@ -294,6 +298,7 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
                     f'<script>window.GCDATA={gd};</script>\n<script src="/reco-gc/main.js?v={v}"></script>\n<script src="/reco-gc/gc-anim.js?v={v}"></script>\n'
                     f'<script src="/reco-gc/gc-tools.js?v={v}"></script>\n<script src="/reco-gc/gc-reg.js?v={v}"></script>\n<script src="/reco-gc/gc-app.js?v={v}"></script>', 1)
     tl = tl.replace("</main>", f'</main>\n<iframe id="gceng" src="{e(eng_url)}" title="시뮬레이션 계산기" hidden tabindex="-1" aria-hidden="true" style="display:none"></iframe>', 1)
+    tl = tl.replace("</body>", PG_TAGS + "\n</body>", 1)
     return hd + '<body class="nojs">' + defs + "\n" + ch + "<main> " + brief + "\n" + secs + tl
 
 

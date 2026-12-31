@@ -1,0 +1,6 @@
+[Unit]
+Description=SAMGUKBOT /health watchdog
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/samgukbot-health

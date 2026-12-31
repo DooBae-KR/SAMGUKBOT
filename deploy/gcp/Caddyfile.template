@@ -1,0 +1,5 @@
+# setup-vm.sh 가 __DOMAIN__ 을 실제 주소로 바꿔 /etc/caddy/Caddyfile 로 쓴다.
+__DOMAIN__ {
+	encode gzip
+	reverse_proxy 127.0.0.1:8080
+}

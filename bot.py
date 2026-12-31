@@ -4,7 +4,7 @@
 """
 import urllib.parse, urllib.error, urllib.request, hmac, hashlib, unicodedata
 import http.client, concurrent.futures
-import people
+import people, units
 import traceback, gzip, uuid, base64, tempfile, os, json, re, csv, io, shutil, logging, urllib.request, datetime, asyncio, time, copy, threading, queue, contextvars
 from aiohttp import web
 from pathlib import Path
@@ -32,7 +32,9 @@ LICENSED = set()                                        # 제작자가 승인한
 RECO_INVITE = {"url": ""}
 RECO_SERVERS = set()                                    # 봇이 직접 만든 '추천 전용' 서버(/추천만 허용)
 RECOSRV_PATH = Path(os.environ.get("RECOSRV_PATH", "recosrv.json"))
-def licensed(gid): return gid == GUILD_ID or gid in LICENSED or gid in RECO_SERVERS
+UNIT_PARENT = {}                                        # 한 디스코드 서버 안의 2군·3군: 맹 ID(음수) → 1군(디스코드 서버) ID. units.py 참고
+def unit_parent(gid): return UNIT_PARENT.get(int(gid), int(gid))
+def licensed(gid): gid = UNIT_PARENT.get(gid, gid); return gid == GUILD_ID or gid in LICENSED or gid in RECO_SERVERS
 EXCEL_PATH = os.environ.get("EXCEL_PATH", "261023.xlsx")
 SHEET_NAME = os.environ.get("SHEET_NAME", "")            # 비우면 첫 시트
 VERIFY_CHANNEL_ID = int(os.environ.get("VERIFY_CHANNEL_ID", "0"))  # 인증 안내 채널
@@ -591,6 +593,19 @@ async def apply_verification(member: discord.Member, uid, job, nick, info):
     return target.name, notes
 
 
+async def it_member(it):
+    """버튼·모달을 누른 사람을 서버 멤버(Member)로. 서버 캐시가 비어 User로 오면 캐시 → API 순서로 서버와 멤버를 다시 불러온다. 못 불러오면 None."""
+    m = it.user
+    if isinstance(m, discord.Member) and getattr(m, "guild", None) is not None: return m
+    if not it.guild_id: return None
+    g = it.guild or bot.get_guild(it.guild_id)
+    if g is None:
+        try: g = await bot.fetch_guild(it.guild_id)                      # 캐시에 서버가 없을 때(재접속 직후 등)
+        except Exception: log.warning("인증: 서버 정보 조회 실패 guild=%s", it.guild_id, exc_info=True); return None
+    try: return g.get_member(it.user.id) or await g.fetch_member(it.user.id)
+    except Exception: log.warning("인증: 멤버 조회 실패 guild=%s user=%s", it.guild_id, it.user.id, exc_info=True); return None
+
+
 # ---------- UI ----------
 class CtxView(discord.ui.View):
     async def interaction_check(self, it): set_gid(it.guild_id); return True      # 버튼을 누른 서버 기준으로 처리
@@ -620,24 +635,25 @@ class VerifyModal(CtxModal, title="연맹 인증"):
         try: info = roster.get(uid)
         except Exception as e:
             log.exception("명단 로드 실패"); return await it.response.send_message("명단 파일을 읽지 못했습니다. 관리자에게 문의하세요.", ephemeral=True)
-        err = None
-        if info is None: err = "명단에 없는 CID입니다. CID를 다시 확인해 주세요."
+        err = soft = None                                                 # soft = 입력만 고치면 되는 오류(실패 횟수에 넣지 않음)
+        if info is None: err = "명단에 없는 CID입니다. CID를 다시 확인해 주세요. 방금 명단에 추가됐다면 간부에게 CID가 맞는지 확인해 주세요."
         elif uid in db["uid"] and db["uid"][uid] != did: err = "이미 다른 계정으로 인증된 CID입니다. 관리자에게 문의하세요."
         else:
             jobs = roster.job_list()
             job = job or info["job"]; nick = nick or info["name"]      # 비우면 인사 명단 값 사용
-            if not job or not nick: err = "명단에 직업/닉네임이 없습니다. 직업과 닉네임을 직접 입력해 주세요."
-            elif jobs and job not in jobs: err = f"직업은 다음 중 하나여야 합니다: {', '.join(jobs)}"
+            if not job or not nick: soft = "명단에 직업/닉네임이 없습니다. 인증하기를 다시 눌러 **직업과 닉네임을 직접 입력**해 주세요."
+            elif jobs and job not in jobs: soft = f"직업은 다음 중 하나여야 합니다: {', '.join(jobs)}"
+        if soft:
+            asyncio.create_task(asyncio.to_thread(auth_log, it.guild_id, did, uid, False, soft))
+            return await it.response.send_message(f"❌ {soft} (실패 횟수에는 포함되지 않았습니다)", ephemeral=True)
         if err:
             asyncio.create_task(asyncio.to_thread(auth_log, it.guild_id, did, uid, False, err))
             db["tries"][did] = tries + 1; db.setdefault("tried", {})[did] = uid; db_save(db)     # 어떤 CID로 실패했는지 기록(관리자가 CID로 초기화할 수 있게)
             return await it.response.send_message(f"❌ {err} (남은 시도 {MAX_TRIES - tries - 1}회)", ephemeral=True)
         await it.response.defer(ephemeral=True)
-        member = it.user
-        if not isinstance(member, discord.Member) and it.guild_id:      # 길드 캐시 미스 등으로 User가 오면 Member로 조회(없으면 기존 오류 처리로)
-            g = it.guild or bot.get_guild(it.guild_id)
-            try: member = (g.get_member(it.user.id) or await g.fetch_member(it.user.id)) if g else member
-            except Exception: log.warning("인증 대상 멤버 조회 실패", exc_info=True)
+        member = await it_member(it)                                    # 서버 캐시가 비어 User로 와도 서버·멤버를 다시 불러온다
+        if member is None:
+            return await it.followup.send("⚠️ 디스코드 서버 정보를 잠깐 불러오지 못했어요. 1~2분 뒤 서버의 인증 채널에서 **인증하기**를 다시 눌러 주세요. (실패 횟수에는 포함되지 않았습니다)", ephemeral=True)
         try: role, notes = await apply_verification(member, uid, job, nick, info)
         except Exception as e:
             log.exception("역할 부여 실패"); return await it.followup.send(f"처리 중 오류: {e}", ephemeral=True)
@@ -771,6 +787,7 @@ class DipModal(CtxModal, title="외교관 등록"):
     nick = discord.ui.TextInput(label="닉네임", placeholder="게임 내 닉네임", max_length=20)
 
     async def on_submit(self, it: discord.Interaction):
+        m = await it_member(it); gg = m.guild if m is not None else it.guild      # 서버 캐시가 비어 있어도 역할·별명을 바꿀 수 있게
         db = db_load(); did = str(it.user.id); dip = db.setdefault("dip", {})
         ally, uid, name = self.ally.value.strip(), Roster.norm_uid(self.uid.value), self.nick.value.strip()
         err = None
@@ -779,17 +796,18 @@ class DipModal(CtxModal, title="외교관 등록"):
         elif roster.by_uid.get(uid): err = "우리 연맹 명단에 있는 CID입니다. 일반 인증(인증하기)을 이용해 주세요."
         elif uid in db["uid"] and db["uid"][uid] != did: err = "이미 다른 계정으로 등록된 CID입니다. 관리자에게 문의하세요."
         elif did in db["uid"].values() and db["uid"].get(uid) != did: err = "이미 인증된 계정입니다. 관리자에게 문의하세요."
-        role = discord.utils.get(it.guild.roles, name=DIPLOMAT_ROLE) if it.guild else None
-        if not err and role is None: err = f"서버에 '{DIPLOMAT_ROLE}' 역할이 없습니다. 관리자에게 문의하세요."
+        role = discord.utils.get(gg.roles, name=DIPLOMAT_ROLE) if gg else None
+        if not err and m is None: err = "디스코드 서버 정보를 잠깐 불러오지 못했어요. 1~2분 뒤 다시 눌러 주세요."
+        elif not err and role is None: err = f"서버에 '{DIPLOMAT_ROLE}' 역할이 없습니다. 관리자에게 문의하세요."
         if err:
             await it.response.send_message(f"❌ {err}", ephemeral=True)
             if bl_get(uid, db): await bl_alert(it.guild, it.user, uid, "외교관 등록")
             return
         await it.response.defer(ephemeral=True); notes = []
         nick = f"[{ally}] {name}"[:32]
-        try: await it.user.edit(nick=nick, reason="외교관 등록")
+        try: await m.edit(nick=nick, reason="외교관 등록")
         except discord.Forbidden: notes.append("별명 변경 권한이 없습니다(서버 주인이거나 봇 역할이 낮음).")
-        try: await it.user.add_roles(role, reason="외교관 등록")
+        try: await m.add_roles(role, reason="외교관 등록")
         except discord.Forbidden: return await it.followup.send("❌ 역할을 부여할 권한이 없습니다. 관리자에게 문의하세요.", ephemeral=True)
         stamp = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d %H:%M")
         db["uid"][uid] = did; dip[uid] = {"ally": ally, "name": name, "t": stamp}; db.setdefault("nick", {})[uid] = name; db_save(db)
@@ -1127,6 +1145,7 @@ async def hr_notify(g, text):
     """예비·블랙리스트 등록/해제 등 인사 변동을 #인사관리 채널(관리자 전용)에 알린다. 실패해도 본 작업에는 영향 없음."""
     try:
         if g is None: return
+        if unit_parent(cur_gid()) in UNIT_HAS: text = f"[{unit_label(cur_gid())}] " + text      # 한 서버에 2군이 있으면 어느 맹 일인지 앞에 붙인다
         ch = await priv_channel(g, HR_CH, "예비·블랙리스트 등 인사 변동 알림 (서버 관리자만 볼 수 있습니다)")
         if ch is not None: await ch.send(text[:1900], allowed_mentions=discord.AllowedMentions.none())
     except Exception: log.warning("인사관리 알림 실패", exc_info=True)
@@ -1433,11 +1452,16 @@ class GuildTree(app_commands.CommandTree):
     async def _ic(self, it: discord.Interaction):
         set_gid(it.guild_id)
         if SB_ON and (GUILD_ID not in _WARM or (it.guild_id and it.guild_id not in _WARM)):
-            try:
-                for g_ in {GUILD_ID, it.guild_id} - {None, *_WARM}: await asyncio.to_thread(store_warm, g_)       # 첫 명령에서 저장소를 한꺼번에 읽어 둠
+            try:                                                        # 첫 명령에서 저장소를 한꺼번에 읽어 둠. 디스코드는 3초 안에 답해야 하므로 1.2초까지만 기다리고 나머지는 뒤에서 마저 읽는다
+                jobs = [asyncio.to_thread(store_warm, g_) for g_ in {GUILD_ID, it.guild_id} - {None, *_WARM}]
+                if jobs: await asyncio.wait_for(asyncio.shield(asyncio.gather(*jobs, return_exceptions=True)), 1.2)
+            except asyncio.TimeoutError: log.warning("저장소 미리 읽기가 늦어 기다리지 않고 명령을 처리합니다")
             except Exception: log.warning("저장소 미리 읽기 실패", exc_info=True)
-        if it.user.id != OWNER_ID and svbl_has(it.user.id):
-            await it.response.send_message("이용할 수 없는 계정입니다.", ephemeral=True); return False
+        if it.user.id != OWNER_ID:
+            try: blocked = await asyncio.wait_for(asyncio.to_thread(svbl_has, it.user.id), 1.0)   # 차단 목록을 처음 읽을 때 네트워크를 기다리며 봇 전체가 멈추던 문제(정지 기록) 방지
+            except asyncio.TimeoutError: blocked = False; log.warning("차단 목록 확인이 늦어 이번 명령은 통과시킵니다")
+            except Exception: blocked = False; log.warning("차단 목록 확인 실패", exc_info=True)
+            if blocked: await it.response.send_message("이용할 수 없는 계정입니다.", ephemeral=True); return False
         if it.guild_id is None:
             await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True); return False
         if it.guild_id in RECO_SERVERS and not (it.command and it.command.name in ("추천", "명령어")):
@@ -1500,11 +1524,17 @@ _lsp = urllib.parse.urlsplit(_lu)
 LOG_SB_URL = f"{_lsp.scheme}://{_lsp.netloc}" if _lsp.netloc else ""
 LOG_SB_KEY = os.environ.get("LOG_SUPABASE_SERVICE_KEY", "").strip()
 LOG_SB_SEP = bool(LOG_SB_URL and LOG_SB_KEY)
-LOG_ON = LOG_SB_SEP or SB_ON
+# LOG_BACKEND=gcp: 운영 기록을 GCP VM 디스크(SQLite)에 쌓고 Cloud Logging·Error Reporting(→BigQuery 싱크)으로 내보낸다(opslog.py). Supabase 키는 쓰지 않는다.
+LOG_GCP = os.environ.get("LOG_BACKEND", "").strip().lower() == "gcp"
+LOG_ON = LOG_GCP or LOG_SB_SEP or SB_ON
+log.info("운영 기록: %s", "GCP(VM 디스크 + Cloud Logging)" if LOG_GCP else ("따로 정한 Supabase" if LOG_SB_SEP else ("주 저장소" if SB_ON else "끔")))
 
 
 def _log_req(method, path, body=None, prefer=None):
-    """운영 기록 표(sam_log·sam_err_archive·sam_daily) 요청. 따로 정한 운영 기록 DB가 없으면 주 저장소(_sb_req)로 보낸다. 스레드에서 호출."""
+    """운영 기록 표(sam_log·sam_err_archive·sam_daily) 요청. LOG_BACKEND=gcp 면 opslog(SQLite+Cloud Logging), 따로 정한 운영 기록 DB가 없으면 주 저장소(_sb_req)로 보낸다. 스레드에서 호출."""
+    if LOG_GCP:
+        import opslog
+        return opslog.req(method, path, body, prefer)
     if not LOG_SB_SEP: return _sb_req(method, path, body, prefer)
     h = {"apikey": LOG_SB_KEY, "Content-Type": "application/json"}
     if LOG_SB_KEY.startswith("eyJ"): h["Authorization"] = "Bearer " + LOG_SB_KEY
@@ -1585,6 +1615,37 @@ def log_page(view, kind, level, q, skip, lim):
 _DAILY_PENDING = {}
 
 
+def merge_pageviews(sm, pv, pvis):
+    """일 집계 sums 안의 페이지 조회 수(pv: 페이지→조회)와 방문자(pvu: 페이지→방문자 해시 목록)에 새 몫을 합친다."""
+    if pv:
+        cur = dict(sm.get("pv") or {})
+        for k, v in pv.items(): cur[k] = cur.get(k, 0) + v
+        sm["pv"] = cur
+    if pvis:
+        cur = {k: list(v) for k, v in (sm.get("pvu") or {}).items()}
+        for k, v in pvis.items():
+            have = set(cur.get(k) or [])
+            for x in sorted(v):
+                if len(have) >= monitor.PV_VIS_CAP: break
+                have.add(x)
+            cur[k] = sorted(have)
+        sm["pvu"] = cur
+    return sm
+
+
+PV_LABEL = {"index": "상황판", "me": "내정보", "reco": "추천", "hr": "인사", "w1": "개척·공략", "tier": "티어", "admin": "관리", "owner": "제작자",
+            "season": "시즌", "jungchul": "정철", "yeonmu": "연무", "invite": "초대", "recojoin": "추천 가입"}
+
+
+def pageview_summary(row):
+    """sam_daily 한 줄에서 (조회 수 합, 방문자 수, [(페이지, 조회, 방문자)…] 조회 많은 순)."""
+    sm = (row or {}).get("sums") or {}; pv = sm.get("pv") or {}; pvu = sm.get("pvu") or {}
+    allv = set()
+    for v in pvu.values(): allv.update(v)
+    pages = sorted(((k, int(n), len(pvu.get(k) or [])) for k, n in pv.items()), key=lambda x: -x[1])
+    return sum(int(n) for n in pv.values()), len(allv), pages
+
+
 def daily_flush(finalize_day=None):
     """모아 둔 일 단위 집계(명령·웹 요청·오류·지연·자원)를 sam_daily 의 그날 한 줄에 합친다. 스레드에서 호출. finalize_day 를 주면 그 날짜 줄을 확정(final)으로 표시."""
     new = MON.take_daily()
@@ -1597,6 +1658,8 @@ def daily_flush(finalize_day=None):
         for k, v in a["ev"].items(): o["ev"][k] = o["ev"].get(k, 0) + v
         for k, v in a["gs"].items(): o["gs"][k] = o["gs"].get(k, 0) + v
         for k, v in a.get("us", {}).items(): o.setdefault("us", {}); o["us"][k] = o["us"].get(k, 0) + v
+        for k, v in a.get("pv", {}).items(): o.setdefault("pv", {}); o["pv"][k] = o["pv"].get(k, 0) + v
+        for k, v in a.get("pvis", {}).items(): o.setdefault("pvis", {}); o["pvis"].setdefault(k, set()).update(v)
         for k, v in a["cmds"].items():
             c = o["cmds"].setdefault(k, {"n": 0, "err": 0, "ms": 0.0, "max": 0}); c["n"] += v["n"]; c["err"] += v["err"]; c["ms"] += v["ms"]; c["max"] = max(c["max"], v["max"]); c["k"] = c.get("k", 0) + v.get("k", 0)
     days = sorted(set(_DAILY_PENDING) | ({finalize_day} if finalize_day else set()))
@@ -1611,6 +1674,7 @@ def daily_flush(finalize_day=None):
                 for k, v in a["ev"].items(): ev[k] = ev.get(k, 0) + v
                 for k, v in a["gs"].items(): gs[k] = gs.get(k, 0) + v
                 for k, v in a.get("us", {}).items(): us[k] = us.get(k, 0) + v
+                merge_pageviews(sm, a.get("pv"), a.get("pvis"))
                 for k, v in a["cmds"].items():
                     c = cm.setdefault(k, {"n": 0, "err": 0, "ms": 0, "max": 0, "k": 0}); c["n"] += v["n"]; c["err"] += v["err"]; c["ms"] = c.get("ms", 0) + v["ms"]; c["max"] = max(c.get("max", 0), v["max"]); c["k"] = c.get("k", 0) + v.get("k", 0)
             g = lambda k: (a or {}).get(k, 0)
@@ -1659,6 +1723,8 @@ def fmt_daily_report(row, namer):
     wd = "월화수목금토일"[datetime.date.fromisoformat(row["day"]).weekday()]
     L = [f"📊 {row['day']}({wd}) 사용 통계",
          f"명령 {n(tot)}건 (오류 {n(row.get('cmd_err'))} · {(row.get('cmd_err') or 0) / tot * 100 if tot else 0:.1f}%) · 활성 서버 {n(row.get('guilds_active'))} · 평균 {n(row.get('cmd_avg_ms'))}ms · 웹 요청 {n(row.get('web_total'))}"]
+    pv_tot, pv_vis, pv_pages = pageview_summary(row)
+    L.append(f"페이지 조회 {n(pv_tot)}회 · 방문자 {n(pv_vis)}명" + (" (" + ", ".join(f"{PV_LABEL.get(k, k)} {n(c)}" for k, c, _ in pv_pages[:6]) + ")" if pv_pages else ""))
     L.append("**명령별 호출**" if cmds else "명령 기록이 없습니다")
     L += [f"/{k} {n(v.get('n'))}회" + (f" (오류 {v['err']})" if v.get("err") else "") for k, v in cmds[:12]]
     if top_u:
@@ -1758,6 +1824,12 @@ class Bot(discord.Client):
         intents = discord.Intents.default(); intents.members = True
         super().__init__(intents=intents); self.tree = GuildTree(self)
 
+    def get_guild(self, id, /):
+        """2군·3군 맹 ID(음수)로 물으면 그 맹이 속한 1군 디스코드 서버를 돌려준다(채널 알림·간부 확인은 1군 서버에서)."""
+        try: id = UNIT_PARENT.get(int(id), id)
+        except (TypeError, ValueError): pass
+        return super().get_guild(id)
+
     async def setup_hook(self):
         asyncio.get_running_loop().set_default_executor(concurrent.futures.ThreadPoolExecutor(max_workers=int(os.environ.get("THREAD_POOL", "8")), thread_name_prefix="bot"))
         await start_web()                                          # /health를 먼저 띄워 재시작 중에도 Render·UptimeRobot이 503으로 보지 않게(나머지 주소는 준비 끝날 때까지 '시작 중' 안내)
@@ -1771,6 +1843,8 @@ class Bot(discord.Client):
             refresh_talk()
         try: await asyncio.to_thread(store_warm, GUILD_ID)
         except Exception: log.warning("저장소 미리 읽기 실패", exc_info=True)
+        try: n = await asyncio.to_thread(units_reload); n and log.info("한 서버 안의 2군·3군 맹 %d개", n)      # 1군·2군 지도(2군 명단은 처음 열 때 올린다)
+        except Exception: log.warning("맹 목록 읽기 실패", exc_info=True)
         await asyncio.to_thread(lambda: (db_load(), jc_load()))      # 시트에 저장된 인증·정철 상태를 미리 불러옴
         _WEB_READY[0] = True                                       # 데이터 준비 끝 → 상황판·추천 등 나머지 웹 주소 열기
         self.add_view(VerifyView()); self.add_view(DipView()); self.add_view(InqView()); self.add_view(InqEscView()); self.add_view(InqResolveView()); self.add_view(InqRateView()); self.add_view(WelcomeView())
@@ -1817,7 +1891,11 @@ class Bot(discord.Client):
         if SB_ON: asyncio.create_task(warm_all())
         if not err_stats_loop.is_running(): err_stats_loop.start()
         if not log_flush_loop.is_running(): MON.out("시작", "", "봇 시작(재시작)"); log_flush_loop.start()
+        if not pvu_flush_loop.is_running(): pvu_flush_loop.start()
         if not daily_batch_loop.is_running(): daily_batch_loop.start()
+        if not me_patrol_loop.is_running(): me_patrol_loop.start()
+        if not me_event_alarm_loop.is_running(): me_event_alarm_loop.start()
+        if not siege_brief_loop.is_running(): siege_brief_loop.start()
         if not daily_report_loop.is_running():
             daily_report_loop.start()
             if 7 <= datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).hour < 12: asyncio.create_task(daily_report_send())      # 7시를 넘겨 켜졌으면 한 번 보정
@@ -1929,6 +2007,12 @@ async def sync_loop():
     if SB_ON:
         try: await asyncio.to_thread(perm_refresh)         # 새로 승인/해제된 서버 반영
         except Exception: log.exception("승인 목록 갱신 실패")
+        try: await asyncio.to_thread(units_reload)               # 한 서버 안의 2군·3군: 맹 목록과 명단
+        except Exception: log.exception("맹 목록 갱신 실패")
+        for tid, par in list(UNIT_PARENT.items()):
+            if par == GUILD_ID or par in LICENSED:
+                try: set_gid(tid); await asyncio.to_thread(roster_load_db, tid)
+                except Exception: log.exception("2군 명단 동기화 실패 %s", tid)
         for gid in [GUILD_ID] + sorted(LICENSED - {GUILD_ID}):   # 홈 서버를 포함한 모든 서버: DB 명단
             try:
                 set_gid(gid); g = bot.get_guild(gid)
@@ -1983,7 +2067,7 @@ async def dip_remove(it: discord.Interaction, cid: str):
 
 @bot.tree.command(name="인증", description="CID 인증 창을 엽니다(나에게만 보임)")
 async def cmd_verify(it: discord.Interaction):
-    if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
+    if not it.guild_id: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
     await it.response.send_message("**연맹 인증**\n버튼을 눌러 CID · 직업 · 닉네임을 입력하면 별명과 역할이 자동으로 설정됩니다.", view=VerifyView(), ephemeral=True)
 
 
@@ -2646,7 +2730,7 @@ async def inq_notify(g, thread, who, title, kind, summary, reason):
     if ch:
         try: await ch.send(msg[:1900], allowed_mentions=discord.AllowedMentions.none())
         except Exception: pass
-    if kind in ("bug", "request", "other") or reason.startswith("해결 안 됨"):
+    if reason.startswith("해결 안 됨"):                                  # 새 문의는 inq_alert_owner 가 바로 알리므로, 여기서는 '해결 안 됨'만
         try:
             owner = await perm_owner(); await owner.send(f"[{g.name}] " + msg[:1800])
         except Exception: log.warning("제작자 DM 실패")
@@ -2674,6 +2758,10 @@ class InqModal(CtxModal, title="문의하기"):
         try: th = await m.create_thread(name=f"문의 #{n} {title}"[:90], auto_archive_duration=4320)
         except Exception: log.warning("문의 스레드 생성 실패 서버=%s", it.guild_id)
         if th: await asyncio.to_thread(inq_rec, th.id, n=n, uid=it.user.id, title=title, at=int(time.time()))
+        url = (th or m).jump_url
+        await asyncio.to_thread(inqbox_add, {"gid": it.guild_id, "gn": it.guild.name if it.guild else "", "n": n, "did": str(it.user.id), "nick": str(it.user.display_name), "cid": "",
+                                             "ti": title, "body": content, "img": [], "url": url, "th": th.id if th else 0, "src": "discord"})
+        asyncio.create_task(inq_alert_owner(it.guild.name if it.guild else "", str(it.user.display_name), title, url))
         await it.followup.send(f"✅ 문의 #{n}이 접수되었습니다. 답변은 스레드에 올라옵니다.", ephemeral=True)
         asyncio.create_task(inq_process(it.guild, th, str(it.user), title, content))
 
@@ -2706,6 +2794,118 @@ def inq_rec(tid, **kw):
 
 
 def inq_get(tid): return dict(((store_get("inq", INQ_PATH, {}) or {}).get("th") or {}).get(str(tid)) or {})
+
+
+# ---------- 제작자 문의함: 모든 서버의 문의(/문의·내정보)를 한 곳에 모아 내정보에서 보고·답하고·상태 바꾸고·지운다 ----------
+INQBOX_PATH = DB_PATH.with_name("inqbox.json")
+INQBOX_MAX, INQ_IMG_MAX = 500, 3
+_INQBOX_LOCK = threading.Lock()
+_OWNER = {"id": OWNER_ID}
+
+
+async def owner_did():
+    """제작자 디스코드 ID(OWNER_ID, 비우면 봇 소유자)"""
+    if not _OWNER["id"]:
+        try: _OWNER["id"] = (await bot.application_info()).owner.id
+        except Exception: pass
+    return int(_OWNER["id"] or 0)
+
+
+def inqbox_load():
+    tok = _CTX.set(GUILD_ID)
+    try: return dict(store_get("inqbox", INQBOX_PATH, {}) or {})
+    finally: _CTX.reset(tok)
+
+
+def inqbox_save(d):
+    tok = _CTX.set(GUILD_ID)
+    try: store_set("inqbox", INQBOX_PATH, d)
+    finally: _CTX.reset(tok)
+
+
+def qimg_put(iid, v):
+    tok = _CTX.set(GUILD_ID)
+    try: store_set(f"qimg_{iid}", DB_PATH.with_name(f"qimg_{iid}.json"), v)
+    finally: _CTX.reset(tok)
+
+
+def qimg_get(iid, did, owner):
+    """문의 사진 — 제작자, 또는 그 문의를 쓴 사람만 → (mime, bytes) 또는 None"""
+    if not re.fullmatch(r"[0-9a-f]{12}", iid or ""): return None
+    L = inqbox_load().get("list") or []
+    if not any(iid in (q.get("img") or []) and (owner or str(q.get("did")) == str(did)) for q in L): return None
+    tok = _CTX.set(GUILD_ID)
+    try: d = store_get(f"qimg_{iid}", DB_PATH.with_name(f"qimg_{iid}.json"), {}) or {}
+    finally: _CTX.reset(tok)
+    try: return (d["m"], base64.b64decode(d["b"])) if d.get("b") else None
+    except Exception: return None
+
+
+def inqbox_add(q):
+    """문의 한 건을 문의함 맨 앞에 넣는다(제작자가 읽으면 new 표시가 꺼진다). → 문의 id"""
+    with _INQBOX_LOCK:
+        d = inqbox_load(); L = list(d.get("list") or [])
+        q = dict(q, id=uuid.uuid4().hex[:10], st="new", at=int(time.time()), rep=[])
+        L = [q] + L
+        for old in L[INQBOX_MAX:]:
+            for k in old.get("img") or []: qimg_put(k, {})
+        d["list"] = L[:INQBOX_MAX]; inqbox_save(d)
+    return q["id"]
+
+
+def inqbox_view(q, owner):
+    x = {k: q.get(k) for k in ("id", "gid", "gn", "n", "nick", "cid", "ti", "body", "img", "at", "st", "rep", "url", "src")}
+    x["gid"] = str(x.get("gid") or ""); x["img"] = list(q.get("img") or []); x["rep"] = list(q.get("rep") or [])
+    if not owner: x.pop("cid", None)
+    return x
+
+
+def inqbox_list(did, owner):
+    L = inqbox_load().get("list") or []
+    return [inqbox_view(q, owner) for q in L if owner or str(q.get("did")) == str(did)][:200 if owner else 30]
+
+
+def inqbox_edit(op, raw):
+    """제작자 문의함 바꾸기: inq_st(상태 new/open/done) · inq_reply(답변 기록) · inq_del(지우기) → (문의, 오류문)"""
+    raw = raw if isinstance(raw, dict) else {}; i = str(raw.get("id") or "")
+    with _INQBOX_LOCK:
+        d = inqbox_load(); L = list(d.get("list") or []); q = next((x for x in L if x.get("id") == i), None)
+        if not q: return None, "이미 지워진 문의예요."
+        if op == "inq_del":
+            for k in q.get("img") or []: qimg_put(k, {})
+            d["list"] = [x for x in L if x.get("id") != i]; inqbox_save(d); return q, ""
+        q = dict(q)
+        if op == "inq_st":
+            st = str(raw.get("st") or "")
+            if st not in ("new", "open", "done"): return None, "상태 값이 올바르지 않아요."
+            q["st"] = st
+        elif op == "inq_reply":
+            body = str(raw.get("body") or "").replace("\r", "").strip()[:1500]
+            if not body: return None, "답변 내용을 적어 주세요."
+            q["rep"] = (list(q.get("rep") or []) + [{"at": int(time.time()), "body": body}])[-30:]
+            if q.get("st") != "done": q["st"] = "open"
+        else: return None, "알 수 없는 요청이에요."
+        d["list"] = [q if x.get("id") == i else x for x in L]; inqbox_save(d)
+    return q, ""
+
+
+async def inq_alert_owner(gname, who, title, url, has_img=False):
+    """새 문의 → 제작자에게 디스코드 DM + 웹 알림(내정보 알림을 켠 기기)"""
+    oid = await owner_did()
+    if not oid: return
+    msg = f"📨 **새 문의** [{gname}] {who} · {title[:60]}{' (사진 있음)' if has_img else ''}\n{url or ''}\n내정보 → 📥 문의함에서 보고 답할 수 있어요."
+    try: await (await bot.fetch_user(oid)).send(msg[:1900])
+    except Exception: log.warning("제작자 문의 DM 실패")
+    def push():
+        n = 0
+        for g in list(bot.guilds):
+            try:
+                set_gid(g.id); inv = {str(v): c for c, v in (db_load().get("uid") or {}).items()}; c = inv.get(str(oid))
+                if c and c in push_subscribers(g.id): n += push_send(g.id, [c], "📨 새 문의", f"[{gname}] {title}", tag="inq", url="/me?inq=1")
+            except Exception: log.info("제작자 웹 알림 실패 서버=%s", g.id, exc_info=True)
+        return n
+    try: await asyncio.to_thread(push)
+    except Exception: log.warning("제작자 웹 알림 실패", exc_info=True)
 
 
 async def inq_resolve(it, allow_author):
@@ -3060,13 +3260,14 @@ CMD_HELP = {
              ("/인증", "CID 인증 창 열기(나에게만 보임)"),
              ("/추천", "내 장수·전법으로 PvP·개척 5부대 편성 + 도감·상성 차트 등(개인 링크)"),
              ("/랭킹", "내 종합 순위·무훈·공헌·등급·최근 7일 활동·도감 기준 내 강함(나에게만 보임)"),
+             ("/내정보", "내 활동·부계정·랭킹·덱·공성 달력·시즌결산 한 페이지(개인 링크, 카카오 로그인·앱 설치 가능)"),
              ("/칭호", "업적 달성 목록 보기 · 닉네임 뒤에 달 칭호(이모지) 고르기"),
              ("/개척", "시즌2·시즌3 개척 가이드 페이지 링크"),
              ("/뽑기", "공식 확률표로 돌리는 인재 모집 뽑기 시뮬레이터 링크(시즌별 일반뽑기·팩뽑기)"),
              ("/명령어", "내 역할로 쓸 수 있는 명령어 보기")],
     "간부": [("/인사", "인사데이터(상황판) 링크"),
            ("/공성", "정철 개수·공성 예상 일정 + 정철 시뮬레이션 페이지 링크"),
-           ("/공성등록", "[웹 권한] 정철 페이지에서 공성 일정·난공불락·동맹주둔지 등록"), ("/정철관리", "[웹 권한] 정철 페이지에서 동맹별 정철량 기록 등록·삭제"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
+           ("/공성등록", "[웹 권한] 정철 페이지에서 공성 일정·난공불락·동맹주둔지 등록"), ("/일정등록", "[웹 권한] 내정보 달력에 동맹 일정(회의·이벤트·쟁·기타) 등록·삭제"), ("/정철관리", "[웹 권한] 정철 페이지에서 동맹별 정철량 기록 등록·삭제"), ("/동맹수정", "등록된 서버 번호·동맹명 수정"),
            ("/동맹원추가", "게임 엑셀(오전 8시 반영)에 아직 없는 동맹원을 직접 추가"),
            ("/부캐대리", "[웹 권한] /인사 페이지 등록 탭에서 부계정 대리 등록 · 유저검색에서 닉네임 변경 등록"),
            ("/외부인원", "[웹 권한] /인사 페이지 유저검색 탭에서 적·중립 인원 등록")],
@@ -3684,7 +3885,30 @@ def _rank_units(own_h, own_s, units=5, strict=False, no=0, tv=None):
     return best
 
 
-def rank_from_reco(oh, os_, sno, hd, skd, votes=None):
+ME_DECK_ROWS = ("병종", "병종 특화", "스탯", "병법", "장비", "장비 속성", "장비 특기", "장비 특성", "탈것 특기")
+
+
+def deck_detail(deck, unit, hd, skd):
+    """내정보 덱 구성 상세: 진형·덱 설명 + 장수별 전법(종류·계열·설명)·추천 장비 특기/이펙트·티어덱 표의 병종·스탯·병법·장비 칸."""
+    tr = {n: (pr, ef) for n, pr, ef, _v in equipment.TRAITS}; fx = {n: (pr, ef) for n, pr, ef, _v in equipment.EFFECTS}
+    hs = []
+    for h, tac in unit:
+        n = h.get("n")
+        if not n: continue
+        v = hd.get(n) or {}; ts = []
+        for t, _w in tac:
+            ti = tact_info(t, skd); ts.append({"n": t, "k": ti["kind"], "ty": ti["type"], "d": re.sub(r"\s+", " ", (skd.get(t) or {}).get("desc") or "")[:240]})
+        eq = equipment.recommend(v.get("style", ""), [x["ty"] for x in ts])
+        sl = h.get("slot")
+        cells = {k: [c for c in (tier_cells(deck, k)[sl] if sl is not None and sl < len(tier_cells(deck, k)) else []) if c] for k in ME_DECK_ROWS}
+        hs.append({"n": n, "na": v.get("nation", ""), "pos": v.get("pos", ""), "tp": v.get("troop", ""), "st": v.get("style", ""), "sk": v.get("sk", ""), "t": ts,
+                   "eq": {"role": eq["role"], "tr": [eq["trait"], *tr.get(eq["trait"], ("", ""))], "alt": [eq["alt"], *tr.get(eq["alt"], ("", ""))],
+                          "ef": [[e, *fx.get(e, ("", ""))] for e in eq["effects"]]},
+                   "c": {k: v2 for k, v2 in cells.items() if v2}})
+    return {"form": (deck or {}).get("form", ""), "note": re.sub(r"\s+", " ", (deck or {}).get("note", "") or "")[:300], "hs": hs}
+
+
+def rank_from_reco(oh, os_, sno, hd, skd, votes=None, detail=False):
     """/추천이 보여 주는 5부대(추천 엔진 결과)로 전투 등급을 가른다. → (등급, 완성 부대 목록, 전법까지 채운 완성 부대 수)
     완성 부대 = 티어덱 이름이 붙은 0~2티어 덱을 그 덱의 장수 3명으로 그대로 짠 부대(다른 장수로 채운 부대·자유 편성은 제외).
     대장 = 완성 부대 중 장수 3명 모두 전법 2개씩(6개) 받은 부대가 RANK_GENERAL개 이상 · 소대장 = 완성 부대가 RANK_PLT개 이상 · 그 외 일반."""
@@ -3696,12 +3920,12 @@ def rank_from_reco(oh, os_, sno, hd, skd, votes=None):
         v = ranking.tier_value((deck or {}).get("tier"))                  # 시즌3의 글자형 분류(선발덱 등)도 /랭킹과 같은 환산 티어로
         if not deck or v is None or v > RANK_MAX_TIER or not all(h.get("n") and not h.get("src") for h, _t in unit): continue
         ok = all(len(tac) >= 2 for _h, tac in unit); full += ok
-        ds.append({"t": deck["tier"], "n": deck["name"], "h": [h["n"] for h, _t in unit], "f": 1 if ok else 0})
+        ds.append({"t": deck["tier"], "n": deck["name"], "h": [h["n"] for h, _t in unit], "f": 1 if ok else 0, **({"x": deck_detail(deck, unit, hd, skd)} if detail else {})})
     if full >= RANK_GENERAL: return "대장", [d for d in ds if d["f"]], full
     return ("소대장" if len(ds) >= RANK_PLT else "일반"), ds, full
 
 
-def member_rank_data(gid, cids):
+def member_rank_data(gid, cids, detail=False):
     """동맹원별로 장수가 겹치지 않는 0~2티어 완성 부대 수와 편성 → {cid: {"n", "d": [부대], "cl": 대장/소대장/일반, "dex": 도감 입력 여부}}. 스레드에서 호출."""
     hd, skd = reco_defs(); dexes = {}; bulk_ok = False; votes = reco_scores(int(season_get().get("no") or 1))
     sno = int(season_get().get("no") or 1)                           # 시즌을 시작해 시즌2가 되면 시즌2 덱·시즌2까지의 장수·전법 기준으로 판정
@@ -3716,7 +3940,7 @@ def member_rank_data(gid, cids):
         if dx is None:                                                  # 일괄 조회에 없는 사람 = 도감 입력 없음 → 사람마다 DB를 또 묻지 않는다(예전 파일 방식 도감이 남아 있을 때만 개별 조회)
             dx = {} if bulk_ok and not os.path.exists(str(dex_path(c))) else (store_get(f"dex_{c}", dex_path(c), {}) or {})
         oh = [h for h in dx.get("own") or [] if h in hd and (sno < 2 or hd[h].get("season", 1) <= sno)]; os_ = [t for t in dx.get("ownsk") or [] if t in skd and (sno < 2 or skd[t].get("season", 1) <= sno)]
-        cl, ds, ng = rank_from_reco(oh, os_, sno, hd, skd, votes)
+        cl, ds, ng = rank_from_reco(oh, os_, sno, hd, skd, votes, detail)
         out[c] = {"n": len(ds), "d": ds, "cl": cl, "dex": bool(oh or os_), "ns": ng}
     return out
 
@@ -3782,8 +4006,201 @@ def _hr_stat_cached(key, fn):
     return value
 
 
-def render_html(tok=None, snap=None):
-    """현재 명단/톡방 데이터로 상황판 HTML 문자열을 만든다. 데이터가 없으면 None. tok이 있으면(간부 링크) 톡방 관리 탭이 켜진다."""
+# ---------- 한 디스코드 서버 안의 1군·2군 (units.py) ----------
+UNITS_PATH = DB_PATH.with_name("units.json")
+UNIT_HAS = set()                                             # 부맹(2군 이상)이 있는 본맹 서버 ID
+
+
+def units_get(parent):
+    """그 1군 서버의 맹 목록·간부 지정(units.norm 모양)."""
+    tok = _CTX.set(int(parent))
+    try: return units.norm(store_get("units", UNITS_PATH, {}))
+    finally: _CTX.reset(tok)
+
+
+def _units_index(parent, d):
+    for k in [k for k, v in UNIT_PARENT.items() if v == int(parent)]: UNIT_PARENT.pop(k, None)
+    for x in d["items"]: UNIT_PARENT[x["id"]] = int(parent)
+    (UNIT_HAS.add if d["items"] else UNIT_HAS.discard)(int(parent))
+
+
+def units_put(parent, d):
+    d = units.norm(d)
+    tok = _CTX.set(int(parent))
+    try: store_set("units", UNITS_PATH, d)
+    finally: _CTX.reset(tok)
+    _units_index(parent, d); _HR_PAGE.clear()
+    return d
+
+
+def units_reload():
+    """봇이 켜질 때·주기 동기화 때 모든 서버의 맹 목록을 읽어 2군 ID → 1군 지도를 만든다. 스레드에서 호출."""
+    if not SB_ON: return 0
+    rows = _sb_req("GET", "sam_store?name=eq.units&select=guild_id,data&limit=1000") or []
+    for r in rows:
+        try:
+            p = int(r["guild_id"]); d = units.norm(r.get("data"))
+            with _lock: _cache[(p, "units")] = d
+            _units_index(p, d)
+        except Exception: log.warning("맹 목록 읽기 실패 %s", r.get("guild_id"), exc_info=True)
+    return len(UNIT_PARENT)
+
+
+def unit_admin_uid(parent, uid):
+    """맹을 만들고 간부의 맹을 정할 수 있는 사람: 그 디스코드 서버의 관리자·제작자 승인 관리자."""
+    g = bot.get_guild(int(parent)); m = g.get_member(int(uid)) if g else None
+    return bool(m and (m.guild_permissions.administrator or (int(parent), int(uid)) in PERM))
+
+
+def unit_mode_uid(gid, uid):
+    """그 사람이 그 맹을 'edit'(관리) / 'view'(보기만) / None."""
+    p = unit_parent(gid)
+    if p not in UNIT_HAS: return "edit" if int(gid) == p else None
+    return units.mode(units_get(p), p, gid, uid, unit_admin_uid(p, uid))
+
+
+def unit_label(gid):
+    p = unit_parent(gid)
+    return units.label(units_get(p), p, gid) or str(gid)
+
+
+def unit_home(parent, uid):
+    """/인사를 친 간부가 처음 볼 맹: 맡은 맹(관리자·지정 없음은 1군)."""
+    p = int(parent)
+    if p not in UNIT_HAS or unit_admin_uid(p, uid): return p
+    return units.mine(units_get(p), p, uid)
+
+
+def unit_ensure_roster(gid):
+    """2군 명단을 아직 메모리에 안 올렸으면 DB에서 올린다. 스레드에서 호출."""
+    if int(gid) in UNIT_PARENT and not roster_for(int(gid)).by_uid:
+        try: roster_load_db(int(gid))
+        except Exception: log.warning("2군 명단 로드 실패 %s", gid, exc_info=True)
+
+
+def units_view(gid, uid, exp):
+    """상황판 머리의 맹 고르기: 이 사람이 볼 수 있는 맹마다 이름·인원·링크·관리/보기."""
+    p = unit_parent(gid)
+    if p not in UNIT_HAS: return None
+    d = units_get(p); adm = unit_admin_uid(p, uid); out = []
+    for u in units.ids(d, p):
+        md = units.mode(d, p, u, uid, adm)
+        if not md: continue
+        unit_ensure_roster(u)
+        out.append({"id": str(u), "name": units.label(d, p, u), "n": len(roster_for(u).members), "mode": md, "on": u == int(gid),
+                    "url": f"{PUBLIC_URL}/hr?t={hr_token(uid, exp, u)}"})
+    return {"list": out, "admin": adm, "mode": units.mode(d, p, gid, uid, adm)}
+
+
+def unit_create(parent, name, server, who):
+    """2군(또는 그다음 맹)을 만든다: 맹 목록에 더하고, 1군의 시즌 번호를 이어받고, DB에 그 맹 자리(sam_alli)를 만든다. 스레드에서 호출. → 새 맹 ID"""
+    p = int(parent); d, nid = units.add(units_get(p), p, name, server, -int(time.time() * 1000), datetime.datetime.utcnow().isoformat() + "Z")
+    tok = _CTX.set(p)
+    try: sn = season_get()
+    finally: _CTX.reset(tok)
+    units_put(p, d)
+    tok = _CTX.set(nid)
+    try:
+        season_set({"no": sn.get("no") or 1, "start": sn.get("start"), "ended": None, "archive": []})
+        if SB_ON: _sb_ensure_tenant(nid)
+        x = next(x for x in d["items"] if x["id"] == nid)
+        if x.get("server"): store_set("alliance", ALLY_PATH, {"name": x["name"], "server": str(int(x["server"]))})
+    finally: _CTX.reset(tok)
+    return nid
+
+
+ABSORB_PATH = DB_PATH.with_name("absorb.json")              # 맹 구성: 흡수한 맹 기록(서버별 store 'absorb')
+
+
+def absorb_items():
+    """흡수한 맹 기록 [{name, date, cids, by, at}] (지금 서버, 스레드에서 호출)."""
+    return list((store_get("absorb", ABSORB_PATH, {}) or {}).get("items") or [])
+
+
+def absorb_view(gid, cids_now, frm_now):
+    """상황판에 보낼 흡수 기록 요약(흡수 때 인원·지금 남은 인원·이탈자 표에 있는 수·지금 이 출신이 붙은 동맹원 수)."""
+    items = absorb_items()
+    allc = sorted({c for it in items for c in it.get("cids") or []})
+    left = {r["cid"] for r in people._fetch_in(_sb_req, "sam_emp_left", "cid", allc, "cid", f"&guild_id=eq.{gid}")} if allc else set()
+    return people.absorb_summary(items, set(cids_now), frm_now, left)
+
+
+def absorb_entries(body):
+    """흡수한 맹 명단: 올린 인사 파일(file_b64, MemberWeek.xlsx) 또는 붙여넣은 CID·닉네임 → [(CID, 닉네임, 직업)]"""
+    try:
+        if body.get("file_b64"):
+            raw = base64.b64decode(str(body["file_b64"]), validate=False)
+            if len(raw) > 300_000: raise ValueError("파일이 너무 큽니다(300KB까지).")
+            kind, rows = roster_rows_from_xlsx(io.BytesIO(raw))
+        else: kind, rows = roster_rows_from_text(str(body.get("text", ""))[:100_000])
+        ents = roster_people(kind, rows)
+    except ValueError: raise
+    except Exception as e: raise ValueError("파일을 읽지 못했습니다: " + str(e)[:100])
+    if not ents: raise ValueError("파일에서 CID와 닉네임을 찾지 못했습니다.")
+    if len(ents) > people.ABSORB_MAX: raise ValueError(f"한 번에 {people.ABSORB_MAX}명까지 등록할 수 있습니다. 파일을 나눠 올려 주세요. (지금 {len(ents)}명)")
+    return ents
+
+
+def absorb_plan_for(gid, ents, name):
+    """흡수한 맹 명단을 지금 명단·출신 맹·블랙리스트와 견준다(미리보기). 스레드에서 호출."""
+    set_gid(gid); db = db_load()
+    rost = {c: (v or {}).get("name") or "" for c, v in roster.by_uid.items()}
+    frm = {c: x.get("frm") for c, x in people.notes_for(_sb_req, gid, sorted(set(rost) | {e[0] for e in ents})).items() if x.get("frm")}
+    bl = {e[0] for e in ents if bl_get(e[0], db)}
+    return people.absorb_plan(ents, rost, frm, bl, name)
+
+
+def absorb_apply(gid, pl, name, date, add, replace, who):
+    """흡수 등록: (선택) 명단에 없는 사람을 직접 추가한 동맹원으로 넣고, 출신 맹을 붙이고, 흡수 기록을 남긴다. → (출신을 붙인 수, 새로 넣은 수)"""
+    set_gid(gid); added = []
+    if add and pl["add"]:
+        res = member_import(gid, [(x["c"], x["n"], x["j"]) for x in pl["add"]], True)
+        added = [x["c"] for x in res["add"]]
+    tag = [x["c"] for x in pl["tag"]] + added + ([x["c"] for x in pl["other"]] if replace else [])
+    n = people.frm_set_many(_sb_req, gid, tag, name, who)
+    st = dict(store_get("absorb", ABSORB_PATH, {}) or {})
+    st["items"] = people.absorb_merge(st.get("items"), name, date, [x["c"] for k in ("tag", "same", "other", "add") for x in pl[k]], who)
+    store_set("absorb", ABSORB_PATH, st)
+    _sb_cache_clear(); _HR_PAGE.clear()
+    return n, len(added)
+
+
+def absorb_edit(gid, old, to, date, who):
+    """흡수한 맹 이름 바꾸기(그 출신이 붙은 사람 모두 함께)·흡수한 날 고치기. 기록 없이 직접 적어 둔 출신 맹 이름도 바꿀 수 있다. → 바뀐 사람 수"""
+    set_gid(gid); st = dict(store_get("absorb", ABSORB_PATH, {}) or {}); items = [dict(x) for x in st.get("items") or []]
+    it = next((x for x in items if x.get("name") == old), None); n = 0
+    if to and to != old:
+        if any(x.get("name") == to for x in items): raise ValueError(f"'{to}' 흡수 기록이 이미 있습니다. 다른 이름을 써 주세요.")
+        cs = [r["cid"] for r in _sb_all(f"sam_person_note?guild_id=eq.{gid}&from_alliance=eq.{urllib.parse.quote(old, safe='')}&select=cid&order=cid")]
+        if not cs and not it: raise ValueError(f"'{old}' 출신으로 표시된 사람도, 흡수 기록도 없습니다.")
+        n = people.frm_set_many(_sb_req, gid, cs, to, who)
+        if it: it["name"] = to
+    if date:
+        if not it: raise ValueError("흡수 기록이 있는 맹만 흡수한 날을 고칠 수 있습니다.")
+        it["date"] = date
+    st["items"] = items; store_set("absorb", ABSORB_PATH, st)
+    _sb_cache_clear(); _HR_PAGE.clear()
+    return n
+
+
+def absorb_delete(gid, name, clear, who):
+    """흡수 기록 지우기. clear면 그 출신 표시도 모두 지운다(비고는 남김). → 출신을 지운 사람 수"""
+    set_gid(gid); st = dict(store_get("absorb", ABSORB_PATH, {}) or {}); items = list(st.get("items") or [])
+    keep = [x for x in items if x.get("name") != name]; n = 0
+    if clear:
+        cs = [r["cid"] for r in _sb_all(f"sam_person_note?guild_id=eq.{gid}&from_alliance=eq.{urllib.parse.quote(name, safe='')}&select=cid&order=cid")]
+        n = people.frm_set_many(_sb_req, gid, cs, "", who)
+    elif len(keep) == len(items): raise ValueError(f"'{name}' 흡수 기록이 없습니다.")
+    st["items"] = keep; store_set("absorb", ABSORB_PATH, st)
+    _sb_cache_clear(); _HR_PAGE.clear()
+    return n
+
+
+def render_html(tok=None, snap=None, view=False):
+    """현재 명단/톡방 데이터로 상황판 HTML 문자열을 만든다. 데이터가 없으면 None. tok이 있으면(간부 링크) 톡방 관리 탭이 켜진다.
+    view=True(1군 간부가 2군을 볼 때)면 관리 기능 없이 보기만 되는 화면을 만든다(맹 고르기 링크는 tok으로 만든다)."""
+    vtok = tok
+    if view: tok = None
     if not roster.members: return None
     _T = [time.perf_counter(), time.perf_counter(), []]
     def _lap(n): now = time.perf_counter(); _T[2].append(f"{n} {now - _T[0]:.2f}초"); _T[0] = now
@@ -3875,6 +4292,8 @@ def render_html(tok=None, snap=None):
     if SB_ON and not snap:                                      # 명단의 비고·중간합류 동맹(타 동맹에서 넘어온 이력)
         try: nts = people.notes_for(_sb_req, gid, [d["_c"] for d in D if d.get("_c")])
         except Exception: log.exception("명단 비고 조회 실패")
+    cids_now = {d.get("_c") for d in D if d.get("_c")}                  # 맹 구성(흡수한 맹)용: 지금 명단 CID와 출신 맹
+    frm_now = {c: x.get("frm") for c, x in nts.items() if x.get("frm")}
     for d in D:
         x = nts.get(d.get("_c"))
         if x:
@@ -3891,12 +4310,21 @@ def render_html(tok=None, snap=None):
            "act": ({"dates": act["dates"], "quiet": act["quiet"], "n": act["n"], "warn": rules_get()["warn"],
                     "need": rules_get()["need"], "warObserved": act["warObserved"]} if act and (act["n"] or any(r and r.get("b") is not None for r in act.get("rows") or [])) else None)}
     cfg["rules"] = {"v": rules_get(), "d": {k: v[0] for k, v in RULES_DEF.items()}, "can": False}
+    if SB_ON and not snap:                                      # 맹 구성: 흡수한 맹 기록(흡수 때 인원·남은 인원·이탈)
+        try: cfg["absorb"] = {"items": absorb_view(gid, cids_now, frm_now), "can": False, "add": False}
+        except Exception: log.exception("맹 구성(흡수 기록) 계산 실패")
+    if vtok:                                                    # 한 서버의 1군·2군: 맹 고르기(볼 수 있는 맹만)
+        try:
+            vp = str(vtok).split(".")
+            cfg["units"] = units_view(gid, int(vp[0]), int(vp[1]))
+        except Exception: log.exception("맹 고르기 계산 실패")
     if tok: cfg.update(edit=True, tok=tok, talkNames=sorted(names), talkAlias=talk_alias_get())
     try:
         vu = int(str(tok).split(".")[0]) if tok else 0
         if vu: cfg["reg"] = {"add": staff_ok_uid(gid, vu, "/동맹원추가"), "alt": staff_ok_uid(gid, vu, "/부캐대리")}
         if vu: cfg["people"] = {"edit": staff_ok_uid(gid, vu, "/외부인원"), "nick": staff_ok_uid(gid, vu, "/부캐대리"), "sb": bool(SB_ON), "allies": sorted({c["name"] for c in (people.code_list(_sb_req, gid) if SB_ON else []) if c.get("grp") == "alliance"})}
         if vu: cfg["rules"]["can"] = rules_ok_uid(gid, vu)
+        if vu and cfg.get("absorb"): cfg["absorb"].update(can=staff_ok_uid(gid, vu, "/외부인원"), add=staff_ok_uid(gid, vu, "/동맹원추가"))
     except Exception: log.exception("등록 권한 계산 실패")
     body = tpl.replace("__D__", json.dumps(D, ensure_ascii=False)).replace("__CFG__", json.dumps(cfg, ensure_ascii=False))
     html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + body + "</html>"
@@ -3952,7 +4380,7 @@ def hr_parse(t):
     """인사 링크 검사 → 서버 ID 또는 None. (서버 ID가 없는 예전 링크는 홈 서버)"""
     p = (t or "").split(".")
     if len(p) == 3: uid, exp, gid, sig = p[0], p[1], GUILD_ID, p[2]; old = True
-    elif len(p) == 4 and p[2].isdigit(): uid, exp, gid, sig = p[0], p[1], int(p[2]), p[3]; old = False
+    elif len(p) == 4 and p[2].lstrip("-").isdigit(): uid, exp, gid, sig = p[0], p[1], int(p[2]), p[3]; old = False      # 2군·3군 맹 ID는 음수
     else: return None
     if not exp.isdigit() or int(exp) < time.time(): return None
     want = hmac.new(TIER_SECRET.encode(), (f"hr:{uid}:{exp}" if old else f"hr:{uid}:{exp}:{gid}").encode(), hashlib.sha256).hexdigest()[:24]
@@ -3966,17 +4394,66 @@ _HR_BUILD_LIMIT = asyncio.Semaphore(1)
 _HR_PAGE_BYTES = 4_000_000
 
 
+async def units_admin_op(p, uid, body, g):
+    """부맹 등록(관리 페이지): 부맹 등록·이름·서버 번호·빼기, 간부가 맡을 맹 정하기. 호출 전에 관리자인지 확인할 것. → 안내 문구"""
+    who = (lambda m: m.display_name if m else str(uid))(g.get_member(uid) if g else None); op = body.get("unit_op")
+    def uid_of(v):
+        try: return int(str(v))
+        except (TypeError, ValueError): raise ValueError("맹이 올바르지 않습니다.")
+    d = await asyncio.to_thread(units_get, p)
+    if op == "create":
+        nid = await asyncio.to_thread(unit_create, p, body.get("name"), body.get("server"), who)
+        nm = unit_label(nid); msg = f"✅ 부맹 {nm}을(를) 등록했습니다. 디스코드에서 `/명단업데이트 맹:{nm}`으로 {nm} 인사파일을 올리면 /인사 상황판에서 볼 수 있습니다."
+        if g: await hr_notify(g, f"🏳️ **부맹 등록** — **{discord.utils.escape_markdown(nm)}** · 처리: {discord.utils.escape_markdown(who)} (관리 페이지)")
+    elif op == "edit":
+        d = units.edit(d, p, uid_of(body.get("id")), name=body.get("name") if "name" in body else None, server=body.get("server") if "server" in body else None)
+        await asyncio.to_thread(units_put, p, d); msg = "✅ 부맹 정보를 바꿨습니다."
+    elif op == "remove":
+        u = uid_of(body.get("id")); nm = units.label(d, p, u)
+        d = units.remove(d, p, u); await asyncio.to_thread(units_put, p, d)
+        msg = f"✅ 부맹 {nm}을(를) 목록에서 뺐습니다. 그 맹을 맡던 간부는 본맹으로 돌아갑니다. 쌓인 기록은 지우지 않았습니다."
+        if g: await hr_notify(g, f"🏳️ **부맹 빼기** — **{discord.utils.escape_markdown(nm)}** · 처리: {discord.utils.escape_markdown(who)} (관리 페이지)")
+    elif op == "staff":
+        did = str(body.get("did", "")).strip(); u = uid_of(body.get("unit"))
+        m = g.get_member(int(did)) if g and did.isdigit() else None
+        if m is None: raise ValueError("이 서버에 없는 사람입니다.")
+        d = units.set_staff(d, p, did, u); await asyncio.to_thread(units_put, p, d)
+        msg = f"✅ {m.display_name}님은 이제 {units.label(d, p, u)} 간부입니다."
+        if g: await hr_notify(g, f"🏳️ **간부 맹 지정** — **{discord.utils.escape_markdown(m.display_name)}** → {discord.utils.escape_markdown(units.label(d, p, u))} · 처리: {discord.utils.escape_markdown(who)} (관리 페이지)")
+    else: raise ValueError("알 수 없는 요청입니다.")
+    return msg
+
+
+def units_admin_state(p):
+    """관리 페이지 '부맹 등록' 탭: 본맹·부맹 목록(인원·서버 번호)과 간부가 맡은 맹."""
+    d = units_get(p); g = bot.get_guild(p); out = []
+    for u in units.ids(d, p):
+        unit_ensure_roster(u) if u != p else None
+        x = next((x for x in d["items"] if x["id"] == u), {})
+        out.append({"id": str(u), "name": units.label(d, p, u), "server": x.get("server") or "", "n": len(roster_for(u).members), "main": u == p})
+    offs = [m for m in (g.members if g else []) if not m.bot and (m.guild_permissions.administrator or any(r.name == OFFICER_ROLE for r in m.roles))]
+    return {"list": out, "max": units.MAX_UNITS - 1,
+            "officers": sorted([{"id": str(m.id), "name": m.display_name, "unit": str(units.mine(d, p, m.id)), "admin": bool(m.guild_permissions.administrator)} for m in offs], key=lambda x: x["name"])[:300]}
+
+
 async def web_hr(request):
     gid = hr_parse(request.query.get("t")); set_gid(gid)
     if gid is None: return web.Response(status=403, text="링크가 만료되었거나 올바르지 않습니다. 디스코드에서 /인사 를 다시 입력해 주세요.")
     snap = parse_snap(request.query.get("d")) if request.query.get("d") else None
-    t = request.query.get("t"); key = (gid, t, snap or "")
+    t = request.query.get("t"); view = False
+    if unit_parent(gid) in UNIT_HAS:                              # 한 서버에 2군이 있으면: 맡은 맹은 관리, 아래 맹은 보기만, 그 밖은 막는다
+        md = await asyncio.to_thread(lambda: (set_gid(gid), unit_mode_uid(gid, int(str(t).split(".")[0])))[1])
+        if md is None: return web.Response(status=403, text="이 맹의 상황판을 볼 권한이 없습니다. 디스코드에서 /인사 를 다시 입력해 주세요.")
+        view = md == "view"
+        await asyncio.to_thread(lambda: (set_gid(gid), unit_ensure_roster(gid)))
+        if not roster_for(gid).members: return web.Response(status=503, text=f"{unit_label(gid)} 명단이 아직 없습니다. 디스코드에서 /명단업데이트 맹:{unit_label(gid)} 으로 인사파일을 올려 주세요.")
+    key = (gid, t, snap or "", view)
     now = time.time(); ent = _HR_PAGE.get(key)
     async def _build():
         try:
             async with _HR_BUILD_LIMIT:
                 gen = _SB_GEN[0]
-                html = await asyncio.to_thread(render_html, t, snap)
+                html = await asyncio.to_thread(render_html, t, snap, view)
                 if html is not None:
                     _HR_PAGE.pop(key, None)
                     _HR_PAGE[key] = (time.time(), gen, html)
@@ -4034,11 +4511,12 @@ async def web_hrpeople(request):
     """/인사 페이지 '유저검색' 탭 API: 검색·외부 인원·병합·경고·블랙리스트·시즌 롤업. 인사 링크 토큰 + /인사 권한이 필요하다."""
     t = request.query.get("t"); gid = hr_parse(t); set_gid(gid)
     if gid is None: return web.json_response({"error": "링크가 만료되었습니다. 디스코드에서 /인사 를 다시 입력해 주세요."}, status=403)
-    if request.content_length and request.content_length > 100_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)
+    if request.content_length and request.content_length > 450_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)      # 맹 흡수 등록의 인사 파일(300KB까지)을 받을 수 있게
     try: body = await request.json()
     except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
     if not isinstance(body, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
     uid = int(str(t).split(".")[0]); op = body.get("op")
+    if op not in ("absorb_preview", "absorb_apply") and request.content_length and request.content_length > 100_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)
     if not SB_ON: return web.json_response({"error": "DB가 연결되지 않아 사용할 수 없습니다."}, status=503)
     g = bot.get_guild(gid); who = (lambda m: m.display_name if m else str(uid))(g.get_member(uid) if g else None)
     def can(cmd): return staff_ok_uid(gid, uid, cmd)
@@ -4064,7 +4542,7 @@ async def web_hrpeople(request):
             if g: await hr_notify(g, f"✏️ **닉네임 변경 등록** — **{old}** → **{nn}** · CID `{cid}` · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
             return web.json_response({"msg": f"✅ 닉네임을 바꿨습니다: {old} → {nn}. 페이지를 새로 고치면 명단에 반영됩니다. (게임 엑셀의 닉네임이 다르면 다음 반영 때 엑셀 값으로 갱신됩니다)", "season": no})
         if op == "memo_list": return web.json_response({"memos": await asyncio.to_thread(people.memo_list, _sb_req, gid, str(body.get("cid", ""))[:60]), "season": no})
-        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_paste", "bl_edit", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del", "gil_set"):
+        if op in ("ext_add", "ext_paste", "merge", "warn_add", "warn_clear", "bl_add", "bl_paste", "bl_edit", "bl_remove", "side_set", "note_set", "roster_note", "memo_add", "memo_del", "gil_set", "absorb_preview", "absorb_apply", "absorb_edit", "absorb_del"):
             if not await asyncio.to_thread(lambda: (set_gid(gid), can("/외부인원"))[1]): return web.json_response({"error": "외부 인원·경고·블랙리스트 변경 권한이 없습니다(/외부인원 권한). 디스코드 관리자에게 문의하세요."}, status=403)
         msg = ""
         if op in ("ext_add", "ext_paste"):
@@ -4138,6 +4616,30 @@ async def web_hrpeople(request):
                 if not n: raise ValueError("이 서버가 등록한 블랙리스트에 없는 CID입니다.")
                 bl_refresh()
             await asyncio.to_thread(rmbl); msg = "✅ 블랙리스트에서 뺐습니다."
+        elif op in ("absorb_preview", "absorb_apply"):                 # 맹 구성: 흡수한 맹 명단으로 출신 맹 붙이기
+            name = people.absorb_name(body.get("name")); date = people.absorb_date(body.get("date"))
+            ents = await asyncio.to_thread(absorb_entries, body)
+            pl = await asyncio.to_thread(absorb_plan_for, gid, ents, name)
+            if op == "absorb_preview": return web.json_response({"plan": pl, "name": name, "date": date, "season": no})
+            add = bool(body.get("add")) and bool(pl["add"])
+            if add and not await asyncio.to_thread(lambda: (set_gid(gid), can("/동맹원추가"))[1]):
+                return web.json_response({"error": "명단에 없는 사람을 넣으려면 /동맹원추가 권한이 필요합니다. '명단에 없는 사람도 넣기'를 끄고 다시 등록해 주세요."}, status=403)
+            n, k = await asyncio.to_thread(absorb_apply, gid, pl, name, date, add, bool(body.get("replace")), who)
+            msg = f"✅ {name} 흡수를 등록했습니다. 출신 맹을 {n}명에게 붙였습니다." + (f" 명단에 없던 {k}명은 직접 추가한 동맹원으로 넣었습니다(게임 엑셀에 반영되기 전까지 {MANUAL_KEEP_DAYS}일간 유지)." if k else "") + \
+                  (f"\n⛔ 블랙리스트 {len(pl['bl'])}명은 넣지 않았습니다: " + ", ".join(x["n"] for x in pl["bl"][:10]) if pl["bl"] else "")
+            if g: await hr_notify(g, f"🏳️ **맹 흡수 등록** — **{discord.utils.escape_markdown(name)}** ({date}) · 출신 표시 {n}명" + (f" · 직접 추가 {k}명" if k else "") + f" · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+        elif op == "absorb_edit":
+            old = people.absorb_name(body.get("name")); to = people.absorb_name(body.get("to")) if str(body.get("to") or "").strip() else ""
+            date = people.absorb_date(body.get("date")) if str(body.get("date") or "").strip() else ""
+            if not to and not date: raise ValueError("바꿀 이름이나 흡수한 날을 입력해 주세요.")
+            n = await asyncio.to_thread(absorb_edit, gid, old, to, date, who)
+            msg = "✅ " + (f"{old} → {to} 이름을 바꿨습니다(출신 표시 {n}명 함께)." if to and to != old else "") + (f" 흡수한 날을 {date}로 고쳤습니다." if date else "")
+            if g and to and to != old: await hr_notify(g, f"🏳️ **흡수한 맹 이름 변경** — {discord.utils.escape_markdown(old)} → **{discord.utils.escape_markdown(to)}** · {n}명 · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
+        elif op == "absorb_del":
+            name = people.absorb_name(body.get("name")); clear = bool(body.get("clear"))
+            n = await asyncio.to_thread(absorb_delete, gid, name, clear, who)
+            msg = f"✅ {name} 흡수 기록을 지웠습니다." + (f" 출신 표시도 {n}명에게서 지웠습니다." if clear else " 사람들의 출신 표시는 그대로 두었습니다.")
+            if g: await hr_notify(g, f"🏳️ **흡수 기록 삭제** — **{discord.utils.escape_markdown(name)}**" + (f" · 출신 표시 {n}명 지움" if clear else "") + f" · 처리: {discord.utils.escape_markdown(who)} (인사 페이지)")
         else: return web.json_response({"error": "알 수 없는 요청입니다."}, status=400)
         return web.json_response({"msg": msg})
     except ValueError as e: return web.json_response({"error": str(e)}, status=400)
@@ -4246,6 +4748,8 @@ async def web_talk(request):
     """대시보드 '톡방 관리' 탭의 저장 요청. 인사 링크(간부 전용 토큰)가 있어야 한다."""
     gid = hr_parse(request.query.get("t"))
     if gid is None: return web.json_response({"error": "링크가 만료되었습니다. 디스코드에서 /인사 를 다시 입력해 주세요."}, status=403)
+    if unit_parent(gid) in UNIT_HAS and await asyncio.to_thread(lambda: (set_gid(gid), unit_mode_uid(gid, int(str(request.query.get("t")).split(".")[0])))[1]) != "edit":
+        return web.json_response({"error": "이 맹은 보기만 할 수 있습니다. 맡은 맹에서 관리해 주세요."}, status=403)
     if request.content_length and request.content_length > 200_000: return web.json_response({"error": "요청이 너무 큽니다."}, status=413)
     try: body = await request.json()
     except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
@@ -4323,15 +4827,27 @@ def fetch_tab_rows(tab, ttl=300):
         log.warning("시트 탭 '%s' 읽기 실패: %s", tab, e); return c[1] if c else None
 
 
+TAB_HEAD = {"무장": ("이름", "병종", "고유", "무력", "장수"), "전법": ("이름", "전법", "발동", "등급")}
+NOT_TAB_HEAD = ("성지", "좌표", "지역")        # 성지 목록·지역별 요약 같은 다른 탭의 머리글
+
+
+def tab_is(rows, tab):
+    """읽어 온 표가 정말 그 탭인지 머리글로 확인한다. 시트에 그 이름의 탭이 없으면 구글이 첫 탭(예: 성지 목록)을 대신 주므로,
+    머리글에 그 탭의 낱말이 하나도 없거나 다른 탭(성지·좌표·지역)의 낱말이 있으면 쓰지 않는다."""
+    if not rows: return False
+    head = " ".join(str(c) for c in rows[0])
+    return not any(w in head for w in NOT_TAB_HEAD) and any(w in head for w in TAB_HEAD.get(tab, ()))
+
+
 def tier_sheet_cfg():
     cfg = {}
     if not SHEET_ID: return cfg
     rows = fetch_tab_rows("무장")
-    if rows:
+    if rows and tab_is(rows, "무장"):
         hd = parse_hd(rows)
         if hd: cfg["hd"] = hd
     rows = fetch_tab_rows("전법")
-    if rows:
+    if rows and tab_is(rows, "전법"):
         skd = parse_skd(rows)
         if skd: cfg["skd"] = skd
     return cfg
@@ -4500,7 +5016,7 @@ def _jc_sim_has(al): return any(a.get("rows") or a.get("hist") or a.get("occ") o
 
 
 def _jc_ledger_reset():
-    st = jc_load(); st["webded"] = {}; st.pop("snapt", None); st["webfrom"] = time.time(); jc_save(st)
+    st = jc_load(); st["webded"] = {}; st.pop("snapt", None); st.pop("snapv", None); st["webfrom"] = time.time(); jc_save(st)
 
 
 def jc_sim_archive(gid, prev_no, today):
@@ -5208,7 +5724,12 @@ async def web_admin_api(request):
     try: body = await request.json()
     except Exception: return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
     if not isinstance(body, dict): return web.json_response({"error": "요청 형식이 올바르지 않습니다."}, status=400)
-    op, msg = body.get("op"), ""
+    if body.get("op") == "pvstats":                              # 페이지 이용 통계: 전체 상태(S)와 따로 받는다
+        try: days = int(body.get("days") or 14)
+        except Exception: days = 14
+        try: return web.json_response({"pv": await asyncio.to_thread(pvu_view, gid, max(1, min(pvuser.KEEP_DAYS, days)))})
+        except Exception: log.exception("페이지 이용 통계 계산 실패"); return web.json_response({"error": "통계를 계산하지 못했습니다."}, status=500)
+    op, msg, prev = body.get("op"), "", None
     try:
         if op == "talk":
             await asyncio.to_thread(lambda: (set_gid(gid), talk_apply(body.get("req") or {}))[1])
@@ -5217,6 +5738,26 @@ async def web_admin_api(request):
             if not (cid.isascii() and cid.isdigit() and 4 <= len(cid) <= 14): raise ValueError("CID는 숫자만 입력해 주세요.")
             if not nick or len(nick) > 20: raise ValueError("닉네임을 1~20자로 입력해 주세요.")
             msg = await asyncio.to_thread(lambda: (set_gid(gid), member_add(gid, cid, nick, job))[1])
+        elif op == "member_import":                                # 다른 동맹 인사 파일(MemberWeek.xlsx)로 동맹원 한꺼번에 추가
+            try:
+                if body.get("file_b64"):
+                    raw = base64.b64decode(str(body["file_b64"]), validate=False)
+                    if len(raw) > 300_000: raise ValueError("파일이 너무 큽니다(300KB까지).")
+                    kind, rows = await asyncio.to_thread(roster_rows_from_xlsx, io.BytesIO(raw))
+                else: kind, rows = await asyncio.to_thread(roster_rows_from_text, str(body.get("text", ""))[:100_000])
+                people = roster_people(kind, rows)
+            except ValueError: raise
+            except Exception as e: raise ValueError("파일을 읽지 못했습니다: " + str(e)[:100])
+            if not people: raise ValueError("파일에서 CID와 닉네임을 찾지 못했습니다.")
+            apply = bool(body.get("apply"))
+            res = await asyncio.to_thread(lambda: (set_gid(gid), member_import(gid, people, apply))[1])
+            if not apply: prev = res; msg = ""
+            g = bot.get_guild(gid)
+            if res["add"] and g: await hr_notify(g, f"➕ **동맹원 한꺼번에 추가** — {len(res['add'])}명 (다른 동맹 인사 파일) · 처리: 관리 페이지")
+            msg = (f"✅ {len(res['add'])}명을 직접 추가한 동맹원에 넣었습니다." if res["add"] else "새로 넣을 사람이 없습니다.") + \
+                  (f" 이미 명단에 있는 {len(res['have'])}명은 건너뛰었습니다." if res["have"] else "") + \
+                  (f"\n⛔ 블랙리스트 {len(res['bl'])}명은 넣지 않았습니다: " + ", ".join(x["n"] for x in res["bl"][:10]) if res["bl"] else "") + \
+                  f"\n게임 엑셀에 반영되기 전까지 {MANUAL_KEEP_DAYS}일간 명단에 유지됩니다."
         elif op == "admin_add":
             d = str(body.get("id", "")).strip()
             if not (d.isascii() and d.isdigit() and 15 <= len(d) <= 20): raise ValueError("디스코드 사용자 ID(숫자 17~19자리)를 입력해 주세요.")
@@ -5418,15 +5959,979 @@ async def web_admin_api(request):
                     cur["items"] = left; store_set("notices", NOTICE_PATH, cur)
                 finally: _CTX.reset(tk)
             await asyncio.to_thread(nd); msg = "✅ 공지글을 삭제했습니다."
+        elif op == "unit":                                       # 부맹 등록(한 디스코드 서버 안의 본맹·부맹)
+            msg = await units_admin_op(gid, uid, body, bot.get_guild(gid))
         elif op != "state": raise ValueError("알 수 없는 요청입니다.")
         st = await asyncio.to_thread(lambda: (set_gid(gid), adm_state(gid))[1])
+        try: st["units"] = await asyncio.to_thread(lambda: (set_gid(gid), units_admin_state(gid))[1])
+        except Exception: log.exception("부맹 목록 계산 실패")
     except ValueError as e: return web.json_response({"error": str(e)}, status=400)
     except Exception as e:
         log.exception("관리 페이지 오류"); return web.json_response({"error": "처리 중 오류가 발생했습니다: " + str(e)[:120]}, status=500)
-    st["msg"] = msg; st["me"] = str(uid); return web.json_response(st)
+    st["msg"] = msg; st["me"] = str(uid)
+    if prev is not None: st["preview"] = prev
+    return web.json_response(st)
 
 
 _WEB_READY = [False]          # setup_hook에서 명단·저장소를 다 읽으면 True
+
+
+# ---------- 내정보(/me): 본인·부계정 정보 한 페이지 + 카카오 로그인 + 인사담당 접근 판단 ----------
+import hr_agent
+ME_LINK_HOURS = int(os.environ.get("ME_LINK_HOURS", "12"))                     # /내정보 링크 유효시간(열면 30일 로그인으로 바뀐다)
+ME_SESSION_DAYS = int(os.environ.get("ME_SESSION_DAYS", "30"))
+ME_COOKIE = "sgme"
+KAKAO_REST_KEY = os.environ.get("KAKAO_REST_KEY", "").strip()
+KAKAO_CLIENT_SECRET = os.environ.get("KAKAO_CLIENT_SECRET", "").strip()
+KAKAO_ON = bool(KAKAO_REST_KEY)
+KAKAO_REDIRECT = f"{PUBLIC_URL}/auth/kakao/callback"
+_ME_TPL, _ME_RECAP, _ME_SH = [], {}, []
+_ME_LOG_BUF, _ME_LOG_LOCK, _ME_LOG_T = {}, threading.Lock(), [None]
+EV_PATH = DB_PATH.with_name("me_events.json"); NOTICE_PATH = DB_PATH.with_name("me_notice.json"); PUSH_PATH = DB_PATH.with_name("me_push.json"); VAPID_PATH = DB_PATH.with_name("vapid.json"); ME_PATH = DB_PATH.with_name("me_access.json"); KAKAO_PATH = DB_PATH.with_name("kakao_link.json"); MEVER_PATH = DB_PATH.with_name("me_ver.json")
+
+
+def _home(fn, *a):
+    """홈 서버 저장소(서버를 가리지 않는 카카오 연결표·로그인 버전)에서 실행"""
+    tok = _CTX.set(GUILD_ID)
+    try: return fn(*a)
+    finally: _CTX.reset(tok)
+
+
+def kakao_links(): return _home(lambda: dict(store_get("kakao_link", KAKAO_PATH, {}) or {}))
+def kakao_links_set(d): _home(store_set, "kakao_link", KAKAO_PATH, d)
+
+
+def kakao_of(gid, cid):
+    """이 서버·CID에 연결된 카카오 회원번호(없으면 None)"""
+    return next((k for k, v in kakao_links().items() if int(v.get("g") or 0) == int(gid) and str(v.get("c")) == str(cid)), None)
+
+
+def kakao_unlink(gid, cid):
+    d = kakao_links(); gone = [k for k, v in d.items() if int(v.get("g") or 0) == int(gid) and str(v.get("c")) == str(cid)]
+    for k in gone: d.pop(k, None)
+    if gone: kakao_links_set(d)
+    return len(gone)
+
+
+def me_ver(gid, cid): return int(_home(lambda: (store_get("me_ver", MEVER_PATH, {}) or {}).get(f"{gid}:{cid}", 0)))
+
+
+def me_ver_bump(gid, cid):
+    """이 사람의 로그인(쿠키)을 모든 기기에서 끝낸다"""
+    def w():
+        d = dict(store_get("me_ver", MEVER_PATH, {}) or {}); k = f"{gid}:{cid}"; d[k] = int(d.get(k, 0)) + 1; store_set("me_ver", MEVER_PATH, d)
+    _home(w)
+
+
+def me_log(gid, entry):
+    """접근 기록은 모아 두었다가 1분에 한 번만 저장한다(페이지를 열 때마다 큰 JSON을 쓰지 않게)."""
+    with _ME_LOG_LOCK:
+        _ME_LOG_BUF.setdefault(int(gid), []).append(entry)
+        if _ME_LOG_T[0] is None:
+            _ME_LOG_T[0] = threading.Timer(60, me_log_flush); _ME_LOG_T[0].daemon = True; _ME_LOG_T[0].start()
+
+
+def me_log_flush():
+    with _ME_LOG_LOCK: buf = dict(_ME_LOG_BUF); _ME_LOG_BUF.clear(); _ME_LOG_T[0] = None
+    for gid, L in buf.items():
+        try:
+            set_gid(gid); cur = store_get("me_access", ME_PATH, []) or []
+            store_set("me_access", ME_PATH, hr_agent.log_prune(cur + L))
+        except Exception: log.warning("내정보 접근 기록 저장 실패 %s", gid, exc_info=True)
+
+
+def me_log_read(gid):
+    set_gid(gid); cur = store_get("me_access", ME_PATH, []) or []
+    with _ME_LOG_LOCK: cur = cur + list(_ME_LOG_BUF.get(int(gid), []))
+    return hr_agent.log_prune(cur)
+
+
+def me_facts(gid, cid, did):
+    """인사담당이 판단할 사실(스레드에서 호출)"""
+    set_gid(gid); g = bot.get_guild(int(gid))
+    m = g.get_member(int(did)) if g and str(did).isdigit() else None
+    return {"cid": cid, "did": did, "verified_did": (db_load().get("uid") or {}).get(cid), "in_guild": m is not None,
+            "blacklisted": bool(bl_get(cid)), "in_roster": any(x.get("_c") == cid for x in roster.members) or cid in roster.by_uid}, m
+
+
+def me_who(gid, did, m):
+    """(역할, 권한 집합) — 간부 권한은 지금 봇 규칙(staff_ok_uid) 그대로"""
+    perms = {c for c in ("/공성", "/공성등록", "/일정등록", "/인사") if staff_ok_uid(gid, did, c)}
+    adm = bool(m and (m.guild_permissions.administrator or (int(gid), int(did)) in PERM)) or (OWNER_ID and int(did) == OWNER_ID)
+    off = bool(m and any(r.name == OFFICER_ROLE for r in m.roles))
+    return hr_agent.resolve_role(adm, off, perms), perms
+
+
+def _me_shrines():
+    """정철 페이지의 성지 표(지역·이름 → 레벨). 내정보 공성 달력에 레벨만 쓴다."""
+    if not _ME_SH:
+        lv = {}
+        try:
+            t = (Path(__file__).parent / "jungchul_template.html").read_text("utf-8")
+            mm = re.search(r"const SH=(\{.*?\});", t)
+            for _s, regs in (json.loads(mm.group(1)) if mm else {}).items():
+                for reg, L in regs.items():
+                    for x in L: lv[(reg, x[1])] = int(x[0])
+        except Exception: log.warning("성지 레벨 표 읽기 실패", exc_info=True)
+        _ME_SH.append(lv)
+    return _ME_SH[0]
+
+
+def me_siege(gid):
+    """우리 동맹 공유 공성 일정 → [{t, lv, n, s(done/fail/''), c}] (c=필요 정철, 간부 칸에서만 남는다)"""
+    set_gid(gid); al = (jcsim_load().get("al") or [{}])[0]; lv = _me_shrines(); out = []
+    for kind, L in (("hist", al.get("hist") or []), ("row", al.get("rows") or [])):
+        for x in L:
+            if not x.get("t"): continue
+            out.append({"t": x["t"], "lv": lv.get((x.get("r"), x.get("n"))), "n": x.get("n") or "", "r": x.get("r") or "",
+                        "s": "fail" if x.get("fl") else ("done" if kind == "hist" else ""), "c": int(x.get("c") or 0)})
+    out.sort(key=lambda e: e["t"]); return out[-200:]
+
+
+def me_groups(gid, cid):
+    """이 사람(본계 + 부계)의 조 이름들"""
+    set_gid(gid); mem = {m["_c"]: m for m in roster.members if m.get("_c")}
+    return {str(mem.get(c, {}).get("g") or "").strip() for c in [cid] + [a for a, _n in my_alts(gid, cid)]} - {""}
+
+
+def me_events(gid, cid, staff=False):
+    """동맹 일정(간부·조별 일정은 볼 수 있는 사람만) + 이 사람의 내 일정(본인에게만)"""
+    set_gid(gid); d = store_get("me_events", EV_PATH, {}) or {}
+    gs = me_groups(gid, cid)
+    return [e for e in hr_agent.event_prune(list(d.get("shared") or [])) if hr_agent.event_visible(e, staff, gs)] + [dict(e, mine=1) for e in hr_agent.event_prune(list((d.get("mine") or {}).get(cid) or []), cap=hr_agent.EV_MAX_MINE)]
+
+
+_EV_LOCK = threading.Lock()                                             # 일정 추가·삭제와 10분 전 알림 표시가 서로 덮어쓰지 않게
+
+
+_NT_LOCK = threading.Lock()
+NIMG_MAX, NIMG_BYTES = 3, 320_000                                         # 공지 사진: 3장까지, 한 장 320KB까지(브라우저가 줄여서 보낸다)
+_NIMG_MAGIC = {"image/jpeg": b"\xff\xd8\xff", "image/png": b"\x89PNG", "image/webp": b"RIFF"}
+
+
+def nimg_path(iid): return DB_PATH.with_name(f"nimg_{iid}.json")
+
+
+def nimg_take(raw_imgs, old_ids):
+    """공지 사진 정리 → (사진 id 목록, 새로 저장할 {id: {m, b}}, 오류문). 기존 사진은 {"id"}로, 새 사진은 {"data": "data:image/...;base64,..."}로 온다."""
+    ids, new = [], {}
+    for x in (raw_imgs if isinstance(raw_imgs, list) else [])[:NIMG_MAX]:
+        if not isinstance(x, dict): continue
+        if x.get("id") and str(x["id"]) in old_ids: ids.append(str(x["id"])); continue
+        m = re.fullmatch(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)", str(x.get("data") or ""))
+        if not m: return None, None, "사진은 jpg·png·webp만 올릴 수 있어요."
+        try: raw = base64.b64decode(m.group(2), validate=True)
+        except Exception: return None, None, "사진을 읽지 못했어요."
+        if len(raw) > NIMG_BYTES: return None, None, "사진이 너무 커요. 더 작은 사진으로 올려 주세요."
+        if not raw.startswith(_NIMG_MAGIC[m.group(1)]): return None, None, "사진 형식이 올바르지 않아요."
+        iid = uuid.uuid4().hex[:12]; ids.append(iid); new[iid] = {"m": m.group(1), "b": m.group(2)}
+    return ids, new, ""
+
+
+def nimg_get(gid, iid):
+    """공지 사진(그 서버 공지에 붙은 사진만) → (mime, bytes) 또는 None"""
+    if not re.fullmatch(r"[0-9a-f]{12}", iid or ""): return None
+    set_gid(gid)
+    if not any(iid in (n.get("img") or []) for n in (store_get("me_notice", NOTICE_PATH, {}) or {}).get("list") or []): return None
+    d = store_get(f"nimg_{iid}", nimg_path(iid), {}) or {}
+    try: return (d["m"], base64.b64decode(d["b"])) if d.get("b") else None
+    except Exception: return None
+
+
+# ---------- 내정보 웹 알림(웹 푸시): 내정보에서 '알림 받기'를 켠 기기로 공지·새 일정·10분 전 알림을 보낸다 ----------
+_PUSH_LOCK = threading.Lock(); PUSH_PER_CID = 6
+
+
+def push_ok():
+    try: import pywebpush  # noqa: F401  (requirements.txt 의 pywebpush. 없으면 알림 단추를 숨긴다)
+    except Exception: return False
+    return True
+
+
+def push_keys():
+    """VAPID 키(홈 서버 저장소 한 곳, 처음 쓸 때 봇이 만든다. 비밀키는 화면·로그에 내보내지 않는다) → (비밀키 base64url DER, 공개키 base64url)"""
+    with _PUSH_LOCK:
+        tok = _CTX.set(GUILD_ID)
+        try:
+            d = store_get("vapid", VAPID_PATH, None) or {}
+            if not (d.get("priv") and d.get("pub")):
+                from cryptography.hazmat.primitives.asymmetric import ec
+                from cryptography.hazmat.primitives import serialization as S
+                k = ec.generate_private_key(ec.SECP256R1()); b = lambda x: base64.urlsafe_b64encode(x).decode().rstrip("=")
+                d = {"priv": b(k.private_bytes(S.Encoding.DER, S.PrivateFormat.PKCS8, S.NoEncryption())),
+                     "pub": b(k.public_key().public_bytes(S.Encoding.X962, S.PublicFormat.UncompressedPoint)), "at": int(time.time())}
+                store_set("vapid", VAPID_PATH, d); log.info("웹 알림 VAPID 키를 새로 만들었습니다")
+            return d["priv"], d["pub"]
+        finally: _CTX.reset(tok)
+
+
+def push_sub_edit(gid, cid, op, sub):
+    """알림 받기 켜기(push_sub)·끄기(push_unsub) → (이 사람 기기 수, 오류문)"""
+    sub = sub if isinstance(sub, dict) else {}; ep = str(sub.get("endpoint") or "")[:1000]; ks = sub.get("keys") if isinstance(sub.get("keys"), dict) else {}
+    if not ep.startswith("https://"): return 0, "알림 주소가 올바르지 않아요."
+    with _PUSH_LOCK:
+        set_gid(gid); d = dict(store_get("me_push", PUSH_PATH, {}) or {}); subs = dict(d.get("subs") or {}); L = [x for x in subs.get(cid) or [] if x.get("endpoint") != ep]
+        if op == "push_sub":
+            if not (isinstance(ks.get("p256dh"), str) and isinstance(ks.get("auth"), str) and len(ks["p256dh"]) < 200 and len(ks["auth"]) < 100): return 0, "알림 키가 올바르지 않아요."
+            L = (L + [{"endpoint": ep, "keys": {"p256dh": ks["p256dh"], "auth": ks["auth"]}, "at": int(time.time())}])[-PUSH_PER_CID:]
+        if L: subs[cid] = L
+        else: subs.pop(cid, None)
+        d["subs"] = subs; store_set("me_push", PUSH_PATH, d)
+    return len(L), ""
+
+
+def push_subscribers(gid):
+    set_gid(gid); return sorted((store_get("me_push", PUSH_PATH, {}) or {}).get("subs", {}).keys())
+
+
+def push_send(gid, cids, title, body, tag="", url="/me"):
+    """구독한 기기로 보낸다(스레드에서). 없어진 구독(404·410)은 지운다. → 보낸 기기 수"""
+    if not push_ok() or not cids: return 0
+    from pywebpush import webpush, WebPushException
+    priv, _pub = push_keys(); set_gid(gid); subs = (store_get("me_push", PUSH_PATH, {}) or {}).get("subs") or {}
+    data = json.dumps({"t": title[:60], "b": body[:180], "u": url, "tag": tag[:40]}, ensure_ascii=False); sent, dead = 0, set()
+    for c in set(cids):
+        for sb in subs.get(c) or []:
+            try: webpush(subscription_info=sb, data=data, vapid_private_key=priv, vapid_claims={"sub": PUBLIC_URL if PUBLIC_URL.startswith("https://") else "mailto:noreply@example.com"}, ttl=3600, timeout=8); sent += 1
+            except WebPushException as ex:
+                if getattr(getattr(ex, "response", None), "status_code", None) in (404, 410): dead.add(sb.get("endpoint"))
+                else: log.info("웹 알림 실패 %s: %s", c, str(ex)[:120])
+            except Exception as ex: log.info("웹 알림 실패 %s: %r", c, ex)
+    if dead:
+        with _PUSH_LOCK:
+            set_gid(gid); d = dict(store_get("me_push", PUSH_PATH, {}) or {}); subs2 = {}
+            for c, L in (d.get("subs") or {}).items():
+                L2 = [x for x in L if x.get("endpoint") not in dead]
+                if L2: subs2[c] = L2
+            d["subs"] = subs2; store_set("me_push", PUSH_PATH, d)
+    return sent
+
+
+def push_staff_cids(g):
+    """간부(간부 역할·서버 관리자)의 CID — 디스코드 역할로 고른다(이벤트 루프에서 호출, 캐시만 읽음)"""
+    set_gid(g.id); inv = {str(v): c for c, v in (db_load().get("uid") or {}).items()}
+    role = discord.utils.get(g.roles, name=OFFICER_ROLE); ids = {m.id for m in (role.members if role else [])} | {m.id for m in g.members if m.guild_permissions.administrator}
+    return {inv[str(i)] for i in ids if str(i) in inv}
+
+
+def push_event_targets(g, e, kind, cid=None):
+    """일정을 볼 수 있는 구독자만(간부 일정은 간부, 조별 일정은 그 조, 내 일정은 본인)"""
+    if kind == "mine": return [cid] if cid else []
+    subs = push_subscribers(g.id)
+    if e.get("k") == "staff": st = push_staff_cids(g); return [c for c in subs if c in st]
+    if e.get("k") == "group": return [c for c in subs if str(e.get("g") or "") in me_groups(g.id, c)]
+    return subs
+
+
+def push_bg(gid, cids, title, body, tag=""):
+    async def go():
+        try: n = await asyncio.to_thread(push_send, gid, list(cids), title, body, tag)
+        except Exception: log.warning("웹 알림 보내기 실패", exc_info=True); return
+        if n: log.info("웹 알림 %d건: %s", n, title)
+    if cids: asyncio.create_task(go())
+
+
+def me_notices(gid, cid, staff=False):
+    """내정보 공지: 중요 → 최신 순. 이 사람이 확인했는지(read), 간부에게는 확인한 사람 수(rc)·명단 인원(of)도. 스레드에서 호출."""
+    set_gid(gid); d = store_get("me_notice", NOTICE_PATH, {}) or {}; rd = d.get("read") or {}
+    nm = {m["_c"]: m.get("n") or "" for m in roster.members if m.get("_c")}; of = len(nm)
+    out = []
+    for n in hr_agent.notice_sorted(d.get("list") or []):
+        r = set(rd.get(n["id"]) or [])
+        x = {"id": n["id"], "ti": n["ti"], "body": n["body"], "imp": n.get("imp", 0), "at": n.get("at", 0), "ed": n.get("ed", 0), "by": nm.get(n.get("by"), "간부"), "read": cid in r, "img": list(n.get("img") or [])}
+        if staff: x |= {"rc": len(r & set(nm)), "of": of}
+        out.append(x)
+    return out
+
+
+def me_notice_edit(gid, cid, op, raw, staff):
+    """공지 쓰기·고치기·지우기(간부) · 확인(누구나) → (공지 목록, 오류문, 새로 쓴 공지)"""
+    with _NT_LOCK:
+        set_gid(gid); d = dict(store_get("me_notice", NOTICE_PATH, {}) or {}); L = list(d.get("list") or []); rd = dict(d.get("read") or {})
+        raw = raw if isinstance(raw, dict) else {}; i = str(raw.get("id") or ""); new = None
+        if op == "nt_read":
+            if not any(n["id"] == i for n in L): return None, "이미 지워진 공지예요.", None
+            rd[i] = sorted(set(rd.get(i) or []) | {cid})
+        elif not staff: return None, "공지는 간부만 쓰고 고칠 수 있어요.", None
+        elif op == "nt_add":
+            new, err = hr_agent.notice_clean(raw)
+            if err: return None, err, None
+            ids, imgs, err = nimg_take(raw.get("imgs"), set())
+            if err: return None, err, None
+            for k, v in imgs.items(): store_set(f"nimg_{k}", nimg_path(k), v)
+            if ids: new["img"] = ids
+            new["by"] = cid; L0 = hr_agent.notice_sorted(L + [new]); L = L0[:hr_agent.NOTICE_MAX]
+            for n in L0[hr_agent.NOTICE_MAX:]:                              # 20개를 넘어 밀려난 공지의 사진도 지운다
+                for k in n.get("img") or []: store_set(f"nimg_{k}", nimg_path(k), {})
+            rd[new["id"]] = [cid]                                          # 쓴 사람은 이미 읽은 것으로
+        elif op == "nt_edit":
+            old = next((n for n in L if n["id"] == i), None)
+            if not old: return None, "이미 지워진 공지예요.", None
+            e, err = hr_agent.notice_clean(raw)
+            if err: return None, err, None
+            if "imgs" in raw:
+                ids, imgs, err = nimg_take(raw.get("imgs"), set(old.get("img") or []))
+                if err: return None, err, None
+                for k, v in imgs.items(): store_set(f"nimg_{k}", nimg_path(k), v)
+                for k in set(old.get("img") or []) - set(ids): store_set(f"nimg_{k}", nimg_path(k), {})
+            else: ids = list(old.get("img") or [])
+            e = dict(e, **({"img": ids} if ids else {}))
+            L = [dict(e, id=i, at=old.get("at", e["at"]), by=old.get("by", cid), ed=int(time.time())) if n["id"] == i else n for n in L]
+            if raw.get("renew"): rd[i] = [cid]                         # '다시 확인 받기'면 고친 사람만 빼고 모두에게 다시 팝업
+        else:
+            if not any(n["id"] == i for n in L): return None, "이미 지워진 공지예요.", None
+            for n in L:
+                if n["id"] == i:
+                    for k in n.get("img") or []: store_set(f"nimg_{k}", nimg_path(k), {})
+            L = [n for n in L if n["id"] != i]; rd.pop(i, None)
+        ids = {n["id"] for n in L}; d["list"] = L; d["read"] = {k: v for k, v in rd.items() if k in ids}
+        store_set("me_notice", NOTICE_PATH, d)
+    return me_notices(gid, cid, staff), "", new
+
+
+def me_event_edit(gid, cid, op, raw, can_shared, staff=False):
+    with _EV_LOCK: return _me_event_edit(gid, cid, op, raw, can_shared, staff)
+
+
+def me_event_alarm_work(gid):
+    """시작 10분 전이 된 일정을 골라 표시를 저장 → [(종류, 일정, 알림 받을 디스코드 ID 또는 None)]. 스레드에서 호출."""
+    with _EV_LOCK:
+        set_gid(gid); d = store_get("me_events", EV_PATH, {}) or {}
+        if not (d.get("shared") or d.get("mine")): return []
+        d = copy.deepcopy(d); due = hr_agent.event_due(d)
+        if not due: return []
+        store_set("me_events", EV_PATH, d)
+    uid = db_load().get("uid") or {}
+    return [(k, e, (uid.get(c) if k == "mine" else None), c) for k, c, e in due]
+
+
+def _me_event_edit(gid, cid, op, raw, can_shared, staff=False):
+    """일정 추가·수정·삭제 → (일정 목록, 오류문). 동맹 일정은 /일정등록 권한자만, 내 일정은 본인만."""
+    set_gid(gid); d = dict(store_get("me_events", EV_PATH, {}) or {}); sh = list(d.get("shared") or []); mine = dict(d.get("mine") or {}); my = list(mine.get(cid) or [])
+    raw = raw if isinstance(raw, dict) else {}
+    if op == "ev_add":
+        is_mine = bool(raw.get("mine"))
+        if not is_mine and not can_shared: return None, "동맹 일정은 일정 등록 권한이 있는 간부만 넣을 수 있어요."
+        e, err = hr_agent.event_clean(raw, is_mine)
+        if err: return None, err
+        if is_mine: my = hr_agent.event_prune(my + [e], cap=hr_agent.EV_MAX_MINE)
+        else: e["by"] = cid; sh = hr_agent.event_prune(sh + [e])
+    elif op == "ev_edit":                                               # 같은 id로 시각·제목·메모·종류를 바꾼다(내 일정 ↔ 동맹 일정 사이는 못 옮김)
+        i = str(raw.get("id") or "")
+        L, is_mine = (my, True) if any(x.get("id") == i for x in my) else (sh, False) if any(x.get("id") == i for x in sh) else (None, False)
+        if L is None: return None, "이미 지워진 일정이에요."
+        if not is_mine and not can_shared: return None, "동맹 일정은 일정 등록 권한이 있는 간부만 고칠 수 있어요."
+        old = next(x for x in L if x.get("id") == i)
+        e, err = hr_agent.event_clean(dict(raw, mine=is_mine), is_mine)
+        if err: return None, err
+        e = dict(e, id=i, at=old.get("at", e["at"]), ed=int(time.time()), **({"by": old.get("by", cid)} if not is_mine else {}))
+        if old.get("a10") and old.get("t") == e["t"]: e["a10"] = 1         # 시각이 그대로면 이미 보낸 10분 전 알림을 다시 보내지 않는다
+        L = [e if x.get("id") == i else x for x in L]
+        if is_mine: my = hr_agent.event_prune(L, cap=hr_agent.EV_MAX_MINE)
+        else: sh = hr_agent.event_prune(L)
+    else:
+        i = str(raw.get("id") or "")
+        if any(x.get("id") == i for x in my): my = [x for x in my if x.get("id") != i]
+        elif any(x.get("id") == i for x in sh):
+            if not can_shared: return None, "동맹 일정은 일정 등록 권한이 있는 간부만 지울 수 있어요."
+            sh = [x for x in sh if x.get("id") != i]
+        else: return None, "이미 지워진 일정이에요."
+    mine[cid] = my
+    if not my: mine.pop(cid, None)
+    d["shared"] = sh; d["mine"] = mine; store_set("me_events", EV_PATH, d)
+    return me_events(gid, cid, staff), ""
+
+
+def me_data(gid, cid, secs):
+    """한 사람의 내정보 데이터(본인 + 부계정). 스레드에서 호출. 남의 정보는 넣지 않는다."""
+    import ranking
+    set_gid(gid)
+    mem = {m["_c"]: m for m in roster.members if m.get("_c")}
+    alts = my_alts(gid, cid); cids = [cid] + [a for a, _n in alts]
+    today = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date()
+    rows = {}
+    if SB_ON:
+        try:
+            q = ",".join(cids)
+            for r in _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=in.({q})&snap_date=gte.{(today - datetime.timedelta(days=35)).isoformat()}"
+                                    "&select=cid,snap_date,war_merit,contribution,siege_count,total_merit,total_contribution,prosperity&order=snap_date.asc&limit=5000", cache=SB_CACHE_SEC) or []:
+                rows.setdefault(r["cid"], []).append(r)
+        except Exception: log.warning("내정보 기록 조회 실패", exc_info=True)
+    names, _td, _m = talk_get(); tset = set(names)
+    R = _hr_stat_cached(("rankme", gid, today.isoformat(), _SB_GEN[0], _DATA_VER[0]), lambda: rankme_build(gid))
+    me = (R.get("cid") or {}).get(cid) or {}
+    try: decks = member_rank_data(gid, cids, detail=True)
+    except Exception: log.exception("내정보 덱 계산 실패"); decks = {}
+    acc = []
+    for c in cids:
+        m = mem.get(c) or {}; L = rows.get(c, []); main = c == cid
+        dd = hr_agent.daily_deltas(L)[-7:]
+        if main: st = me.get("st") or "집계 중"
+        else: st = "미접" if L and hr_agent.idle_days(L) >= ALT_IDLE_DAYS else ("액티브" if L else "집계 중")
+        dk = decks.get(c) or {}
+        acc.append({"id": c, "n": m.get("n") or (dict(alts).get(c) if not main else "") or c, "main": main, "j": m.get("j") or "", "r": m.get("r") or "", "g": m.get("g") or "",
+                    "st": st, "idle": (hr_agent.idle_days(L) if not main and L else 0), "p": m.get("p") or 0,
+                    "tm": m.get("tm"), "tc": m.get("tc"), "days": [{"d": d[5:], "m": round(a), "c": round(b)} for d, a, b in dd],
+                    "weeks": [{"w": w[5:], "m": a, "c": b, "s": s_} for w, a, b, s_ in hr_agent.weekly_summary(L, 4)],
+                    "decks": [{"t": x.get("t"), "n": x.get("n"), "h": x.get("h") or [], "f": x.get("f", 0), "x": x.get("x")} for x in dk.get("d") or []], "cl": dk.get("cl") or "", "dex": bool(dk.get("dex")),
+                    "tier": tier_token(c, gid)})                                       # 이 계정의 티어덱·도감 페이지(/tier) 토큰 — 본인에게만 보낸다
+    sno = int(season_get().get("no") or 1)
+    rank = None
+    if me:
+        A = R["cid"]; rk = ranking.rank_of({c: v["tot"] for c, v in A.items()}, cid)
+        cs = {c: v["deck"] for c, v in A.items() if v.get("dv")}; r2 = ranking.rank_of(cs, cid) if me.get("dv") and len(cs) >= RANKME_MIN else None
+        rank = {"pos": rk[0], "of": rk[1], "pct": rk[2], "tot": me["tot"], "deck": me["deck"], "merit": me["ms"][0], "gr": me["gr"], "sc": me.get("sc"),
+                "talk": bool(me.get("talk")), "deckPct": r2[2] if r2 else None, "heat": [(x or {}).get("m", 0) if x else None for x in me.get("days") or []], "dates": R.get("dates") or []}
+    sg = me_siege(gid)
+    st = season_get()
+    d = {"gid": str(gid), "acc": acc, "rank": rank, "siege": sg, "events": me_events(gid, cid, "event_staff" in secs), "notices": me_notices(gid, cid, "notice" in secs), "evKinds": hr_agent.EVENT_KINDS, "evLimited": hr_agent.EVENT_LIMITED,
+         "tierSeasons": list(RECO_SEASONS), "allySeason": sno, "recoSeason": reco_season(pref_get((db_load().get("uid") or {}).get(cid)).get("season"), 0) if (db_load().get("uid") or {}).get(cid) else 0, "season": {"no": st.get("no"), "ended": st.get("ended") or "", "start": st.get("start") or "", "recap": me_recap_open(st)},
+         "kakao": bool(kakao_of(gid, cid)), "talk": any(a["n"] in tset for a in acc[:1])}
+    if "siege_jc" in secs:
+        try:
+            js = jc_load(); now = time.time()
+            d["stock"] = int(jc_stock_now(js, now)); d["need"] = sum(e["c"] for e in sg if not e["s"] and e["t"] >= datetime.datetime.fromtimestamp(now, KST).strftime("%Y-%m-%dT%H:%M"))
+            d["jc"] = 1
+        except Exception: log.warning("정철 보유량 계산 실패", exc_info=True)
+    if "siege_add" in secs: d["jcUrl"] = f"{PUBLIC_URL}/jungchul?t={tier_token(cid, gid)}"
+    if "event_add" in secs: d["canEvent"] = 1; d["groups"] = sorted({str(m.get("g") or "").strip() for m in roster.members} - {""})
+    if "log" in secs: d["canLog"] = 1
+    if "notice" in secs: d["canNotice"] = 1
+    if "peek" in secs:
+        d["canPeek"] = 1; d["members"] = sorted(({"c": m["_c"], "n": m.get("n") or "", "j": m.get("j") or "", "g": m.get("g") or ""} for m in roster.members if m.get("_c")), key=lambda x: x["n"])
+    return hr_agent.scrub(d, secs)
+
+
+def me_own_tactics(cid, season):
+    """내 편성 탭 전법 고르기: 이 계정 도감에서 켠 전법 중 이 시즌에 쓸 수 있는 것 → [{n, k(종류), ty(계열)}] (이름순). 스레드에서 호출."""
+    hd, skd = reco_defs(); dx = store_get(f"dex_{cid}", dex_path(cid), {}) or {}
+    skn = {_nk(k): k for k in skd}; out, seen = [], set()
+    for x in dx.get("ownsk") or []:
+        n = skn.get(_nk(x))
+        if not n or n in seen or (skd.get(n) or {}).get("season", 1) > season: continue
+        seen.add(n); ti = tact_info(n, skd); ty, tr = ti.get("type", ""), ti.get("trait", "")
+        c = "치유" if ti.get("heal") else "패시브" if ty == "패시브" else "병기" if "병기" in tr else "책략" if "책략" in tr else "기타"   # 내 편성 전법 창의 분류(두배님 요청: 병기·책략·패시브·치유)
+        out.append({"n": n, "k": ti.get("kind", ""), "ty": ty, "tr": tr, "c": c, "g": (skd.get(n) or {}).get("grade", ""), "d": re.sub(r"\s+", " ", (skd.get(n) or {}).get("desc") or "")[:400]})
+    return sorted(out, key=lambda t: ({"전설": 0, "영웅": 1}.get(t["g"], 2), t["n"]))      # 전설(주황) → 영웅(보라) → 나머지
+
+
+def me_tierdecks(gid, cid, season):
+    """내정보 '티어덱' 탭: /추천과 같은 시즌 티어덱을 이 계정 도감으로 얼마나 채우는지와 함께.
+    정렬 = 장수를 전부 가진 덱 먼저(그 안에서 티어 순), 장수가 하나라도 빈 덱은 티어 순(시트 순서). 스레드에서 호출."""
+    import ranking
+    set_gid(gid); season = reco_season(season, 2)
+    hd, skd = reco_defs(); dx = store_get(f"dex_{cid}", dex_path(cid), {}) or {}
+    own_h = {h for h in dx.get("own") or [] if (hd.get(h) or {}).get("season", 1) <= season}
+    own_s = {_nk(x) for x in dx.get("ownsk") or [] if (skd.get(x) or {}).get("season", 1) <= season}
+    skn = {_nk(k): k for k in skd}
+    out = []
+    for k, d in enumerate(reco_decks(season)):
+        hs = []
+        for slot in d.get("heroes") or []:
+            alts = [a for a in str(slot).split("/") if a]
+            have = next((a for a in alts if a in own_h), "")
+            hs.append({"n": have or (alts[0] if alts else ""), "alt": [a for a in alts if a != (have or (alts[0] if alts else ""))][:3], "own": bool(have)})
+        tac = []
+        for i, slot in enumerate(tier_cells(d, "전법")[:len(hs)]):
+            cells = []
+            for cell in (slot or [])[:2]:
+                toks = [skn.get(_nk(t)) or t.strip() for t in re.split(r"[/>+,]", cell or "") if t.strip()]
+                if not toks: continue
+                got = next((t for t in toks if _nk(t) in own_s), "")
+                cells.append({"n": got or toks[0], "alt": [t for t in toks if t != (got or toks[0])][:3], "own": bool(got)})
+            tac.append(cells)
+        hh, th = sum(h["own"] for h in hs), len(hs); ht, tt = sum(c["own"] for L in tac for c in L), sum(len(L) for L in tac)
+        tv = ranking.tier_value(d.get("tier")); tv = 99 if tv is None else tv
+        unit = [({"n": h["n"], "slot": i}, [(c["n"], "") for c in (tac[i] if i < len(tac) else []) if c["n"] in skd]) for i, h in enumerate(hs) if h["n"]]
+        x = deck_detail(d, unit, hd, skd)                                   # 장수 정보·전법 설명·추천 장비·티어덱 표 칸(덱 구성 상세와 같은 내용)
+        out.append({"n": d["name"], "t": d.get("tier", ""), "form": d.get("form", ""), "note": re.sub(r"\s+", " ", d.get("note", "") or "")[:200],
+                    "hs": hs, "tac": tac, "x": x, "hh": hh, "th": th, "ht": ht, "tt": tt, "_k": (0 if th and hh == th else 1, tv, k)})
+    out.sort(key=lambda x: x.pop("_k"))
+    return {"s": season, "decks": out, "dex": bool(own_h or own_s)}
+
+
+def me_recap_open(st):
+    """시즌결산은 관리자가 관리 페이지(또는 /시즌종료)에서 시즌결산을 눌러 이번 시즌을 마감·보관한 뒤에만 연다."""
+    return bool(st.get("ended") and any(a.get("no") == st.get("no") for a in st.get("archive") or []))
+
+
+def me_recap(gid, cid):
+    """이번 시즌(끝났으면 그 시즌) 개인 결산 — /시즌종료와 같은 계산(season_stats)에서 본인 몫만. 스레드에서 호출."""
+    set_gid(gid); st = season_get(); today = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+    if not me_recap_open(st): return None
+    key = (int(gid), st.get("no"), today, _SB_GEN[0])
+    stats = _ME_RECAP.get(key)
+    if stats is None:
+        stats = season_stats(gid, st.get("start"), keep_per=True)
+        ally = store_get("alliance", ALLY_PATH, {}) or {}
+        stats.update(no=st.get("no"), alli=ally.get("name") or "동맹")
+        if len(_ME_RECAP) > 20: _ME_RECAP.clear()
+        _ME_RECAP[key] = stats
+    if not stats.get("n"): return None
+    alts = my_alts(gid, cid); cids = [cid] + [a for a, _n in alts]; by = {}
+    q = ",".join(cids); start = st.get("start")
+    for r in _sb_req("GET", f"sam_emp_stat?guild_id=eq.{gid}&cid=in.({q})" + (f"&snap_date=gte.{start}" if start else "") +
+                            "&select=cid,snap_date,war_merit,contribution,siege_count,total_merit,total_contribution,prosperity&order=snap_date.asc&limit=10000") or []:
+        by.setdefault(r["cid"], []).append(r)
+    rc = hr_agent.recap_person(stats, stats.get("per") or [], cid, by.get(cid, []), [(n, by.get(a, [])) for a, n in alts])
+    if rc:
+        rc["ended"] = bool(st.get("ended"))
+        did = (db_load().get("uid") or {}).get(cid)
+        saved = [x for k, L in ((pref_get(did).get("saved") or {}) if did else {}).items() if ":" not in str(k) for x in (L or [])]     # 본계정이 /추천에 저장한 편성(부계 편성 제외)
+        rc["deck"] = hr_agent.main_deck(saved, (member_rank_data(gid, [cid]).get(cid) or {}).get("d") or [])
+    return rc
+
+
+def _me_cookie_opts():
+    return {"max_age": ME_SESSION_DAYS * 86400, "httponly": True, "secure": PUBLIC_URL.startswith("https"), "samesite": "Lax", "path": "/"}
+
+
+def _me_csrf(tok): return hmac.new(TIER_SECRET.encode(), ("mecsrf:" + str(tok)).encode(), hashlib.sha256).hexdigest()[:24]
+
+
+async def me_auth(request):
+    """쿠키 → (세션, 사실, 역할, 권한, 칸, 디스코드 멤버) 또는 (None, 막힌 이유). 매 요청마다 인사담당이 다시 판단한다."""
+    raw = request.cookies.get(ME_COOKIE)
+    if not raw: return None, ""                                               # 처음 온 사람: 막힌 이유 없이 로그인 화면만
+    p = hr_agent.unsign(TIER_SECRET, raw)
+    if not p or p.get("t") == "link": return None, "expired"
+    gid, cid, did = int(p["g"]), str(p["c"]), str(p["d"])
+    if int(p.get("v", 0)) != await asyncio.to_thread(me_ver, gid, cid): return None, "expired"
+    facts, m = await asyncio.to_thread(me_facts, gid, cid, did)
+    ok, why = hr_agent.check(facts)
+    if not ok:
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, (roster_for(gid).by_uid.get(cid) or {}).get("name", ""), "", "카카오" if p.get("k") == "k" else "디스코드 링크", "막힘", False, why))
+        if why in ("reverified", "blacklist", "left_guild") and p.get("k") == "k": await asyncio.to_thread(kakao_unlink, gid, cid)
+        return None, why
+    role, perms = await asyncio.to_thread(me_who, gid, did, m)
+    return {"s": p, "gid": gid, "cid": cid, "did": did, "role": role, "perms": perms, "secs": hr_agent.allowed(role, perms), "tok": request.cookies.get(ME_COOKIE)}, ""
+
+
+def _me_login_page(why=""):
+    msg = hr_agent.BLOCK_REASON.get(why, "")
+    kb = ('<a href="/auth/kakao/start?m=login" style="display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:6px;background:#FEE500;color:#191600;font-weight:700;text-decoration:none;margin-top:14px">카카오로 로그인</a>'
+          if KAKAO_ON else "")
+    h = ('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>내정보</title>'
+         '<link rel="manifest" href="/me.webmanifest"><meta name="theme-color" content="#173C30">'
+         '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F3F6F4;color:#203C2D;font:14px/1.6 Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif;padding:16px}'
+         '.c{max-width:380px;width:100%;background:#fff;border:1px solid #D6E2D9;border-top:4px solid #173C30;border-radius:8px;padding:24px;text-align:center}h1{font-size:20px;margin:0 0 6px}p{margin:0;color:#52685A}.w{margin-top:10px;color:#BD4141;font-weight:600}</style></head><body>'
+         f'<div class="c"><h1>내정보 열기</h1><p>카카오를 연결해 둔 동맹원은 바로 들어올 수 있어요. 처음이면 디스코드에서 <b>/내정보</b>를 입력해 주세요.</p>'
+         + (f'<p class="w">{msg}</p>' if msg else "") + kb + '</div></body></html>')
+    return web.Response(status=200 if not why or why == "expired" else 403, text=h, content_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+def _me_imgv():
+    """장수 사진(/img/H) 캐시 버전. 도감·티어덱과 같은 사진(구글 드라이브 장수 폴더에서 받은 것)을 쓴다."""
+    try:
+        import reco_img; return reco_img._IMGV
+    except Exception: return "0"
+
+
+async def web_me(request):
+    t = request.query.get("t")
+    if t:                                                                        # /내정보 링크 → 30일 로그인 쿠키로 바꾸고 토큰 없는 주소로(앱 설치 시작 주소와 같게)
+        p = hr_agent.unsign(TIER_SECRET, t)
+        if not p or p.get("t") != "link": return notice_page("링크가 만료되었어요", "디스코드에서 /내정보 를 다시 입력해 새 링크를 받아 주세요.")
+        ver = await asyncio.to_thread(me_ver, p["g"], p["c"])
+        resp = web.HTTPFound("/me")
+        resp.set_cookie(ME_COOKIE, hr_agent.make_session(TIER_SECRET, "d", p["g"], p["c"], p["d"], ver, ME_SESSION_DAYS), **_me_cookie_opts())
+        raise resp
+    a, why = await me_auth(request)
+    if not a: return _me_login_page(why)
+    set_gid(a["gid"])
+    try: d = await asyncio.wait_for(asyncio.to_thread(me_data, a["gid"], a["cid"], a["secs"]), timeout=40)
+    except asyncio.TimeoutError: return notice_page("잠시 후 다시 열어 주세요", "서버가 바빠 내정보를 다 모으지 못했어요.", 503)
+    nick = (d["acc"][0]["n"] if d.get("acc") else "")
+    await asyncio.to_thread(me_log, a["gid"], hr_agent.log_entry(a["cid"], nick, "", "카카오" if a["s"].get("k") == "k" else "디스코드 링크", "대시보드"))
+    cfg = {"role": a["role"], "roleName": hr_agent.ROLE_NAME[a["role"]], "via": a["s"].get("k"), "kakaoOn": KAKAO_ON, "imgv": _me_imgv(), "donate": 1, "gae": {str(k): f"/w1/{v}" for k, v in GAECHEOK_PAGES.items()}, "vapid": (await asyncio.to_thread(push_keys))[1] if push_ok() else "", "csrf": _me_csrf(a["tok"]), "linked": request.query.get("linked") == "1"}
+    if int(a["did"]) == await owner_did():                               # 제작자: 문의함 단추와 새 문의 팝업
+        cfg["owner"] = 1; cfg["inqNew"] = sum(1 for q in (await asyncio.to_thread(inqbox_load)).get("list") or [] if q.get("st") == "new")
+    if not _ME_TPL: _ME_TPL.append((Path(__file__).parent / "me_template.html").read_text("utf-8"))
+    j = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
+    return web.Response(text=_ME_TPL[0].replace("__D__", j(d)).replace("__CFG__", j(cfg)), content_type="text/html",
+                        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"})
+
+
+async def web_me_api(request):
+    a, why = await me_auth(request)
+    if not a: return web.json_response({"ok": False, "err": hr_agent.BLOCK_REASON.get(why, "다시 로그인해 주세요.")}, status=403)
+    try: b = await request.json()
+    except Exception: return web.json_response({"ok": False}, status=400)
+    if not hmac.compare_digest(str(b.get("csrf") or ""), _me_csrf(a["tok"])): return web.json_response({"ok": False, "err": "페이지를 새로 열어 주세요."}, status=403)
+    gid, cid, op = a["gid"], a["cid"], b.get("op"); set_gid(gid)
+    nick = (roster.by_uid.get(cid) or {}).get("name", "")
+    if op in ("bld_get", "bld_set"):                                       # 내정보 '내 편성' 탭: /추천 편성기의 5부대 초안을 같이 쓴다(본계 "시즌", 부계 "시즌:CID")
+        tgt = str(b.get("c") or cid)
+        if tgt != cid and tgt not in {x for x, _n in await asyncio.to_thread(my_alts, gid, cid)}: return web.json_response({"ok": False, "err": "내 계정이 아니에요."}, status=403)
+        did = (db_load()["uid"] or {}).get(cid)
+        if not did: return web.json_response({"ok": False, "err": "디스코드 인증이 필요해요."}, status=403)
+        season = reco_season(b.get("s"), 2); dk = str(season) if tgt == cid else f"{season}:{tgt}"
+        if op == "bld_set":
+            raw = b.get("units")
+            if raw and any(any((u or {}).get("h") or []) for u in raw if isinstance(u, dict)):
+                hd, skd = await asyncio.to_thread(reco_defs)
+                units, err = mk_clean(raw, hd, skd, season, await asyncio.to_thread(_trmap, tgt), await asyncio.to_thread(_trsmap, tgt))
+                if err: return web.json_response({"ok": False, "err": err}, status=400)
+            else: units = []
+            await asyncio.to_thread(lambda: pref_set(did, draft={**(pref_get(did).get("draft") or {}), dk: units}))
+            _RECO_C.clear()                                                     # /추천 편성기를 열면 바로 같은 편성이 보이게
+        dr = await asyncio.to_thread(lambda: (pref_get(did).get("draft") or {}).get(dk) or [])
+        own = await asyncio.to_thread(me_own_tactics, tgt, season)
+        return web.json_response({"ok": True, "s": season, "own": own, "units": [{"h": [str(h or "") for h in (u.get("h") or [])][:3], "t": [[str(x) for x in (a or []) if x][:2] for a in (u.get("t") or [])][:3], "f": str(u.get("f") or ""), "a": u.get("a") or []} for u in dr if isinstance(u, dict)][:5]})
+    if op == "tierdecks":
+        tgt = str(b.get("c") or cid)
+        if tgt != cid and tgt not in {x for x, _n in await asyncio.to_thread(my_alts, gid, cid)}: return web.json_response({"ok": False, "err": "내 계정이 아니에요."}, status=403)
+        try: r = await asyncio.wait_for(asyncio.to_thread(me_tierdecks, gid, tgt, b.get("s")), timeout=30)
+        except asyncio.TimeoutError: return web.json_response({"ok": False, "err": "서버가 바빠요. 잠시 후 다시 눌러 주세요."}, status=503)
+        except Exception: log.exception("내정보 티어덱 실패"); return web.json_response({"ok": False, "err": "티어덱을 불러오지 못했어요."}, status=500)
+        return web.json_response({"ok": True, **r})
+    if op == "recap":
+        if not await asyncio.to_thread(lambda: (set_gid(gid), me_recap_open(season_get()))[1]):
+            return web.json_response({"ok": False, "err": "시즌결산은 관리자가 시즌을 마감하면 열려요."}, status=409)
+        tgt = cid
+        if b.get("c") and b["c"] != cid:
+            if "peek" not in a["secs"]: return web.json_response({"ok": False, "err": "권한이 없습니다."}, status=403)
+            tgt = str(b["c"])
+        try: rc = await asyncio.wait_for(asyncio.to_thread(me_recap, gid, tgt), timeout=60)
+        except asyncio.TimeoutError: return web.json_response({"ok": False, "err": "서버가 바빠요. 잠시 후 다시 눌러 주세요."}, status=503)
+        except Exception: log.exception("내정보 결산 실패"); return web.json_response({"ok": False, "err": "결산을 만들지 못했어요."}, status=500)
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "" if tgt == cid else tgt, "결산", "시즌결산"))
+        return web.json_response({"ok": True, "recap": rc})
+    if op == "peek":
+        if "peek" not in a["secs"]: return web.json_response({"ok": False, "err": "관리자만 볼 수 있어요."}, status=403)
+        tgt = str(b.get("c") or "")
+        if not any(m.get("_c") == tgt for m in roster.members): return web.json_response({"ok": False, "err": "명단에 없는 동맹원이에요."}, status=404)
+        d = await asyncio.to_thread(me_data, gid, tgt, hr_agent.allowed(hr_agent.ROLE_MEMBER))       # 그 사람에게 보이는 화면 그대로
+        for x in d.get("acc") or []: x.pop("tier", None)                                           # 관리자 보기에서는 남의 도감을 고칠 수 없게
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, (roster.by_uid.get(tgt) or {}).get("name", tgt), "관리자 보기", "대시보드"))
+        return web.json_response({"ok": True, "d": d})
+    if op == "log":
+        if "log" not in a["secs"]: return web.json_response({"ok": False, "err": "인사 권한이 있는 간부만 볼 수 있어요."}, status=403)
+        L = await asyncio.to_thread(me_log_read, gid)
+        return web.json_response({"ok": True, "rows": L[-300:][::-1]})
+    if op in ("push_sub", "push_unsub"):
+        n, err = await asyncio.to_thread(push_sub_edit, gid, cid, op, b.get("sub"))
+        if err: return web.json_response({"ok": False, "err": err}, status=400)
+        if op == "push_sub": push_bg(gid, [cid], "🔔 내정보 알림을 켰어요", "공지와 새 일정, 일정 10분 전 알림이 이 기기로 와요.", "on")
+        return web.json_response({"ok": True, "n": n})
+    if op == "inq":                                                     # 내정보 '문의하기': 디스코드 /문의와 같은 #문의함 글·스레드·자동 답변·관리자 알림
+        n0 = b.get("n") or {}
+        title = re.sub(r"\s+", " ", str(n0.get("ti") or "")).strip()[:60]; content = str(n0.get("body") or "").replace("\r", "").strip()[:1200]
+        if not title or not content: return web.json_response({"ok": False, "err": "제목과 내용을 적어 주세요."}, status=400)
+        ids, imgs, ierr = nimg_take((n0.get("imgs") or [])[:INQ_IMG_MAX], set())            # 사진: 공지 사진과 같은 검사(형식·크기·파일 머리)
+        if ierr: return web.json_response({"ok": False, "err": ierr}, status=400)
+        k = (gid, int(a["did"])); now = time.time()
+        if now - _cs_last.get(k, 0) < CS_COOLDOWN: return web.json_response({"ok": False, "err": f"잠시 후({CS_COOLDOWN}초) 다시 문의해 주세요."}, status=429)
+        g = bot.get_guild(gid)
+        ch = discord.utils.get(g.text_channels, name=INQ_CH) if g else None
+        if ch is None: return web.json_response({"ok": False, "err": "디스코드 서버에 #문의함 채널이 없어요. 관리자에게 알려 주세요."}, status=400)
+        _cs_last[k] = now
+        try:
+            st = await asyncio.to_thread(lambda: (set_gid(gid), dict(store_get("inq", INQ_PATH, {"n": 0}) or {"n": 0}))[1])
+            no = int(st.get("n", 0)) + 1; st["n"] = no; await asyncio.to_thread(lambda: (set_gid(gid), store_set("inq", INQ_PATH, st)))
+            files = [discord.File(io.BytesIO(base64.b64decode(v["b"])), filename=f"inq{no}_{j + 1}." + v["m"].split("/")[1].replace("jpeg", "jpg")) for j, v in enumerate(imgs.values())]
+            m = await ch.send(f"📨 **문의 #{no}** · <@{a['did']}> (내정보에서)\n**{discord.utils.escape_markdown(title)}**\n{content}", files=files, allowed_mentions=discord.AllowedMentions.none())
+            th = None
+            try:
+                th = await m.create_thread(name=f"문의 #{no} {title}"[:90], auto_archive_duration=4320)
+                try: await th.add_user(discord.Object(int(a["did"])))            # 답이 오면 디스코드 알림이 가게 스레드에 넣는다
+                except Exception: pass
+            except Exception: log.warning("문의 스레드 생성 실패 서버=%s", gid)
+            if th: await asyncio.to_thread(lambda: (set_gid(gid), inq_rec(th.id, n=no, uid=int(a["did"]), title=title, at=int(time.time()))))
+        except Exception:
+            log.exception("내정보 문의 접수 실패"); _cs_last.pop(k, None)
+            return web.json_response({"ok": False, "err": "문의를 올리지 못했어요. 잠시 후 다시 시도해 주세요."}, status=500)
+        url = (th or m).jump_url
+        def keep():
+            for kk, v in imgs.items(): qimg_put(kk, v)
+            return inqbox_add({"gid": gid, "gn": g.name, "n": no, "did": str(a["did"]), "nick": nick, "cid": cid, "ti": title, "body": content, "img": ids, "url": url, "th": th.id if th else 0, "src": "me"})
+        await asyncio.to_thread(keep)
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "문의하기"))
+        asyncio.create_task(inq_process(g, th, nick or str(a["did"]), title, content))
+        asyncio.create_task(inq_alert_owner(g.name, nick or str(a["did"]), title, url, bool(ids)))
+        return web.json_response({"ok": True, "no": no, "url": url})
+    if op in ("inq_list", "inq_st", "inq_reply", "inq_del"):           # 문의함: 제작자는 모든 서버 문의를 보고 답하고 상태를 바꾸고 지운다. 다른 사람은 내 문의만 본다
+        own = int(a["did"]) == await owner_did()
+        if op != "inq_list" and not own: return web.json_response({"ok": False, "err": "제작자만 쓸 수 있어요."}, status=403)
+        if op != "inq_list":
+            q, err = await asyncio.to_thread(inqbox_edit, op, b.get("n"))
+            if err: return web.json_response({"ok": False, "err": err}, status=400)
+            warn = ""
+            if op == "inq_reply":                                             # 답변은 그 문의의 디스코드 스레드에도 올려 문의한 사람에게 알림이 가게
+                th = bot.get_channel(int(q.get("th") or 0)) if q.get("th") else None
+                if th is None and q.get("th"):
+                    try: th = await bot.fetch_channel(int(q["th"]))
+                    except Exception: th = None
+                if th is not None:
+                    try:
+                        if getattr(th, "archived", False): await th.edit(archived=False)
+                        await th.send(f"💬 **제작자 답변** <@{q['did']}>\n{q['rep'][-1]['body']}"[:1990], allowed_mentions=discord.AllowedMentions(users=[discord.Object(int(q["did"]))]))
+                    except Exception: log.warning("문의 답변을 스레드에 올리지 못함", exc_info=True); warn = "답변은 문의함에 남았지만 디스코드 스레드에는 올리지 못했어요."
+                else: warn = "답변은 문의함에 남았지만 디스코드 스레드를 찾지 못했어요."
+            elif op == "inq_st" and q.get("st") == "done" and q.get("th"):
+                try:
+                    th = bot.get_channel(int(q["th"])) or await bot.fetch_channel(int(q["th"]))
+                    await asyncio.to_thread(lambda: (set_gid(int(q.get("gid") or GUILD_ID)), inq_rec(th.id, resolved=True))); await th.send("✅ 제작자가 이 문의를 해결 처리했어요.")
+                except Exception: log.info("문의 해결 표시를 스레드에 올리지 못함", exc_info=True)
+            await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", {"inq_st": "문의 상태 변경", "inq_reply": "문의 답변", "inq_del": "문의 삭제"}[op]))
+            return web.json_response({"ok": True, "warn": warn, "list": await asyncio.to_thread(inqbox_list, a["did"], True)})
+        return web.json_response({"ok": True, "owner": own, "list": await asyncio.to_thread(inqbox_list, a["did"], own)})
+    if op == "donate":                                                  # 후원하기 창: /추천 페이지·#후원 채널과 같은 문구·QR·토스 송금 링크(/후원안내설정으로 바꾼다)
+        return web.json_response({"ok": True, "don": await asyncio.to_thread(_don_page)})
+    if op in ("nt_read", "nt_add", "nt_edit", "nt_del"):
+        L, err, _new = await asyncio.to_thread(me_notice_edit, gid, cid, op, b.get("n"), "notice" in a["secs"])
+        if err: return web.json_response({"ok": False, "err": err}, status=400)
+        if op != "nt_read": await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "공지 " + {"nt_add": "등록", "nt_edit": "수정", "nt_del": "삭제"}[op]))
+        if op == "nt_add" or (op == "nt_edit" and (b.get("n") or {}).get("renew")):
+            subs = await asyncio.to_thread(push_subscribers, gid); nn = b.get("n") or {}
+            push_bg(gid, [c for c in subs if c != cid], "📢 동맹 공지" + (" (중요)" if nn.get("imp") else ""), str(nn.get("ti") or "")[:60], "nt")
+        return web.json_response({"ok": True, "notices": L})
+    if op in ("ev_add", "ev_del", "ev_edit"):
+        L, err = await asyncio.to_thread(me_event_edit, gid, cid, op, b.get("e"), "event_add" in a["secs"], "event_staff" in a["secs"])
+        if err: return web.json_response({"ok": False, "err": err}, status=400)
+        if op in ("ev_add", "ev_edit") and not (b.get("e") or {}).get("mine"): await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "동맹 일정 " + ("등록" if op == "ev_add" else "수정")))
+        if op == "ev_add" and not (b.get("e") or {}).get("mine"):
+            ee = b.get("e") or {}; g0 = bot.get_guild(int(gid))
+            if g0:
+                try: tg = await asyncio.to_thread(push_event_targets, g0, ee, "shared")
+                except Exception: tg = []; log.warning("일정 알림 대상 찾기 실패", exc_info=True)
+                t0 = str(ee.get("t") or "").replace("T", " ")[5:16]
+                push_bg(gid, [c for c in tg if c != cid], "🗓 새 " + (hr_agent.EVENT_KINDS.get(ee.get("k")) or "동맹") + " 일정", f"{t0} · {str(ee.get('ti') or '')[:40]}", "ev")
+        return web.json_response({"ok": True, "events": L})
+    if op == "unlink":
+        n = await asyncio.to_thread(kakao_unlink, gid, cid)
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, nick, "", "내정보", "카카오 연결 해제"))
+        return web.json_response({"ok": True, "n": n})
+    return web.json_response({"ok": False}, status=400)
+
+
+def _kakao_post(url, data):
+    req = urllib.request.Request(url, data=urllib.parse.urlencode(data).encode(), headers={"Content-Type": "application/x-www-form-urlencoded;charset=utf-8"})
+    with urllib.request.urlopen(req, timeout=10) as r: return json.loads(r.read().decode())
+
+
+def _kakao_get(url, token):
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=10) as r: return json.loads(r.read().decode())
+
+
+async def web_kakao_start(request):
+    """m=link: 로그인한 동맹원이 카카오를 연결 / m=login: 연결해 둔 카카오로 로그인"""
+    if not KAKAO_ON: return notice_page("카카오 로그인이 아직 준비 중이에요", "디스코드에서 /내정보 로 들어와 주세요.", 503)
+    mode = "link" if request.query.get("m") == "link" else "login"; st = {"m": mode, "n": uuid.uuid4().hex[:16], "exp": int(time.time()) + 600}
+    if mode == "link":
+        a, why = await me_auth(request)
+        if not a: return _me_login_page(why or "expired")
+        st.update(g=a["gid"], c=a["cid"], d=a["did"])
+    q = urllib.parse.urlencode({"client_id": KAKAO_REST_KEY, "redirect_uri": KAKAO_REDIRECT, "response_type": "code", "state": hr_agent.sign(TIER_SECRET, st)})
+    resp = web.HTTPFound("https://kauth.kakao.com/oauth/authorize?" + q)
+    resp.set_cookie("sgmek", st["n"], max_age=600, httponly=True, secure=PUBLIC_URL.startswith("https"), samesite="Lax", path="/auth/kakao")   # 같은 브라우저에서 시작했는지 확인용
+    raise resp
+
+
+async def web_kakao_callback(request):
+    st = hr_agent.unsign(TIER_SECRET, request.query.get("state"))
+    if not st or not hmac.compare_digest(str(st.get("n")), str(request.cookies.get("sgmek") or "")):
+        return notice_page("다시 시도해 주세요", "카카오 로그인 시간이 지났거나 다른 창에서 시작했어요.")
+    if request.query.get("error") or not request.query.get("code"): return notice_page("카카오 로그인을 취소했어요", "다시 하려면 내정보에서 카카오 단추를 눌러 주세요.", 200)
+    try:
+        tk = await asyncio.to_thread(_kakao_post, "https://kauth.kakao.com/oauth/token", {"grant_type": "authorization_code", "client_id": KAKAO_REST_KEY, "redirect_uri": KAKAO_REDIRECT,
+                                                                                      "code": request.query["code"], **({"client_secret": KAKAO_CLIENT_SECRET} if KAKAO_CLIENT_SECRET else {})})
+        kid = str((await asyncio.to_thread(_kakao_get, "https://kapi.kakao.com/v2/user/me", tk["access_token"])).get("id") or "")   # 회원번호만 쓰고 토큰은 버린다
+    except Exception: log.warning("카카오 로그인 실패", exc_info=True); return notice_page("카카오 로그인에 실패했어요", "잠시 후 다시 시도해 주세요.", 502)
+    if not kid: return notice_page("카카오 로그인에 실패했어요", "잠시 후 다시 시도해 주세요.", 502)
+    if st["m"] == "link":
+        gid, cid, did = int(st["g"]), str(st["c"]), str(st["d"])
+        def w():
+            d = kakao_links()
+            for k in [k for k, v in d.items() if int(v.get("g") or 0) == gid and str(v.get("c")) == cid]: d.pop(k, None)     # 한 CID에는 카카오 하나
+            d[kid] = {"g": gid, "c": cid, "d": did, "at": int(time.time())}; kakao_links_set(d)
+        await asyncio.to_thread(w)
+        await asyncio.to_thread(me_log, gid, hr_agent.log_entry(cid, (roster_for(gid).by_uid.get(cid) or {}).get("name", ""), "", "카카오", "카카오 연결함"))
+        to = "/me?linked=1"
+    else:
+        v = kakao_links().get(kid)
+        if not v: return notice_page("연결된 계정이 없어요", "디스코드에서 /내정보 로 들어온 뒤 카카오 연결을 먼저 해 주세요.", 404)
+        gid, cid, did = int(v["g"]), str(v["c"]), str(v["d"]); to = "/me"
+    resp = web.HTTPFound(to); resp.del_cookie("sgmek", path="/auth/kakao")
+    resp.set_cookie(ME_COOKIE, hr_agent.make_session(TIER_SECRET, "k", gid, cid, did, await asyncio.to_thread(me_ver, gid, cid), ME_SESSION_DAYS), **_me_cookie_opts())
+    raise resp
+
+
+async def web_me_logout(request):
+    if request.method == "POST":
+        a, _w = await me_auth(request)
+        if a and request.query.get("all") == "1": await asyncio.to_thread(me_ver_bump, a["gid"], a["cid"])      # 모든 기기에서 로그아웃
+    resp = web.HTTPFound("/me"); resp.del_cookie(ME_COOKIE, path="/"); raise resp
+
+
+ME_SW = ("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));"
+         "self.addEventListener('fetch',e=>{});"
+         "self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(x){d={t:'내정보',b:e.data?e.data.text():''}}"      # 웹 알림: 공지·새 일정·10분 전
+         "e.waitUntil(self.registration.showNotification(d.t||'삼국지봇 내정보',{body:d.b||'',icon:'/me-icon-192.png',badge:'/me-icon-192.png',tag:d.tag||undefined,data:{u:d.u||'/me'}}))});"
+         "self.addEventListener('notificationclick',e=>{e.notification.close();const u=new URL((e.notification.data||{}).u||'/me',self.location.origin).href;"
+         "e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>{for(const c of L){if(c.url.startsWith(self.location.origin+'/me')&&'focus' in c){c.navigate(u).catch(()=>{});return c.focus()}}return clients.openWindow(u)}))});")                        # 설치용(오프라인 캐시는 하지 않는다: 늘 최신 데이터를 보여 준다)
+
+
+async def web_me_manifest(request):
+    m = {"name": "삼국지봇 내정보", "short_name": "내정보", "start_url": "/me", "scope": "/", "display": "standalone", "orientation": "any",
+         "background_color": "#F3F6F4", "theme_color": "#173C30", "lang": "ko",
+         "icons": [{"src": f"/me-icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png", "purpose": "any maskable"} for n in (192, 512)]}
+    return web.Response(text=json.dumps(m, ensure_ascii=False), content_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
+
+
+async def web_me_nimg(request):
+    """공지 사진 — 내정보에 로그인한 그 서버 동맹원에게만"""
+    a, _why = await me_auth(request)
+    if not a: return web.Response(status=403)
+    r = await asyncio.to_thread(nimg_get, a["gid"], request.match_info.get("iid", ""))
+    if not r: return web.Response(status=404)
+    return web.Response(body=r[1], content_type=r[0], headers={"Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff"})
+
+
+async def web_me_qimg(request):
+    """문의 사진 — 제작자와 그 문의를 쓴 사람만"""
+    a, _why = await me_auth(request)
+    if not a: return web.Response(status=403)
+    own = int(a["did"]) == await owner_did()
+    r = await asyncio.to_thread(qimg_get, request.match_info.get("iid", ""), a["did"], own)
+    if not r: return web.Response(status=404)
+    return web.Response(body=r[1], content_type=r[0], headers={"Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff"})
+
+
+async def web_me_sw(request):
+    return web.Response(text=ME_SW, content_type="application/javascript", headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+async def web_me_icon(request):
+    n = request.match_info.get("n")
+    if n not in ("192", "512"): return web.Response(status=404)
+    return web.Response(body=(Path(__file__).parent / "assets" / f"me-{n}.png").read_bytes(), content_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+async def web_ui_asset(request):
+    """여러 페이지가 같이 쓰는 화면 부품(ui/ 폴더: hr-ui.css)"""
+    name = request.match_info.get("name", "")
+    if not re.fullmatch(r"[a-z0-9-]+\.css", name): return web.Response(status=404)
+    p = Path(__file__).parent / "ui" / name
+    if not p.exists(): return web.Response(status=404)
+    return web.Response(text=p.read_text("utf-8"), content_type="text/css", headers={"Cache-Control": "public, max-age=600"})
+
+
+def me_patrol(gid):
+    """인사담당 순찰: 카카오 연결 중 주인이 바뀌었거나(재인증) 서버를 나갔거나 블랙리스트인 것을 끊고, 어제 접근 요약을 만든다. → #인사관리에 보낼 글(없으면 '')"""
+    set_gid(gid); d = kakao_links(); cut = []; uid = db_load().get("uid") or {}; g = bot.get_guild(int(gid))
+    for k, v in list(d.items()):
+        if int(v.get("g") or 0) != int(gid): continue
+        c, did = str(v.get("c")), str(v.get("d"))
+        why = ("reverified" if str(uid.get(c)) != did else "left_guild" if not (g and g.get_member(int(did))) else "blacklist" if bl_get(c) else "")
+        if why: d.pop(k, None); cut.append(((roster.by_uid.get(c) or {}).get("name") or c, hr_agent.BLOCK_REASON[why]))
+    if cut: kakao_links_set(d)
+    since = time.time() - 86400; L = me_log_read(gid); seen, bad, why = hr_agent.log_summary(L, since)
+    if not cut and not bad: return ""
+    s = f"🔐 **내정보 접근 점검** (지난 24시간) · 열람 {seen}회 · 막힘 {bad}회" + (" (" + ", ".join(f"{hr_agent.BLOCK_REASON.get(k, k)} {v}" for k, v in why.items()) + ")" if why else "")
+    if cut: s += "\n카카오 연결 해제: " + ", ".join(f"{n}({w})" for n, w in cut[:15]) + (f" 외 {len(cut) - 15}명" if len(cut) > 15 else "")
+    return s
+
+
+@tasks.loop(time=datetime.time(8, 40, tzinfo=datetime.timezone(datetime.timedelta(hours=9))))
+async def me_patrol_loop():
+    """매일 08:40(명단 반영 뒤) 인사담당 순찰 → 할 말이 있을 때만 #인사관리에 한 번"""
+    for g in list(bot.guilds):
+        if g.id != GUILD_ID and not licensed(g.id): continue
+        try:
+            msg = await asyncio.to_thread(me_patrol, g.id)
+            if msg: await hr_notify(g, msg)
+        except Exception: log.warning("내정보 순찰 실패 %s", g.id, exc_info=True)
+
+
+async def me_event_alarm(g, kind, e, did):
+    """일정 10분 전 알림: 동맹 일정은 #공성정보에 동맹원·간부 역할을 불러서, 내 일정은 본인에게 DM으로."""
+    try: ts = int(datetime.datetime.strptime(e["t"], "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp())
+    except Exception: return
+    kn = hr_agent.EVENT_KINDS.get(e.get("k"))
+    body = (f"📅 **{'동맹 일정' if kind == 'shared' else '내 일정'} 10분 전!**\n• {e.get('ti', '')}" + (f" ({kn})" if kn and kind == "shared" else "") +
+            f"\n• 시각: **<t:{ts}:t>** (<t:{ts}:R>)" + (f"\n• 메모: {e['no']}" if e.get("no") else ""))
+    if kind == "mine":
+        if not did: return
+        try:
+            u = g.get_member(int(did)) or await bot.fetch_user(int(did))
+            await u.send(body + f"\n_{g.name} · /내정보에서 넣은 내 일정이에요._")
+        except Exception: log.info("내 일정 알림 DM 실패 %s", did)
+        return
+    if e.get("k") == "staff":                                       # 간부 일정: 동맹원이 보는 채널 대신 간부 역할인 사람에게 DM(#인사관리는 관리자만 봄)
+        role = discord.utils.get(g.roles, name=OFFICER_ROLE)
+        for m in (role.members if role else [])[:60]:
+            if m.bot: continue
+            try: await m.send(body + f"\n_{g.name} · 간부만 보는 일정이에요._")
+            except Exception: log.info("간부 일정 DM 실패 %s", m.id)
+        return
+    ch = await siege_info_channel(g)
+    if ch is None: return
+    if e.get("k") == "group":                                       # 조별 일정: 그 조 사람(본계·부계 주인)만 불러서
+        def who():
+            set_gid(g.id); uid = db_load().get("uid") or {}; gn = e.get("g", ""); ds = set()
+            cs = [m["_c"] for m in roster.members if m.get("_c") and str(m.get("g") or "").strip() == gn]
+            miss = [c for c in cs if not uid.get(c)]                    # 부계는 인증 기록이 없으니 본계 주인을 부른다
+            owner = {}
+            if miss and SB_ON:
+                for i in range(0, len(miss), 100):
+                    for r in _sb_req("GET", f"sam_emp_alt?guild_id=eq.{g.id}&alt_cid=in.({','.join(miss[i:i + 100])})&select=alt_cid,main_cid") or []: owner[r["alt_cid"]] = r["main_cid"]
+            for c in cs:
+                d0 = uid.get(c) or uid.get(owner.get(c, ""))
+                if d0: ds.add(str(d0))
+            return sorted(ds)
+        try: ids = await asyncio.to_thread(who)
+        except Exception: ids = []; log.warning("조별 일정 대상 찾기 실패", exc_info=True)
+        tags = " ".join(f"<@{i}>" for i in ids)[:1700]
+        try: await ch.send((f"**{e.get('g', '')}** " + tags + "\n" if tags else f"**{e.get('g', '')}**\n") + body, allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False))
+        except Exception: log.warning("조별 일정 알림 실패 %s", g.id, exc_info=True)
+        return
+    roles = [r for r in (discord.utils.get(g.roles, name=n) for n in (MEMBER_ROLE, OFFICER_ROLE)) if r]
+    try: await ch.send((" ".join(r.mention for r in roles) + "\n" if roles else "") + body, allowed_mentions=discord.AllowedMentions(roles=True, users=False, everyone=False))
+    except Exception: log.warning("동맹 일정 알림 실패 %s", g.id, exc_info=True)
+
+
+@tasks.loop(time=datetime.time(8, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9))))
+async def siege_brief_loop():
+    """매일 오전 8시: 그날 공성 일정(내정보 달력과 같은 공유 공성 목록)을 #공성정보에 한 번 안내한다. 공성이 없으면 올리지 않는다."""
+    day = datetime.datetime.now(KST).strftime("%Y-%m-%d")
+    for g in list(bot.guilds):
+        if g.id != GUILD_ID and not licensed(g.id): continue
+        try:
+            txt = await asyncio.to_thread(lambda: hr_agent.siege_brief(me_siege(g.id), day))
+            if not txt: continue
+            ch = await siege_info_channel(g)
+            if ch is not None: await ch.send(txt, allowed_mentions=discord.AllowedMentions.none())
+        except Exception: log.warning("오전 공성 안내 실패 %s", g.id, exc_info=True)
+
+
+@tasks.loop(seconds=30)
+async def me_event_alarm_loop():
+    """30초마다 시작 10분 전이 된 일정(/내정보 달력)을 알린다."""
+    for g in list(bot.guilds):
+        if g.id != GUILD_ID and not licensed(g.id): continue
+        try: due = await asyncio.to_thread(me_event_alarm_work, g.id)
+        except Exception: log.warning("일정 알림 확인 실패 %s", g.id, exc_info=True); continue
+        for kind, e, did, c in due:
+            await me_event_alarm(g, kind, e, did)
+            try:                                                        # 같은 일정을 웹 알림으로도(알림 받기를 켠 사람 중 볼 수 있는 사람만)
+                tg = await asyncio.to_thread(push_event_targets, g, e, kind, c)
+                push_bg(g.id, tg, "⏰ 10분 뒤 " + ("내 일정" if kind == "mine" else "일정"), f"{str(e.get('t') or '')[11:16]} · {str(e.get('ti') or '')[:40]}", "a10")
+            except Exception: log.warning("10분 전 웹 알림 실패", exc_info=True)
+
+
+@bot.tree.command(name="내정보", description="내 활동·부계정·랭킹·덱·공성 달력·시즌결산을 한 페이지에서 보는 개인 링크(나에게만 보임)")
+async def cmd_me(it: discord.Interaction):
+    if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
+    await it.response.defer(ephemeral=True)
+    gid = cur_gid(); did = str(it.user.id)
+    cid = await asyncio.to_thread(lambda: next((c for c, v in (db_load().get("uid") or {}).items() if str(v) == did), None))
+    if not cid: return await it.followup.send("CID 인증 후에 볼 수 있어요. `/인증`으로 먼저 인증해 주세요.", ephemeral=True)
+    url = f"{PUBLIC_URL}/me?t={hr_agent.make_link(TIER_SECRET, gid, cid, did, ME_LINK_HOURS)}"
+    await it.followup.send(f"🪪 **내정보** (본인 전용 · {ME_LINK_HOURS}시간 안에 열어 주세요 · 외부 공유 금지)\n{url}\n"
+                           "📲 한 번 열면 30일 동안 로그인돼요. 크롬에서 열고 **앱으로 설치**를 누르면 홈 화면에서 바로 열 수 있어요"
+                           + (" · 카카오를 연결하면 링크 없이도 들어와요." if KAKAO_ON else "."), ephemeral=True)
 
 
 @web.middleware
@@ -5439,7 +6944,7 @@ async def ready_mw(request, handler):
 
 async def start_web():
     if not WEB_PORT: _WEB_READY[0] = True; return
-    app = web.Application(middlewares=[ready_mw, gzip_mw]); app.router.add_get("/", web_index)
+    app = web.Application(middlewares=[ready_mw, gzip_mw], client_max_size=4 * 1024 * 1024); app.router.add_get("/", web_index)   # 공지 사진(3장) 올릴 수 있게 4MB
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
     app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/{name:jc-bg\\.(?:mp4|jpg)}", web_jcbg); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_get("/reco-gc/{name}", web_reco_gc_asset); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
@@ -5447,6 +6952,10 @@ async def start_web():
     app.router.add_get("/api/errstats", web_errstats)
     app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
     app.router.add_get("/api/gameref", web_gameref_check)
+    app.router.add_get("/pg/{name}", web_pageguide)      # 페이지 사용 안내(pageguide/)
+    app.router.add_get("/me", web_me); app.router.add_post("/api/me", web_me_api); app.router.add_get("/me.webmanifest", web_me_manifest); app.router.add_get("/me-sw.js", web_me_sw); app.router.add_get("/me/nimg/{iid}", web_me_nimg); app.router.add_get("/me/qimg/{iid}", web_me_qimg)      # 내정보
+    app.router.add_get("/me-icon-{n}.png", web_me_icon); app.router.add_get("/ui/{name}", web_ui_asset)
+    app.router.add_get("/auth/kakao/start", web_kakao_start); app.router.add_get("/auth/kakao/callback", web_kakao_callback); app.router.add_post("/auth/logout", web_me_logout)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))      # 외부 핑(UptimeRobot 등)용
     runner = web.AppRunner(app); await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", WEB_PORT).start()
@@ -5834,8 +7343,9 @@ def _season_sums(rows):
     return {"sw": a["wm"], "sc": a["ct"], "ss": a["sg"], "tm": a["tm"], "tc": a["tc"], "wk": a["wk"]}
 
 
-def season_stats(gid, start=None):
-    """시즌 중 쌓인 인사 기록(sam_emp_stat)으로 통계를 만든다. 부계정·명단에 없는 사람은 제외. 스레드에서 호출."""
+def season_stats(gid, start=None, keep_per=False):
+    """시즌 중 쌓인 인사 기록(sam_emp_stat)으로 통계를 만든다. 부계정·명단에 없는 사람은 제외. 스레드에서 호출.
+    keep_per=True(내정보 개인 결산용): 보관하지 않는 per(사람별)·medw(주별 무훈 중앙값)·awc(수상자 CID)를 같이 돌려준다."""
     D = datetime.date.fromisoformat
     emp = {r["cid"]: r for r in (_sb_req("GET", f"sam_emp?guild_id=eq.{gid}&select=cid,name,job&limit=5000") or [])}
     alts = {r["alt_cid"] for r in (_sb_req("GET", f"sam_emp_alt?guild_id=eq.{gid}&select=alt_cid&limit=100000") or [])}
@@ -5896,7 +7406,8 @@ def season_stats(gid, start=None):
     jobs = {}
     for x in per: jobs[x["j"] or "미정"] = jobs.get(x["j"] or "미정", 0) + 1
     aw = []
-    def add(t, x, v, u): aw.append({"t": t, "n": x["n"], "j": x["j"], "v": v, "u": u})
+    awc = []
+    def add(t, x, v, u): aw.append({"t": t, "n": x["n"], "j": x["j"], "v": v, "u": u}); awc.append(x["c"])
     k = max(per, key=lambda x: x["wm"]); k["wm"] > 0 and add("무훈왕", k, k["wm"], "무훈")
     k = max(per, key=lambda x: x["ct"]); k["ct"] > 0 and add("공헌왕", k, k["ct"], "공헌")
     min(allr["wm"] / mw, allr["ct"] / mc) > 0 and add("전천후", allr, round(min(allr["wm"] / mw, allr["ct"] / mc) * 100), "점")
@@ -5909,7 +7420,9 @@ def season_stats(gid, start=None):
     return {"n": len(per), "first": first, "last": last, "days": (D(last) - D(first)).days + 1, "snaps": len(dates), "left": left, "left_incl": nleft,
             "joined": sum(1 for x in per if x["first"] > first), "wm": sum(x["wm"] for x in per), "ct": sum(x["ct"] for x in per), "sg": sum(x["sg"] for x in per),
             "pg": sum(x["pg"] for x in per), "p": sum(x["p"] for x in per), "weeks": tw, "top_wm": top("wm"), "top_ct": top("ct"), "top_days": top("days", 5), "top_pg": top("pg", 5),
-            "types": types, "jobs": [{"j": j, "n": n} for j, n in sorted(jobs.items(), key=lambda t: -t[1])[:8]], "awards": aw}
+            "types": types, "jobs": [{"j": j, "n": n} for j, n in sorted(jobs.items(), key=lambda t: -t[1])[:8]], "awards": aw,
+            **({"per": per, "awc": awc, "medw": {w: _med([v[0] - (wk[pw][k][0] if pw and k in wk[pw] else 0) for k, v in wk[w].items() if not str(k).startswith("L")] or [0])
+                                                  for w, pw in zip(weeks, [None] + weeks[:-1])}} if keep_per else {})}
 
 
 def season_end_work(gid):
@@ -6218,8 +7731,9 @@ async def cmd_season_start(it: discord.Interaction, 파일: discord.Attachment =
                            view=SeasonStartView(gid, it.user.id, kind, rows, 파일.filename), ephemeral=True)
 
 
-async def update_roster_tenant(it, 파일):
-    gid = it.guild_id
+async def update_roster_tenant(it, 파일, unit=None):
+    gid = unit or it.guild_id; sub = unit is not None and unit != it.guild_id      # sub: 2군·3군 명단(디스코드 역할 동기화는 1군 명단 기준이라 하지 않는다)
+    nosync = {"total": 0, "role": 0, "nick": 0}
     if 파일 is None or not 파일.filename.lower().endswith(".xlsx"):
         return await it.followup.send("❌ 인사 명단 엑셀(.xlsx)을 첨부해 주세요. 첫 시트에 `캐릭터 ID`, `멤버`, `직업`, `직위` 열이 필요합니다. (조별, 번영, 주간 무훈, 주간 공헌, 주둔지, 주 공성 횟수는 선택)", ephemeral=True)
     tmp = Path(tempfile.gettempdir()) / f"roster_{gid}.xlsx"
@@ -6228,7 +7742,7 @@ async def update_roster_tenant(it, 파일):
         kind, rows = await asyncio.to_thread(roster_rows_from_xlsx, tmp)          # 게임 MemberWeek·CID/닉네임 양식을 자동으로 알아본다
         if (await asyncio.to_thread(season_get)).get("ended"):                    # 시즌 종료 뒤 처음 받는 명단 = 새 시즌 시작 데이터
             st, out, warn, note, nalt = await asyncio.to_thread(season_start_work, gid, rows, kind)
-            sy = await sync_members(it.guild); n = len(rows) - 1
+            sy = nosync if sub else await sync_members(it.guild); n = len(rows) - 1
             blm = await roster_bl_check(it.guild, rows, it.user.mention)
             await it.followup.send(f"🎌 **시즌 {st['no']} 시작** — 종료된 시즌 뒤에 받은 명단으로 새 시즌을 시작했습니다. 동맹원 {n}명 반영\n" + "\n".join("• " + x for x in note + out)
                                    + (f"\n• 새 명단에 없는 부계정 연결 {nalt}건 정리" if nalt else "") + f"\n• 역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명"
@@ -6243,10 +7757,10 @@ async def update_roster_tenant(it, 파일):
     except Exception as e:
         log.exception("명단 업로드 실패"); return await it.followup.send(f"❌ 실패: {str(e)[:300]}", ephemeral=True)
     finally: tmp.unlink(missing_ok=True)
-    sy = await sync_members(it.guild)
+    sy = nosync if sub else await sync_members(it.guild)
     blm = await roster_bl_check(it.guild, rows, it.user.mention)
-    await it.followup.send("✅ 명단을 반영했습니다.\n" + "\n".join("• " + x for x in out)
-                           + f"\n• 역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명"
+    await it.followup.send(("✅ **" + unit_label(gid) + "** 명단을 반영했습니다.\n" if sub else "✅ 명단을 반영했습니다.\n") + "\n".join("• " + x for x in out)
+                           + ("" if sub else f"\n• 역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명")
                            + ("\n⚠️ " + "\n⚠️ ".join(warn) if warn else "") + blm, ephemeral=True)
     for x in hrn: await hr_notify(it.guild, x)                    # 본계 탈퇴 → 부계정 추방 권고·정리 알림(#인사관리)
 
@@ -6282,6 +7796,17 @@ def gil_set(gid, cid, on, by):
     return r.get("name") or cid
 
 
+def tries_reset_cids(cids):
+    """명단에 새로 넣은 CID로 인증하다 실패했던 사람의 실패 횟수를 지운다(추가 전에 '명단에 없는 CID'로 막혀 시도 횟수를 다 쓴 경우)."""
+    cids = {str(c) for c in cids if c}
+    if not cids: return 0
+    db = db_load(); tr = db.get("tried") or {}
+    dids = [d for d, c in tr.items() if str(c) in cids]
+    for d in dids: db["tries"].pop(d, None); tr.pop(d, None)
+    if dids: db_save(db)
+    return len(dids)
+
+
 def member_add(gid, cid, nick, job):
     """게임 엑셀(일배치)에 아직 없는 사람을 명단에 직접 넣는다. 엑셀에 나타나기 전까지 MANUAL_KEEP_DAYS일 동안 이탈 처리하지 않는다."""
     if bl_get(cid): return f"⛔ 블랙리스트에 등록된 CID입니다: {cid}"
@@ -6293,9 +7818,59 @@ def member_add(gid, cid, nick, job):
     _sb_rows("sam_emp", [{"guild_id": gid, "cid": cid, "name": nick, "job": job, "updated_at": now, "extra": {"조별": "", "manual_at": now}}])
     _sb_req("DELETE", f"sam_emp_left?guild_id=eq.{gid}&cid=eq.{cid}", prefer="return=minimal")      # 이탈자였다면 복귀
     roster_load_db(gid)
+    try: tries_reset_cids([cid])
+    except Exception: log.warning("동맹원 추가 뒤 인증 실패 횟수 초기화 실패", exc_info=True)
     return (f"✅ 동맹원을 추가했습니다: **{nick}** ({cid})" + (f" · {job}" if job else "")
             + f"\n게임 엑셀에 반영되기 전까지 {MANUAL_KEEP_DAYS}일간 명단에 유지됩니다. 이제 인증하기에서 이 CID로 인증할 수 있습니다."
             + (f"\n⚠️ 같은 닉네임의 다른 CID가 이미 있습니다: {', '.join(r['cid'] for r in dupn)}" if dupn else ""))
+
+
+def roster_people(kind, rows):
+    """명단 표 → [(CID, 닉네임, 직업)]. 게임 MemberWeek(다른 동맹 인사 파일)이면 캐릭터 ID·멤버·직업 열, 아니면 A열 CID·B열 닉네임."""
+    nz = lambda x: re.sub(r"\s+", "", str(x if x is not None else "")).lower()
+    out = {}
+    if kind == "week":
+        hi = next(i for i, r in enumerate(rows[:10]) if "멤버" in [nz(x) for x in r])
+        hs = [nz(x) for x in rows[hi]]
+        ci = next(j for j, h in enumerate(hs) if h in ("캐릭터id", "cid")); ni = hs.index("멤버"); ji = hs.index("직업") if "직업" in hs else None
+        for r in rows[hi + 1:]:
+            cid = Roster.user_uid(r[ci]) if ci < len(r) else ""
+            nick = re.sub(r"\s+", " ", str(r[ni] or "") if ni < len(r) else "").strip()
+            job = str(r[ji] or "").strip()[:20] if ji is not None and ji < len(r) else ""
+            if cid.isdigit() and 4 <= len(cid) <= 14 and nick: out[cid] = (cid, nick[:20], job)
+    else:
+        for r in rows[1:]: out[r[0]] = (r[0], str(r[1])[:20], "")
+    return list(out.values())
+
+
+MEMBER_IMPORT_MAX = 200
+
+
+def member_import(gid, people, apply=False):
+    """다른 동맹 인사 파일로 동맹원 여러 명을 '직접 추가한 동맹원'에 한꺼번에 넣는다(한 명씩 넣는 member_add와 같은 규칙).
+    → {"add": [...], "have": [...], "bl": [...], "dup": [...]} 각 항목 {c,n,j}. apply=False면 미리보기만."""
+    _sb_ensure_tenant(gid)
+    if len(people) > MEMBER_IMPORT_MAX: raise ValueError(f"한 번에 {MEMBER_IMPORT_MAX}명까지 넣을 수 있습니다. 파일을 나눠 올려 주세요. (지금 {len(people)}명)")
+    emp = _sb_all(f"sam_emp?guild_id=eq.{gid}&select=cid,name&order=cid")
+    have = {r["cid"] for r in emp}; names = {}
+    for r in emp: names.setdefault(r.get("name") or "", []).append(r["cid"])
+    db = db_load(); res = {"add": [], "have": [], "bl": [], "dup": []}
+    for c, n, j in people:
+        x = {"c": c, "n": n, "j": j}
+        if bl_get(c, db): res["bl"].append(x)
+        elif c in have: res["have"].append(x)
+        else:
+            res["add"].append(x)
+            if n in names: res["dup"].append(dict(x, o=", ".join(names[n])))
+    if apply and res["add"]:
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        _sb_rows("sam_emp", [{"guild_id": gid, "cid": x["c"], "name": x["n"], "job": x["j"], "updated_at": now, "extra": {"조별": "", "manual_at": now}} for x in res["add"]])
+        q = ",".join(x["c"] for x in res["add"])
+        _sb_req("DELETE", f"sam_emp_left?guild_id=eq.{gid}&cid=in.({q})", prefer="return=minimal")     # 이탈자였다면 복귀
+        roster_load_db(gid)
+        try: tries_reset_cids([x["c"] for x in res["add"]])
+        except Exception: log.warning("동맹원 일괄 추가 뒤 인증 실패 횟수 초기화 실패", exc_info=True)
+    return res
 
 
 @bot.tree.command(name="동맹원추가", description="[간부] 게임 엑셀(매일 오전 8시 반영)에 아직 없는 동맹원을 명단에 직접 추가합니다")
@@ -6390,11 +7965,19 @@ def alt_link(gid, main_cid, raw, replace=False):
 
 @bot.tree.command(name="명단업데이트", description="[관리자] 게임 명단 엑셀(.xlsx)을 올려 명단을 새로 반영합니다")
 @admin_only
-@app_commands.describe(파일="게임에서 받은 명단 엑셀(.xlsx)")
-async def update_roster(it: discord.Interaction, 파일: discord.Attachment = None):
+@app_commands.describe(파일="게임에서 받은 명단 엑셀(.xlsx)", 맹="부맹 명단이면 그 맹 이름 (비우면 본맹)")
+async def update_roster(it: discord.Interaction, 파일: discord.Attachment = None, 맹: str = ""):
     if not is_admin(it):
         return await it.response.send_message("관리자만 사용할 수 있습니다.", ephemeral=True)
     await it.response.defer(ephemeral=True)
+    if 맹.strip() and it.guild_id in UNIT_HAS:                    # 2군·3군 명단: 그 맹 ID로 저장(역할 동기화는 1군 명단 기준이라 하지 않는다)
+        d = await asyncio.to_thread(units_get, it.guild_id)
+        tid = units.find(d, it.guild_id, 맹)
+        if tid is None: return await it.followup.send(f"❌ '{맹}' 맹이 없습니다. 있는 맹: " + ", ".join(units.label(d, it.guild_id, u) for u in units.ids(d, it.guild_id)), ephemeral=True)
+        if tid != it.guild_id:
+            if not SB_ON: return await it.followup.send("❌ DB가 연결되지 않아 2군 명단을 올릴 수 없습니다.", ephemeral=True)
+            set_gid(tid); return await update_roster_tenant(it, 파일, tid)
+    elif 맹.strip() and 맹.strip() not in units.RESERVED: return await it.followup.send("❌ 이 서버에는 등록된 부맹이 없습니다. `/관리` 페이지의 '부맹 등록'에서 먼저 등록해 주세요.", ephemeral=True)
     if SB_ON: return await update_roster_tenant(it, 파일)      # 홈 서버도 다른 서버와 똑같이: 엑셀을 올려 DB에 저장(시트로는 제어하지 않음)
     try: roster.load()
     except Exception: pass
@@ -6425,6 +8008,17 @@ async def update_roster(it: discord.Interaction, 파일: discord.Attachment = No
     extra += await roster_bl_check(it.guild, [["캐릭터 ID", "멤버"]] + [[u, (v or {}).get("name", "")] for u, v in roster.by_uid.items()], it.user.mention)
     extra += f"\n역할 동기화: 인증자 {sy['total']}명 중 역할 변경 {sy['role']}명, 별명 변경 {sy['nick']}명, 회수 {sy['removed']}명" + (f", 실패 {sy['fail']}명" if sy['fail'] else "")
     await it.followup.send(f"✅ {src}로 명단을 반영했습니다. 전체 {len(now)}명 · 신규 {len(now - before)}명 · 제외 {len(before - now)}명\n직업: {', '.join(roster.jobs) or '-'}{extra}", ephemeral=True)
+
+
+@update_roster.autocomplete("맹")
+async def ac_update_roster_unit(it: discord.Interaction, current: str):
+    """한 서버의 1군·2군 목록."""
+    try:
+        if it.guild_id not in UNIT_HAS: return []
+        d = await asyncio.to_thread(units_get, it.guild_id)
+        names = [units.label(d, it.guild_id, u) for u in units.ids(d, it.guild_id)]
+        return [app_commands.Choice(name=n, value=n) for n in names if current.strip() in n][:25]
+    except Exception: return []
 
 
 
@@ -7151,8 +8745,8 @@ def auto_delete(it, msg=None, secs=None):
 def reco_link_msg(cid, season, note=""):
     """/추천 안내 문구와 '추천덱 보기' 링크 버튼."""
     url = f"{PUBLIC_URL}/reco?t={tier_token(cid, cur_gid())}&s={season}"
-    head = (note + "\n" if note else "") + f"🃏 **추천덱 — 시즌{season}** 링크입니다. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)"
-    view = discord.ui.View(); view.add_item(discord.ui.Button(label="🃏 추천덱 보기", style=discord.ButtonStyle.link, url=url))
+    head = (note + "\n" if note else "") + f"🃏 **덱 검색기 · 시즌{season}** 링크예요. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)" + guide_lines("reco")
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("reco", "🃏 덱 검색기 열기"), style=discord.ButtonStyle.link, url=url))
     return head[:1990], view
 
 
@@ -7304,6 +8898,129 @@ def gz_html_response(request, html, key=None):
     return web.Response(body=body, content_type="text/html", charset="utf-8", headers=h)
 
 
+# ---------- 페이지 조회 수(사람이 연 페이지만) ----------
+# 자동 새로고침(관리·제작자 화면의 /api 폴링), 이미지·스크립트, /health 핑, 링크 미리보기·검색 로봇은 세지 않는다.
+_PV_BOT = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|curl|wget|python|aiohttp|httpx|go-http|okhttp|java/|node-fetch|axios|"
+                     r"uptime|monitor|pingdom|statuscake|headless|lighthouse|phantom|scanner", re.I)
+_PV_SALT = hashlib.sha256(("pv|" + (os.environ.get("PV_SALT") or os.environ.get("DISCORD_TOKEN") or "")).encode()).hexdigest()[:16]
+_PV_SKIP = {"health", "api", "img", "bimg", "ui", "reco-gc", "guide", "pg", "auth", "favicon.ico", "robots.txt"}
+
+
+def page_key(path):
+    """주소를 집계용 페이지 이름으로. 세지 않을 주소면 None."""
+    segs = [x for x in (path or "/").split("/") if x]
+    if not segs: return "index"
+    top = segs[0]
+    if top in _PV_SKIP or "." in top and not top.endswith(".html"): return None
+    if top == "w1":
+        last = segs[-1] if len(segs) > 1 else ""
+        if last and "." in last and not last.endswith(".html"): return None
+        return "w1"
+    return top[:40]
+
+
+def count_pageview(request, resp, st):
+    """사람이 연 페이지면 조회 1회(+방문자)를 일 집계에 더한다. 응답이 HTML 이고 200 인 GET 만."""
+    try:
+        if request.method != "GET" or st != 200: return
+        fp = getattr(resp, "_path", None) if isinstance(resp, web.FileResponse) else None          # 정적 파일(/w1/…)은 보내기 전이라 content_type 이 아직 없다
+        if fp is not None:
+            if Path(fp).suffix.lower() not in (".html", ".htm"): return
+        elif (getattr(resp, "content_type", "") or "") != "text/html": return
+        h = request.headers
+        if "prefetch" in (h.get("Sec-Purpose", "") + h.get("Purpose", "") + h.get("X-Purpose", "")).lower(): return
+        ua = h.get("User-Agent", "")
+        if not ua or _PV_BOT.search(ua): return
+        key = page_key(request.path)
+        if not key: return
+        ip = (h.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote or "")
+        day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime("%Y-%m-%d")
+        vid = hashlib.sha256(f"{_PV_SALT}|{day}|{ip}|{ua}".encode()).hexdigest()[:10]
+        MON.record_page(key, vid)
+        w = pv_who(request, key)
+        if w: PVU.add(w[0], w[1], key)
+    except Exception: pass
+
+
+# ---------- 동맹원별 페이지 이용 기록(관리 페이지 '페이지 이용 통계') ----------
+# 링크 서명이나 내정보 로그인 쿠키로 누구인지 알 수 있을 때만 사람별로 센다(서명만 확인하고 DB는 읽지 않는다).
+# 사람 = "c:게임CID"(모르면 "d:디스코드ID"), 페이지 = page_key, 날짜별 횟수와 마지막 이용 시각만 남긴다. IP·브라우저 정보는 남기지 않는다.
+import pvuser
+PVU = pvuser.Buffer()
+PVU_PATH = DB_PATH.with_name("pv_user.json")
+_PVU_FLUSH_LOCK = threading.Lock()
+_PV_TIER_PAGES = {"reco", "tier", "yeonmu", "jungchul"}           # tier_token(서버·CID) 링크를 쓰는 페이지
+
+
+def pv_who(request, key):
+    """이 페이지를 연 사람 (동맹 서버 ID, 'c:CID' 또는 'd:디스코드ID') 또는 None."""
+    try:
+        t = request.query.get("t")
+        if t:
+            if key in _PV_TIER_PAGES:
+                p = tier_parse(t)
+                if p: return unit_parent(int(p[0])), "c:" + str(p[1])
+            elif key == "hr":
+                g = hr_parse(t)
+                if g is not None: return unit_parent(int(g)), "d:" + t.split(".")[0]
+            elif key == "admin":
+                p = adm_parse(t)
+                if p: return unit_parent(int(p[1])), "d:" + str(p[0])
+        raw = request.cookies.get(ME_COOKIE)                               # 내정보에 로그인한 사람은 다른 페이지(개척 가이드 등)도 그 사람으로
+        if raw:
+            s = hr_agent.unsign(TIER_SECRET, raw)
+            if s and s.get("t") != "link" and s.get("c") and s.get("g"): return unit_parent(int(s["g"])), "c:" + str(s["c"])
+    except Exception: pass
+    return None
+
+
+def _pvu_norm_fn():
+    """'d:디스코드ID' → 인증한 CID가 있으면 'c:CID'. 지금 서버(_CTX) 기준."""
+    rev = {str(v): str(k) for k, v in ((db_load().get("uid") or {}).items())}
+    return lambda w: ("c:" + rev[w[2:]]) if w.startswith("d:") and w[2:] in rev else w
+
+
+def pvu_flush(only=None):
+    """모아 둔 페이지 이용 기록을 서버별 저장소(pvuser)에 합친다. 스레드에서 호출."""
+    with _PVU_FLUSH_LOCK:
+        for gid, part in PVU.take(only).items():
+            tok = _CTX.set(gid)
+            try:
+                doc = store_get("pvuser", PVU_PATH, {}) or {}
+                store_set("pvuser", PVU_PATH, pvuser.merge(doc, part, _pvu_norm_fn()))
+            except Exception:
+                PVU.put_back(gid, part); log.warning("페이지 이용 기록 저장 실패 guild=%s", gid, exc_info=True)
+            finally: _CTX.reset(tok)
+
+
+def pvu_view(gid, days):
+    """관리 페이지 '페이지 이용 통계'. 저장 전 몫을 먼저 합쳐 지금까지를 보여준다."""
+    pvu_flush(gid)
+    tok = _CTX.set(gid)
+    try:
+        doc = store_get("pvuser", PVU_PATH, {}) or {}
+        db = db_load(); nick = db.get("nick") or {}; r = roster_for(gid)
+        cs = (store_get("cmdstat", CMDSTAT_PATH, {}) or {}).get("u") or {}
+        g = bot.get_guild(gid)
+
+        def name_of(w):
+            if w.startswith("c:"):
+                e = r.by_uid.get(Roster.norm_uid(w[2:])) or {}
+                return {"n": e.get("name") or nick.get(w[2:]) or "", "j": e.get("job") or ""}
+            did = w[2:]; m = g.get_member(int(did)) if g and did.isdigit() else None
+            return {"n": (cs.get(did) or {}).get("n") or (m.display_name if m else ""), "j": "디스코드"}
+        out = pvuser.view(doc, days, name_of=name_of, norm=_pvu_norm_fn())
+        out["labels"] = PV_LABEL
+        return out
+    finally: _CTX.reset(tok)
+
+
+@tasks.loop(minutes=5)
+async def pvu_flush_loop():
+    try: await asyncio.to_thread(pvu_flush)
+    except Exception: pass
+
+
 @web.middleware
 async def gzip_mw(request, handler):
     """큰 HTML·JSON 응답은 gzip으로 압축해 전송량을 줄인다."""
@@ -7317,6 +9034,7 @@ async def gzip_mw(request, handler):
             MON.web_inflight = max(0, MON.web_inflight - 1)
             try: MON.record_web((time.perf_counter() - t0) * 1000, st)
             except Exception: pass
+    count_pageview(request, resp, st)
     try:
         if (isinstance(resp, web.Response) and not resp.prepared and resp.content_type in ("text/html", "application/json", "text/css", "application/javascript")
                 and resp.body is not None and len(resp.body) > 1024 and "gzip" in request.headers.get("Accept-Encoding", "")
@@ -7358,6 +9076,48 @@ async def web_guide_w1(request):
     if GUIDE_W1_DIR not in f.parents or not f.is_file(): return web.Response(status=404)
     cc = "no-cache" if f.suffix == ".html" else "public, max-age=86400"
     return web.FileResponse(f, headers={"Cache-Control": cc, "X-Robots-Tag": "noindex"})
+
+
+# ---------- 페이지 사용 안내(pageguide/) ----------
+# 안내 글은 pageguide/guides.json 한 곳에만 둔다. 페이지는 /pg/guides.js·pageguide.js·pageguide.css 를 읽어
+# 처음 안내 카드·화면 짚어 보기·탭 설명을 그리고, 디스코드 링크 메시지는 같은 글의 does(처음 할 일) 세 줄을 붙인다.
+PAGEGUIDE_DIR = Path(__file__).parent / "pageguide"
+_PG = [0.0, None]
+
+
+def page_guides():
+    """guides.json(파일이 바뀌면 다시 읽는다). 읽지 못하면 빈 dict."""
+    f = PAGEGUIDE_DIR / "guides.json"
+    try:
+        m = f.stat().st_mtime
+        if _PG[1] is None or _PG[0] != m: _PG[0], _PG[1] = m, json.loads(f.read_text("utf-8"))
+    except Exception:
+        log.warning("pageguide/guides.json 을 읽지 못했습니다"); _PG[1] = _PG[1] or {}
+    return _PG[1]
+
+
+def guide_lines(page):
+    """디스코드 링크 메시지에 붙일 '처음이면 이렇게' 안내(인용 블록). 글이 없으면 빈 문자열."""
+    does = (page_guides().get(page) or {}).get("does") or []
+    if not does: return ""
+    return "\n\n> **처음이면 이렇게 써 보세요**\n" + "\n".join(f"> {i}. {x}" for i, x in enumerate(does, 1)) + "\n> 페이지 왼쪽 아래 **❓ 사용 안내**에서 언제든 다시 볼 수 있어요."
+
+
+def guide_button(page, default):
+    return ((page_guides().get(page) or {}).get("discord") or {}).get("button") or default
+
+
+async def web_pageguide(request):
+    """페이지 사용 안내 파일(/pg/pageguide.js·pageguide.css·guides.js). guides.js는 guides.json으로 만든다."""
+    nm = request.match_info["name"]
+    if nm == "guides.js":
+        body = "window.PAGE_GUIDES = " + json.dumps(page_guides(), ensure_ascii=False).replace("</", "<\\/") + ";\n"
+        return web.Response(text=body, content_type="application/javascript", headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
+    if nm not in ("pageguide.js", "pageguide.css"): return web.Response(status=404)
+    f = PAGEGUIDE_DIR / nm
+    if not f.is_file(): return web.Response(status=404)
+    ct = "application/javascript" if nm.endswith(".js") else "text/css"
+    return web.Response(text=f.read_text("utf-8"), content_type=ct, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
 
 
 async def web_jcbg(request):
@@ -8333,7 +10093,7 @@ async def cmd_gaecheok(it: discord.Interaction, 시즌: app_commands.Choice[int]
     keys = [시즌.value] if 시즌 else sorted(GAECHEOK_PAGES)
     view = discord.ui.View()
     for k in keys: view.add_item(discord.ui.Button(label=f"⛏️ 시즌{k} 개척 가이드", style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/w1/{GAECHEOK_PAGES[k]}"))
-    msg = "⛏️ **개척 가이드**\n시즌마다 개척 순서가 조금씩 달라요. 아래 버튼에서 시즌을 골라 여세요.\n페이지 위쪽 목록에서 시즌 공략·시즌별 티어덱으로도 옮겨 갈 수 있어요."
+    msg = "⛏️ **개척 가이드**\n시즌마다 개척 순서가 조금씩 달라요. 아래 버튼에서 시즌을 골라 여세요.\n페이지 위쪽 목록에서 시즌 공략·시즌별 티어덱으로도 옮겨 갈 수 있어요." + guide_lines("gaecheok")
     await it.response.send_message(msg, view=view, ephemeral=True)
 
 
@@ -8414,7 +10174,8 @@ async def cmd_admin_page(it: discord.Interaction):
     if not is_admin(it): return await it.response.send_message("권한이 없습니다.", ephemeral=True)
     if not SB_ON: return await it.response.send_message("DB가 연결되지 않아 사용할 수 없습니다.", ephemeral=True)
     exp = int(time.time()) + ADM_HOURS * 3600
-    await it.response.send_message(f"🛠️ 관리 페이지 (본인 전용 · {ADM_HOURS}시간 유효 · 외부 공유 금지)\n{PUBLIC_URL}/admin?t={adm_token(it.user.id, exp, it.guild_id)}", ephemeral=True)
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("admin", "🛠️ 관리 페이지 열기"), style=discord.ButtonStyle.link, url=f"{PUBLIC_URL}/admin?t={adm_token(it.user.id, exp, it.guild_id)}"))
+    await it.response.send_message(f"🛠️ **관리 페이지** 링크예요 (본인 전용 · {ADM_HOURS}시간 유효 · 외부 공유 금지)" + guide_lines("admin"), view=view, ephemeral=True)
 
 
 RANKME_MIN = 5                                                      # 도감 비교 '상위 %'를 보여 줄 최소 집계 인원(그 아래는 '집계 중')
@@ -8456,7 +10217,7 @@ def rankme_build(gid):
         have = [x for x in days if x]
         out[d["_c"]] = {"n": d["n"], "talk": d["t"], "tm": d.get("tm"), "tc": d.get("tc"), "wm": d.get("m") or 0, "wc": d.get("c") or 0,
                         "m7": sum(x.get("m") or 0 for x in have), "c7": sum(x.get("c") or 0 for x in have), "sc": (round(((r or {}).get("b") + (RV["wt"] if d["t"] else 0)) * 10) / 10 if (r or {}).get("b") is not None else None), "has": r is not None,
-                        "days": [({"m": x.get("m") or 0, "x": 1 if x.get("x") else 0} if x else None) for x in days]}
+                        "days": [({"m": x.get("m") or 0, "c": x.get("c") or 0, "x": 1 if x.get("x") else 0} if x else None) for x in days], "st": (r or {}).get("st") or "집계 중"}
     ms = ranking.merit_scores({c: v["m7"] for c, v in out.items() if v["has"]})
     allm = [x["m"] for v in out.values() for x in v["days"] if x]; heat = ranking.heat_quantiles(allm)
     sno = int(season_get().get("no") or 1); hd, skd = reco_defs()
@@ -8532,6 +10293,10 @@ async def cmd_rankme(it: discord.Interaction):
 async def hr_link(it: discord.Interaction, 기준일: str = ""):
     await it.response.defer(ephemeral=True)                                      # DB 조회가 느려도 3초 제한에 걸리지 않게 먼저 응답 예약
     if not staff_ok(it, "/인사"): return await it.followup.send(noperm_text(it), ephemeral=True)
+    home = await asyncio.to_thread(unit_home, cur_gid(), it.user.id)        # 한 서버에 2군이 있으면 맡은 맹 상황판부터(맹은 상황판 위에서 바꿀 수 있다)
+    if home != cur_gid():
+        set_gid(home); await asyncio.to_thread(lambda: (set_gid(home), unit_ensure_roster(home)))
+        if not roster.members: return await it.followup.send(f"{unit_label(home)} 명단이 아직 없습니다. 관리자가 `/명단업데이트 맹:{unit_label(home)}`으로 {unit_label(home)} 인사파일을 올려야 합니다.", ephemeral=True)
     if not roster.members: return await it.followup.send("명단 데이터를 아직 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", ephemeral=True)
     gid = cur_gid(); want = None
     if 기준일.strip():
@@ -8543,7 +10308,8 @@ async def hr_link(it: discord.Interaction, 기준일: str = ""):
             return await it.followup.send(f"**{fmt_snap(want)}** 데이터가 없습니다. 있는 날짜(최근순): {near}", ephemeral=True)
     exp = int(time.time()) + HR_HOURS * 3600; snap = want or await asyncio.to_thread(roster_snap_date, gid)
     url = f"{PUBLIC_URL}/hr?t={hr_token(it.user.id, exp, gid)}" + (f"&d={want}" if want else "")
-    await it.followup.send(f"📋 인사데이터 링크 (본인 전용 · {HR_HOURS}시간 유효 · 외부 공유 금지)\n{url}\n📅 **기준일 {fmt_snap(snap)}**" + (" (지정한 날짜)" if want else "") + f" · 멤버 {len(roster.members)}명 기준", ephemeral=True)
+    view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("hr", "📋 인사 상황판 열기"), style=discord.ButtonStyle.link, url=url))
+    await it.followup.send(f"📋 **{(unit_label(gid) + ' ') if unit_parent(gid) in UNIT_HAS else ''}인사 상황판** 링크예요 (본인 전용 · {HR_HOURS}시간 유효 · 외부 공유 금지)\n📅 **기준일 {fmt_snap(snap)}**" + (" (지정한 날짜)" if want else "") + f" · 멤버 {len(roster.members)}명 기준" + guide_lines("hr"), view=view, ephemeral=True)
 
 
 @bot.tree.command(name="인증해제", description="[관리자] CID의 인증 기록을 지우고 실패 횟수를 초기화합니다(재인증 허용)")
@@ -8597,9 +10363,10 @@ def _tick_amt(n): return JC_PAT[(n - 1 + JC_PHASE) % len(JC_PAT)]   # n번째 �
 
 
 def jc_stock_now(st, now=None):
+    """지금 정철 보유량. 생산만 있는 구간이라 최대 보유량(JC_CAP)에서 멈춘다(넘친 생산은 버려짐 — 정철 페이지 계산과 같음)."""
     now = now or time.time()
     n0, n1 = _tick_n(st["at"]), _tick_n(now)
-    return st["stock"] + sum(_tick_amt(n) for n in range(n0 + 1, n1 + 1))
+    return min(max(JC_CAP, st["stock"]), st["stock"] + sum(_tick_amt(n) for n in range(n0 + 1, n1 + 1)))
 
 
 def jc_eta(st, need):               # need 개 이상이 되는 정확한 시각(timestamp)
@@ -8695,15 +10462,27 @@ def staff_ok(it, cmd):
 
 
 def rules_ok_uid(gid, uid):
-    """기준표 수치 수정 권한: 서버 관리자 · 제작자 지정 권한자 · 관리자가 개별로 허용한 사람만."""
+    """기준표 수치 수정 권한: 서버 관리자 · 제작자 지정 권한자 · 관리자가 개별로 허용한 사람만. (2군의 기준표는 그 맹을 관리할 수 있을 때만)"""
     try:
-        g = bot.get_guild(int(gid)); m = g.get_member(int(uid)) if g else None
-        return bool(m and (m.guild_permissions.administrator or (int(gid), int(uid)) in PERM or "/기준표설정" in user_grants(uid)))
+        if unit_parent(gid) in UNIT_HAS and unit_mode_uid(gid, uid) != "edit": return False
+        p = unit_parent(gid); g = bot.get_guild(p); m = g.get_member(int(uid)) if g else None
+        tok = _CTX.set(p)
+        try: return bool(m and (m.guild_permissions.administrator or (p, int(uid)) in PERM or "/기준표설정" in user_grants(uid)))
+        finally: _CTX.reset(tok)
     except Exception: log.exception("권한 확인 실패"); return False
 
 
 def staff_ok_uid(gid, uid, cmd):
-    """웹(인사 링크)용: 디스코드 사용자 ID로 staff_ok와 같은 규칙을 검사한다. 호출 전에 set_gid(gid) 필요."""
+    """웹(인사 링크)용: 디스코드 사용자 ID로 staff_ok와 같은 규칙을 검사한다. 호출 전에 set_gid(gid) 필요.
+    한 서버에 2군이 있으면 간부는 맡은 맹만 관리할 수 있다(보기만 되는 맹은 False). 권한 규칙(직책 제한·개인 허용)은 1군 서버 것을 쓴다."""
+    p = unit_parent(gid)
+    tok = _CTX.set(p)
+    try: ok = _staff_ok_uid0(p, uid, cmd)
+    finally: _CTX.reset(tok)
+    return ok and (p not in UNIT_HAS or unit_mode_uid(gid, uid) == "edit")
+
+
+def _staff_ok_uid0(gid, uid, cmd):
     try:
         g = bot.get_guild(int(gid)); m = g.get_member(int(uid)) if g else None
         if m is None: return False
@@ -8918,9 +10697,12 @@ def jc_web_settle(st, now):
     def _ts(t):
         try: return datetime.datetime.strptime(t, "%Y-%m-%dT%H:%M").replace(tzinfo=KST).timestamp()
         except Exception: return 0
-    sn = max(((_ts(x.get("t")), int(x.get("v") or 0)) for x in (al.get("snaps") or []) if x.get("t")), default=(0, 0))
-    if sn[0] and sn[0] > st.get("snapt", 0) and sn[0] <= now:      # 웹에서 정철량 기록을 새로 남기면 그 시각의 실제 보유량으로 봇 재고를 맞춘다
-        st["stock"] = sn[1]; st["at"] = sn[0]; st["snapt"] = sn[0]; led.clear(); changed = True
+    sl = [(_ts(x.get("t")), k, int(x.get("v") or 0)) for k, x in enumerate(al.get("snaps") or []) if x.get("t")]
+    sl = [x for x in sl if x[0] and x[0] <= now]                      # 아직 오지 않은 시각의 기록은 그 시각이 되면 반영
+    sn = max(sl, default=(0, 0, 0))                                   # 가장 늦은 시각의 기록, 같은 시각이면 나중에 넣은 것
+    if sn[0] and (sn[0] > st.get("snapt", 0) or (sn[0] == st.get("snapt") and sn[2] != st.get("snapv"))):
+        # 웹에서 정철량 기록을 새로 남기거나 같은 시각 기록의 값을 고치면 그 시각의 실제 보유량으로 봇 재고를 맞춘다
+        st["stock"] = sn[2]; st["at"] = sn[0]; st["snapt"] = sn[0]; st["snapv"] = sn[2]; led.clear(); changed = True
     base = st.get("snapt") or st["webfrom"]                          # 기록 시각(없으면 처음 켠 시각) 이후의 공성만 차감 — 그 전 건은 이미 기록량에 반영됨
     seen = {}
     for x in list(al.get("rows") or []) + list(al.get("hist") or []):
