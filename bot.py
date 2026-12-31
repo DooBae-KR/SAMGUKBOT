@@ -2270,7 +2270,7 @@ async def reco_channel(g, force=False):
     except Exception as e: log.warning("시즌추천덱 채널 생성 실패 서버=%s: %r", g.id, e); return None
     try: await ch.send("🏆 **시즌 추천덱**\n내 보유 장수에 맞는 **시즌 추천 덱**을 받아 가는 곳입니다. 명령어는 `/추천` 하나로 시즌1·2·3을 모두 볼 수 있습니다.\n\n"
                        "1. `/인증`으로 CID 인증을 먼저 해 주세요. (한 번만)\n2. `/추천`을 입력하면 **나에게만 보이는 추천 페이지 링크**가 나옵니다. (처음에는 시즌을 물어봅니다)\n"
-                       "3. 페이지 위쪽 **시즌1 / 시즌2 / 시즌3** 버튼으로 시즌을 바꾸고, 보유 장수를 체크한 뒤 **[자동 편성]** 버튼을 누르면 추천 덱이 나옵니다.\n4. 정보가 부족하면 **편성대 의뢰**로 올릴 수 있습니다.\n\n"
+                       "3. 페이지 위쪽 **시즌1 / 시즌2 / W1** 버튼으로 시즌을 바꾸고, 보유 장수를 체크한 뒤 **[자동 편성]** 버튼을 누르면 추천 덱이 나옵니다.\n4. 정보가 부족하면 **편성대 의뢰**로 올릴 수 있습니다.\n\n"
                        "🔗 링크는 본인 전용이고 시간이 지나면 만료됩니다. 다른 사람에게 공유하지 마세요.")
     except Exception: log.warning("시즌추천덱 안내 글 실패 %s", g.id, exc_info=True)
     def sv():
@@ -8043,6 +8043,11 @@ async def ac_update_roster_unit(it: discord.Interaction, current: str):
 _TIER = {}
 
 
+def season_label(k):
+    """시즌3은 W1로 부른다(두배님 12-31). 화면·메시지 표기용."""
+    return "W1" if str(k) == "3" else f"시즌{k}"
+
+
 RECO_SEASONS = (1, 2, 3, 5)          # /추천에서 고를 수 있는 시즌(tier_template.html 에 티어덱 S1·S2·S3·S5가 있다. 시즌4는 데이터 없음)
 
 
@@ -8487,7 +8492,7 @@ ICON = {"한방딜": "💥", "도트딜": "🔥", "일반딜": "⚔️", "회복
 
 def reco_text(season, res, who, skd=None, deal="도트딜"):
     skd = skd or {}
-    lines = [f"🃏 **{who} 추천덱 — 시즌{season}** (티어덱 순서 · 한 번 쓴 장수·전법은 다시 쓰지 않음)",
+    lines = [f"🃏 **{who} 추천덱 — {season_label(season)}** (티어덱 순서 · 한 번 쓴 장수·전법은 다시 쓰지 않음)",
              "💥한방딜(고배율) 🔥도트딜(누적) ⚔️일반딜 💚회복 🛡️지원 · 책략↔홍수 / 병기↔위협 궁합 반영"]
     for i, (deck, unit, st) in enumerate(res, 1):
         lines.append(f"\n**{i}부대** " + (f"{deck['tier']} {deck['name']} ({'·'.join(deck['heroes'])}) · {deck.get('form') or '진형 미정'}" if deck else "티어덱 없음 · 자유 편성"))
@@ -8765,7 +8770,7 @@ def auto_delete(it, msg=None, secs=None):
 def reco_link_msg(cid, season, note=""):
     """/추천 안내 문구와 '추천덱 보기' 링크 버튼."""
     url = f"{PUBLIC_URL}/reco?t={tier_token(cid, cur_gid())}&s={season}"
-    head = (note + "\n" if note else "") + f"🃏 **덱 검색기 · 시즌{season}** 링크예요. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)" + guide_lines("reco")
+    head = (note + "\n" if note else "") + f"🃏 **덱 검색기 · {season_label(season)}** 링크예요. 다른 사람에게 공유하지 마세요. (이 안내는 {REPLY_TTL // 60}분 뒤 자동으로 지워집니다)" + guide_lines("reco")
     view = discord.ui.View(); view.add_item(discord.ui.Button(label=guide_button("reco", "🃏 덱 검색기 열기"), style=discord.ButtonStyle.link, url=url))
     return head[:1990], view
 
@@ -10266,7 +10271,7 @@ class SeasonPick(CtxView):
     @discord.ui.button(label="시즌2", style=discord.ButtonStyle.primary)
     async def s2(self, it, _): await self._pick(it, 2)
 
-    @discord.ui.button(label="시즌3", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="W1", style=discord.ButtonStyle.primary)
     async def s3(self, it, _): await self._pick(it, 3)
 
     @discord.ui.button(label="시즌5", style=discord.ButtonStyle.primary)
@@ -10324,8 +10329,8 @@ def dex_edit(did, add_h="", add_s="", del_h="", del_s=""):
 
 
 @bot.tree.command(name="추천", description="내 보유 장수·전법으로 PvP·개척 5부대를 편성해 주는 개인 페이지 링크(장수·전법·도감·상성도 여기서)")
-@app_commands.describe(시즌="시즌1 / 시즌2 / 시즌3 / 시즌5 (처음 한 번 고르면 기억하고, 바꿀 때만 지정)")
-@app_commands.choices(시즌=[app_commands.Choice(name=f"시즌{k}", value=k) for k in RECO_SEASONS])
+@app_commands.describe(시즌="시즌1 / 시즌2 / W1 / 시즌5 (처음 한 번 고르면 기억하고, 바꿀 때만 지정)")
+@app_commands.choices(시즌=[app_commands.Choice(name=season_label(k), value=k) for k in RECO_SEASONS])
 async def cmd_reco(it: discord.Interaction, 시즌: app_commands.Choice[int] = None):
     if not it.guild: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
     did = it.user.id; note = ""

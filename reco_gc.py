@@ -19,6 +19,11 @@ _SK = []
 
 
 
+def season_label(k):
+    """시즌3은 W1로 부른다(두배님 12-31)."""
+    return "W1" if str(k) == "3" else f"시즌{k}"
+
+
 _AR = re.compile(r"[\d.]+\s*%?\s*(?:→|->)\s*(?=[\d.])")
 
 
@@ -212,7 +217,7 @@ class _Page:
             ms = []
             for h in sorted(byn[nat], key=lambda x: x["n"]):
                 n = h["n"]; tm, a = self.hinfo(n)
-                m = self.mem(n, [], [("고유", f'{a.get("sk", "")} ({a.get("sktype", "")}{", " + a["rate"] if a.get("rate") else ""})' if a.get("sk") else ""), ("병종", tm), ("시즌", str(a.get("season") or ""))])
+                m = self.mem(n, [], [("고유", f'{a.get("sk", "")} ({a.get("sktype", "")}{", " + a["rate"] if a.get("rate") else ""})' if a.get("sk") else ""), ("병종", tm), ("시즌", season_label(a.get("season")) if a.get("season") else "")])
                 kb = " ".join(x for x in [n, a.get("nation"), a.get("pos"), a.get("troop"), a.get("sk")] if x).replace(" ", "")
                 k = kb + ("보유" if n in self.OWN_H else "")
                 m = m.replace('<div class="mem s3m">', f'<div class="mem s3m" data-hn="{e(n)}" data-kb="{e(kb)}" data-k="{e(k)}">', 1)
@@ -310,7 +315,7 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
     # 바탕 장식·머리 막대
     ch = chrome.replace('src="../img/', 'src="/w1/img/').replace("url(../img/", "url(/w1/img/")
     ch = re.sub(r"<b>[^<]*</b><small>[^<]*</small>", f"<b>덱 검색기</b><small>{e(D.get('who') or '')} 님{(' · ' + e(D['ally'])) if isinstance(D.get('ally'), str) and D.get('ally') else ''} · 시즌 {e(D.get('season'))}</small>", ch, count=1)
-    sopt = "".join(f'<option value="{e(url(s=str(s)))}"{" selected" if s == D.get("season") else ""}>시즌{s} 추천</option>' for s in seasons)
+    sopt = "".join(f'<option value="{e(url(s=str(s)))}"{" selected" if s == D.get("season") else ""}>{season_label(s)} 추천</option>' for s in seasons)
     acc = ""
     if D.get("accts"):
         acc = "".join([f'<option value="{e(url(acct=""))}">{e(D.get("mainName") or "본계")} (본계)</option>'] + [f'<option value="{e(url(acct=a["cid"]))}"{" selected" if a["cid"] == D.get("acct") else ""}>{e(a["name"])} (부계)</option>' for a in D["accts"]])
@@ -318,7 +323,7 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
                 + (f'<select aria-label="계정 선택" onchange="location.href=this.value" style="margin-left:6px">{acc}</select>' if acc else ""), ch, count=1, flags=re.S)
     ch = ch.replace('<span class="sr">페이지 선택</span>', '<span class="sr">시즌 선택</span>')
     # 꼬리
-    tl = re.sub(r"<footer>.*?</footer>", f'<footer>\n <div>덱 검색기 · 시즌{e(D.get("season"))} · <a href="{e(old_url)}">예전 화면으로 보기</a></div>\n</footer>', tail, flags=re.S)
+    tl = re.sub(r"<footer>.*?</footer>", f'<footer>\n <div>덱 검색기 · {e(season_label(D.get("season")))} · <a href="{e(old_url)}">예전 화면으로 보기</a></div>\n</footer>', tail, flags=re.S)
     tl = tl.replace('src="../js/vendor/', 'src="/w1/js/vendor/').replace('src="../js/main.js"', 'src="/reco-gc/main.js?v=' + v + '"')
     gd = json.dumps(P.gcdata(ss), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     tl = tl.replace(f'<script src="/reco-gc/main.js?v={v}"></script>',

@@ -662,6 +662,7 @@ function slotT(u,k,j) {
 
 
 const CAN_HOVER=window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches;let PD=null;
+const SNM=k=>+k===3?'W1':'시즌'+k;   /* 시즌3은 W1로 부른다(두배님 12-31) */
 const AR=t=>String(t||'').replace(/[\d.]+\s*%?\s*(?:→|->)\s*(?=[\d.])/g,'');   /* 전법 설명은 → 뒤 수치만 보여 준다(두배님 12-31) */
 const tipOf=x=>`${x.n} · ${x.grade}·${x.type}·${x.trait}${(x.kw||[]).length?'\n키워드: '+x.kw.join(', '):''}\n${AR(x.desc)}`;
 function tacClick(n){if(CAN_HOVER){assign(n);return}PD=PD===n?null:n;const e=document.getElementById('pl'),d=document.getElementById('pdet');if(e)e.innerHTML=pickBody();if(d)d.innerHTML=pdetBody()}
@@ -841,7 +842,7 @@ function loadImg(b){return new Promise(r=>{if(!b)return r(null);const i=new Imag
 async function shareImg(){if(!BLD.some(u=>u.h.some(Boolean))){alert('편성이 비어 있습니다');return}
   const W=1080,RH=176,H=118+5*RH+54,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const F="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
   x.fillStyle='#0f1a18';x.fillRect(0,0,W,H);const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0d4c43');g.addColorStop(1,'#1f8f7a');x.fillStyle=g;x.fillRect(0,0,W,96);
-  x.fillStyle='#fff';x.font=`800 38px ${F}`;x.fillText((MT.trim()||'내 5부대 편성'),30,50);x.font=`500 20px ${F}`;x.fillStyle='rgba(255,255,255,.85)';x.fillText(`${D.who} · 시즌${D.season} · 삼국지 천하결전 동맹 봇`,30,80);
+  x.fillStyle='#fff';x.font=`800 38px ${F}`;x.fillText((MT.trim()||'내 5부대 편성'),30,50);x.font=`500 20px ${F}`;x.fillStyle='rgba(255,255,255,.85)';x.fillText(`${D.who} · ${SNM(D.season)} · 삼국지 천하결전 동맹 봇`,30,80);
   for(let i=0;i<5;i++){const y=108+i*RH;x.fillStyle='#16262a';rr(x,14,y,W-28,RH-10,16);x.fill();x.strokeStyle='#2b4448';x.lineWidth=2;x.stroke();
     x.fillStyle='#f0c75e';rr(x,28,y+12,74,30,15);x.fill();x.fillStyle='#2b2000';x.font=`800 18px ${F}`;x.textAlign='center';x.fillText(`${i+1}부대`,65,y+33);x.textAlign='left';
     {const lb=[BLD[i].src?BLD[i].src+' 기준':'',BLD[i].f?'진형 '+BLD[i].f:''].filter(Boolean).join(' · ');if(lb){x.fillStyle='#8fa8a3';x.font=`500 16px ${F}`;x.fillText(lb,112,y+33)}}
@@ -856,7 +857,7 @@ const fmNames=f=>(f||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추�
 async function winURL(only){const IDX=only==null?[0,1,2,3,4]:[only];
   const CW=340,GP=12,M=20,CH=268,W=M*2+IDX.length*CW+(IDX.length-1)*GP,H=96+66+3*CH+2*8+M+30,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const F="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
   x.fillStyle='#0f1a18';x.fillRect(0,0,W,H);const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0d4c43');g.addColorStop(1,'#1f8f7a');x.fillStyle=g;x.fillRect(0,0,W,80);
-  x.fillStyle='#fff';x.font=`800 32px ${F}`;x.fillText(only==null?(MT.trim()||'내 5군 편성')+' · 창모드':`${only+1}군 편성`,M,48);x.font=`500 17px ${F}`;x.fillStyle='rgba(255,255,255,.85)';x.fillText(only==null?`${D.who} · 시즌${D.season} · 게임 편성 화면 순서대로 따라 하세요`:`시즌${D.season} · 창모드`,M,70);
+  x.fillStyle='#fff';x.font=`800 32px ${F}`;x.fillText(only==null?(MT.trim()||'내 5군 편성')+' · 창모드':`${only+1}군 편성`,M,48);x.font=`500 17px ${F}`;x.fillStyle='rgba(255,255,255,.85)';x.fillText(only==null?`${D.who} · ${SNM(D.season)} · 게임 편성 화면 순서대로 따라 하세요`:`시즌${D.season} · 창모드`,M,70);
   for(const [ci,i] of IDX.entries()){const ox=M+ci*(CW+GP),u=BLD[i];x.fillStyle='#f0c75e';rr(x,ox,92,CW,56,10);x.fill();x.fillStyle='#2b2000';x.font=`800 26px ${F}`;x.fillText(`${i+1}군`,ox+14,118);
     {const fn=fmNames(u.f)[0];x.font=`800 19px ${F}`;x.fillText(fn?'진형 '+fn:'진형 미정',ox+14,142);if(fn){const gr=D.forms[fn];for(let r=0;r<2;r++)for(let q=0;q<3;q++){x.fillStyle=gr[r][q]?'#7a1f12':'rgba(43,32,0,.18)';rr(x,ox+CW-82+q*24,98+r*22,20,18,4);x.fill()}x.fillStyle='#2b2000';x.font=`600 10px ${F}`;x.textAlign='right';x.fillText('전열',ox+CW-88,110);x.fillText('후열',ox+CW-88,132);x.textAlign='left'}}
     for(let k=0;k<3;k++){const y=158+k*(CH+8),n=u.h[k];x.fillStyle='#16262a';rr(x,ox,y,CW,CH,12);x.fill();x.strokeStyle='#2b4448';x.lineWidth=2;x.stroke();if(!n){x.fillStyle='#51666a';x.font=`500 16px ${F}`;x.fillText('(비어 있음)',ox+16,y+40);continue}
@@ -983,7 +984,7 @@ function board(){const l=D.mk.board||[];
       <div class="bar"><input class="sq" style="flex:1;min-width:160px" maxlength="200" placeholder="댓글" value="${esc(BC[p.id]||'')}" oninput="BC['${p.id}']=this.value" onkeydown="if(event.key==='Enter'&&!event.isComposing){comBd('${p.id}')}"><label class="sbtn" style="cursor:pointer">🖼<input type="file" accept="image/*" style="display:none" onchange="pickImg(this,'${p.id}')"></label><button class="sbtn on" onclick="comBd('${p.id}')">등록</button></div>${prevTag(BCI[p.id],p.id)}</div>`:''}</div>`}).join('')||'<div class="m">아직 글이 없습니다. 첫 글을 남겨 보세요!</div>'}`}
 function market(){const body=MKT==='req'?reqView():doneView();return `<div class="m" style="margin-bottom:8px">덱을 짜기 어려우면 <b>내 보유 장수·전법을 올려 의뢰</b>하세요. 다른 동맹원이 그 보유로만 5부대를 짜 주고, 의뢰자가 <b>👍·채택</b>하면 짜 준 사람이 <b>🧠 지략가</b> 점수를 얻습니다(모든 서버 공유).</div>${mkTabs()}${body}`}
 function reqView(){const l=D.mk.reqs.filter(r=>r.season===D.season);const mine=l.some(r=>r.mine&&!r.done);
-  return `<div class="unit"><div class="uh"><b>🙋 내 보유로 편성 의뢰하기</b><span class="m">내 보유 장수 ${D.own.h.length}명 · 전법 ${D.own.s.length}개(돌 포함)가 자동 첨부됩니다 · 시즌${D.season}</span></div>
+  return `<div class="unit"><div class="uh"><b>🙋 내 보유로 편성 의뢰하기</b><span class="m">내 보유 장수 ${D.own.h.length}명 · 전법 ${D.own.s.length}개(돌 포함)가 자동 첨부됩니다 · ${SNM(D.season)}</span></div>
   <div class="bar"><input class="sq" style="flex:1;min-width:140px" maxlength="24" placeholder="제목 (예: PvP 5부대 짜 주세요)" value="${esc(RT)}" oninput="RT=this.value;saveRq()"><input class="sq" style="flex:2;min-width:180px" maxlength="160" placeholder="요청 사항 (선택: 도트딜 위주, 병기 싫음 등)" value="${esc(RN)}" oninput="RN=this.value;saveRq()"><button class="sbtn on" onclick="postReq()">🙋 의뢰 올리기</button></div>
   <div class="m">보유 목록·돌을 바꾸고 싶으면 <b>장수 도감</b>·<b>전법 도감</b> 탭에서 먼저 수정하세요. 의뢰를 올린 시점의 보유가 첨부됩니다.</div></div>
   ${l.map(reqCard).join('')||'<div class="m">아직 올라온 의뢰가 없습니다.</div>'}`}
@@ -1705,7 +1706,7 @@ function draw(){
   const sheet=MENU?`<div class="mbg" onclick="if(event.target===this)toggleMenu()"><div class="msh"><h4>더보기</h4>${MORE.map(m=>`<button class="${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`:'';
   $('#app').innerHTML=`<div class="ttl"><h1 title="${esc((D.who||'')+' 덱검색')}"><span class="ttn">${esc(D.who||'')}</span><span class="tts">덱검색</span></h1>${acctSel()}<button class="sbtn on dbtn" onclick="showDon()">☕ 후원</button></div>
   <div class="sbar"><span class="m">현재: <b>${esc(NAME[TAB]||'')}</b></span><span class="sp"></span>
-  <a class="sbtn ${D.season===1?'on':''}" href="${q(1)}">시즌1</a><a class="sbtn ${D.season===2?'on':''}" href="${q(2)}">시즌2</a><a class="sbtn ${D.season===3?'on':''}" href="${q(3)}">시즌3</a></div>
+  <a class="sbtn ${D.season===1?'on':''}" href="${q(1)}">시즌1</a><a class="sbtn ${D.season===2?'on':''}" href="${q(2)}">시즌2</a><a class="sbtn ${D.season===3?'on':''}" href="${q(3)}">W1</a></div>
   ${GRP.includes(TAB)?mineBar():''}${TAB==='dex'?dexView():TAB==='sim'?sim():TAB==='mine'?mine():TAB==='board'?board():TAB==='build'?`<div class="bwrap">${build()}</div>`:TAB==='market'?market():TAB==='strat'?strat():TAB==='rank'?rank():TAB==='equip'?equip():FR[TAB]?frame(TAB):rank()}${nav}${sheet}`}
 {const qp=(location.search.match(/[?&]put=([^&]*)/)||[])[1];if(qp){try{const n=decodeURIComponent(qp.replace(/\+/g,' '));history.replaceState(null,'',location.pathname+location.search.replace(/[?&]put=[^&]*/,'').replace(/^&/,'?')+location.hash);if(((D.rank||{}).decks||[]).some(d=>d.name===n)){tierPut(n)}}catch(e){}}}      // 새 화면 티어덱의 '편성기에 담기'(?tab=build&put=덱 이름)
 draw();
