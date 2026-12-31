@@ -256,7 +256,7 @@ function recommendationValid(team){
   });
 }
 function chooseRecommendations(ranked){
-  const heroes=new Set(),skills=new Set(),out=[],nk=s=>s.replace(/[\s·\-]/g,'');
+  const heroes=new Set(),skills=new Set(),out=[],nk=s=>s.replace(/[\s·\-*]/g,'');
   for(const u of ranked){
     const hh=u.heroes.map(h=>h.n),ss=u.heroes.flatMap(h=>(h.tac||[]).map(t=>nk(t.n)));
     if(new Set(hh).size!==3||new Set(ss).size!==ss.length||hh.some(n=>heroes.has(n))||ss.some(n=>skills.has(n)))continue;
@@ -432,7 +432,7 @@ function meResult(u,run,curSig){
 function meditPanel(u,i){
   if(MODE!=='pvp'||!u||!u.heroes)return'';
   const d=meDraft(u),ch=meChanged(u),pb=meProblem(u,d),dk=meKey(u),run=MEDX[dk];
-  const ko=(a,b)=>a.localeCompare(b,'ko'),oh=ownH(),os=ownS(),nk=s=>s.replace(/[\s·\-]/g,'');
+  const ko=(a,b)=>a.localeCompare(b,'ko'),oh=ownH(),os=ownS(),nk=s=>s.replace(/[\s·\-*]/g,'');
   const hs=D.all.h.filter(h=>(h.season||1)<=D.season).map(h=>h.n).sort((a,b)=>(oh.has(b)-oh.has(a))||ko(a,b));
   const ss=D.all.s.filter(s=>(s.season||1)<=D.season).map(s=>s.n).sort((a,b)=>(os.has(nk(b))||os.has(b))-(os.has(nk(a))||os.has(a))||ko(a,b));
   const lab=(x,own)=>own?x+' ✓':x;
@@ -507,11 +507,11 @@ function mine() {
   return title+modes+oppPanel()+`<div class="reco-layout"><div class="reco-list" role="group" aria-label="추천 부대 선택">${buttons}</div><div>${recommendationScore(US()[active])}${meditPanel(US()[active],active)}${unit(US()[active],active)}</div></div>`;
 }
 function rank(){const R=D.rank;
-  const own=new Set(D.ownsk||[]),nk=s=>s.replace(/[\s·\-]/g,'');
+  const own=new Set(D.ownsk||[]),nk=s=>s.replace(/[\s·\-*]/g,'');
   const rhero=h=>`<div class="h"><div class="pic">${h.img?`<img class="p" src="${IMS(h.img)}">`:`<img class="p" src="${PH}">`}<div class="lb">50 ${esc(h.n)}</div></div><div class="hi">
     <div class="hn">${esc(h.n)}${h.nation?`<span class="nat" style="background:${NAT[h.nation]||'#999'}">${esc(h.nation)}</span>`:''}</div>
     <div class="m">${esc([h.pos,h.troop].filter(Boolean).join(' · '))}${h.alts.length?` · 대체 ${esc(h.alts.join('/'))}`:''}</div><div class="sk">${esc(h.sk)}${h.sktype?` (${esc(h.sktype)})`:''}</div>
-    ${h.tac.map(t=>`<div class="tac" data-tip="${esc(tipHtml(t.n))}">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t ${own.has(nk(t.n))?'ownt':''}">${esc(t.n)}${own.has(nk(t.n))?' ✓':''}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc([t.type,t.trait].filter(Boolean).join('·'))}</span></div>${t.alt.length?`<div class="m">대체: ${esc(t.alt.join(' / '))}</div>`:''}</div></div>`).join('')}
+    ${h.tac.map(t=>t.memo?`<div class="tac memo"><div><div class="m">전법 메모: ${esc([t.n,...t.alt].join(' / '))}</div></div></div>`:`<div class="tac" data-tip="${esc(tipHtml(t.n))}">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t ${own.has(nk(t.n))?'ownt':''}">${esc(t.n)}${own.has(nk(t.n))?' ✓':''}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc([t.type,t.trait].filter(Boolean).join('·'))}</span></div>${t.alt.length?`<div class="m">대체: ${esc(t.alt.join(' / '))}</div>`:''}</div></div>`).join('')}
     ${h.tac.length<2?'<div class="empty">추천 전법 정보 없음</div>':''}</div></div>`;
   const dinfo=d=>{const I=Object.assign({},d.info||{});if(I['병종']){I['병종']=I['병종'].map((c,i)=>trMerge(c,(I['병종 특화']||[])[i]));delete I['병종 특화']}const KS=Object.keys(TILB).filter(k=>(I[k]||[]).some(c=>(c||[]).length));if(!KS.length)return'';
     return `<details class="tinfo" open><summary>📋 티어덱 정보 — ${KS.map(k=>TILB[k]).join('·')}</summary>`+KS.map(k=>`<div style="margin:8px 0 3px;font-weight:800;color:#8a5a00">▸ ${TILB[k]}</div><div class="hs trow">${d.cards.map((c,i)=>`<div class="tc"><span class="m"><b>${esc(c.n)}</b> ${esc(((I[k]||[])[i]||[]).join(' · ')||'-')}</span></div>`).join('')}</div>`).join('')+`</details>`};
@@ -557,7 +557,7 @@ function toggleMenu(){MENU=!MENU;draw()}
 function toggleLate(){LATE=!LATE;try{sessionStorage.setItem('rlate',LATE?'1':'0')}catch(e){}draw()}
 
 // ---------- 편성기 · 공유마켓 · 지략가 ----------
-const HM=Object.fromEntries(D.all.h.map(h=>[h.n,h])),SM=Object.fromEntries(D.all.s.map(x=>[x.n,x])),SNK=Object.fromEntries(D.all.s.map(x=>[x.n.replace(/[\s·\-]/g,''),x.n]));
+const HM=Object.fromEntries(D.all.h.map(h=>[h.n,h])),SM=Object.fromEntries(D.all.s.map(x=>[x.n,x])),SNK=Object.fromEntries(D.all.s.map(x=>[x.n.replace(/[\s·\-*]/g,''),x.n]));
 const Z4=()=>[0,0,0,0];
 const T0=()=>({h:['','',''],t:[['',''],['',''],['','']],f:'',a:[Z4(),Z4(),Z4()]});
 const mkU=u=>({h:[...u.h],t:[0,1,2].map(k=>{const a=[...((u.t||[])[k]||[])];while(a.length<2)a.push('');return a}),f:u.f||'',a:[0,1,2].map(k=>{const x=((u.a||[])[k]||[]).slice(0,4).map(v=>+v||0);while(x.length<4)x.push(0);return x}),n:u.n});
@@ -606,7 +606,7 @@ function clr(u,k,kind,j){if(kind==='h'){BLD[u].h[k]='';BLD[u].t[k]=['',''];BLD[u
 function clearAll(){if(!confirm('5부대를 모두 비울까요?'))return;BLD=[0,1,2,3,4].map(T0);PK=null;saveDraft();draw()}
 function fillTier(u,name){const d=D.rank.decks.find(x=>x.name===name);if(!d)return;const o=BLD[u];BLD[u]=T0();BLD[u].src=name;BLD[u].f=(d.form||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추행진':'추형진','기영진':'기형진','구형진':'구행진'}[x.trim()]||x.trim())).find(x=>D.forms[x])||'';const uh=usedH(),us=usedS(),oh=ownH(),os=ownS();
   d.slots.forEach((slot,k)=>{const h=slot.split('/').find(x=>oh.has(x)&&!uh.has(x)&&HM[x]&&(HM[x].season||1)<=D.season);if(!h)return;BLD[u].h[k]=h;uh.add(h);
-    ((d.tc||[])[k]||[]).slice(0,2).forEach((cell,j)=>{const t=cell.split(/[>\/]/).map(x=>SNK[x.trim().replace(/[\s·\-]/g,'')]).find(x=>x&&os.has(x)&&!us.has(x)&&(SM[x].season||1)<=D.season);if(t){BLD[u].t[k][j]=t;us.add(t)}})});
+    ((d.tc||[])[k]||[]).slice(0,2).forEach((cell,j)=>{const t=cell.split(/[>\/]/).map(x=>SNK[x.trim().replace(/[\s·\-*]/g,'')]).find(x=>x&&os.has(x)&&!us.has(x)&&(SM[x].season||1)<=D.season);if(t){BLD[u].t[k][j]=t;us.add(t)}})});
   recA(u,true);fixA(BLD[u]);saveDraft();draw()}
 function slotH(u,k) {
   const n=BLD[u].h[k],on=PK?.u===u&&PK.k===k&&PK.kind==='h',h=HM[n]||{};
@@ -657,7 +657,7 @@ function picker() {
 // ---------- 내 상황 맞춤: 부족한 것 메우기 + 티어순 자동 편성 ----------
 const tierNum=t=>{const m=String(t||'').match(/T?(\d+(?:\.\d+)?)([+-]?)/);return m?parseFloat(m[1])+(m[2]==='+'?-.1:m[2]==='-'?.1:0):99};
 const NUSE=()=>new Set(D.nu||[]);
-const cellNames=c=>String(c||'').split(/[>\/]/).map(x=>SNK[x.trim().replace(/[\s·\-]/g,'')]).filter(Boolean);
+const cellNames=c=>String(c||'').split(/[>\/]/).map(x=>SNK[x.trim().replace(/[\s·\-*]/g,'')]).filter(Boolean);
 const simH=(a,b)=>{if(!a||!b)return 0;const sa=new Set((a.style||'').split(/\s+/)),sb=(b.style||'').split(/\s+/);return 2*sb.filter(x=>x&&sa.has(x)).length+(a.pos===b.pos)+(a.troop===b.troop)+(a.nation===b.nation)*.5};
 function subH(want,uh){const w=HM[want];return D.all.h.filter(h=>ownH().has(h.n)&&!uh.has(h.n)&&!NUSE().has(h.n)&&(h.season||1)<=D.season).map(h=>[simH(w,h),h]).sort((a,b)=>b[0]-a[0]||a[1].n.localeCompare(b[1].n,'ko'))}
 function subT(want,us){const w=SM[want]||{};return D.all.s.filter(x=>ownS().has(x.n)&&!us.has(x.n)&&(x.season||1)<=D.season).map(x=>[(x.trait===w.trait)*2+(x.type===w.type),x]).filter(a=>a[0]>0).sort((a,b)=>b[0]-a[0]||a[1].n.localeCompare(b[1].n,'ko'))}
