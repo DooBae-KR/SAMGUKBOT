@@ -46,7 +46,7 @@ function evalJob(ctx, HD, SKD, opponents, job, battles, salt, n) {
 // 전보: 한 부대(job)가 상대마다 어떻게 싸웠는지. 상대마다 battles판(내 덱 왼쪽)을 돌려 장수별 평균과 능력치·투자, 첫 판의 전투 기록을 줄여서 돌려준다.
 // 기록 한 줄: ['h',라운드,턴,공격자,대상,태그,피해,회심(1),대상 남은 병력%] · ['+',r,t,a,d,태그,회복,%] · ['d',r,t,a,d,태그](피신) · ['s',r,t,대상,태그](상태) · ['n',r,t,[6명 병력]]
 // 장수 번호는 0~2 = 내 덱, 3~5 = 상대 덱(편성 순서).
-const LOG_MAX = 260;
+const LOG_MAX = 1500;   // 3라운드(24턴)까지 다 담을 만큼
 function packLog(sample) {
   const H = sample.H || [], tags = [], tg = t => { t = String(t || ''); let i = tags.indexOf(t); if (i < 0) { i = tags.length; tags.push(t); } return i; };
   const idx = (name, team) => { let i = H.findIndex(h => h.n === name && h.t === team); if (i < 0) i = H.findIndex(h => h.n === name); return i; };

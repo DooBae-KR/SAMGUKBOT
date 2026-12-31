@@ -63,7 +63,7 @@ select{padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background
 .bt{background:var(--sa);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:4px 0 8px}
 .bt table{width:100%;border-collapse:collapse;font-size:12.5px}.bt td,.bt th{padding:3px 4px;text-align:left}
 .lg{max-height:360px;overflow:auto;font-size:12.5px;margin-top:6px}
-.lg details{border-bottom:1px solid var(--bd);padding:4px 0}.lg summary{cursor:pointer}
+.lg details{border-bottom:1px solid var(--bd);padding:4px 0}.lg .rd{margin:10px 0 4px;padding:6px 8px;border-radius:8px;background:var(--ps);color:var(--p);font-weight:700}.lg summary{cursor:pointer}
 .lg .e{display:flex;justify-content:space-between;gap:6px;padding:1px 0 1px 10px}
 .a0{color:#1f6b45;font-weight:600}.a1{color:#a33a3a;font-weight:600}.cr{color:var(--warn);font-weight:700}
 @media(max-width:520px){.sg,.ev{grid-template-columns:1fr}}
@@ -188,12 +188,12 @@ function battleHtml(d, q, o) {
     if (e[0] === 'n') return `<div class="e note" style="margin:0"><span>남은 병력: ${e[3].map((v, i) => `<span class="a${side(i)}">${esc(nm(i))} ${v.toLocaleString()}</span>`).join(' · ')}</span></div>`;
     return '';
   };
-  const lg = turns.map(t => { const dm = [0, 1].map(s => t.es.filter(e => e[0] === 'h' && side(e[3]) === s).reduce((a, e) => a + e[6], 0));
-    return `<details><summary>${t.r}라운드 ${t.t}턴 · <span class="a0">내 덱 ${dm[0].toLocaleString()}</span> · <span class="a1">상대 ${dm[1].toLocaleString()}</span></summary>${t.es.map(line).join('')}</details>`; }).join('');
+  const lg = turns.map((t, i) => { const head = t.r > 1 && (i === 0 || turns[i - 1].r !== t.r) ? `<div class="rd">${t.r}라운드 · 앞 라운드에서 양쪽 다 병력이 남아 이어서 싸워요</div>` : ''; const dm = [0, 1].map(s => t.es.filter(e => e[0] === 'h' && side(e[3]) === s).reduce((a, e) => a + e[6], 0));
+    return head + `<details><summary>${t.r}라운드 ${t.t}턴 · <span class="a0">내 덱 ${dm[0].toLocaleString()}</span> · <span class="a1">상대 ${dm[1].toLocaleString()}</span></summary>${t.es.map(line).join('')}</details>`; }).join('');
   return `<div class="bt"><b>${esc((o || {}).name || '')}</b> <span class="note">${esc((o || {}).form || '')}</span><table>${team(0)}${team(1)}</table>`
     + `<div class="note">내 덱 왼쪽으로 ${b.runs}판: ${b.win}승 ${b.loss}패 ${b.draw}무 · 평균 ${b.turns}턴</div>`
     + `<table><tr><th>장수</th><th>준 피해</th><th>받은 피해</th><th>회복</th><th>생존</th></tr>${hero}</table>`
-    + `<div style="margin-top:8px"><b>첫 판 전보</b> ${res} · ${L.turns}턴 · 남은 병력 ${(L.rem || []).map(x => x.toLocaleString()).join(' : ')}${L.cut ? ' · 길어서 앞부분만' : ''}</div><div class="lg">${lg}</div></div>`;
+    + `<div style="margin-top:8px"><b>첫 판 전보</b> ${res} · ${Math.max(1, ...turns.map(t => t.r))}라운드 ${L.turns}턴 · 남은 병력 ${(L.rem || []).map(x => x.toLocaleString()).join(' : ')}${L.cut ? ' · 길어서 앞부분만' : ''}</div><div class="lg">${lg}</div></div>`;
 }
 
 async function loadDet(jid, k) {
