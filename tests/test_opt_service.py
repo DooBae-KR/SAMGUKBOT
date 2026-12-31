@@ -143,3 +143,19 @@ def test_split_detail_and_stats():
     assert x["n"] == 2 and abs(x["rate"] - .7) < 1e-9 and x["runs"] == 200 and "did" not in x       # 누가 돌렸는지는 남기지 않음
     k = O.stats_known(st, 3); assert k[0]["order"] == ["a", "b", "c"] and k[0]["tac"]["c"] == ["y", "z"] and O.stats_known(st, 2) == []
     us = O.stats_lookup(st, 3, [dict(res["units"][0])]); assert us[0]["seen"] == {"n": 2, "rate": x["rate"]}
+
+
+def test_usage_and_payment_view():
+    d = {}
+    O.use_add(d, "j1", T, 1, "두배", 10, "서버A", "open", 3); O.use_end(d, "j1", T + 300, "done")
+    O.use_add(d, "j2", T, 2, "철수", 10, "서버A", "credit", 5); O.use_end(d, "j2", T + 50, "failed")
+    o1 = {"did": "1", "product": "c10", "amount": 1900}; o2 = {"did": "2", "product": "m1", "amount": 9900}
+    O.pay_add(d, "o1", T, o1, "두배", 10, "서버A"); O.pay_add(d, "o1", T, o1, "두배", 10, "서버A")      # 같은 통보 두 번은 한 번만
+    O.pay_add(d, "o2", T, o2, "철수", 10, "서버A"); O.pay_add(d, "o2", T + 5, o2, "철수", 10, "서버A", "CANCELLED")
+    O.pay_add(d, "o3", T, o1, "두배", 10, "서버A", "TEST")
+    v = O.use_view(d, T + 60)
+    a = v["period"]["all"]
+    assert (a["runs"], a["done"], a["failed"], a["users"], a["avg"]) == (2, 1, 1, 2, 300)
+    assert (a["pays"], a["cancels"], a["amount"]) == (2, 1, 1900)           # 테스트 결제는 안 셈, 취소는 뺌
+    assert v["src"] == {"open": 1, "credit": 1} and len(v["recent"]) == 4 and v["recent"][0]["st"] == "CANCELLED"
+    assert v["period"]["today"]["runs"] == 2 and O.use_view(d, T + 40 * O.DAY)["period"]["d30"]["runs"] == 0

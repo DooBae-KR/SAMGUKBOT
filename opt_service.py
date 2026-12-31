@@ -277,3 +277,61 @@ def stats_known(stats, season, limit=60):
 def job_view(job_id, j):
     return {"id": job_id, "status": j["status"], "season": j.get("season"), "created": j.get("created"), "finished": j.get("finished"),
             "progress": j.get("progress", ""), "error": j.get("error", ""), "result": j.get("result") if j["status"] == "done" else None}
+
+
+# ---------------- 제작자 페이지: 사용량·결제 기록 ----------------
+# optuse (본 서버에 하나) {"runs": [{"id", "t", "did", "nm", "gid", "gn", "src", "season", "st", "dur"}], "pays": [{"id", "t", "did", "nm", "gid", "gn", "product", "amount", "st"}]}
+USE_KEEP = 5000
+
+
+def use_add(d, jid, t, did, nm, gid, gn, src, season):
+    """분석을 시작할 때 한 줄. 결과가 지워져도 횟수는 남는다."""
+    runs = d.setdefault("runs", [])
+    runs.append({"id": jid, "t": t, "did": str(did), "nm": str(nm or "")[:40], "gid": str(gid), "gn": str(gn or "")[:60], "src": src or "", "season": season, "st": "run", "dur": 0})
+    del runs[:-USE_KEEP]
+    return d
+
+
+def use_end(d, jid, t, status):
+    for r in reversed(d.get("runs") or []):
+        if r.get("id") == jid:
+            if r.get("st") == "run": r.update(st=status, dur=max(0, int(t - (r.get("t") or t))))
+            break
+    return d
+
+
+def pay_add(d, oid, t, o, nm, gid, gn, status="PAID"):
+    """결제 완료·취소를 한 줄씩(같은 주문·같은 상태는 한 번만)."""
+    pays = d.setdefault("pays", [])
+    if any(p.get("id") == oid and p.get("st") == status for p in pays): return d
+    pays.append({"id": oid, "t": t, "did": str(o.get("did", "")), "nm": str(nm or "")[:40], "gid": str(gid), "gn": str(gn or "")[:60],
+                 "product": o.get("product", ""), "amount": int(o.get("amount") or 0), "st": status})
+    del pays[:-USE_KEEP]
+    return d
+
+
+def use_view(d, t=None, tz=9 * 3600):
+    """기간(오늘·7일·30일·전체)별 분석 횟수·사람 수·결제 건수·금액, 이용권 종류별·서버별 횟수, 최근 결제 20건."""
+    t = t or now(); runs = d.get("runs") or []; pays = d.get("pays") or []
+    day0 = (t + tz) // DAY * DAY - tz
+    cut = {"today": day0, "d7": day0 - 6 * DAY, "d30": day0 - 29 * DAY, "all": 0}
+    out = {}
+    for k, c in cut.items():
+        rs = [r for r in runs if (r.get("t") or 0) >= c]
+        ps = [p for p in pays if (p.get("t") or 0) >= c]
+        paid = sum(p["amount"] for p in ps if p.get("st") == "PAID"); back = sum(p["amount"] for p in ps if p.get("st") == "CANCELLED")   # 테스트 결제(TEST)는 셈하지 않음
+        dn = [r["dur"] for r in rs if r.get("st") == "done" and r.get("dur")]
+        out[k] = {"runs": len(rs), "done": sum(1 for r in rs if r.get("st") == "done"), "failed": sum(1 for r in rs if r.get("st") == "failed"),
+                  "users": len({r["did"] for r in rs}), "avg": round(sum(dn) / len(dn)) if dn else 0,
+                  "pays": sum(1 for p in ps if p.get("st") == "PAID"), "cancels": sum(1 for p in ps if p.get("st") == "CANCELLED"), "amount": paid - back}
+    src, srv, prod = {}, {}, {}
+    for r in runs:
+        src[r.get("src") or "-"] = src.get(r.get("src") or "-", 0) + 1
+        s = srv.setdefault(r.get("gid", ""), {"name": r.get("gn", ""), "n": 0}); s["n"] += 1; s["name"] = r.get("gn") or s["name"]
+    for p in pays:
+        q = prod.setdefault(p.get("product", ""), {"name": PRODUCTS.get(p.get("product"), {}).get("name", p.get("product", "")), "n": 0, "amount": 0})
+        if p.get("st") == "PAID": q["n"] += 1; q["amount"] += p["amount"]
+        elif p.get("st") == "CANCELLED": q["n"] -= 1; q["amount"] -= p["amount"]
+    recent = [{"t": p["t"], "product": PRODUCTS.get(p.get("product"), {}).get("name", p.get("product", "")), "amount": p["amount"], "st": p.get("st"), "nm": p.get("nm", ""), "server": p.get("gn", "")}
+              for p in sorted(pays, key=lambda p: -(p.get("t") or 0))[:20]]
+    return {"period": out, "src": src, "servers": sorted(srv.values(), key=lambda s: -s["n"])[:20], "products": list(prod.values()), "recent": recent, "free_open": OPEN_FREE}
