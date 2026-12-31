@@ -11,7 +11,7 @@
  4. 최종 평가: 상대 티어덱마다 100회(좌우 50회씩). 규칙 기반 전법과 최적화 전법 중 더 높은 쪽을 쓴다.
  5. 5부대 편성: 가장 높은 부대부터 확정하고, 쓴 장수·전법을 빼고 남은 것으로 다음 부대를 다시 찾는다.
 
-평가 조건은 웹 추천과 같다: 현재 시즌 티어 순 상위 유효 덱 N개, 병력 1만, 양쪽 장비·병법 효과 없음, 내 장수 돌 분배 적용,
+평가 조건은 웹 추천과 같다: 현재 시즌 티어 순 상위 유효 덱 N개, 병력 1만, 양쪽 장비·병법·병종은 티어덱 칸(없으면 추천 장비)대로, 내 장수 돌 분배 적용,
 상대·배치마다 고정 난수 시드(공통 난수)를 써서 후보끼리 공정하게 비교한다. 무승부는 승리로 세지 않는다.
 결과는 브라우저 근사 엔진의 모의 승률이며 실제 게임 승률을 보장하지 않는다.
 
@@ -128,6 +128,7 @@ class Analyzer:
         for h, n in (owned.get("stone") or owned.get("trs_h") or {}).items():
             if h in self.hd and str(n).isdigit(): self.stone[h] = max(0, min(5, int(n)))
         self.plans = self.stat_plans()
+        self.gears = self.gear_plans()
         self.forms = [n for n, v in formations.FORMS.items() if v["s"] <= season]
         self.opponents = self.build_opponents(report_opponents or 999)
         self.n_search = max(1, min(opponents or 8, len(self.opponents)))
@@ -157,6 +158,32 @@ class Analyzer:
                 if h not in out: out[h] = max(c, key=lambda t: c[t])
         return out
 
+    GEAR_KEYS = ("병종", "병종 특화", "장비 특성", "장비 특기", "병법")
+
+    def deck_gear(self, d, k):
+        """티어덱 한 줄의 k번째 장수 칸: {병종, 병종 특화, 장비 특성, 장비 특기, 병법} (엔진 simGear가 읽는 형식)."""
+        out = {}
+        for key in self.GEAR_KEYS:
+            cells = self.R["tier_cells"](d, key)
+            v = cells[k] if k < len(cells) else None
+            if v: out[key] = v
+        return out
+
+    def gear_plans(self):
+        """장수마다 티어덱에 가장 자주 적힌 장비·병법·병종 칸(이 시즌 덱 우선). 두배님 12-31: 전수 분석에도 장비·병법을 넣는다."""
+        out, order = {}, [self.season] + [k for k in (1, 2, 3, 5) if k != self.season]
+        for k in order:
+            cnt = {}
+            for d in self.game.get(f"S{k}") or []:
+                for i, h in enumerate(d.get("heroes") or []):
+                    g = self.deck_gear(d, i)
+                    if not g: continue
+                    key = json.dumps(g, ensure_ascii=False, sort_keys=True)
+                    c = cnt.setdefault(h.split("/")[0], {}); c[key] = c.get(key, 0) + 1
+            for h, c in cnt.items():
+                if h not in out: out[h] = json.loads(max(c, key=lambda t: c[t]))
+        return out
+
     def build_opponents(self, n):
         """웹 추천(rankRecommendations)과 같은 상대: 시즌 티어 순 상위 유효 덱."""
         decks = season_decks(self.game, self.season); out = []
@@ -168,7 +195,7 @@ class Analyzer:
                     names = self.R["cell_names"](cell)
                     if names: tac.append(self.skn.get(_nk(names[0]), names[0]))
                 plan = ((stat[k] if k < len(stat) else None) or [""])[0]
-                team.append({"n": h.split("/")[0], "sk": tac, "x": {"plan": plan, "stone": 0}})      # 상대는 돌 0단계(50포인트), 티어덱 스탯 글대로 자동 배분
+                team.append({"n": h.split("/")[0], "sk": tac, "x": {"plan": plan, "stone": 0, "ti": self.deck_gear(d, k)}})      # 상대는 돌 0단계(50포인트), 티어덱 스탯 글대로 자동 배분
             ok = len(team) == 3 and len({x["n"] for x in team}) == 3 and all(self.valid_hero(x["n"]) for x in team) \
                 and all(s in self.skd and self.skd[s].get("season", 1) <= self.season for x in team for s in x["sk"])
             if ok: out.append({"name": d["name"], "tier": d.get("tier", ""), "idx": i, "form": norm_form(d.get("form", "")), "team": team})
@@ -181,7 +208,7 @@ class Analyzer:
     def start(self):
         self.proc = subprocess.Popen(["node", str(ROOT / "deck_optimizer_sim.cjs")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      text=True, encoding="utf-8", cwd=str(ROOT))
-        r = self._call({"op": "init", "HD": self.hd, "SKD": self.skd, "workers": self.workers, "sides": self.sides,
+        r = self._call({"op": "init", "HD": self.hd, "SKD": self.skd, "workers": self.workers, "sides": self.sides, "gref": self.game.get("gref") or {},
                         "opponents": [{"name": o["name"], "form": o["form"], "team": o["team"]} for o in self.opponents]})
         if not r.get("ok"): raise RuntimeError(r.get("error"))
 
@@ -202,7 +229,7 @@ class Analyzer:
 
     def hero_x(self, h):
         """엔진에 넘길 장수 설정: 직접 넣은 투자가 있으면 그대로, 없으면 돌 단계 포인트(50+10×돌)를 티어덱 스탯 글대로 자동 배분."""
-        return {"add": self.add.get(h, [0, 0, 0, 0]), "stone": self.stone.get(h, 0), "plan": self.plans.get(h, "")}
+        return {"add": self.add.get(h, [0, 0, 0, 0]), "stone": self.stone.get(h, 0), "plan": self.plans.get(h, ""), "ti": self.gears.get(h, {})}
 
     def team_payload(self, u):
         return [{"n": h, "sk": list(u["tac"].get(h, [])), "x": self.hero_x(h)} for h in u["order"]]
@@ -522,7 +549,7 @@ def render_md(d, level=1):
     return "\n".join(L) + "\n"
 
 
-NOTE = "> 브라우저 전투 엔진(BETA)의 근사 결과이며 실제 게임 승률을 보장하지 않습니다. 장비·병법 효과는 양쪽 모두 제외했습니다."
+NOTE = "> 브라우저 전투 엔진(BETA)의 근사 결과이며 실제 게임 승률을 보장하지 않습니다. 장비·병법·병종은 양쪽 모두 티어덱 칸(장비 칸이 비면 추천 장비)대로 넣었습니다."
 SEASONS = (1, 2, 3)
 
 

@@ -95,6 +95,18 @@ class DeckOptimizer(unittest.TestCase):
             self.assertEqual(res['runs'], len(a.opponents) * 7)          # 좌우를 바꾸지 않으면 상대마다 판수 그대로
         finally: a.close()
 
+    def test_gear_cells_sent(self):
+        """두배님 12-31: 전수 분석에도 장비·병법·병종을 넣는다 — 상대는 그 덱 칸, 내 장수는 티어덱에 가장 자주 적힌 칸."""
+        a = D.Analyzer(3, {'heroes': ['조조', '조운', '마초'], 'tactics': []}, opponents=1, workers=1, log=QUIET)
+        ti = [x['x'].get('ti') for o in a.opponents for x in o['team']]
+        self.assertTrue(any(t and t.get('병법') for t in ti))
+        self.assertIn('ti', a.hero_x('조조'))
+        u = {'heroes': ['조조', '조운', '마초'], 'order': ['조조', '조운', '마초'], 'tac': {}, 'form': ''}
+        a.start()
+        try:
+            a.evaluate([u], 2, salt=3); self.assertGreater(u['score'][(2, 3)]['runs'], 0)
+        finally: a.close()
+
     def test_markdown_report(self):
         md = D.render_md(self.result)
         self.assertIn('1부대', md)

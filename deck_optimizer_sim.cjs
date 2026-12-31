@@ -10,14 +10,25 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 
-function loadEngine(HD, SKD) {
+function loadEngine(HD, SKD, gref) {
   const src = fs.readFileSync(path.join(__dirname, 'reco_web.py'), 'utf8');
   const a = src.indexOf('const SIM='), b = src.indexOf('/* ===== 편성 저장');
   if (a < 0 || b < 0) throw new Error('reco_web.py에서 전투 엔진을 찾지 못했습니다.');
   const ctx = vm.createContext({ Math, JSON, console });
   vm.runInContext(src.slice(a, b), ctx);
   if (typeof ctx.simRun !== 'function') throw new Error('simRun이 없습니다.');
+  if (gref && typeof gref === 'object') ctx.GREF = { yj: gref.yj || [], gbf: gref.gbf || [] };   // 금병법 목록·열전 인연(봇의 game_ref)
   return ctx;
+}
+
+// 장비·병법·병종: x.ti(티어덱 칸)가 있으면 엔진의 simGear로 병종·특기·이펙트·병법을 채운다(웹 추천·시뮬레이션과 같은 규칙, 두배님 12-31).
+function gearTeam(ctx, HD, SKD, team) {
+  return (team || []).map(h => {
+    const x = h.x || {};
+    if (!x.ti || x.bs) return h;
+    const g = ctx.simGear(h.n, x.ti, h.sk || [], HD, SKD, null, x.troop); delete g.src;
+    return { ...h, x: { ...x, ...g } };
+  });
 }
 
 // reco_web.py의 recommendationSeed와 같은 mulberry32 생성기
@@ -27,6 +38,7 @@ function seeded(seed) {
 }
 
 function evalJob(ctx, HD, SKD, opponents, job, battles, salt, n, sides) {
+  job = { ...job, team: gearTeam(ctx, HD, SKD, job.team) };
   const dirs = +sides === 1 ? [false] : [false, true];   // sides 1: 내 덱 왼쪽에서만 battles판(좌우 바꾸지 않음)
   let win = 0, loss = 0, draw = 0; const per = [];
   for (const [j, o] of opponents.slice(0, n || opponents.length).entries()) {
@@ -66,6 +78,7 @@ function packLog(sample) {
 }
 
 function detailJob(ctx, HD, SKD, opponents, job, battles) {
+  job = { ...job, team: gearTeam(ctx, HD, SKD, job.team) };
   return opponents.map((o, j) => {
     const random = seeded(31337 + j);
     const r = ctx.simRun(job.team, o.team, HD, SKD, { up: 0, troops: 10000, f0: job.form, f1: o.form, random }, battles);
@@ -75,7 +88,8 @@ function detailJob(ctx, HD, SKD, opponents, job, battles) {
 }
 
 if (!isMainThread) {
-  const { HD, SKD, opponents, sides } = workerData; const ctx = loadEngine(HD, SKD);
+  const { HD, SKD, sides, gref } = workerData; const ctx = loadEngine(HD, SKD, gref);
+  const opponents = workerData.opponents.map(o => ({ ...o, team: gearTeam(ctx, HD, SKD, o.team) }));
   parentPort.on('message', ({ jobs, battles, salt, n, id, op }) => {
     try { parentPort.postMessage({ id, results: jobs.map(j => op === 'detail' ? detailJob(ctx, HD, SKD, opponents, j, battles) : evalJob(ctx, HD, SKD, opponents, j, battles, salt, n, sides)) }); }
     catch (e) { parentPort.postMessage({ id, error: String(e && e.stack || e) }); }
@@ -89,8 +103,8 @@ if (!isMainThread) {
   async function handle(msg) {
     if (msg.op === 'init') {
       for (const w of pool) await w.terminate();
-      state = { HD: msg.HD, SKD: msg.SKD, opponents: msg.opponents, sides: +msg.sides === 1 ? 1 : 2 };
-      loadEngine(state.HD, state.SKD);    // 엔진을 읽을 수 있는지 먼저 확인
+      state = { HD: msg.HD, SKD: msg.SKD, opponents: msg.opponents, sides: +msg.sides === 1 ? 1 : 2, gref: msg.gref || null };
+      loadEngine(state.HD, state.SKD, state.gref);    // 엔진을 읽을 수 있는지 먼저 확인
       const n = Math.max(1, Math.min(+msg.workers || 1, 16));
       pool = Array.from({ length: n }, () => {
         const w = new Worker(__filename, { workerData: state });

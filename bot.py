@@ -9938,7 +9938,7 @@ def opt_input(j):
     known = OPT.stats_known(store_get("opt_stats", OPT_STATS_PATH, {}) or {}, s)
     return {"ok": True, "ref": opt_ref(), "season": s, "units": 5, "opponents": 8, "report_opponents": 0, "known": known, "owned": j["owned"],
             "params": {"final": OPT_FINAL}, "sides": 1,                   # 검증 판수: 상대 덱 하나당 OPT_FINAL판, 내 덱 왼쪽에서만
-            "game": {"SD": {"HD": hd, "SKD": skd}, f"S{s}": tier_data().get(f"S{s}") or []}}
+            "game": {"SD": {"HD": hd, "SKD": skd}, f"S{s}": tier_data().get(f"S{s}") or [], "gref": game_ref()}}   # gref: 금병법·열전(장비·병법 넣기, 두배님 12-31)
 
 
 def _opt_imgv():

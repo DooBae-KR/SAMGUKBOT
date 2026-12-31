@@ -265,8 +265,17 @@ function planOf(n,deck){const d=deck&&((D.rank&&D.rank.decks)||[]).find(x=>x.nam
   if(!PLANS){PLANS={};const cnt={};((D.rank&&D.rank.decks)||[]).forEach(x=>(x.cards||[]).forEach((c,k)=>{const t=(((x.ts||[])[k]||[])[0]||'').trim();if(t){const m=cnt[c.n]=cnt[c.n]||{};m[t]=(m[t]||0)+1}}));
     Object.entries(cnt).forEach(([h,m])=>PLANS[h]=Object.keys(m).sort((a,b)=>m[b]-m[a])[0])}
   return PLANS[n]||''}
+/* 장비·병법·병종(두배님 12-31: 추천 계산에도 넣기): 그 덱의 칸 → 없으면 티어덱에서 그 장수에 가장 자주 적힌 칸 → 장비가 비면 추천 장비 */
+let GEARS=null;
+const GEAR_K=['병종','병종 특화','장비 특성','장비 특기'];
+function gearCells(n,deck){const DS=(D.rank&&D.rank.decks)||[],at=(d,k)=>{const o={};GEAR_K.forEach(key=>o[key]=((d.info||{})[key]||[])[k]);o['병법']=(d.cards[k]||{}).bf||((d.info||{})['병법']||[])[k];return o};
+  const d=deck&&DS.find(x=>x.name===deck);if(d){const k=(d.cards||[]).findIndex(c=>c.n===n);if(k>=0)return at(d,k)}
+  if(!GEARS){GEARS={};const cnt={};DS.forEach(x=>(x.cards||[]).forEach((c,k)=>{const o=at(x,k),key=JSON.stringify(o),m=cnt[c.n]=cnt[c.n]||{};if(m[key])m[key].c++;else m[key]={c:1,o}}));
+    Object.entries(cnt).forEach(([h,m])=>GEARS[h]=Object.values(m).sort((a,b)=>b.c-a.c)[0].o)}
+  return GEARS[n]||{}}
+function gearOf(n,deck,sk,ti,eq){const t=ti&&Object.keys(ti).some(k=>[].concat(ti[k]||[]).join('').trim())?ti:gearCells(n,deck),g=simGear(n,t,sk,SHD,SSKD,eq&&eq.trait?eq:null);delete g.src;return g}
 function recommendationTeam(cards,mine=false,deck=''){
-  return cards.map(h=>({n:h.n,sk:(h.tac||[]).map(t=>t.n),x:mine?{add:h.add||[0,0,0,0],stone:+h.tr||0,plan:planOf(h.n)}:{plan:planOf(h.n,deck)}}));
+  return cards.map(h=>{const sk=(h.tac||[]).map(t=>t.n);return {n:h.n,sk,x:{...gearOf(h.n,deck,sk,h.ti,h.eq),...(mine?{add:h.add||[0,0,0,0],stone:+h.tr||0,plan:planOf(h.n)}:{plan:planOf(h.n,deck)})}}});
 }
 function recommendationValid(team){
   return team.length===3&&new Set(team.map(h=>h.n)).size===3&&team.every(h=>{
@@ -289,7 +298,7 @@ const RECO_OPP=8;   // 승률을 겨루는 상대 티어덱 수(기본: 티어 �
 // 저장 항목: {base} = 티어덱 그대로 / {base,name,f,h,t} = 티어덱을 고친 덱 / {base:'',name,f,h,t} = 직접 만든 덱
 function oppBase(name){return name?((D.rank&&D.rank.decks)||[]).find(d=>d.name===name)||null:null}
 function oppFromDeck(d){const c=d.cards||[];return {base:d.name,name:d.name,f:normForm(d.form),h:[0,1,2].map(k=>(c[k]||{}).n||''),t:[0,1,2].map(k=>((c[k]||{}).tac||[]).slice(0,2).map(t=>t.n))}}
-function oppTeam(o){return o.h.map((n,k)=>({n,sk:((o.t||[])[k]||[]).filter(Boolean),x:{plan:planOf(n,o.base)}})).filter(x=>x.n)}
+function oppTeam(o){return o.h.map((n,k)=>{const sk=((o.t||[])[k]||[]).filter(Boolean);return {n,sk,x:{...(n?gearOf(n,o.base,sk):{}),plan:planOf(n,o.base)}}}).filter(x=>x.n)}
 function oppFull(x){
   if(!x||typeof x!=='object')return null;const d=oppBase(x.base);
   if(Array.isArray(x.h))return {base:d?d.name:'',name:String(x.name||(d&&d.name)||'내 덱'),f:x.f!=null?normForm(x.f):(d?normForm(d.form):''),
@@ -420,7 +429,7 @@ function meFrom(u){return {f:normForm(u.form),h:[0,1,2].map(k=>((u.heroes||[])[k
 function meKey(u){return JSON.stringify(meFrom(u))}
 function meDraft(u){const x=MED[meKey(u)];return x?{f:x.f||'',h:[0,1,2].map(k=>String((x.h||[])[k]||'')),t:[0,1,2].map(k=>(((x.t||[])[k])||[]).filter(Boolean).slice(0,2))}:meFrom(u)}
 function meChanged(u){return JSON.stringify(meDraft(u))!==meKey(u)}
-function meTeam(u,d){return d.h.map((n,k)=>{if(!n)return null;const o=(u.heroes||[]).find(h=>h.n===n);return {n,sk:(d.t[k]||[]).filter(Boolean),x:{add:o?(o.add||[0,0,0,0]):defA(n),stone:trOf(n),plan:planOf(n)}}}).filter(Boolean)}
+function meTeam(u,d){return d.h.map((n,k)=>{if(!n)return null;const o=(u.heroes||[]).find(h=>h.n===n),sk=(d.t[k]||[]).filter(Boolean);return {n,sk,x:{...gearOf(n,'',sk,o&&o.ti,o&&o.eq),add:o?(o.add||[0,0,0,0]):defA(n),stone:trOf(n),plan:planOf(n)}}}).filter(Boolean)}
 function meProblem(u,d){const hs=d.h.filter(Boolean);
   if(hs.length<3)return '장수 3명을 모두 골라 주세요';if(new Set(hs).size<3)return '같은 장수가 두 번 들어 있습니다';
   const ss=d.t.flat().filter(Boolean);if(new Set(ss).size<ss.length)return '같은 전법이 두 번 들어 있습니다';
@@ -1070,7 +1079,7 @@ function simParse(name,type,rate,desc){
   return s;
 }
 const SIM_EXH={무쌍:'여포',숙고:'사마의',천기:'제갈량',무성:'관우',인덕:'유비',간계:'가후',간웅:'조조',풍운:'주유',계승:'강유',효희:'손상향',혈투:'하후돈',깃털:'태사자',선술:'좌자',묘책:'위연',설한:'왕이',황천:'장각'};
-const SIM_TSUB={장창병:'창병',단창병:'창병',경기병:'기병',중기병:'기병',중방패병:'방패병',검방패병:'방패병'};
+const SIM_TSUB={장창병:'창병',단창병:'창병',경기병:'기병',중기병:'기병',중방패병:'방패병',검방패병:'방패병',장궁병:'궁병',석궁병:'궁병'};   /* 장궁병·석궁병: 두배님 12-31 게임 화면 */
 /* ===== 열전(인연)·금인장 병법 (구글 시트 → sam_game_yeoljeon·sam_game_byeongbeop / game_data) =====
    효과 문장에서 조건 없는 고정 수치(스탯 포인트·%, 받는 피해 감소, 피해 증가, 관통·간파·피신·회심·회유·발동률 등)만 계산에 넣는다.
    턴·확률·발동 후·특정 대상이 붙은 구절은 아래 SIM_COND 규칙으로 전투 중에 계산한다(엔진에 없는 상태는 설명만). */
@@ -1217,6 +1226,42 @@ const SIM_CHK=['ts','te','init','oB','iB','cp','act','cha','coef','prep','hit','
 const simCondKey=(k,g)=>k==='열전'?g.n:simNk(g.h)+' '+simNk(g.n);
 var SIM_REFV=simHashRef(JSON.stringify(GREF)+'|cond1');
 function simHashRef(s){let h=0;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)>>>0;return h.toString(36)}
+const SIM_BASE=['책정','의지','무외','지혜','선방','패기','신궁','호위','극복','신위','무형','침착','지원','궤술','비공'];
+const SIM_EXC=['무쌍','숙고','완벽','천기','반석','무성','인덕','간계','간웅','풍운','계승','효희','혈투','깃털','선술','묘책','설한','황천','근학'];
+const SIM_EFF=['연마','영광','결단','궁지','극기','수심','단홍','신봉','유합','견갑','철벽','정숙','진정','불굴','고무','우직','파로'];
+const SBF={'기동':'액티브 전법 발동률 3% 증가','귀모':'액티브 전법 피해 8% 증가','여심':'전투 시작 후 3턴 동안 액티브 전법 발동률 5% 증가','임시':'액티브 전법 발동 후, 2턴 동안 자신이 받는 피해 5.5% 감소','피험':'받는 피해 4.5% 감소','병정':'전투 시작 후 4턴 동안 받는 피해 6% 감소','수세':'자신이 후열이면 받는 피해 5% 감소','수토':'자신이 전열이면 받는 피해 5% 감소','기예':'피신 4.5% 증가','금고':'전투 시작 후 4턴 동안 피신 6% 증가','승민':'자신이 전열이면 피신 5% 증가','합전':'받는 병기 피해 5.5% 감소','선전':'전투 시작 후 4턴 동안 받는 병기 피해 9% 감소','모전':'받는 책략 피해 5.5% 감소','연지':'짝수 턴에 받는 책략 피해 9% 감소','근선':'전체 아군이 회복 효과를 받은 후, 1턴 동안 통솔 10 증가','병교':'아군 병종이 전부 다르면 전군이 받는 피해 5% 감소','적용':'전체 아군이 병기 피해를 준 후, 목표가 받는 피해 1% 증가(최대 4회 중첩)','적모':'아군 전체가 책략 피해를 받은 후, 받는 피해 1.2% 감소(최대 4회 중첩)','합모':'지력이 가장 높은 아군 단일 목표가 주는 피해 5% 증가','선용':'무력이 가장 높은 아군 단일 목표가 주는 피해 5% 증가','위수':'통솔이 가장 높은 아군 단일 목표가 받는 피해 4.5% 감소','임봉':'전열 랜덤 아군 단일 목표가 받는 피해 5% 감소','대파':'후열 랜덤 아군 단일 목표가 주는 피해 5.5% 증가','절봉':'전체 아군이 일반 공격을 받은 후, 주는 피해 1% 증가(최대 4회 중첩)','선위':'우군 2명의 회유 3.5% 증가','선지':'우군 2명의 심리 공격 3.5% 증가','비전':'우군 2명의 병기 피해 3.5% 증가','정시':'우군 2명의 책략 피해 3.5% 증가','피용':'우군 2명이 받는 병기 피해 3.5% 감소','겁지':'우군 2명이 받는 책략 피해 3.5% 감소','연사':'통솔 15포인트 증가'};
+/* 장비·병법·병종 기본값: 티어덱 칸(병종·병종 특화·장비 특성·장비 특기·병법)에서 뽑고, 장비 칸이 비면 장수 성향+전법 종류로 추천 장비를 쓴다.
+   새 추천 화면(reco_gc/eng.js)·예전 추천 페이지의 추천 계산·덱 전수 분석(deck_optimizer_sim.cjs)이 같은 규칙을 쓴다(두배님 12-31: 장비·병법도 넣기). */
+const SIM_CBX=['기임','호세','병령','구전','돌투','질전','질투','탈계','승전'];
+const SIM_BFHAS=['겁지','구전','근선','금고','기임','논무','돌투','동관한기','병령','병정','비전','선위','선전','선지','승민','역전','연지','임시','적모','적용','절봉','정시','질전','질투','탈계','피용','호세','기동','귀모','여심','피험','수세','수토','기예','합전','모전','연사','철기령','복한','치국론','대략','동등','도발','원도','작전','승전','상련','신용','한녀전','풍속통의','맹덕신서'];   /* 엔진이 계산하는 병법: 티어덱에 적혀 있으면 그 장수 금병법 표에 없어도 넣는다 */
+function simBfCommon(){return Object.keys(SBF).concat(SIM_CBX.filter(b=>!SBF[b]))}
+function simBfGold(n){return ((GREF&&GREF.gbf)||[]).filter(g=>n&&simNk(g.h)===simNk(n))}
+function simBfMatch(t,n){if(!t)return '';const C=simBfCommon();if(C.includes(t)||SIM_BFHAS.includes(t))return t;
+  const near=(a,b)=>{if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])d++;return d===1};
+  const G=simBfGold(n),g=G.find(z=>z.n===t)||G.find(z=>z.b===t&&G.filter(y=>y.b===t).length===1)||G.find(z=>(z.part&&z.part===t)||z.n.includes('('+t+')'))
+   ||G.find(z=>t.length>=2&&z.n.indexOf(t)===0)||G.find(z=>t.length>=3&&near(z.n,t));return g?g.n:''}
+function simBfFix(n,raw){const cells=Array.isArray(raw)?raw:(raw?[raw]:[]),out=[],drop=[],swap=[];
+  cells.forEach(c=>{const toks=String(c||'').split(/[\/,\s]+/).map(t=>t.replace(/^금[·・.]/,'').replace(/\(.*?\)$/,'').trim()).filter(Boolean);let pick='';
+    toks.forEach(t=>{const m=simBfMatch(t,n);if(m&&!pick&&!out.includes(m)){pick=m;if(m!==t)swap.push(t+'→'+m)}else if(!m&&t!=='금')drop.push(t)});
+    if(pick)out.push(pick)});
+  return {bs:out.concat(['','','']).slice(0,3),drop:drop.filter((t,i)=>drop.indexOf(t)===i),swap}}
+function simEqRec(n,tacs,HD,SKD){const s=((HD[n]||{}).style)||'',r=s.includes('병기')?'병기딜러':s.includes('책략')?'책략딜러':(s.includes('문무')&&!s.includes('보조'))?'병기딜러':s.includes('방어')?'탱커':'서포터';
+  const ty=(tacs||[]).map(t=>((SKD[t]||{}).type)||''),act=ty.some(x=>x.includes('액티브')),pur=ty.some(x=>x.includes('추격'));
+  if(r==='병기딜러')return {trait:'무외',effects:['연마',act?'결단':pur?'궁지':'단홍']};if(r==='책략딜러')return {trait:'지혜',effects:['영광',act?'결단':pur?'궁지':'극기']};
+  if(r==='탱커')return {trait:'선방',effects:['철벽','진정']};return {trait:'지원',effects:['유합','극기']}}
+function simTroopOf(t){t=(Array.isArray(t)?t.join(' '):(t||'')).trim();if(!t)return '';const sub=Object.keys(SIM_TSUB).find(k=>t.includes(k));if(sub)return sub;
+  const m=t.match(/(창병|기병|방패병|궁병)\s*(?:으로|로)\s*전환/);if(m)return m[1];return ['창병','기병','방패병','궁병'].find(b=>t.includes(b))||''}
+/* ti: 그 장수 칸 {병종, 병종 특화, 장비 특성, 장비 특기, 병법} · eq: 추천 장비 {trait,effects}(없으면 성향으로 만든다) → x에 넣을 {troop,tr,sw,ef,bs,src} */
+function simGear(n,ti,tacs,HD,SKD,eq,cur){ti=ti||{};const src={},o={};const cell=v=>(Array.isArray(v)?v.join(' '):(v||'')).trim();
+  const t=simTroopOf(ti['병종 특화'])||simTroopOf(ti['병종']),c0=cur||((HD[n]||{}).troop)||'';
+  if(t){const base=SIM_TSUB[t]||t;o.troop=SIM_TSUB[t]?t:(SIM_TSUB[c0]===base?c0:base);src.troop='티어덱'}else{o.troop=c0;if(c0)src.troop='장수 기본'}
+  const okTr=tr=>!SIM_EXH[tr]||SIM_EXH[tr]===n;let tr='',ef=[];
+  [ti['장비 특성'],ti['장비 특기']].forEach(c=>cell(c).split(/\s+/).map(g=>g.split('/')[0].trim()).filter(Boolean).forEach(w=>{
+    if(!tr&&(SIM_BASE.includes(w)||(SIM_EXC.includes(w)&&okTr(w))))tr=w;else if(SIM_EFF.includes(w)&&ef.length<2&&!ef.includes(w))ef.push(w)}));
+  let es='티어덱';
+  if(!tr&&!ef.length){const q=eq||simEqRec(n,tacs,HD,SKD);tr=q.trait&&okTr(q.trait)?q.trait:'';ef=(q.effects||[]).filter(e=>SIM_EFF.includes(e)).slice(0,2);es='추천 장비'}
+  o.tr=tr;o.sw=SIM_EXC.includes(tr);o.ef=ef.length?ef:[''];src.eq=(tr||ef.length)?es:'';
+  const f=simBfFix(n,ti['병법']);o.bs=f.bs;src.bfDrop=f.drop;src.bfSwap=f.swap;o.src=src;return o}
 function simFx(X,n,slot,troop){
   const K2=()=>({병기:0,책략:0});
   const f={k:K2(),ik:K2(),critK:K2(),critDK:K2(),leechK:K2(),vs:{},norm:0,inorm:0,act:0,chase:0,iact:0,ichase:0,dr:0,crit:0,critD:0,stat:0,pierce:0,ganpa:0,dodge:0,healIn:0,healOut:0,outS:0,rateAll:0,rate3:0,rateOwn:0,actR:0,chaseR:0,ownDyn:0,tsub:'',tbase:'',tr:'',bf:(X.bs||[]).filter(Boolean),sunbang:false};
@@ -1339,6 +1384,7 @@ function simOnce(A,B,opt,logOn){
     if(ts==='단창병'&&turn>=4)v+=.08;
     if(ts==='경기병'){if(turn<=3)v+=.05;if(d.hp/d.mx<.5)v+=.06}
     if(ts==='검방패병'&&a.bloodT>=turn)v+=.04*a.blood;
+    if(ts==='석궁병')v+=.05+.01*Math.min(3,nSt(d));   /* 강노: 주는 피해 5%, 목표의 이상 상태 1개당 1% 더(3회까지) */
     if(f.tr==='혈투'&&turn>=3)v+=.14;if(f.tr==='효희'&&turn<=3&&d.slot>=1)v+=.05;
     if(a.dbT>=turn)v-=.06;v+=cxv(a,'out')+cxv(a,'out.'+kind)+cxv(a,'out.'+ty)+hv('oB',a,d,kind,ty);return v};
   const iB=(d,a,kind,ty)=>{const f=d.fx;let v=(f.ik[kind]||0)+(d.au.inAll||0)+(d.au.in[kind]||0);
@@ -1352,6 +1398,7 @@ function simOnce(A,B,opt,logOn){
     if(f.tbase==='방패병'&&S(a,'통솔')<S(d,'통솔'))v+=.04;
     v-=.01*(d.jy||0);
     if(d.pohuiT>=turn)v-=.035*d.pohui;
+    if(d.gvT>=turn)v-=.05;   /* 장궁병 통찰: 1턴 동안 받는 피해 5% 증가 */
     if(d.insT===turn)v-=.05;
     if(kind==='책략'){if(d.tianqi)v-=.12;if(d.hwT>=turn)v-=.08*d.hw}
     v+=cxv(d,'in')+cxv(d,'in.'+kind)+cxv(d,'in.'+ty)+hv('iB',d,a,kind,ty);
@@ -1361,7 +1408,9 @@ function simOnce(A,B,opt,logOn){
     if(CH.blk&&hv('blk',d,kind)>0)return;
     if(kind==='dis'&&((d.fx.tr==='무외'&&turn===1)))return;
     if(kind==='sil'&&((d.fx.tr==='지혜'&&turn===3)||d.fx.tr==='무성'))return;
+    if(d.jzT>=turn)return;   /* 검방패병 정신 집중으로 얻은 정신 회복 */
     if(kind==='dis')d.disT=turn;else if(kind==='sil'){d.silT=turn;d.prepT={}}
+    if(d.fx.tsub==='검방패병'&&!d.jzU){d.jzU=1;if(rnd()<.55){d.jzT=turn;d.disT=-1;d.silT=-1}}   /* 정신 집중: 처음 제어 상태를 받으면 55%로 1턴 정신 회복(제어 풀림) */
     if(logOn)L.push({k:'st',r:round,t:turn,d:d.name,dt:d.team,tag:kind==='dis'?'무장 해제':'침묵'});hk('st',C.cur,d,kind);
     if(d.fx.tsub==='검방패병'&&rnd()<.65){d.blood=Math.min(2,(d.bloodT>=turn?d.blood:0)+1);d.bloodT=turn+1}};
   const hit=(a,d,coef,kind,pierce,tag,cr0,nocr)=>{
@@ -1389,6 +1438,7 @@ function simOnce(A,B,opt,logOn){
     if(a.fx.tr==='패기'&&kind==='책략'&&rnd()<.3)d.leadDebT=turn;
     if(a.fx.tr==='신위'&&kind==='병기')a.shin=Math.min(10,(a.shin||0)+1);
     if(a.fx.tr==='천기'&&own.sk[0]&&own.sk[0].own&&tag===own.sk[0].name)d.tianqi=true;
+    if(dm>0&&a.fx.tsub==='장궁병'&&a.gtT!==turn){a.gtT=turn;d.gvT=turn}   /* 통찰: 매 턴 처음 피해를 준 목표 */
     if(ty==='일반'&&a.fx.tsub==='장창병'&&rnd()<.65){d.pohui=d.pohuiT>=turn?Math.min(2,d.pohui+1):1;d.pohuiT=turn+1}
     if(dm>0&&d.fx.tsub==='장창병'&&rnd()<.5){d.tao=d.taoT>=turn?Math.min(2,d.tao+1):1;d.taoT=turn+1}
     if(kind==='병기'&&T[a.team].some(x=>has(x,'적용')))d.jy=Math.min(4,(d.jy||0)+1);
@@ -1422,7 +1472,7 @@ function simOnce(A,B,opt,logOn){
     if(a.dajim&&rnd()<0.5){const t2=targets(a,1)[0];if(t2)hit(a,t2,1.0,'병기',false,'다짐')}return r};
   const initRound=()=>{
     T.forEach(tm=>{tm.jb=0;tm.jm=0;tm.forEach(h=>{Object.assign(h,{add:{무력:0,지력:0,통솔:0,선공:0},stack:{},drT:0,drX:0,guard:0,dr:h.dr0,out:h.out0,leech:0,ketsa:0,dajim:false,
-      shin:0,feather:0,wcnt:0,pohui:0,pohuiT:-1,tao:0,taoT:-1,jy:0,hw:0,hwT:-1,tianqi:false,insT:-1,tcT:-1,disT:-1,silT:-1,taunt:null,dbT:-1,smT:-1,smK:'',leadDebT:-1,leadBufT:-1,
+      shin:0,feather:0,wcnt:0,pohui:0,pohuiT:-1,gtT:-1,gvT:-1,jzT:-1,jzU:0,tao:0,taoT:-1,jy:0,hw:0,hwT:-1,tianqi:false,insT:-1,tcT:-1,disT:-1,silT:-1,taunt:null,dbT:-1,smT:-1,smK:'',leadDebT:-1,leadBufT:-1,
       gwT:-1,gwX:0,bn:0,bnT:-1,bnS:null,fireT:-1,ytT:-1,ytP:0,sgT:-1,sgV:0,zkT:-1,zkS:null,stormT:-1,yaoT:-1,sbT:-1,sbN:0,nm:0,gj:0,tg:0,yjT:-1,dodT:-1,dodX:0,mwT:-1,mwV:0,fyT:-1,fyL:[],ydT:-1,ydN:0,pb:{무력:0,지력:0,통솔:0,선공:0},pcr:0,pgan:0,pleech:0,pos:0,pool:null,prepT:{},cs:{},cx:[],naT:-1,naN:0,floodT:-1,blood:0,bloodT:-1,ownDyn:h.fx.ownDyn,fk:0,imsiT:-1,yc:0,gc:0,gx:0,sm:1,au:{outAll:0,out:{병기:0,책략:0},inAll:0,in:{병기:0,책략:0},leech:{병기:0,책략:0}}})})});
     T.forEach(tm=>{const c={};tm.forEach(h=>{const b=SIM_TB(h.troop);if(b)c[b]=(c[b]||0)+1});const mb=Object.keys(c).find(b=>c[b]>=2),B=SIM_BONUS[mb];   /* 병종 보너스: 같은 병종 2명 이상(전투기록 관측) */
       if(B)tm.forEach(h=>{h.out+=B.o;h.dr+=B.d})});   /* 주는·받는 피해는 진형·병종·건물·전법이 한 값에 합산된다(전투기록 12-30: 노숙 받는 피해 -6-5-1.78-6.10=-18.88%) */
@@ -1575,15 +1625,11 @@ async function saveDeck(){
 async function delSaved(id){if(!confirm('저장한 편성을 삭제할까요?'))return;if(await mpost({op:'ddel',id})){draw()}}
 /* ===== 시뮬레이션 (좌: 내 덱·티어덱 불러오기 / 우: 티어덱 + 전법 수정, 50회 고정) ===== */
 const SIMRUNS=100;
-const SHD=Object.fromEntries(D.all.h.map(h=>[h.n,{nation:h.nation,troop:h.troop,st:h.st&&h.st.length?h.st:(h.bs||[]),sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.sdesc||'',season:h.season}]));
+const SHD=Object.fromEntries(D.all.h.map(h=>[h.n,{nation:h.nation,troop:h.troop,style:h.style||'',st:h.st&&h.st.length?h.st:(h.bs||[]),sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.sdesc||'',season:h.season}]));
 const SSKD=Object.fromEntries(D.all.s.map(s=>[s.n,{type:s.type,rate:s.rate||'',desc:s.sdesc||s.desc||'',season:s.season}]));
 const normForm=s=>(s||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추행진':'추형진','기영진':'기형진','구형진':'구행진'}[x.trim()]||x.trim())).find(x=>D.forms[x])||'';
-const SIM_BASE=['책정','의지','무외','지혜','선방','패기','신궁','호위','극복','신위','무형','침착','지원','궤술','비공'];
-const SIM_EXC=['무쌍','숙고','완벽','천기','반석','무성','인덕','간계','간웅','풍운','계승','효희','혈투','깃털','선술','묘책','설한','황천','근학'];
-const SIM_EFF=['연마','영광','결단','궁지','극기','수심','단홍','신봉','유합','견갑','철벽','정숙','진정','불굴','고무','우직','파로'];
-const SBF={'기동':'액티브 전법 발동률 3% 증가','귀모':'액티브 전법 피해 8% 증가','여심':'전투 시작 후 3턴 동안 액티브 전법 발동률 5% 증가','임시':'액티브 전법 발동 후, 2턴 동안 자신이 받는 피해 5.5% 감소','피험':'받는 피해 4.5% 감소','병정':'전투 시작 후 4턴 동안 받는 피해 6% 감소','수세':'자신이 후열이면 받는 피해 5% 감소','수토':'자신이 전열이면 받는 피해 5% 감소','기예':'피신 4.5% 증가','금고':'전투 시작 후 4턴 동안 피신 6% 증가','승민':'자신이 전열이면 피신 5% 증가','합전':'받는 병기 피해 5.5% 감소','선전':'전투 시작 후 4턴 동안 받는 병기 피해 9% 감소','모전':'받는 책략 피해 5.5% 감소','연지':'짝수 턴에 받는 책략 피해 9% 감소','근선':'전체 아군이 회복 효과를 받은 후, 1턴 동안 통솔 10 증가','병교':'아군 병종이 전부 다르면 전군이 받는 피해 5% 감소','적용':'전체 아군이 병기 피해를 준 후, 목표가 받는 피해 1% 증가(최대 4회 중첩)','적모':'아군 전체가 책략 피해를 받은 후, 받는 피해 1.2% 감소(최대 4회 중첩)','합모':'지력이 가장 높은 아군 단일 목표가 주는 피해 5% 증가','선용':'무력이 가장 높은 아군 단일 목표가 주는 피해 5% 증가','위수':'통솔이 가장 높은 아군 단일 목표가 받는 피해 4.5% 감소','임봉':'전열 랜덤 아군 단일 목표가 받는 피해 5% 감소','대파':'후열 랜덤 아군 단일 목표가 주는 피해 5.5% 증가','절봉':'전체 아군이 일반 공격을 받은 후, 주는 피해 1% 증가(최대 4회 중첩)','선위':'우군 2명의 회유 3.5% 증가','선지':'우군 2명의 심리 공격 3.5% 증가','비전':'우군 2명의 병기 피해 3.5% 증가','정시':'우군 2명의 책략 피해 3.5% 증가','피용':'우군 2명이 받는 병기 피해 3.5% 감소','겁지':'우군 2명이 받는 책략 피해 3.5% 감소','연사':'통솔 15포인트 증가'};
 const TRBASE={'창병':['창벽: 받는 추격 전법 피해 8% 감소','적진 제압: 관통 4% 증가','초지일관: 턴 행동 시마다 40% 확률(이미 손실된 병력 영향)로 방어 1스택 획득','예리한 공격: 일반 공격 피해 8% 증가','장창거마: 기병에게 주는 피해 8% 증가'],'기병':['용맹한 용사: 고유 액티브 전법 발동률 5% 증가','기병 돌진: 회심 피해 8% 증가','적진 돌격: 받는 책략 피해 6% 감소','여유만만: 피신 발동 후, 자신의 병력 회복(치유율 55%, 통솔 영향), 매 턴 최대 2회','방패 파괴: 방패병에게 주는 피해 8% 증가'],'방패병':['철벽 방어: 받는 병기 피해 6% 감소','확고한 정비: 주는 치유 효과 10% 증가','백전백승: 액티브 전법 피해 6% 증가','보보위영: 통솔이 자신보다 낮은 적군으로부터 받는 피해 4% 감소','포진 대기: 궁병에게 주는 피해 8% 증가']};
-const TRSUB={'장창병':['창병','파훼: 일반 공격 후, 65% 확률로 2턴 동안 목표의 받는 피해 3.5% 증가, 2회까지 중첩','타오르는 투지: 피해를 받을 때마다 50% 확률로 자신이 받는 피해 4% 감소, 2턴 지속, 최대 2회 중첩'],'단창병':['창병','격전: 받는 피해 3% 감소. 4번째 턴부터 전투 종료까지 주는 피해 8% 증가','완전 무장: 주는 피해 3% 증가, 받는 피해 3% 감소'],'경기병':['기병','질주: 전투 시작 초반 3턴까지, 피신 확률 3%, 피해 5% 증가','승세추격: 병력이 50% 미만인 적군에게 주는 피해 6% 증가'],'중기병':['기병','강인: 통솔 10포인트 증가. 자신이 이상 상태일 때, 받는 피해 5% 감소','철마금과: 전열 무장일 때, 후열 적군에게 받는 피해 6% 감소'],'중방패병':['방패병','불굴: 턴이 시작될 때마다 1턴 동안 자신의 받는 피해 8% 감소. 자신의 행동이 끝나면 4%까지 감소','굳건한 태세: 자신이 피해를 받을 때마다 50% 확률로 병력 회복(치유율 40%, 통솔 영향), 턴마다 최대 2회'],'검방패병':['방패병','정신 집중: 제어 상태를 처음 받으면 55% 확률로 1턴 동안 자신이 정신 회복 효과 획득','핏빛 전투: 자신에게 이상 상태가 부여되면 65% 확률로 자신이 주는 피해 4% 증가, 2턴 지속, 2회까지 중첩']};
+const TRSUB={'장궁병':['궁병','통찰: 매 턴 최초 피해를 준 후, 1턴 동안 목표가 받는 피해 5% 증가'],'석궁병':['궁병','강노: 목표에게 주는 피해 5% 증가, 목표가 보유한 이상 상태 1개당 추가로 1% 증가(3회까지)'],'장창병':['창병','파훼: 일반 공격 후, 65% 확률로 2턴 동안 목표의 받는 피해 3.5% 증가, 2회까지 중첩','타오르는 투지: 피해를 받을 때마다 50% 확률로 자신이 받는 피해 4% 감소, 2턴 지속, 최대 2회 중첩'],'단창병':['창병','격전: 받는 피해 3% 감소. 4번째 턴부터 전투 종료까지 주는 피해 8% 증가','완전 무장: 주는 피해 3% 증가, 받는 피해 3% 감소'],'경기병':['기병','질주: 전투 시작 초반 3턴까지, 피신 확률 3%, 피해 5% 증가','승세추격: 병력이 50% 미만인 적군에게 주는 피해 6% 증가'],'중기병':['기병','강인: 통솔 10포인트 증가. 자신이 이상 상태일 때, 받는 피해 5% 감소','철마금과: 전열 무장일 때, 후열 적군에게 받는 피해 6% 감소'],'중방패병':['방패병','불굴: 턴이 시작될 때마다 1턴 동안 자신의 받는 피해 8% 감소. 자신의 행동이 끝나면 4%까지 감소','굳건한 태세: 자신이 피해를 받을 때마다 50% 확률로 병력 회복(치유율 40%, 통솔 영향), 턴마다 최대 2회'],'검방패병':['방패병','정신 집중: 제어 상태를 처음 받으면 55% 확률로 1턴 동안 자신이 정신 회복 효과 획득','핏빛 전투: 자신에게 이상 상태가 부여되면 65% 확률로 자신이 주는 피해 4% 증가, 2턴 지속, 2회까지 중첩']};
 const trInfo=t=>{const sub=Object.keys(TRSUB).find(k=>t&&t.includes(k)),base=sub?TRSUB[sub][0]:Object.keys(TRBASE).find(k=>t&&t.includes(k));if(!base)return '';const r=[];if(sub)r.push(`<b>${esc(sub)}</b> 고급 특성 · ${esc(TRSUB[sub][1])}`,`<b>${esc(sub)}</b> 특수 정통 · ${esc(TRSUB[sub][2])}`);r.push(`<b>${esc(base)}</b> 기본 · `+TRBASE[base].map(esc).join(' / '));return `<div class="m" style="font-size:11px;line-height:1.5">${r.join('<br>')}</div>`};
 const EXD={'무쌍':'방천극 전용 특기, 여포가 장착 시 고유 전법 발동률 15% 증가. 발동 성공 후 사라진다.','숙고':'여장군 갑옷 전용 특기, 사마의가 장착 시 4번째 턴 시작 후 묘책 확률과 묘책 피해 15% 증가.','완벽':'화씨벽 전용 특기, 자신이 현재 병력의 5%를 초과하는 피해를 받으면 55% 확률로 이번 피해를 면역. 최대 2회 발동.','천기':'칠성등 전용 특기, 제갈량이 장착 시 자신이 고유 전법으로 피해를 준 후 목표가 다음에 받는 책략 피해 12% 증가.','반석':'황금중갑 전용 특기, 전투 시작 후 첫 2턴 동안 자신의 통솔 35포인트 증가.','무성':'청룡언월도 전용 특기, 관우가 장착 시 전투 1번째 턴에 고유 전법 발동률 8% 증가, 침묵 면역.','인덕':'자웅쌍고검 전용 특기, 유비가 장착 시 전투 시작 시 우군 2명의 전체 속성 3% 증가.','간계':'상아 바둑돌 전용 특기, 가후가 장착 시 적군 전체가 자신들의 우군에게 주는 피해 30% 증가.','간웅':'청강검 전용 특기, 조조가 장착 시 전투 1번째 턴에 랜덤 적군 2명의 최고 속성이 2턴 동안 8% 감소.','풍운':'공작털 부채 전용 특기, 주유가 장착 시 묘책 확률 10% 증가.','계승':'기린 갑옷 전용 특기, 강유가 장착 시 고유 전법 발동 시 해당 턴에 아군 전체가 이미 9회 피해를 입혔다면 25% 확률로 토벌을 1회 추가 발동.','효희':'홍란궁 전용 특기, 손상향이 장착 시 전투 시작 후 3턴 동안 회심 확률 15% 증가, 후열에게 주는 피해 5% 증가.','혈투':'현철 건갑 전용 특기, 하후돈이 장착 시 3번째 턴부터 주는 피해와 무력 14% 증가.','깃털':'천운궁 전용 특기, 태사자가 장착 시 일반 공격 후 추격 전법 피해 4% 증가. 최대 4회 중첩, 턴 종료 시까지 지속.','묘책':'자오의 칼 전용 특기, 위연이 장착 시 첫 턴 시작 후 랜덤 적군 2명에게 3턴 동안 지속되는 위협을 부여한다.','설한':'황금 지팡이 전용 특기, 왕이가 장착 시 이성에게 주는 피해 10% 증가, 연타율 10% 증가.','황천':'구원자의 도포 전용 특기, 장각이 장착 시 고유 전법을 발동할 경우 전체 적군이 받는 책략 피해 8% 2턴 동안 증가. 2회 중첩 가능.','근학':'영웅 장비의 전용 특기, 토지 수비군과 교전 시 전체 부대의 획득 경험치 3% 증가. 효과 중첩 가능.','선술':'둔갑천서 전용 특기, 좌자가 장착 시 전투 시작 후 3턴 동안 턴 종료 시마다 병력이 가장 낮은 아군 단일 목표가 방어 1스택 획득.'};
 const BSD={'책정':'전투 7번째 턴에 회심과 묘책 확률 12% 증가, 전투 종료까지 지속.','의지':'전투 4번째 턴에 자신이 턴 종료 시까지 지속되는 정신 회복 상태를 획득.','무외':'전투 1번째 턴에 1턴 동안 자신이 무장 해제 상태로부터 면역.','지혜':'전투 3번째 턴에 자신이 1턴 동안 침묵 상태로부터 면역.','선방':'전투 2번째 턴에 자신이 방어 1스택을 획득.','패기':'책략 피해를 준 후, 30% 확률로 목표의 통솔 1턴 동안 6포인트 감소.','신궁':'전투 4번째 턴에 자신이 턴 종료 시까지 지속되는 백발백중 상태를 획득.','호위':'전투 3번째 턴에 랜덤 적군 단일 목표를 1턴 동안 조롱.','극복':'전투 4번째 턴에 회유와 심리 공격 2턴 동안 9% 증가.','신위':'누적 병기 피해를 준 뒤 자신의 무력 1포인트 증가. 최대 10회 중첩, 전투 종료까지 지속.','무형':'전투 2번째 턴에 병력이 가장 낮은 적군에게 30%의 병기 피해를 준다.','침착':'전투 1번째 턴에 1턴 동안 자신이 혼란 상태로부터 면역.','지원':'전투 2번째 턴에 랜덤 우군 단일 목표의 병력 회복(치유율 60%).','궤술':'전투 4번째 턴에 랜덤 적군 단일 목표에게 1턴 동안 지속되는 무장 해제 또는 침묵을 부여.','비공':'전투 2번째 턴에 랜덤 적군 단일 목표의 주는 피해 2턴 동안 6% 감소.'};

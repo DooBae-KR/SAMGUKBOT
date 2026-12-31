@@ -125,3 +125,18 @@
 .rkx-t{font-weight:900;color:var(--bronze);font-size:13px}.rkx-ds{font-size:13px}.rkx-ds b{color:#2e7d32}
 @media(max-width:760px){.rkx-top{grid-template-columns:minmax(0,1fr)}.rkx-hd{display:none}.rkx:first-child{border-top:1px solid var(--line)}
  .rkx-row{grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"no deck t" ". tacs tacs" ". ds ds"}.rkx-no{grid-area:no}.rkx-deck{grid-area:deck}.rkx-tacs{grid-area:tacs}.rkx-t{grid-area:t}.rkx-ds{grid-area:ds}.rkx-pics img,.rkx-pics .ph{width:34px;height:44px}}
+/* 시뮬레이션: 진형 선택, 돌·스탯 배분 */
+.gx-fmrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 6px}
+.gx-fm select{font:inherit;font-size:13.5px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:#fff}
+.gx-st{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.gx-sv{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;background:#fff}
+.gx-sv.gx-au{background:#faf7f0}
+.gx-sl{font-weight:700;min-width:2.6em}
+.gx-sv button{font:inherit;width:28px;height:28px;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:pointer;line-height:1}
+.gx-sv button:disabled{opacity:.35;cursor:default}
+.gx-sv input{width:3.6em;font:inherit;text-align:center;padding:3px 2px;border:1px solid var(--line);border-radius:4px}
+.gx-sf{margin-left:auto;font-size:12.5px;color:#6b5a44;white-space:nowrap}
+.gx-left{color:var(--fire)}
+.gx-auto{font:inherit;font-size:12.5px;margin-left:4px;padding:3px 8px;border:1px solid var(--fire);border-radius:4px;background:#fff;color:var(--fire);cursor:pointer}
+.gx-auto:disabled{opacity:.45;cursor:default}
+@media (max-width:560px){.gx-st{grid-template-columns:1fr}}
