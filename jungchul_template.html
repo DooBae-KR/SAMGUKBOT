@@ -700,34 +700,39 @@ const SGC_T={ram:{nm:'충차',sec:180,c:'#f59e0b',tiers:[['12','천공 1·2급 �
  cat:{nm:'투석차',sec:30,c:'#38bdf8',tiers:[['12','천공 1·2급 투석차',300],['3','천공 3급 투석차',400],['4','천공 4급 투석차',500],['5','천공 5급 벽력차',600]]}};
 const SGC_D=(INIT&&INIT.sg&&Array.isArray(INIT.sg.u)&&INIT.sg.u.length)?INIT.sg:{u:[{nm:'우리 동맹',n:0,cg:0,snap:'',jobs:[]}],cj:'천공'};
 const SGK='jc_sgc_v1';
-const sgcNew=()=>({u:0,n:SGC_D.u[0].n,cg:SGC_D.u[0].cg,per:{ram:2,cat:2},drv:1,mode:{ram:'12',cat:'12'},cnt:{ram:{},cat:{}},hp:''});
+const sgcNew=()=>({u:0,n:SGC_D.u[0].n,cg:SGC_D.u[0].cg,per:{ram:2,cat:2},drv:1,mode:{ram:'12',cat:'12'},cnt:{ram:{},cat:{}},hp:'',ammo:20,dur:60});
 let SG=(()=>{try{const o=JSON.parse(localStorage.getItem(SGK)||'null');return o&&o.per&&o.cnt?o:null}catch(e){return null}})()||sgcNew();
-if(!SGC_D.u[SG.u])SG.u=0;
+if(!SGC_D.u[SG.u])SG.u=0;if(SG.ammo==null)SG.ammo=20;if(SG.dur==null)SG.dur=60;
 const sgcSave=()=>{try{localStorage.setItem(SGK,JSON.stringify(SG))}catch(e){}};
 const sgcInt=(v,lo,hi)=>{v=Math.floor(+v);return isFinite(v)?Math.max(lo,Math.min(hi,v)):lo};
 const sgcEsc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const sgcDur=sec=>{if(!isFinite(sec))return '-';sec=Math.ceil(sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (h?h+'시간 ':'')+(h||m?m+'분':'')+(!h&&s?(m?' ':'')+s+'초':'')||'0초'};
 function sgcCap(k){return SG.cg*SG.per[k]}
 function sgcFill(k){const cap=sgcCap(k),m=SG.mode[k];if(m&&m!=='mix'){SG.cnt[k]={};SG.cnt[k][m]=cap}}   // 한꺼번에 고른 급수면 만들 수 있는 대수를 전부 그 급수로
+// 투석차는 탄약 횟수(직업 업그레이드에 따라 20회·25회)만큼만 쏜다. 충차는 횟수 제한 없이 3분마다 친다.
 function sgcCalc(){
- const R={},dev=[];let built=0;
+ const R={},dev=[],T0=Math.max(1,SG.dur)*60,am=Math.max(0,SG.ammo),tc=am*SGC_T.cat.sec;let built=0;
+ const inT=(k,v)=>k==='cat'?v*Math.min(am,Math.floor(T0/SGC_T.cat.sec)):v*Math.floor(T0/SGC_T.ram.sec);   // 정한 공성 시간 안에 한 대가 깎는 내구도
  for(const k of ['ram','cat']){const T=SGC_T[k],cap=sgcCap(k);let n=0;const rows=T.tiers.map(([id,nm,v])=>{const c=sgcInt(SG.cnt[k][id]||0,0,99999);n+=c;return {id,nm,v,c}});
-  R[k]={cap,n,over:n>cap,rows};rows.forEach(r=>{for(let i=0;i<r.c;i++)dev.push({k,v:r.v,ph:r.v*3600/T.sec})});built+=n}
- const drv=SG.n*SG.drv;dev.sort((a,b)=>b.ph-a.ph);const use=dev.slice(0,Math.min(dev.length,drv));   // 조종 부대가 모자라면 시간당 효율 높은 장치부터 태운다
- const S={ram:{n:0,hit:0,ph:0},cat:{n:0,hit:0,ph:0}};use.forEach(d=>{const s=S[d.k];s.n++;s.hit+=d.v;s.ph+=d.ph});
- return {R,built,drv,use:use.length,idle:dev.length-use.length,spare:Math.max(0,drv-dev.length),S,ph:S.ram.ph+S.cat.ph}}
+  R[k]={cap,n,over:n>cap,rows};rows.forEach(r=>{for(let i=0;i<r.c;i++)dev.push({k,v:r.v,d:inT(k,r.v)})});built+=n}
+ const drv=SG.n*SG.drv;dev.sort((a,b)=>b.d-a.d);const use=dev.slice(0,Math.min(dev.length,drv));   // 조종 부대가 모자라면 정한 시간 안에 더 많이 깎는 장치부터 태운다
+ const S={ram:{n:0,hit:0,ph:0,tot:0},cat:{n:0,hit:0,ph:0,tot:0}};use.forEach(x=>{const s=S[x.k];s.n++;s.hit+=x.v;s.ph+=x.v*3600/SGC_T[x.k].sec;s.tot+=x.d});
+ const rr=S.ram.ph/3600,rc=S.cat.ph/3600,cmax=S.cat.hit*am;   // 초당 피해, 투석차가 다 쏘면 깎는 총량
+ const eta=hp=>{if(!hp)return NaN;if((rr+rc)*tc>=hp)return hp/(rr+rc);if(rr<=0)return Infinity;return tc+(hp-(rr+rc)*tc)/rr};
+ return {R,built,drv,use:use.length,idle:dev.length-use.length,spare:Math.max(0,drv-dev.length),S,tot:S.ram.tot+S.cat.tot,tc,cmax,eta,T0}}
 function sgcView(){const el=$('#sgcalc');if(!el)return;const U=SGC_D.u,cu=U[SG.u]||U[0],X=sgcCalc(),pct=SG.n?Math.round(SG.cg/SG.n*1000)/10:0;
  const tierSel=k=>`<select data-sg="all" data-k="${k}"><option value="mix"${SG.mode[k]==='mix'?' selected':''}>직접 나눠 넣기</option>${SGC_T[k].tiers.map(([id,nm])=>`<option value="${id}"${SG.mode[k]===id?' selected':''}>전부 ${sgcEsc(nm.replace('천공 ',''))}</option>`).join('')}</select>`;
  const panel=k=>{const T=SGC_T[k],r=X.R[k],s=X.S[k];return `<div class="ep" style="--c:${T.c}"><div class="et"><b>${T.nm}</b><span class="cyc">${T.sec>=60?T.sec/60+'분':T.sec+'초'}마다 1회</span><span class="cap">만들 수 있는 수 <b>${fmt(r.cap)}</b>대</span></div>
   <div class="all">급수 ${tierSel(k)}</div>
   <table><thead><tr><th>급수</th><th>공성치</th><th>시간당/대</th><th>대수</th></tr></thead><tbody>${r.rows.map(x=>`<tr><td>${sgcEsc(x.nm.replace('천공 ',''))}</td><td class="v">${fmt(x.v)}</td><td>${fmt(x.v*3600/T.sec)}</td><td><input type="text" inputmode="numeric" autocomplete="off" data-sg="cnt" data-k="${k}" data-t="${x.id}" value="${x.c}"></td></tr>`).join('')}</tbody></table>
+  ${k==='cat'?`<div class="all" style="margin:8px 0 0">탄약 <select data-sg="ammo">${[20,25].map(a=>`<option value="${a}"${SG.ammo===a?' selected':''}>${a}회</option>`).join('')}${[20,25].includes(SG.ammo)?'':`<option value="${SG.ammo}" selected>${SG.ammo}회</option>`}</select><input type="text" inputmode="numeric" autocomplete="off" data-sg="ammo" data-k="in" value="${SG.ammo}" style="width:64px" title="직접 입력"> 회 · 다 쏘는 데 ${sgcDur(SG.ammo*T.sec)}</div>`:''}
   <div class="ft">${r.over?`<span class="bd2">넣은 대수 ${fmt(r.n)}대가 만들 수 있는 ${fmt(r.cap)}대보다 많아요.</span>`:`넣은 대수 ${fmt(r.n)} / ${fmt(r.cap)}대`} · 실제 투입 ${fmt(s.n)}대 · 한 바퀴 공성치 <b style="color:${T.c}">${fmt(s.hit)}</b></div></div>`};
- const mix=X.use?`충차 ${fmt(X.S.ram.ph)} + 투석차 ${fmt(X.S.cat.ph)}`:'투입된 장치가 없어요';
+ const mix=X.use?`충차 ${fmt(X.S.ram.tot)} + 투석차 ${fmt(X.S.cat.tot)}`:'투입된 장치가 없어요';
  const cmp=X.built>X.drv?`<div class="b"><span>조종 부대 부족</span><b>${fmt(X.built-X.drv)}대 놀아요</b><em>장치 ${fmt(X.built)}대 · 조종 부대 ${fmt(X.drv)}개</em></div>`:`<div><span>조종 부대 여유</span><b>${fmt(X.spare)}개</b><em>장치 ${fmt(X.built)}대 · 조종 부대 ${fmt(X.drv)}개</em></div>`;
- const hp=sgcInt(SG.hp||0,0,1e12),eta=hp&&X.ph?hp/X.ph*3600:NaN;
- const r1=SGC_T.ram.tiers[0][2]*3600/SGC_T.ram.sec,c1=SGC_T.cat.tiers[0][2]*3600/SGC_T.cat.sec,best5=SGC_T.ram.tiers[3][2]*3600/SGC_T.ram.sec;
- const ins=`같은 1대라도 <b>투석차 1·2급(시간당 ${fmt(c1)})이 충차 5급 보강 충차(시간당 ${fmt(best5)})보다 ${Math.round(c1/best5*10)/10}배</b> 세요. 충차는 3분에 한 번, 투석차는 30초에 한 번 때리기 때문이에요. 조종 부대가 모자랄 때는 투석차부터 태우는 게 유리하고, 계산기도 그 순서로 태워요.`;
- el.innerHTML=`<div class="sgc-h"><h3>⚔ 공성 계산기</h3><span class="sub">천공 1명이 충차 ${SG.per.ram}대 · 투석차 ${SG.per.cat}대를 만든다는 기준으로, 급수를 골라 공성 피해를 계산해요.</span></div>
+ const hp=sgcInt(SG.hp||0,0,1e12),eta=X.eta(hp);
+ const am=SG.ammo,c1=SGC_T.cat.tiers[0][2],r1=SGC_T.ram.tiers[0][2],ct=c1*am,catch1=Math.ceil(ct/r1)*SGC_T.ram.sec;
+ const ins=`투석차는 처음 <b>${sgcDur(am*30)}</b>(${am}회) 동안은 충차보다 훨씬 세지만(1·2급 기준 1분에 ${fmt(c1*2)} vs ${fmt(r1/3)}), 탄약을 다 쏘면 멈춰요. 1·2급 투석차 1대가 쏘는 총량은 <b>${fmt(ct)}</b>이고, 1·2급 충차는 <b>${sgcDur(catch1)}</b>이면 그만큼 깎아요. 그래서 짧게 몰아치는 공성은 투석차, 오래 버티는 성은 충차가 중심이에요. 조종 부대가 모자라면 계산기는 아래 공성 시간 안에 더 많이 깎는 장치부터 태워요.`;
+ el.innerHTML=`<div class="sgc-h"><h3>⚔ 공성 계산기</h3><span class="sub">천공 1명이 충차 ${SG.per.ram}대 · 투석차 ${SG.per.cat}대를 만든다는 기준으로, 급수와 투석차 탄약을 골라 공성 피해를 계산해요.</span></div>
  <div class="sgc-in">${U.length>1?`<div><label>맹</label><select data-sg="u">${U.map((x,i)=>`<option value="${i}"${i===SG.u?' selected':''}>${sgcEsc(x.nm)}</option>`).join('')}</select></div>`:''}
   <div><label>동맹원 수</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="n" value="${SG.n}"></div>
   <div><label>천공 인원 수</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="cg" value="${SG.cg}"></div>
@@ -737,11 +742,11 @@ function sgcView(){const el=$('#sgcalc');if(!el)return;const U=SGC_D.u,cu=U[SG.u
   <div class="src"><span>인사 데이터${cu.snap?` (${sgcEsc(cu.snap)} 기준)`:''}: 동맹원 <b>${fmt(cu.n)}</b>명 중 ${sgcEsc(SGC_D.cj||'천공')} <b>${fmt(cu.cg)}</b>명</span><span class="ratio" title="천공 비율"><i style="width:${Math.min(100,pct)}%"></i></span><span>지금 입력 기준 천공 비율 <b>${pct}%</b> (${fmt(SG.cg)}/${fmt(SG.n)})</span><button class="rst" data-sg="reset">인사 데이터로 되돌리기</button></div></div>
  <div class="eng">${panel('ram')}${panel('cat')}</div>
  <div class="kp"><div><span>만들 수 있는 장치</span><b>${fmt(sgcCap('ram')+sgcCap('cat'))}대</b><em>충차 ${fmt(sgcCap('ram'))} · 투석차 ${fmt(sgcCap('cat'))}</em></div>${cmp}
-  <div class="w"><span>시간당 공성 피해</span><b>${fmt(X.ph)}</b><em>${mix}</em></div>
-  <div><span>1분당 공성 피해</span><b>${fmt(X.ph/60)}</b><em>투입 ${fmt(X.use)}대 기준</em></div></div>
- <div class="tgt"><div><label>깎을 내구도 (선택)</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="hp" value="${SG.hp||''}" placeholder="예: 300000"></div><div class="r">${hp?(X.ph?`예상 소요 <b>${sgcDur(eta)}</b> <span style="color:var(--mu);font-size:12px">(시간당 ${fmt(X.ph)} 기준, 첫 타격까지의 대기 제외)</span>`:'<span class="bd2">투입된 장치가 없어 계산할 수 없어요.</span>'):'<span style="color:var(--mu);font-size:12px">성의 내구도를 넣으면 다 깎는 데 걸리는 시간을 보여 줘요.</span>'}</div></div>
+  <div class="w"><span>${sgcDur(X.T0)} 동안 공성 피해</span><b>${fmt(X.tot)}</b><em>${mix}</em></div>
+  <div><span>투석차 탄약 소진</span><b>${X.S.cat.n?sgcDur(X.tc):'-'}</b><em>${X.S.cat.n?`그 뒤엔 충차만 1분에 ${fmt(X.S.ram.ph/60)}`:'투입된 투석차 없음'}</em></div></div>
+ <div class="tgt"><div><label>공성 시간 (분)</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="dur" value="${SG.dur}"></div><div><label>깎을 내구도 (선택)</label><input type="text" inputmode="numeric" autocomplete="off" data-sg="hp" value="${SG.hp||''}" placeholder="예: 300000"></div><div class="r">${hp?(!X.use?'<span class="bd2">투입된 장치가 없어 계산할 수 없어요.</span>':isFinite(eta)?`예상 소요 <b>${sgcDur(eta)}</b> <span style="color:var(--mu);font-size:12px">(투석차 탄약 소진 반영, 첫 타격까지의 대기 제외)</span>`:`<span class="bd2">충차 없이 투석차만으로는 ${fmt(X.cmax)}까지만 깎여요.</span>`):'<span style="color:var(--mu);font-size:12px">성의 내구도를 넣으면 다 깎는 데 걸리는 시간을 보여 줘요.</span>'}</div></div>
  <div class="ins">💡 ${ins}</div>
- <div class="nt">• 급수별 공성치와 타격 주기는 게임 ‘공성치’ 설명 그대로예요(충차 3분·투석차 30초마다 1회). 공성치만큼 내구도가 깎인다고 보고 계산해요.<br>• 무장 1명당 공성치 +100은 전쟁 장치를 조종하면 바뀔 수 있다고 되어 있어 넣지 않았어요.<br>• 투석차(벽력차)·포석기가 유저 주성을 칠 때는 한 발에 내구도 50%씩, 2,000까지만 깎여요. 이 계산은 성지·관문 같은 일반 공성 기준이에요.<br>• 입력값은 이 브라우저에만 저장돼요.</div>`}
+ <div class="nt">• 급수별 공성치와 타격 주기는 게임 ‘공성치’ 설명 그대로예요(충차 3분·투석차 30초마다 1회). 공성치만큼 내구도가 깎인다고 보고 계산해요.<br>• 투석차는 탄약 횟수만큼만 쏴요(직업 업그레이드에 따라 20회·25회). 충차는 횟수 제한 없이 계산해요.<br>• 무장 1명당 공성치 +100은 전쟁 장치를 조종하면 바뀔 수 있다고 되어 있어 넣지 않았어요.<br>• 투석차(벽력차)·포석기가 유저 주성을 칠 때는 한 발에 내구도 50%씩, 2,000까지만 깎여요. 이 계산은 성지·관문 같은 일반 공성 기준이에요.<br>• 입력값은 이 브라우저에만 저장돼요.</div>`}
 function renderCalc(){sgcFill('ram');sgcFill('cat');sgcView()}
 function sgcOn(e){const t=e.target.closest&&e.target.closest('#sgcalc [data-sg]');if(!t)return;const a=t.dataset.sg,k=t.dataset.k;
  if(e.type==='click'&&a!=='reset')return;if(e.type!=='click'&&a==='reset')return;
@@ -749,7 +754,7 @@ function sgcOn(e){const t=e.target.closest&&e.target.closest('#sgcalc [data-sg]'
  else if(a==='u'){SG.u=sgcInt(t.value,0,SGC_D.u.length-1);const cu=SGC_D.u[SG.u];SG.n=cu.n;SG.cg=cu.cg}
  else if(a==='n')SG.n=sgcInt(t.value,0,9999);else if(a==='cg')SG.cg=sgcInt(t.value,0,9999);
  else if(a==='pr')SG.per.ram=sgcInt(t.value,0,99);else if(a==='pc')SG.per.cat=sgcInt(t.value,0,99);
- else if(a==='drv')SG.drv=sgcInt(t.value,0,99);else if(a==='hp')SG.hp=t.value;
+ else if(a==='drv')SG.drv=sgcInt(t.value,0,99);else if(a==='ammo')SG.ammo=sgcInt(t.value,0,999);else if(a==='dur')SG.dur=sgcInt(t.value,1,1440);else if(a==='hp')SG.hp=t.value;
  else if(a==='all'){SG.mode[k]=t.value;if(t.value==='mix'&&!Object.values(SG.cnt[k]).some(v=>+v))SG.cnt[k]={'12':sgcCap(k)}}
  else if(a==='cnt'){SG.mode[k]='mix';SG.cnt[k][t.dataset.t]=sgcInt(t.value,0,99999)}
  sgcSave();if(e.type==='input'&&t.value.trim()==='')return;const f=document.activeElement,fs=f&&f.dataset?(f.dataset.sg+'|'+(f.dataset.k||'')+'|'+(f.dataset.t||'')):'',pos=f&&f.selectionStart;
