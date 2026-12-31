@@ -94,7 +94,7 @@ def norm_form(s):
 
 class Analyzer:
     def __init__(self, season=2, owned=None, opponents=8, workers=None, seed=7, log=lambda *a: print(*a, file=sys.stderr), game=None,
-                 report_opponents=0, known=None):
+                 report_opponents=0, known=None, sides=2):
         """game: {"SD": {"HD", "SKD"}, "S<시즌>": 티어덱} — 봇이 쓰는 데이터(시트 능력치 반영)를 그대로 넘길 때. 없으면 tier_template.html.
         opponents: 고르는 단계(1~3단계)에서 겨룰 상위 티어덱 수. report_opponents: 최종 승률·상성표에 쓸 티어덱 수(0 = 그 시즌의 쓸 수 있는 덱 전부).
         known: 다른 분석에서 모인 부대 승률 [{"heroes","order","tac","form","rate","runs"}] — 보유한 장수·전법으로 만들 수 있으면 후보로 같이 겨룬다."""
@@ -132,6 +132,7 @@ class Analyzer:
         self.opponents = self.build_opponents(report_opponents or 999)
         self.n_search = max(1, min(opponents or 8, len(self.opponents)))
         self.known = [k for k in (known or []) if isinstance(k, dict)]
+        self.sides = 1 if int(sides or 2) == 1 else 2                  # 1: 상대마다 내 덱 왼쪽에서만 판수만큼(좌우 바꾸지 않음, 두배님 12-31)
         self.workers = workers or max(1, min(os.cpu_count() or 1, 8))
         self.cache, self.battles = {}, 0; self.proc = None
 
@@ -180,7 +181,7 @@ class Analyzer:
     def start(self):
         self.proc = subprocess.Popen(["node", str(ROOT / "deck_optimizer_sim.cjs")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      text=True, encoding="utf-8", cwd=str(ROOT))
-        r = self._call({"op": "init", "HD": self.hd, "SKD": self.skd, "workers": self.workers,
+        r = self._call({"op": "init", "HD": self.hd, "SKD": self.skd, "workers": self.workers, "sides": self.sides,
                         "opponents": [{"name": o["name"], "form": o["form"], "team": o["team"]} for o in self.opponents]})
         if not r.get("ok"): raise RuntimeError(r.get("error"))
 
@@ -443,7 +444,7 @@ class Analyzer:
         out = {"heroes": [{"n": h, "nation": self.hd[h].get("nation"), "pos": self.hd[h].get("pos"), "style": self.hd[h].get("style"),
                            "sktype": self.hd[h].get("sktype"), "tactics": u["tac"].get(h, [])} for h in u["order"]],
                "form": u["form"], "rate": self.rate(res), "win": res["win"], "loss": res["loss"], "draw": res["draw"], "runs": res["runs"],
-               "per": [{"name": o["name"], "tier": o["tier"], "win": w, "runs": final * 2} for o, w in zip(self.opponents, res["per"])]}
+               "per": [{"name": o["name"], "tier": o["tier"], "win": w, "runs": final * self.sides} for o, w in zip(self.opponents, res["per"])]}
         out["eval"] = self.evaluation(out["per"], det)
         if det:
             st = (det[0].get("stats") or [[]])[0]
@@ -466,7 +467,7 @@ class Analyzer:
                 "units": sorted(({**self.unit_json(u, final, det[i - 1] if i - 1 < len(det) else None), "pick": i} for i, u in enumerate(plan, 1)), key=lambda x: -x["rate"]), "stages": stages,
                 "hero_rank": sorted(({"n": h, "rate": r} for h, r in hscore.items()), key=lambda x: -x["rate"]),
                 "baseline": {**{k: v for k, v in baseline.items() if k != "units"}, "units": [self.unit_json(u, final) for u in baseline.get("units", [])]},
-                "battles": self.battles, "seconds": round(secs, 1), "final_runs": final * 2 * len(self.opponents)}
+                "battles": self.battles, "seconds": round(secs, 1), "final_runs": final * self.sides * len(self.opponents)}
 
 
 def render_md(d, level=1):
@@ -482,7 +483,7 @@ def render_md(d, level=1):
         L.append(f"- ⚠ 장수 능력치·전법 데이터가 갖춰진 상대 티어덱이 {len(d['opponents'])}개뿐이라(요청 {d['opponents_wanted']}개) 승률의 신뢰도가 낮습니다")
     L += [
          f"- 상대: 시즌 티어 순 상위 {len(d['opponents'])}덱 — " + ", ".join(x["name"] for x in d["opponents"]),
-         f"- 부대 승률: 상대마다 {d['final_runs'] // len(d['opponents'])}회(좌우 절반씩), 고르는 데 쓰지 않은 새 전투로 다시 잰 값 · 무승부는 승리 아님",
+         f"- 부대 승률: 상대마다 {d['final_runs'] // len(d['opponents'])}회, 고르는 데 쓰지 않은 새 전투로 다시 잰 값 · 무승부는 승리 아님",
          f"- 부대는 승률 순입니다. 한 부대가 쓴 장수·전법은 다른 부대에서 쓰지 않습니다 · 총 모의 전투 {d['battles']:,}회 · {d['seconds']:.0f}초", ""]
     for i, u in enumerate(d["units"], 1):
         L.append(f"{'#' * (level + 1)} {i}부대 — {' · '.join(h['n'] for h in u['heroes'])} ({u['form'] or '진형 없음'}) · 모의 승률 {pct(u['rate'])}")

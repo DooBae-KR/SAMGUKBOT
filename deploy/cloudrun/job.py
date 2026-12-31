@@ -67,7 +67,7 @@ def main():
 
         an = deck_optimizer.Analyzer(int(inp["season"]), inp.get("owned") or {}, int(inp.get("opponents") or 8),
                                      workers=int(os.environ.get("OPT_WORKERS") or 0) or os.cpu_count(), log=log, game=inp.get("game"),
-                                     report_opponents=int(inp.get("report_opponents") or 0), known=inp.get("known") or [])
+                                     report_opponents=int(inp.get("report_opponents") or 0), known=inp.get("known") or [], sides=int(inp.get("sides") or 2))
         log(f"보유 장수 {len(an.heroes)}명 · 전법 {len(an.tactics)}개 · 상대 {len(an.opponents)}덱(고르기 {an.n_search}덱) · 모인 승률 {len(an.known)}개 · CPU {an.workers}개")
         if len(an.heroes) < 3: raise RuntimeError("겨룰 수 있는 보유 장수가 3명보다 적어요. 도감에서 보유 장수를 먼저 체크해 주세요.")
         keep = ("quick", "opt_battles", "final", "shortlist", "appear", "top_first", "top_next", "detail")           # 데모 서버 등에서 가볍게 돌릴 때

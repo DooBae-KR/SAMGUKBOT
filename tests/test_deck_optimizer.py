@@ -86,6 +86,15 @@ class DeckOptimizer(unittest.TestCase):
         self.assertEqual(len(fits), 1); self.assertEqual(fits[0]['order'], known[0]['order'])
         self.assertEqual(a.known_fits(['조조', '조운'], a.tactics), [])     # 장수가 없으면 쓰지 않음
 
+    def test_one_side_battles(self):
+        best = self.result['units'][0]
+        u = {'heroes': [h['n'] for h in best['heroes']], 'order': [h['n'] for h in best['heroes']], 'tac': {h['n']: h['tactics'] for h in best['heroes']}, 'form': best['form']}
+        a = D.Analyzer(2, self.owned, opponents=3, workers=1, log=QUIET, sides=1); a.start()
+        try:
+            a.evaluate([u], 7, salt=5); res = u['score'][(7, 5)]
+            self.assertEqual(res['runs'], len(a.opponents) * 7)          # 좌우를 바꾸지 않으면 상대마다 판수 그대로
+        finally: a.close()
+
     def test_markdown_report(self):
         md = D.render_md(self.result)
         self.assertIn('1부대', md)

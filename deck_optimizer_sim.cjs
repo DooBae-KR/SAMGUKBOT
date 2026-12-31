@@ -26,11 +26,12 @@ function seeded(seed) {
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 
-function evalJob(ctx, HD, SKD, opponents, job, battles, salt, n) {
+function evalJob(ctx, HD, SKD, opponents, job, battles, salt, n, sides) {
+  const dirs = +sides === 1 ? [false] : [false, true];   // sides 1: 내 덱 왼쪽에서만 battles판(좌우 바꾸지 않음)
   let win = 0, loss = 0, draw = 0; const per = [];
   for (const [j, o] of opponents.slice(0, n || opponents.length).entries()) {
     let w = 0;
-    for (const reverse of [false, true]) {
+    for (const reverse of dirs) {
       const random = seeded(20261212 + (salt | 0) * 7919 + j * 2 + (reverse ? 1 : 0));
       const r = ctx.simRun(reverse ? o.team : job.team, reverse ? job.team : o.team, HD, SKD,
         { up: 0, troops: 10000, f0: reverse ? o.form : job.form, f1: reverse ? job.form : o.form, random }, battles);
@@ -39,7 +40,7 @@ function evalJob(ctx, HD, SKD, opponents, job, battles, salt, n) {
     }
     per.push(w);
   }
-  return { win, loss, draw, runs: per.length * battles * 2, per };
+  return { win, loss, draw, runs: per.length * battles * dirs.length, per };
 }
 
 
@@ -74,9 +75,9 @@ function detailJob(ctx, HD, SKD, opponents, job, battles) {
 }
 
 if (!isMainThread) {
-  const { HD, SKD, opponents } = workerData; const ctx = loadEngine(HD, SKD);
+  const { HD, SKD, opponents, sides } = workerData; const ctx = loadEngine(HD, SKD);
   parentPort.on('message', ({ jobs, battles, salt, n, id, op }) => {
-    try { parentPort.postMessage({ id, results: jobs.map(j => op === 'detail' ? detailJob(ctx, HD, SKD, opponents, j, battles) : evalJob(ctx, HD, SKD, opponents, j, battles, salt, n)) }); }
+    try { parentPort.postMessage({ id, results: jobs.map(j => op === 'detail' ? detailJob(ctx, HD, SKD, opponents, j, battles) : evalJob(ctx, HD, SKD, opponents, j, battles, salt, n, sides)) }); }
     catch (e) { parentPort.postMessage({ id, error: String(e && e.stack || e) }); }
   });
 } else {
@@ -88,7 +89,7 @@ if (!isMainThread) {
   async function handle(msg) {
     if (msg.op === 'init') {
       for (const w of pool) await w.terminate();
-      state = { HD: msg.HD, SKD: msg.SKD, opponents: msg.opponents };
+      state = { HD: msg.HD, SKD: msg.SKD, opponents: msg.opponents, sides: +msg.sides === 1 ? 1 : 2 };
       loadEngine(state.HD, state.SKD);    // 엔진을 읽을 수 있는지 먼저 확인
       const n = Math.max(1, Math.min(+msg.workers || 1, 16));
       pool = Array.from({ length: n }, () => {

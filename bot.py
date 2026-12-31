@@ -9848,7 +9848,7 @@ OPT_PASS_PATH, OPT_ORDER_PATH, OPT_JOB_PATH = Path("opt_pass.json"), Path("opt_o
 OPT_STATS_PATH = Path("opt_stats.json")                  # 모인 부대 승률(누가 돌렸는지는 저장하지 않음)
 
 
-OPT_FINAL = int(os.environ.get("OPT_FINAL", "10"))     # 덱 전수 분석 검증 판수(상대 덱마다 좌우 이만큼씩, 10이면 덱당 20판)
+OPT_FINAL = int(os.environ.get("OPT_FINAL", "20"))     # 덱 전수 분석 검증 판수: 상대 덱마다 이만큼(좌우 바꾸지 않음, 두배님 12-31 "그냥 20판")
 OPT_USE_PATH = Path(os.environ.get("OPT_USE_PATH", "optuse.json"))   # 제작자 페이지용 덱추천 사용·결제 기록(본 서버 DB 한 곳에 모음)
 _optuse_lock = threading.Lock()
 
@@ -9937,7 +9937,7 @@ def opt_input(j):
     hd, skd = reco_defs(); s = int(j["season"])
     known = OPT.stats_known(store_get("opt_stats", OPT_STATS_PATH, {}) or {}, s)
     return {"ok": True, "ref": opt_ref(), "season": s, "units": 5, "opponents": 8, "report_opponents": 0, "known": known, "owned": j["owned"],
-            "params": {"final": OPT_FINAL},                               # 검증 판수: 상대 덱 하나당 좌우 OPT_FINAL판씩(두배님 12-31: 20판 = 10+10)
+            "params": {"final": OPT_FINAL}, "sides": 1,                   # 검증 판수: 상대 덱 하나당 OPT_FINAL판, 내 덱 왼쪽에서만
             "game": {"SD": {"HD": hd, "SKD": skd}, f"S{s}": tier_data().get(f"S{s}") or []}}
 
 

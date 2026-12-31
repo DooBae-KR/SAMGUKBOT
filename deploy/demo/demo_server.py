@@ -31,8 +31,8 @@ PORT = int(os.environ.get("PORT", "8080"))
 PUBLIC_URL = (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or f"http://127.0.0.1:{PORT}").rstrip("/")
 GAME = D.load_game()
 SEASONS = [s for s in (1, 2, 3, 5) if GAME.get(f"S{s}")]
-LIGHT = {"quick": 2, "opt_battles": 2, "final": 10, "shortlist": 9, "top_first": 3, "top_next": 2, "detail": 5}
-LIGHT_BIG = {"quick": 1, "opt_battles": 1, "final": 10, "shortlist": 7, "appear": 4, "top_first": 1, "top_next": 1, "detail": 4}   # 불러온 보유 목록(장수가 많을 때)
+LIGHT = {"quick": 2, "opt_battles": 2, "final": 20, "shortlist": 9, "top_first": 3, "top_next": 2, "detail": 5}
+LIGHT_BIG = {"quick": 1, "opt_battles": 1, "final": 20, "shortlist": 7, "appear": 4, "top_first": 1, "top_next": 1, "detail": 4}   # 불러온 보유 목록(장수가 많을 때)
 LOCK = threading.Lock()
 PASSES, ORDERS, JOBS, OWNED = {}, {}, {}, {}     # OWNED: 사람마다 불러온 보유 목록 {"name", "heroes", "tactics"}
 DETAIL, STATS = {}, {}                           # 작업별 전보, 모인 부대 승률(누가 돌렸는지 없이)
@@ -234,7 +234,7 @@ class H(BaseHTTPRequestHandler):
             if not j or j["status"] not in ("queued", "running"): return self.send(404, {"ok": False, "error": "끝났거나 없는 작업"})
             if raw is None:
                 j.update(status="running", started=O.now(), progress="장수 조합을 겨루는 중"); s = j["season"]
-                return self.send(200, {"ok": True, "ref": "local", "season": s, "units": 5, "opponents": 6, "report_opponents": 0, "known": O.stats_known(STATS, s),
+                return self.send(200, {"ok": True, "ref": "local", "season": s, "units": 5, "opponents": 6, "report_opponents": 0, "sides": 1, "known": O.stats_known(STATS, s),
                                        "owned": j["owned"], "params": LIGHT_BIG,
                                        "game": {"SD": GAME["SD"], f"S{s}": D.season_decks(GAME, s)}})
             try: b = json.loads(raw)
