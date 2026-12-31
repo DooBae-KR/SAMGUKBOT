@@ -525,7 +525,8 @@ function iqBoxDraw(){const el=$('iqbb');if(!el)return;if(!IQL){el.innerHTML='<p 
 async function iqBoxLoad(){try{const r=await api('inq_list');IQL=r.list||[];IQN=IQL.filter(q=>q.st==='new').length;iqBtn()}catch(e){IQL=IQL||[];$('iqbmsg').textContent=e.message}iqBoxDraw()}
 function iqBoxOpen(){$('iqpop').hidden=true;$('iqbox').hidden=false;$('iqbmsg').textContent='';iqBoxDraw();iqBoxLoad()}
 async function iqDo(op,n,ok){$('iqbmsg').textContent='';try{const r=await api(op,{n});IQL=r.list||[];IQN=IQL.filter(q=>q.st==='new').length;iqBtn();iqBoxDraw();$('iqbmsg').textContent=r.warn||ok||''}catch(e){$('iqbmsg').textContent=e.message}}
-function iqPop(k){if(!CFG.owner||peek||window.top!==window||!IQN)return;if(!$('iqbox').hidden)return;$('iqpopT').textContent=`📨 새 문의 ${IQN}건이 있어요`;$('iqpop').hidden=false}
+function iqPop(k){if(!CFG.owner||peek||window.top!==window||!IQN)return;if(!$('iqbox').hidden)return;if(document.querySelector('.pg-dim')||!$('ntv').hidden){setTimeout(iqPop,1500);return}      // 사용 안내·공지 창이 떠 있으면 닫힌 뒤에
+ $('iqpopT').textContent=`📨 새 문의 ${IQN}건이 있어요`;$('iqpop').hidden=false}
 if(CFG.owner&&!peek&&window.top===window)setInterval(async()=>{if(document.hidden)return;try{const r=await api('inq_list');const L=r.list||[],n=L.filter(q=>q.st==='new').length;const up=n>IQN;IQL=L;IQN=n;iqBtn();if(!$('iqbox').hidden)iqBoxDraw();else if(up)iqPop()}catch(e){}},60000);      // 페이지를 열어 둔 동안 1분마다 새 문의 확인
 function dnBtn(){$('dnw').innerHTML=peek||!CFG.donate?'':'<button type="button" class="dnb" id="dnopen">💝 후원하기</button>'}
 let DON=null;      // /추천 페이지와 같은 후원 안내(문구·QR·토스 송금 링크) — 처음 열 때 한 번 받아 온다
