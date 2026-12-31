@@ -1049,7 +1049,7 @@ function simParse(name,type,rate,desc){
   if(/지속되는 홍수을\(를\) 부여/.test(desc))s.flood=true;
   const dbl=desc.match(/회복 효과가 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로.*?2배/);if(dbl)s.dbl=+dbl[2]/100;
   if(/기지는 턴마다 최대 4회/.test(desc))s.casts=[4,4,1.5,2,.5,1.5,2,1.5];   /* 기지 발동 횟수: 전투기록 관측(턴 1·2에 4회, 이후 1~2회) 근사 */
-  const yd=desc.match(/용담 발동: 랜덤 적군 (\d)명에게 즉시 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 병기 피해.*?계수가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 감소.*?매 턴 (\d)회/);if(yd){s.yd={n:+yd[1],c:+yd[2]/100,dec:+yd[3]/100,max:+yd[4]};s.dmg=[];if(cm){s.dodSelf=+cm[2]/100;s.crit=0}}   /* 전투기록: 이 효과의 %는 회심이 아니라 피신 증가로 적용됨 */   /* 피신 성공 후 반격(용담) */
+  const yd=desc.match(/용담 발동: 랜덤 적군 (\d)명에게 즉시 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 병기 피해.*?계수가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 감소.*?매 턴 (\d)회/);if(yd){s.yd={n:+yd[1],c:+yd[2]/100,dec:+yd[3]/100,max:+yd[4]};   /* 용담 계수는 매번 10%p씩 준다: 90→80→70%(게임 설명·전투기록 01-01) */s.dmg=[];if(cm){s.dodSelf=+cm[2]/100;s.crit=0}}   /* 전투기록: 이 효과의 %는 회심이 아니라 피신 증가로 적용됨 */   /* 피신 성공 후 반격(용담) */
   if(/매 턴 행동 종료 시마다/.test(desc)&&s.dmg.length)s.eoa=true;                                                                  /* 행동 종료 시마다 발동(요새 함락) */
   const fy=desc.match(/이번 턴에 \S+에게 피해를 준 목표에게 통솔을 무시하는 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 병기 피해/);if(fy){s.fy={c:+fy[1]/100};s.dmg=[];const fb=desc.match(/병기 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(fb)s.fy.b=+fb[1]/100}   /* 폐월 */
   const mw=desc.match(/홀수 턴 시작 시, 전체 아군이 주는 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가.*?짝수 턴 시작 시, 전체 아군이 병력을 회복한다\(치유율 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(mw)s.mw={d:+mw[1]/100,h:+mw[2]/100}   /* 목우유마 */
@@ -1499,7 +1499,7 @@ function simOnce(A,B,opt,logOn){
     if(logOn)L.push({k:'hit',r:round,t:turn,a:a.name,at:a.team,d:d.name,tag,dm,cr:cr?(kind==='병기'?'회심':'묘책'):'',kind,hp:d.hp,mx:d.mx,gd:d.guard>=0&&dm===0?1:0});
     return cr?2:1;
   };
-  const yong=(d,q)=>{if(d.ydT!==turn){d.ydT=turn;d.ydN=0}if(d.ydN>=q.yd.max)return;d.ydN++;targets(d,q.yd.n).forEach(t=>hit(d,t,q.yd.c*Math.max(0,1-q.yd.dec*(d.ydN-1)),'병기',false,'용담',d))};
+  const yong=(d,q)=>{if(d.ydT!==turn){d.ydT=turn;d.ydN=0}if(d.ydN>=q.yd.max)return;d.ydN++;targets(d,q.yd.n).forEach(t=>hit(d,t,Math.max(0,q.yd.c-q.yd.dec*(d.ydN-1)),'병기',false,'용담',d))};
   const targets=(a,n)=>{const e=alive(1-a.team).slice();const r=[];while(r.length<n&&e.length)r.push(e.splice(Math.floor(rnd()*e.length),1)[0]);return r};
   const grow=(a,kind)=>a.sk.forEach(s=>{if(s.grow&&((s.grow.st==='무력')===(kind==='병기'))){a.stack[s.name]=Math.min(s.grow.max,(a.stack[s.name]||0)+1);}
     a.add.무력=a.sk.reduce((t,x)=>t+(x.grow&&x.grow.st==='무력'?(a.stack[x.name]||0)*x.grow.v:0),0);a.add.지력=a.sk.reduce((t,x)=>t+(x.grow&&x.grow.st==='지력'?(a.stack[x.name]||0)*x.grow.v:0),0)});
