@@ -211,7 +211,7 @@ class _Page:
         chips = "|".join(f"{n}:dx-{n}" for n in sorted(byn, key=lambda x: NAT_O.get(x, 9)))
         return self.sec(5, "e-wheel", "도감", f"장수 {nh}명 · 전법 {ns}개 · 보유 표시 · 이름이나 병종으로 찾기", chips + "|전법 도감:dx-s", b)
 
-    def ch_sim(self):
+    def ch_sim(self, opt_url=""):
         decks = self.D["rank"]["decks"]
         optT = lambda first: '<optgroup label="티어덱">' + "".join(f'<option value="t:{e(d["name"])}"{" selected" if first and k == 0 else ""}>{e(d.get("tier"))} · {e(d["name"])}</option>' for k, d in enumerate(decks)) + '</optgroup>'
         sel = lambda side, opts: f'<select class="gcs-sel" data-side="{side}" aria-label="{"왼쪽" if side == "L" else "오른쪽"} 덱" onchange="GCS.pick(this)" style="font:inherit;width:100%;max-width:100%;padding:6px 8px;margin:4px 0 8px">{opts}</select>'
@@ -222,6 +222,8 @@ class _Page:
              '<div class="gcsim">'
              f'<div class="gver"><div class="gv"><span class="gv-t">왼쪽 · 내 편</span>{sel("L", optL)}<div class="gcs-deck" data-side="L"></div></div>'
              f'<div class="gv sp"><span class="gv-t">오른쪽 · 상대</span>{sel("R", optT(True))}<div class="gcs-deck" data-side="R"></div></div></div>'
+             + (f'<div class="panel" id="sm-opt"><div class="note"><b>덱 전수 분석</b>: 보유한 장수·전법을 전부 겨뤄 최상의 5부대를 서버에서 찾아 드려요(10~15분, 처음 1회 무료).</div>'
+                f'<p style="margin:10px 0 0"><a class="cc-go" href="{e(opt_url)}">전수 분석 열기</a></p></div>' if opt_url else '') +
              '<div class="panel" id="sm-run"><div class="gx-match"></div><p style="margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label>스탯 보정 + <input class="gcs-up" type="number" min="0" max="200" value="0" style="font:inherit;width:70px;padding:4px 6px"> %</label>'
              '<button type="button" class="cc-go" style="border:0;cursor:pointer;font:inherit;font-weight:700" onclick="GCS.run(this)">⚔ 시뮬레이션 실행 (100회)</button></p><div class="gcs-res" id="sm-res"></div></div></div>')
         return self.sec(6, "e-treb", "시뮬레이션", "내 덱과 티어덱을 붙여 100번 싸워 보기 · 병종·병법·특기·이펙트까지 고르기 · 첫 전투 재생", "덱 고르기:sm|실행·결과:sm-run", b)
@@ -264,6 +266,7 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
     q = {k: v for k, v in (q or {}).items() if v}
     url = lambda **kw: "/reco?" + urlencode({**q, **kw})
     old_url, eng_url = url(ui="old"), url(ui="eng")
+    opt_url = "/opt?" + urlencode({k: v for k, v in q.items() if k in ("t", "acct")}) if q.get("t") else ""
     if err or not isinstance(data, dict) or not (data.get("all") or {}).get("h"):
         return ('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>덱 검색기</title></head>'
                 f'<body style="font-family:sans-serif;padding:24px;line-height:1.7"><h2>덱 검색기</h2><p>{e(err or "추천 자료를 불러오지 못했습니다.")}</p><p><a href="{e(old_url)}">예전 화면으로 보기</a></p></body></html>')
@@ -272,7 +275,7 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
     byn = {}
     for h in D["all"]["h"]: byn.setdefault(h.get("nation") or "기타", []).append(h)
     ss = sorted(D["all"]["s"], key=lambda s: (TO.index(s.get("type")) if s.get("type") in TO else 9, GO.get(s.get("grade"), 5), s["n"]))
-    secs = P.ch_mine() + P.ch_tier() + P.ch_reg(byn, ss) + P.ch_equip() + P.ch_dex(byn, ss) + P.ch_sim() + P.ch_tools(old_url)
+    secs = P.ch_mine() + P.ch_tier() + P.ch_reg(byn, ss) + P.ch_equip() + P.ch_dex(byn, ss) + P.ch_sim(opt_url) + P.ch_tools(old_url)
     names = ["내 추천 편성", "티어덱", "장수·전법 등록", "장비 추천", "도감", "시뮬레이션", "도구 모음"]
     brief = '<div class="brief">' + "".join(f'<a href="#s{k + 1}"><i>{k + 1:02d}</i><b>{n}</b></a>' for k, n in enumerate(names)) + "</div>"
     # 머리

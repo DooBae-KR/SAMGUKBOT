@@ -1,0 +1,225 @@
+"""덱 전수 분석 이용권·결제·작업 상태 (봇 웹서버용, 순수 로직).
+
+- 이용권: 1인당 1회 무료 → 정기권(한달권·1년권, 기간 안에서 30일마다 OPT_PERIOD_RUNS회) → 횟수권(10회권) 순서로 쓴다.
+- 결제: 페이앱(feedbackurl 결제통보). 결제 확정은 통보에서만 한다(userid·연동 KEY·연동 VALUE, 결제 KEY가 있으면 hash, 금액 확인).
+- 작업: 봇이 Cloud Run 작업(deploy/cloudrun)을 실행하고, 작업은 봇에서 입력을 받아 분석한 뒤 결과를 봇에 돌려준다.
+  작업 토큰은 OPT_SECRET으로 만든 HMAC이라 작업 번호를 아는 것만으로는 결과를 넣을 수 없다.
+저장 형식(봇의 store_get/store_set, 서버별):
+  opt_pass  {did: {"free": bool, "credits": int, "plan": "m1"|"y1", "start": ts, "until": ts, "pidx": int, "pused": int, "log": [...]}}
+  opt_order {order_id: {"did", "product", "amount", "status": READY|PAID|CANCELLED|AMOUNT_MISMATCH, "created", "paid", "mul_no"}}
+  opt_job   {job_id: {"did", "season", "status": queued|running|done|failed, "src", "created", "started", "finished", "progress", "result", "error"}}
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import secrets
+import time
+
+DAY = 86400
+PERIOD = 30 * DAY
+PERIOD_RUNS = int(os.environ.get("OPT_PERIOD_RUNS", "100"))     # 정기권: 30일마다 쓸 수 있는 횟수
+JOB_TIMEOUT = int(os.environ.get("OPT_JOB_TIMEOUT", str(60 * 60)))   # 결과가 이 시간 안에 안 오면 실패 처리하고 이용권을 돌려준다
+MAX_RUNNING = int(os.environ.get("OPT_MAX_RUNNING", "3"))          # 동시에 도는 분석 수(전체)
+KEEP_JOBS = 3                                                       # 사람마다 남겨 둘 결과 수
+
+PRODUCTS = {
+    "c10": {"name": "10회권", "price": 1900, "credits": 10},
+    "m1": {"name": "한달권", "price": 9900, "days": 30},
+    "y1": {"name": "1년권", "price": 79000, "days": 365},
+}
+FINAL_CANCEL = (8, 32, 9, 64, 70, 71)      # 페이앱 취소·환불 상태
+
+
+def now(): return int(time.time())
+
+
+# ---------------- 이용권 ----------------
+def new_pass(): return {"free": False, "credits": 0, "plan": "", "start": 0, "until": 0, "pidx": -1, "pused": 0, "log": []}
+
+
+def _norm(p):
+    q = new_pass(); q.update(p or {}); return q
+
+
+def _period(p, t):
+    """정기권 시작부터 30일 단위 번호. 바뀌면 사용 횟수를 0으로."""
+    i = (t - p["start"]) // PERIOD if p["start"] else 0
+    if i != p["pidx"]: p["pidx"], p["pused"] = i, 0
+
+
+def view(p, t=None):
+    t = t or now(); p = _norm(p)
+    sub = p["until"] > t
+    if sub: _period(p, t)
+    return {"free": not p["free"], "credits": p["credits"], "plan": PRODUCTS.get(p["plan"], {}).get("name", "") if sub else "",
+            "until": p["until"] if sub else 0, "left": max(0, PERIOD_RUNS - p["pused"]) if sub else 0,
+            "reset": p["start"] + (p["pidx"] + 1) * PERIOD if sub else 0, "period_runs": PERIOD_RUNS}
+
+
+def can_use(p, t=None):
+    v = view(p, t); return v["free"] or v["left"] > 0 or v["credits"] > 0
+
+
+def consume(p, t=None):
+    """이용권 1회를 쓴다. → (바뀐 이용권, 쓴 종류 'free'|'sub'|'credit') 또는 (그대로, None)."""
+    t = t or now(); p = _norm(p)
+    if not p["free"]:
+        p["free"] = True; return p, "free"
+    if p["until"] > t:
+        _period(p, t)
+        if p["pused"] < PERIOD_RUNS:
+            p["pused"] += 1; return p, "sub"
+    if p["credits"] > 0:
+        p["credits"] -= 1; return p, "credit"
+    return p, None
+
+
+def refund(p, src, t=None):
+    """분석이 실패하면 쓴 이용권을 돌려준다."""
+    t = t or now(); p = _norm(p)
+    if src == "free": p["free"] = False
+    elif src == "sub" and p["until"] > t: _period(p, t); p["pused"] = max(0, p["pused"] - 1)
+    elif src == "credit": p["credits"] += 1
+    return p
+
+
+def grant(p, product, t=None, order_id=""):
+    """결제된 상품을 넣는다. 정기권은 남은 기간 뒤에 이어 붙인다."""
+    t = t or now(); p = _norm(p); pr = PRODUCTS[product]
+    if "credits" in pr: p["credits"] += pr["credits"]
+    else:
+        if p["until"] > t:
+            p["until"] += pr["days"] * DAY
+            if product == "y1": p["plan"] = "y1"
+        else:
+            p.update(plan=product, start=t, until=t + pr["days"] * DAY, pidx=-1, pused=0)
+    p["log"] = (p["log"] + [{"t": t, "add": product, "order": order_id}])[-30:]
+    return p
+
+
+def revoke(p, product, t=None, order_id=""):
+    """결제가 취소되면 넣었던 만큼 뺀다(이미 쓴 횟수는 남은 만큼만)."""
+    t = t or now(); p = _norm(p); pr = PRODUCTS[product]
+    if "credits" in pr: p["credits"] = max(0, p["credits"] - pr["credits"])
+    else: p["until"] = max(t, p["until"] - pr["days"] * DAY) if p["until"] > t else p["until"]
+    p["log"] = (p["log"] + [{"t": t, "cancel": product, "order": order_id}])[-30:]
+    return p
+
+
+# ---------------- 결제(페이앱) ----------------
+def new_order_id(gid): return f"opt_{int(gid)}_{secrets.token_urlsafe(12)}"
+
+
+def order_gid(order_id):
+    parts = str(order_id or "").split("_")
+    return int(parts[1]) if len(parts) == 3 and parts[0] == "opt" and parts[1].isdigit() else None
+
+
+def payapp_conf(env=None):
+    e = env if env is not None else os.environ
+    c = {k: (e.get("PAYAPP_" + k.upper()) or "").strip() for k in ("userid", "linkkey", "linkval", "requestkey")}
+    c["shopname"] = (e.get("PAYAPP_SHOPNAME") or "삼국지봇").strip()
+    c["live"] = bool(c["userid"] and c["linkkey"] and c["linkval"])
+    return c
+
+
+def _eq(a, b): return hmac.compare_digest(str(a or "").encode(), str(b or "").encode())
+
+
+def check_feedback(f, conf):
+    """결제통보 검증. → 'ok' | 'skip'(중간 상태, SUCCESS만 답함) | 'auth'(거절)."""
+    if not conf["live"]: return "auth"
+    if not (_eq(f.get("userid"), conf["userid"]) and _eq(f.get("linkkey"), conf["linkkey"]) and _eq(f.get("linkval"), conf["linkval"])): return "auth"
+    try: state = int(f.get("pay_state") or 0)
+    except ValueError: return "auth"
+    if state != 4 and state not in FINAL_CANCEL: return "skip"
+    if conf["requestkey"]:
+        expect = hashlib.sha256((str(f.get("userid")) + str(f.get("responsedate") or "") + conf["requestkey"]).encode()).hexdigest()
+        if not _eq(str(f.get("hash") or "").lower(), expect): return "auth"
+    return "ok"
+
+
+def apply_feedback(orders, passes, f, t=None):
+    """검증된 결제통보를 주문·이용권에 반영. → 알림 문구(로그용). orders·passes는 그 자리에서 바뀐다."""
+    t = t or now(); oid = str(f.get("var1") or ""); o = orders.get(oid)
+    if not o:
+        # 주문 기록이 없어졌으면(재시작 등) var2(did|상품)로 되살린다. 금액은 상품표와 다시 맞춘다.
+        did, _, prod = str(f.get("var2") or "").partition("|")
+        if prod not in PRODUCTS or not did.isdigit() or order_gid(oid) is None: return "주문 없음"
+        o = orders[oid] = {"did": did, "product": prod, "amount": PRODUCTS[prod]["price"], "status": "READY", "created": t, "restored": True}
+    state = int(f.get("pay_state") or 0); mul = str(f.get("mul_no") or "")
+    if state == 4:
+        if int(float(f.get("price") or -1)) != o["amount"]:
+            o["status"] = "AMOUNT_MISMATCH"; return "금액 불일치"
+        if o["status"] == "PAID": return "이미 처리"
+        o.update(status="PAID", paid=t, mul_no=mul)
+        passes[o["did"]] = grant(passes.get(o["did"]), o["product"], t, oid)
+        return "결제 완료"
+    if o["status"] == "PAID" and (not o.get("mul_no") or o["mul_no"] == mul):
+        o.update(status="CANCELLED", cancelled=t)
+        passes[o["did"]] = revoke(passes.get(o["did"]), o["product"], t, oid)
+        return "결제 취소"
+    return "변경 없음"
+
+
+def trim_orders(orders, keep=500):
+    for k in sorted(orders, key=lambda k: orders[k].get("created", 0))[:-keep]: orders.pop(k, None)
+
+
+# ---------------- 작업 ----------------
+def secret():
+    s = os.environ.get("OPT_SECRET") or os.environ.get("WEB_KEY") or ""
+    return s.encode() or b"samgukbot-opt-dev"
+
+
+def new_job_id(gid): return f"{int(gid)}-{secrets.token_hex(8)}"
+
+
+def job_gid(job_id):
+    g = str(job_id or "").split("-")[0]
+    return int(g) if g.isdigit() else None
+
+
+def job_token(job_id): return hmac.new(secret(), ("opt-job:" + str(job_id)).encode(), hashlib.sha256).hexdigest()[:40]
+
+
+def check_token(job_id, tok): return bool(job_id) and _eq(tok, job_token(job_id))
+
+
+def running(jobs, t=None):
+    t = t or now()
+    return [k for k, j in jobs.items() if j["status"] in ("queued", "running") and t - j.get("created", t) < JOB_TIMEOUT]
+
+
+def expire(jobs, passes, t=None):
+    """결과가 오지 않은 작업을 실패로 바꾸고 이용권을 돌려준다. → 바뀐 수."""
+    t = t or now(); n = 0
+    for j in jobs.values():
+        if j["status"] in ("queued", "running") and t - j.get("created", t) >= JOB_TIMEOUT:
+            j.update(status="failed", error="시간 안에 결과가 오지 않았어요. 이용권은 돌려드렸어요.", finished=t)
+            passes[j["did"]] = refund(passes.get(j["did"]), j.get("src"), t); n += 1
+    return n
+
+
+def trim_jobs(jobs, did):
+    mine = sorted((k for k, j in jobs.items() if j["did"] == did and j["status"] in ("done", "failed")), key=lambda k: jobs[k].get("created", 0))
+    for k in mine[:-KEEP_JOBS]: jobs.pop(k, None)
+
+
+def slim_result(r):
+    """저장할 결과만 남긴다(전투 수·단계 기록 등은 뺀다)."""
+    if not isinstance(r, dict): return None
+    keep_u = lambda u: {k: u.get(k) for k in ("heroes", "form", "rate", "win", "loss", "draw", "runs", "per", "rule_rate", "changed", "deck", "pick") if k in u}
+    b = r.get("baseline") or {}
+    return {"season": r.get("season"), "owned": r.get("owned"), "seconds": r.get("seconds"),
+            "opponents": [{"name": o.get("name"), "tier": o.get("tier")} for o in (r.get("opponents") or [])][:12],
+            "units": [keep_u(u) for u in (r.get("units") or [])][:5],
+            "baseline": [keep_u(u) for u in (b.get("units") or [])][:5],
+            "hero_rank": (r.get("hero_rank") or [])[:15]}
+
+
+def job_view(job_id, j):
+    return {"id": job_id, "status": j["status"], "season": j.get("season"), "created": j.get("created"), "finished": j.get("finished"),
+            "progress": j.get("progress", ""), "error": j.get("error", ""), "result": j.get("result") if j["status"] == "done" else None}

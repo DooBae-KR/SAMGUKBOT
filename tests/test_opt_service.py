@@ -1,0 +1,116 @@
+"""덱 전수 분석 이용권·결제통보·작업 토큰 (opt_service.py)."""
+import hashlib
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import opt_service as O  # noqa: E402
+
+T = 1_800_000_000
+CONF = {"userid": "seller", "linkkey": "LK", "linkval": "LV", "requestkey": "", "shopname": "삼국지봇", "live": True}
+
+
+def test_free_first_then_none():
+    p, src = O.consume(None, T)
+    assert src == "free" and not O.view(p, T)["free"]
+    p, src = O.consume(p, T)
+    assert src is None and not O.can_use(p, T)
+
+
+def test_credits_after_free_and_refund():
+    p = O.grant(O.new_pass(), "c10", T)
+    p, s1 = O.consume(p, T); p, s2 = O.consume(p, T)
+    assert (s1, s2) == ("free", "credit") and p["credits"] == 9
+    p = O.refund(p, "credit", T)
+    assert p["credits"] == 10
+    p = O.refund(p, "free", T)
+    assert O.view(p, T)["free"]
+
+
+def test_month_pass_limit_and_reset():
+    p = {**O.new_pass(), "free": True}
+    p = O.grant(p, "m1", T)
+    for _ in range(O.PERIOD_RUNS):
+        p, src = O.consume(p, T + 10)
+        assert src == "sub"
+    p, src = O.consume(p, T + 10)
+    assert src is None
+    assert O.view(p, T + 10)["left"] == 0
+    # 30일이 지나면 정기권이 끝났으므로 못 씀
+    assert not O.can_use(p, T + O.PERIOD + 1)
+
+
+def test_year_pass_refills_every_30_days_and_month_uses_sub_before_credits():
+    p = O.grant(O.grant({**O.new_pass(), "free": True}, "y1", T), "c10", T)
+    for _ in range(O.PERIOD_RUNS): p, _ = O.consume(p, T)
+    p, src = O.consume(p, T)
+    assert src == "credit" and p["credits"] == 9      # 이번 30일 몫을 다 쓰면 횟수권
+    p, src = O.consume(p, T + O.PERIOD + 5)
+    assert src == "sub" and O.view(p, T + O.PERIOD + 5)["left"] == O.PERIOD_RUNS - 1
+
+
+def test_extend_month_pass_and_revoke():
+    p = O.grant(O.new_pass(), "m1", T)
+    p = O.grant(p, "m1", T + 100)
+    assert p["until"] == T + 60 * O.DAY
+    p = O.revoke(p, "m1", T + 200)
+    assert p["until"] == T + 30 * O.DAY
+
+
+def feedback(**kw):
+    f = {"userid": "seller", "linkkey": "LK", "linkval": "LV", "pay_state": "4", "price": "1900", "var1": "opt_123_abcdefghijklmnop", "var2": "555|c10", "mul_no": "9"}
+    f.update(kw); return f
+
+
+def test_check_feedback_auth_and_states():
+    assert O.check_feedback(feedback(), CONF) == "ok"
+    assert O.check_feedback(feedback(linkkey="x"), CONF) == "auth"
+    assert O.check_feedback(feedback(pay_state="1"), CONF) == "skip"
+    assert O.check_feedback(feedback(), {**CONF, "live": False}) == "auth"
+    rk = {**CONF, "requestkey": "RK"}
+    h = hashlib.sha256(b"seller" + b"20270101" + b"RK").hexdigest()
+    assert O.check_feedback(feedback(responsedate="20270101", hash=h), rk) == "ok"
+    assert O.check_feedback(feedback(responsedate="20270101", hash="0" * 64), rk) == "auth"
+
+
+def test_apply_feedback_paid_once_amount_and_cancel():
+    orders = {"opt_123_abcdefghijklmnop": {"did": "555", "product": "c10", "amount": 1900, "status": "READY", "created": T}}
+    passes = {}
+    assert O.apply_feedback(orders, passes, feedback(price="100"), T) == "금액 불일치"
+    assert passes == {}
+    orders["opt_123_abcdefghijklmnop"]["status"] = "READY"
+    assert O.apply_feedback(orders, passes, feedback(), T) == "결제 완료"
+    assert O.apply_feedback(orders, passes, feedback(), T) == "이미 처리"
+    assert passes["555"]["credits"] == 10
+    assert O.apply_feedback(orders, passes, feedback(pay_state="9"), T) == "결제 취소"
+    assert passes["555"]["credits"] == 0
+
+
+def test_apply_feedback_restores_lost_order_with_catalog_price():
+    orders, passes = {}, {}
+    assert O.apply_feedback(orders, passes, feedback(var2="555|m1", price="9900"), T) == "결제 완료"
+    assert O.view(passes["555"], T)["plan"] == "한달권"
+    assert O.apply_feedback({}, {}, feedback(var2="555|m1", price="100"), T) == "금액 불일치"
+    assert O.apply_feedback({}, {}, feedback(var2="x|zz"), T) == "주문 없음"
+
+
+def test_job_token_and_ids():
+    j = O.new_job_id(123)
+    assert O.job_gid(j) == 123 and O.check_token(j, O.job_token(j))
+    assert not O.check_token(j, "x" * 40) and not O.check_token("", O.job_token(""))
+    assert O.order_gid(O.new_order_id(77)) == 77 and O.order_gid("bad") is None
+
+
+def test_expire_refunds_and_trim():
+    passes = {"1": {**O.new_pass(), "free": True}}
+    jobs = {"9-a": {"did": "1", "status": "running", "src": "free", "created": T}}
+    assert O.expire(jobs, passes, T + O.JOB_TIMEOUT + 1) == 1
+    assert jobs["9-a"]["status"] == "failed" and O.view(passes["1"])["free"]
+    for i in range(6): jobs[f"9-{i}"] = {"did": "1", "status": "done", "created": T + i}
+    O.trim_jobs(jobs, "1")
+    assert len([k for k, j in jobs.items() if j["did"] == "1"]) == O.KEEP_JOBS
+
+
+def test_slim_result_keeps_units():
+    r = O.slim_result({"season": 2, "units": [{"heroes": [{"n": "조조"}], "rate": .9, "stage": 1}], "stages": [1], "baseline": {"units": []}, "opponents": [{"name": "a", "tier": "T1", "team": []}]})
+    assert r["units"] == [{"heroes": [{"n": "조조"}], "rate": .9}] and "stages" not in r and r["opponents"] == [{"name": "a", "tier": "T1"}]

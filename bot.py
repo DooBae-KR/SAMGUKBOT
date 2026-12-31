@@ -523,6 +523,21 @@ def store_warm(gid):
     return n
 
 
+SK_RENAMED = {f"{n}*": n for n in ("군자의 복수", "결사 돌진", "선봉의 사수", "끝없는 대응", "음양 조화", "적시의 행동", "심연의 잠룡",
+                                    "천군돌파", "맹호의 걸음", "군웅 격돌", "촉의 의지", "위의 출정", "오의 불길")}   # 예전 이름(별표) → 실제 게임 전법 이름(12-31)
+
+
+def sk_rename(o):
+    """저장된 도감·편성 데이터 안의 옛 전법 이름(별표 붙은 시즌5 전법)을 실제 이름으로 바꾼다. 같은 목록 안에서 겹치면 하나만 남긴다."""
+    if isinstance(o, str): return SK_RENAMED.get(o, o)
+    if isinstance(o, list):
+        out = [sk_rename(x) for x in o]
+        if any(isinstance(x, str) and x in SK_RENAMED for x in o): out = list(dict.fromkeys(out))
+        return out
+    if isinstance(o, dict): return {SK_RENAMED.get(k, k): sk_rename(v) for k, v in o.items()}
+    return o
+
+
 def store_get(name, path, default):
     gid = cur_gid(); path = _lpath(path, gid); key = (gid, name)
     with _lock:
@@ -548,6 +563,7 @@ def store_get(name, path, default):
         if data is None and path.exists():
             try: data = json.loads(path.read_text("utf-8"))
             except Exception: pass
+        if data is not None and (name.startswith("dex_") or name == "pref"): data = sk_rename(data)
         if migrate and data is not None: _outq.put((gid, name, copy.deepcopy(data))); log.info("Supabase로 이전: %s/%s", gid, name)
         with _lock:
             if key not in _cache: _cache[key] = data if data is not None else default    # 불러오는 사이 store_set 된 값이 있으면 그대로 둔다
@@ -3931,7 +3947,7 @@ def member_rank_data(gid, cids, detail=False):
     sno = int(season_get().get("no") or 1)                           # 시즌을 시작해 시즌2가 되면 시즌2 덱·시즌2까지의 장수·전법 기준으로 판정
     if SB_ON:
         try:
-            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = r.get("data") or {}
+            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = sk_rename(r.get("data") or {})
             bulk_ok = True
         except Exception: log.exception("도감 일괄 조회 실패")
     out = {}
@@ -6950,6 +6966,7 @@ async def start_web():
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_get("/reco-gc/{name}", web_reco_gc_asset); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
     app.router.add_get("/api/errstats", web_errstats)
+    app.router.add_get("/opt", web_opt); app.router.add_post("/api/opt", web_opt_api); app.router.add_route("*", "/api/opt/job/{jid}", web_opt_job); app.router.add_post("/api/opt/payapp", web_opt_payapp)      # 덱 전수 분석(Cloud Run·이용권)
     app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
     app.router.add_get("/api/gameref", web_gameref_check)
     app.router.add_get("/pg/{name}", web_pageguide)      # 페이지 사용 안내(pageguide/)
@@ -8045,7 +8062,7 @@ def tier_data():
     return _TIER
 
 
-def _nk(x): return re.sub(r"[\s·\-]", "", x or "")
+def _nk(x): return re.sub(r"[\s·\-*]", "", x or "")         # 이름 비교용: 띄어쓰기·가운뎃점·하이픈·별표(옛 시즌5 표기 '군자의 복수*')는 무시
 
 
 STS = ["혼란", "허약", "침묵", "무장 해제", "공포", "위협", "군량 고갈", "화공", "홍수", "폭풍", "연소", "짐독", "요술", "조롱"]
@@ -8227,6 +8244,9 @@ def pin_tactics(st, own_s, used, hd, skd, skn):
     if "여포" in names:
         counter = "반격" in (st.get("dname") or "")
         for k in (LU_COUNTER if counter else LU_COMBO): put(k, "여포", "여포 반격" if counter else "여포 연타")
+
+
+TAC_NONE = {"-", "대체 없음", "(위키에서 못 읽음)"}                     # 티어덱 전법 칸에서 전법이 아닌 빈칸 표시
 
 
 def tier_cells(deck, kind):
@@ -8831,10 +8851,13 @@ def _reco_page_core(did, season, token, with_units=True, only_units=False, candi
             extra = list((rows.get("대체 전법") or [[]] * 3)[k] if k < len(rows.get("대체 전법") or []) else [])
             tac = []
             for c in cells + extra:
-                toks = [t.strip() for t in re.split(r"[/>+,]", c) if t.strip()]
+                toks = [t.strip() for t in re.split(r"[/>+,]", c) if t.strip() and t.strip() not in TAC_NONE]
                 if not toks or len(tac) >= 2: continue
-                nm = skn_.get(_nk(toks[0])) or toks[0]; ti = tact_info(nm, skd) if nm in skd else {"kind": "", "type": "", "trait": ""}
-                tac.append({"n": nm, "img": reco_img.url("SKI", nm), "kind": ti["kind"], "type": ti["type"], "trait": ti["trait"], "alt": [skn_.get(_nk(t)) or t for t in toks[1:4]]})
+                real = [skn_[_nk(t)] for t in toks if _nk(t) in skn_]
+                if not real:                                                         # 게임에 없는 이름(설명 문구·한국 미확인 전법)은 전법 카드가 아닌 메모로 보여 준다
+                    tac.append({"n": toks[0], "memo": True, "img": "", "kind": "", "type": "", "trait": "", "alt": toks[1:4]}); continue
+                nm = real[0]; ti = tact_info(nm, skd)
+                tac.append({"n": nm, "img": reco_img.url("SKI", nm), "kind": ti["kind"], "type": ti["type"], "trait": ti["trait"], "alt": [t for t in real[1:4]]})
             cards.append({"n": n, "alts": alts[1:], "nation": v.get("nation", ""), "pos": v.get("pos", ""), "troop": v.get("troop", ""), "sk": v.get("sk", ""), "sktype": v.get("sktype", ""), "img": reco_img.url("HERO", n), "tac": tac, "bf": (tier_cells(d, "병법")[k] if k < len(tier_cells(d, "병법")) else [])})
         return cards
     rk = [{"name": d["name"], "tier": d.get("tier", ""), "heroes": d["heroes"], "u": len(votes.get(vote_key(season, d["name"]), {}).get("u", [])), "d": len(votes.get(vote_key(season, d["name"]), {}).get("d", [])),
@@ -9809,6 +9832,223 @@ def opp_clean(raw, hd, skd, forms=()):
     return out, None
 
 
+# ---------- 덱 전수 분석(Cloud Run 작업 + 페이앱 이용권) ----------
+import opt_service as OPT
+import sys
+OPT_JOB = os.environ.get("OPT_JOB", "").strip()          # projects/P/locations/R/jobs/J — 비우면 서버 분석을 시작하지 않음
+OPT_LOCAL = os.environ.get("OPT_LOCAL") == "1"           # 개발용: Cloud Run 대신 이 컴퓨터에서 작업 스크립트를 돌림(Node 필요)
+OPT_PASS_PATH, OPT_ORDER_PATH, OPT_JOB_PATH = Path("opt_pass.json"), Path("opt_order.json"), Path("opt_job.json")
+OPT_LOCK = asyncio.Lock()
+_OPT_REF = []
+
+
+def opt_ref():
+    """작업이 받아 갈 저장소 커밋(봇이 지금 돌리는 코드와 같은 엔진)."""
+    if not _OPT_REF:
+        ref = os.environ.get("RENDER_GIT_COMMIT", "")
+        if not ref:
+            try: ref = subprocess_out(["git", "rev-parse", "HEAD"])
+            except Exception: ref = ""
+        _OPT_REF.append(ref if re.fullmatch(r"[0-9a-f]{40}", ref or "") else "main")
+    return _OPT_REF[0]
+
+
+def subprocess_out(cmd):
+    import subprocess
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=10, cwd=str(Path(__file__).parent)).stdout.strip()
+
+
+def opt_load():
+    return (store_get("opt_pass", OPT_PASS_PATH, {}) or {}, store_get("opt_order", OPT_ORDER_PATH, {}) or {}, store_get("opt_job", OPT_JOB_PATH, {}) or {})
+
+
+def opt_save(passes=None, orders=None, jobs=None):
+    if passes is not None: store_set("opt_pass", OPT_PASS_PATH, passes)
+    if orders is not None: store_set("opt_order", OPT_ORDER_PATH, orders)
+    if jobs is not None: store_set("opt_job", OPT_JOB_PATH, jobs)
+
+
+def opt_state(did):
+    passes, _o, jobs = opt_load()
+    if OPT.expire(jobs, passes): opt_save(passes=passes, jobs=jobs)
+    mine = sorted(((k, j) for k, j in jobs.items() if j["did"] == str(did)), key=lambda x: -x[1].get("created", 0))[:OPT.KEEP_JOBS]
+    return {"pass": OPT.view(passes.get(str(did))), "jobs": [OPT.job_view(k, j) for k, j in mine]}
+
+
+def _gcp_token():
+    req = urllib.request.Request("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token", headers={"Metadata-Flavor": "Google"})
+    with urllib.request.urlopen(req, timeout=10) as r: return json.loads(r.read())["access_token"]
+
+
+def opt_launch(job_id):
+    """Cloud Run 작업 한 번 실행(입력은 작업이 봇에서 받아 감). 실패하면 예외."""
+    env = [{"name": "OPT_JOB_ID", "value": job_id}, {"name": "OPT_JOB_TOKEN", "value": OPT.job_token(job_id)}, {"name": "OPT_BOT_URL", "value": PUBLIC_URL}]
+    if OPT_LOCAL and not OPT_JOB:
+        import subprocess
+        e = {**os.environ, **{x["name"]: x["value"] for x in env}, "OPT_SRC_DIR": str(Path(__file__).parent)}
+        subprocess.Popen([sys.executable, str(Path(__file__).parent / "deploy" / "cloudrun" / "job.py")], env=e)
+        return
+    body = json.dumps({"overrides": {"containerOverrides": [{"env": env}]}}).encode()
+    req = urllib.request.Request(f"https://run.googleapis.com/v2/{OPT_JOB}:run", data=body, method="POST",
+                                 headers={"Authorization": "Bearer " + _gcp_token(), "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r: r.read()
+
+
+def opt_input(j):
+    """작업이 받아 갈 입력: 보유 목록 + 봇과 같은 장수·전법 데이터(시트 반영) + 그 시즌 티어덱."""
+    hd, skd = reco_defs(); s = int(j["season"])
+    return {"ok": True, "ref": opt_ref(), "season": s, "units": 5, "opponents": 8, "owned": j["owned"],
+            "game": {"SD": {"HD": hd, "SKD": skd}, f"S{s}": tier_data().get(f"S{s}") or []}}
+
+
+async def web_opt(request):
+    pr = tier_parse(request.query.get("t"))
+    if not pr: return notice_page("링크가 올바르지 않습니다", "디스코드에서 /추천 으로 새 링크를 받으세요.")
+    set_gid(pr[0]); did = (db_load()["uid"] or {}).get(pr[1])
+    if not did: return web.Response(status=403, text="인증 정보를 찾지 못했습니다. 디스코드에서 /인증 후 다시 시도하세요.")
+    conf = OPT.payapp_conf()
+    boot = {"t": request.query["t"], "acct": request.query.get("acct", ""), "seasons": list(RECO_SEASONS),
+            "season": reco_season(pref_get(did).get("season"), 1), "live": conf["live"], "ready": bool(OPT_JOB or OPT_LOCAL),
+            "owner": bool(OWNER_ID) and str(did) == str(OWNER_ID),
+            "products": [{"id": k, "name": v["name"], "price": v["price"], "credits": v.get("credits", 0), "days": v.get("days", 0)} for k, v in OPT.PRODUCTS.items()],
+            "period_runs": OPT.PERIOD_RUNS}
+    html = (Path(__file__).parent / "opt_template.html").read_text("utf-8").replace("/*__BOOT__*/null", json.dumps(boot, ensure_ascii=False).replace("</", "<\\/"))
+    return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+async def web_opt_api(request):
+    try: b = await request.json()
+    except Exception: return web.json_response({"ok": False, "error": "형식 오류"}, status=400)
+    pr = tier_parse(b.get("t"))
+    if not pr: return web.json_response({"ok": False, "error": "권한 없음"}, status=403)
+    set_gid(pr[0]); did = (db_load()["uid"] or {}).get(pr[1])
+    if not did: return web.json_response({"ok": False, "error": "인증 필요"}, status=403)
+    did = str(did); op = b.get("op")
+    acct = await reco_acct(pr[0], pr[1], b.get("acct"))
+    if acct == "BAD": return web.json_response({"ok": False, "error": "등록되지 않은 부계입니다."}, status=403)
+    cid = acct or pr[1]
+    if op == "state":
+        return web.json_response({"ok": True, **await asyncio.to_thread(opt_state, did)})
+    if op == "start":
+        season = reco_season(b.get("season"), 0)
+        if not season: return web.json_response({"ok": False, "error": "시즌을 골라 주세요."}, status=400)
+        if not (OPT_JOB or OPT_LOCAL): return web.json_response({"ok": False, "error": "서버 분석을 준비하고 있어요. 조금만 기다려 주세요."}, status=503)
+        dex = await asyncio.to_thread(lambda: store_get(f"dex_{cid}", dex_path(cid), {}) or {})
+        if len(dex.get("own") or []) < 3: return web.json_response({"ok": False, "error": "추천 페이지의 장수 도감·전법 탭에서 보유 장수와 전법을 먼저 체크해 주세요."}, status=400)
+        owned = {"heroes": list(dex.get("own") or []), "tactics": list(dex.get("ownsk") or []), "add": dex.get("tr") or {}}
+        async with OPT_LOCK:
+            def take():
+                passes, _o, jobs = opt_load(); OPT.expire(jobs, passes); t = OPT.now()
+                if any(j["did"] == did and j["status"] in ("queued", "running") for j in jobs.values()): return None, "이미 분석 중이에요. 끝나면 결과가 여기에 나와요."
+                if len(OPT.running(jobs, t)) >= OPT.MAX_RUNNING: return None, "지금 분석하는 사람이 많아요. 몇 분 뒤에 다시 눌러 주세요."
+                p, src = OPT.consume(passes.get(did), t)
+                if not src: return None, "NEED_PASS"
+                jid = OPT.new_job_id(pr[0]); passes[did] = p
+                jobs[jid] = {"did": did, "cid": cid, "season": season, "status": "queued", "src": src, "created": t, "owned": owned, "progress": "분석 서버를 켜는 중"}
+                opt_save(passes=passes, jobs=jobs); return jid, None
+            jid, err = await asyncio.to_thread(take)
+        if err == "NEED_PASS": return web.json_response({"ok": False, "code": "pass", "error": "무료 1회를 이미 쓰셨어요. 이용권을 사면 계속 분석할 수 있어요."}, status=402)
+        if err: return web.json_response({"ok": False, "error": err}, status=409)
+        try: await asyncio.to_thread(opt_launch, jid)
+        except Exception as e:
+            log.warning("전수 분석 작업 시작 실패 %s: %s", jid, e)
+            async with OPT_LOCK:
+                def undo():
+                    passes, _o, jobs = opt_load(); j = jobs.get(jid)
+                    if j and j["status"] == "queued":
+                        j.update(status="failed", error="분석 서버를 켜지 못했어요. 이용권은 돌려드렸어요.", finished=OPT.now()); passes[did] = OPT.refund(passes.get(did), j["src"])
+                        opt_save(passes=passes, jobs=jobs)
+                await asyncio.to_thread(undo)
+            return web.json_response({"ok": False, "error": "분석 서버를 켜지 못했어요. 잠시 뒤 다시 눌러 주세요(이용권은 그대로예요)."}, status=502)
+        return web.json_response({"ok": True, **await asyncio.to_thread(opt_state, did)})
+    if op == "buy":
+        prod = b.get("product")
+        if prod not in OPT.PRODUCTS: return web.json_response({"ok": False, "error": "상품을 골라 주세요."}, status=400)
+        conf = OPT.payapp_conf(); is_owner = bool(OWNER_ID) and did == str(OWNER_ID)
+        if not conf["live"] and not is_owner: return web.json_response({"ok": False, "error": "결제를 준비하고 있어요. 조금만 기다려 주세요."}, status=503)
+        oid = OPT.new_order_id(pr[0]); pd = OPT.PRODUCTS[prod]
+        async with OPT_LOCK:
+            def mk():
+                _p, orders, _j = opt_load()
+                orders[oid] = {"did": did, "product": prod, "amount": pd["price"], "status": "READY", "created": OPT.now()}
+                OPT.trim_orders(orders); opt_save(orders=orders)
+            await asyncio.to_thread(mk)
+        out = {"ok": True, "order": oid, "goodname": f"삼국지봇 덱 전수 분석 {pd['name']}", "price": pd["price"], "test": not conf["live"]}
+        if conf["live"]:
+            out["payapp"] = {"userid": conf["userid"], "shopname": conf["shopname"], "feedbackurl": f"{PUBLIC_URL}/api/opt/payapp",
+                             "returnurl": f"{PUBLIC_URL}/opt?t={urllib.parse.quote(b['t'])}" + (f"&acct={urllib.parse.quote(str(b.get('acct')))}" if b.get("acct") else ""),
+                             "var1": oid, "var2": f"{did}|{prod}"}
+        return web.json_response(out)
+    if op == "testpay":                                           # 결제 연동 전, 제작자만: 결제 없이 이용권 넣어 보기
+        if OPT.payapp_conf()["live"] or not (OWNER_ID and did == str(OWNER_ID)): return web.json_response({"ok": False, "error": "권한 없음"}, status=403)
+        oid = str(b.get("order") or "")
+        async with OPT_LOCK:
+            def tp():
+                passes, orders, _j = opt_load(); o = orders.get(oid)
+                if not o or o["did"] != did: return False
+                if o["status"] != "PAID":
+                    o.update(status="PAID", paid=OPT.now(), test=True); passes[did] = OPT.grant(passes.get(did), o["product"], order_id=oid)
+                    opt_save(passes=passes, orders=orders)
+                return True
+            if not await asyncio.to_thread(tp): return web.json_response({"ok": False, "error": "주문을 찾지 못했어요."}, status=404)
+        return web.json_response({"ok": True, **await asyncio.to_thread(opt_state, did)})
+    return web.json_response({"ok": False, "error": "잘못된 요청"}, status=400)
+
+
+async def web_opt_job(request):
+    """Cloud Run 작업 전용: GET = 입력 받기, POST = 진행 상황·결과·오류 보내기."""
+    jid = request.match_info["jid"]; g = OPT.job_gid(jid)
+    if g is None or not OPT.check_token(jid, request.headers.get("X-Opt-Token")): return web.json_response({"ok": False, "error": "권한 없음"}, status=403)
+    set_gid(g)
+    if request.method == "GET":
+        async with OPT_LOCK:
+            def mark():
+                passes, _o, jobs = opt_load(); j = jobs.get(jid)
+                if not j or j["status"] not in ("queued", "running"): return None
+                j.update(status="running", started=j.get("started") or OPT.now(), progress="장수 조합을 겨루는 중"); opt_save(jobs=jobs); return dict(j)
+            j = await asyncio.to_thread(mark)
+        if not j: return web.json_response({"ok": False, "error": "끝났거나 없는 작업"}, status=404)
+        return web.json_response(await asyncio.to_thread(opt_input, j))
+    try: b = await request.json()
+    except Exception: return web.json_response({"ok": False, "error": "형식 오류"}, status=400)
+    async with OPT_LOCK:
+        def put():
+            passes, _o, jobs = opt_load(); j = jobs.get(jid)
+            if not j or j["status"] not in ("queued", "running"): return False
+            t = OPT.now()
+            if "result" in b:
+                r = OPT.slim_result(b["result"])
+                if not r or not r.get("units"): j.update(status="failed", error="결과가 비어 있어요. 이용권은 돌려드렸어요.", finished=t); passes[j["did"]] = OPT.refund(passes.get(j["did"]), j["src"], t)
+                else: j.update(status="done", result=r, finished=t, progress="")
+            elif "error" in b:
+                j.update(status="failed", error=str(b["error"])[:300] + " 이용권은 돌려드렸어요.", finished=t); passes[j["did"]] = OPT.refund(passes.get(j["did"]), j["src"], t)
+            else:
+                j["progress"] = str(b.get("progress") or "")[:120]; opt_save(jobs=jobs); return True
+            j.pop("owned", None); OPT.trim_jobs(jobs, j["did"]); opt_save(passes=passes, jobs=jobs); return True
+        ok = await asyncio.to_thread(put)
+    return web.json_response({"ok": ok}, status=200 if ok else 404)
+
+
+async def web_opt_payapp(request):
+    """페이앱 결제통보. 'SUCCESS'를 돌려줘야 재시도가 멈춘다."""
+    f = dict(await request.post()); conf = OPT.payapp_conf(); chk = OPT.check_feedback(f, conf)
+    if chk == "auth": log.warning("전수 분석 결제통보 인증 실패"); return web.Response(status=403, text="FAIL")
+    if chk == "skip": return web.Response(text="SUCCESS")
+    g = OPT.order_gid(f.get("var1"))
+    if g is None: log.warning("전수 분석 결제통보: 주문 번호 형식 오류"); return web.Response(text="SUCCESS")
+    set_gid(g)
+    try:
+        async with OPT_LOCK:
+            def ap():
+                passes, orders, _j = opt_load(); msg = OPT.apply_feedback(orders, passes, f)
+                opt_save(passes=passes, orders=orders); return msg
+            msg = await asyncio.to_thread(ap)
+        log.info("전수 분석 결제통보 %s: %s", f.get("var1"), msg)
+        return web.Response(text="SUCCESS")
+    except Exception:
+        log.exception("전수 분석 결제통보 처리 실패"); return web.Response(status=500, text="FAIL")
+
+
 async def web_reco_api(request):
     try: b = await request.json()
     except Exception: return web.json_response({"ok": False, "error": "형식 오류"}, status=400)
@@ -10225,7 +10465,7 @@ def rankme_build(gid):
     dexes = {}
     if SB_ON:
         try:
-            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = r.get("data") or {}
+            for r in _sb_req("GET", f"sam_store?guild_id=eq.{gid}&name=like.dex_*&select=name,data&limit=5000", cache=SB_CACHE_SEC) or []: dexes[r["name"][4:]] = sk_rename(r.get("data") or {})
         except Exception: log.exception("도감 일괄 조회 실패")
     for c, v in out.items():
         dx = dexes.get(c) or {}; vals = _deck_values(dx.get("own"), dx.get("ownsk"), sno, hd, skd)
