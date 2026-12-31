@@ -48,6 +48,26 @@ select{padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--warn);border-right-color:transparent;border-radius:50%;animation:s 1s linear infinite;vertical-align:-1px;margin-right:6px}
 @keyframes s{to{transform:rotate(360deg)}}
 @media(max-width:520px){.heroes{grid-template-columns:1fr}}
+.unit{cursor:pointer}.unit.open{border-color:var(--p);box-shadow:0 0 0 1px var(--p)}
+.gr{display:inline-block;font-weight:800;border-radius:6px;padding:0 7px;margin-left:6px;font-size:13px;background:var(--ps);color:var(--p)}
+.gr.S{background:#173C30;color:#fff}.gr.A{background:#28774C;color:#fff}.gr.C,.gr.D{background:#F6E3E3;color:var(--bad)}
+.tag{display:inline-block;font-size:11.5px;border-radius:999px;padding:1px 8px;margin:4px 4px 0 0;background:#F5ECDD;color:var(--warn)}
+.det{margin-top:12px;border-top:1px dashed var(--bd);padding-top:10px;cursor:default}
+.det h3{font-size:14px;margin:14px 0 6px}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sg .hero span{display:inline-block;margin-right:8px;font-size:12.5px}.sg .hero em{font-style:normal;color:var(--ok);font-size:11.5px}
+.ev{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px}
+.evr{font-size:13px}.evr .b,.mt .b{height:8px;border-radius:4px;background:var(--ps);overflow:hidden;margin-top:3px}.evr .b i,.mt .b i{display:block;height:100%;background:var(--p)}
+.mt{width:100%;border-collapse:collapse;font-size:13px}.mt td,.mt th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:middle}
+.mt tr.r{cursor:pointer}.mt tr.r:hover,.mt tr.on{background:var(--sa)}.mt .pc{font-weight:700;white-space:nowrap}
+.pc.hi{color:var(--ok)}.pc.lo{color:var(--bad)}
+.bt{background:var(--sa);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:4px 0 8px}
+.bt table{width:100%;border-collapse:collapse;font-size:12.5px}.bt td,.bt th{padding:3px 4px;text-align:left}
+.lg{max-height:360px;overflow:auto;font-size:12.5px;margin-top:6px}
+.lg details{border-bottom:1px solid var(--bd);padding:4px 0}.lg summary{cursor:pointer}
+.lg .e{display:flex;justify-content:space-between;gap:6px;padding:1px 0 1px 10px}
+.a0{color:#1f6b45;font-weight:600}.a1{color:#a33a3a;font-weight:600}.cr{color:var(--warn);font-weight:700}
+@media(max-width:520px){.sg,.ev{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -78,7 +98,7 @@ select{padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background
   <div class="card">
     <h2>분석 결과</h2>
     <div id="jobs"><div class="note">아직 분석한 기록이 없어요.</div></div>
-    <p class="note">브라우저 전투 엔진과 같은 근사 계산이에요. 실제 게임 승률을 보장하지 않고, 장비·병법 효과는 양쪽 모두 뺐어요.</p>
+    <p class="note">브라우저 전투 엔진과 같은 근사 계산이에요. 실제 게임 승률을 보장하지 않고, 장비·병법 효과는 양쪽 모두 뺐어요. 스탯은 레벨 50(50포인트)+돌 1개당 10포인트이고, 배분을 넣지 않은 장수는 티어덱 스탯 칸대로 자동으로 나눠요. 분석 결과의 승률은 누가 돌렸는지 없이 모아 두었다가, 다음 분석 때 같은 장수로 만들 수 있으면 후보로 같이 겨뤄요.</p>
   </div>
 </div>
 <script>
@@ -106,12 +126,93 @@ function renderPass(p) {
   $('#pass').innerHTML = c.join('');
 }
 
-function unitHtml(u, i) {
+const OPEN = {}, DET = {}, SEL = {};
+let JOBS = [];
+const SN = ['무력', '지력', '통솔', '선공'];
+const grade = u => (u.eval && u.eval.grade) ? `<span class="gr ${esc(u.eval.grade)}">${esc(u.eval.grade)}</span>` : '';
+
+function unitHtml(u, i, jid) {
   const hs = (u.heroes || []).map(h => `<div class="hero"><b>${esc(h.n)}</b><small>${esc([h.nation, h.pos].filter(Boolean).join(' · '))}</small><small>${(h.tactics || []).map(esc).join(', ') || '전법 없음'}</small></div>`).join('');
-  return `<div class="unit"><div class="hd"><div><b>${i}부대</b> · ${esc(u.form || '진형 없음')}</div><div class="rate">${pct(u.rate || 0)}</div></div><div class="heroes">${hs}</div></div>`;
+  const key = jid + ':' + (i - 1), open = OPEN[key];
+  const tags = [u.from_known ? '<span class="tag">다른 분석에서 승률이 높았던 부대</span>' : '',
+    u.seen ? `<span class="tag">다른 분석 ${u.seen.n}번 · 평균 ${pct(u.seen.rate)}</span>` : ''].join('');
+  return `<div class="unit ${open ? 'open' : ''}" data-u="${esc(key)}"><div class="hd"><div><b>${i}부대</b> · ${esc(u.form || '진형 없음')}${grade(u)}</div><div class="rate">${pct(u.rate || 0)}</div></div>`
+    + `<div class="heroes">${hs}</div>${tags}<div class="note" style="margin-top:6px">${open ? '▴ 접기' : '▾ 눌러서 스탯·상성표·종합 평가·전보 보기'}</div>${open ? detHtml(u, jid, i - 1) : ''}</div>`;
 }
 
+function statHtml(u) {
+  if (!u.stats || !u.stats.length) return '<div class="note">이 결과에는 스탯 기록이 없어요(새로 분석하면 보여요).</div>';
+  return `<div class="sg">${u.stats.map(x => {
+    const cap = 50 + 10 * (x.stone || 0), sum = (x.add || []).reduce((a, b) => a + b, 0);
+    return `<div class="hero"><b>${esc(x.n)}</b><small>돌 ${x.stone || 0}단계 · 포인트 ${sum}/${cap}${x.auto ? ' · 티어덱 배분대로 자동' : ' · 내가 넣은 배분'}</small><div>${SN.map((k, q) => `<span>${k} ${x.b[q]}${x.add[q] ? `<em> +${x.add[q]}</em>` : ''}</span>`).join('')}</div></div>`;
+  }).join('')}</div><div class="note">레벨 50 = 50포인트, 돌 1개당 10포인트. 표시한 능력치는 진영·건물 기술(+20)까지 더한 전투 시작 값이에요.</div>`;
+}
+
+function evalHtml(u) {
+  const e = u.eval || {}; if (!e.grade) return '';
+  const bar = (l, v, t) => `<div class="evr">${l} <b>${t}</b><div class="b"><i style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></i></div></div>`;
+  return `<div class="ev">${bar('승률', e.rate, pct(e.rate))}${bar('안정성 (가장 어려운 3덱 평균)', e.stable, pct(e.stable))}`
+    + (e.fire != null ? bar('화력 (양쪽 피해 중 내 몫)', e.fire, pct(e.fire)) + bar('생존 (끝까지 남은 장수)', e.surv, pct(e.surv)) : '') + `</div>`
+    + `<div class="note">${e.turns != null ? `평균 ${e.turns}턴 · ` : ''}${e.carry ? `주력 ${esc(e.carry)} · ` : ''}어려운 상대: ${(e.hard || []).map(esc).join(', ') || '-'}${(e.easy || []).length ? ` · 쉬운 상대: ${e.easy.map(esc).join(', ')}` : ''}</div>`;
+}
+
+function detHtml(u, jid, k) {
+  const key = jid + ':' + k, d = DET[key], job = JOBS.find(j => j.id === jid) || {}, opp = (job.result || {}).opponents || [];
+  const rows = (u.per || []).map((p, q) => {
+    const r = p.runs ? p.win / p.runs : 0, cls = r >= .7 ? 'hi' : r < .4 ? 'lo' : '';
+    return `<tr class="r ${SEL[key] === q ? 'on' : ''}" data-b="${q}"><td>${esc(p.name)}<div class="note" style="margin:0">${esc(p.tier || (opp[q] || {}).tier || '')}</div></td><td style="width:38%"><div class="b"><i style="width:${Math.round(r * 100)}%"></i></div></td><td class="pc ${cls}">${pct(r)}</td><td class="note" style="margin:0">${p.win}/${p.runs}</td></tr>`
+      + (SEL[key] === q ? `<tr><td colspan="4">${battleHtml(d, q, opp[q])}</td></tr>` : '');
+  }).join('');
+  return `<div class="det"><h3>스탯 (자동 배분 포함)</h3>${statHtml(u)}<h3>종합 능력 평가</h3>${evalHtml(u)}`
+    + `<h3>티어덱 상성표 · 상대를 누르면 전보</h3><table class="mt">${rows}</table>`
+    + `<div class="note">상대 티어덱은 돌 0단계(50포인트)를 티어덱 스탯 칸대로 배분했어요. 승률은 상대마다 좌우를 바꿔 겨룬 값이에요.</div></div>`;
+}
+
+function battleHtml(d, q, o) {
+  if (d === undefined) return '<div class="note"><span class="spin"></span>전보를 불러오는 중</div>';
+  if (d === null) return '<div class="msg err">전보를 불러오지 못했어요.</div>';
+  const b = d[q]; if (!b) return '<div class="note">이 결과에는 전보가 없어요(새로 분석하면 보여요).</div>';
+  const H = b.H || [], st = b.stats || [[], []], nm = i => (H[i] || {}).n || '?', side = i => i < 3 ? 0 : 1;
+  const team = (t) => (st[t] || []).map((x, i) => {
+    const sk = t ? (((o || {}).team || [])[i] || {}).sk || [] : [];
+    return `<tr><td class="a${t}">${esc(x.n)}</td><td>${SN.map((s, k) => `${s[0]} ${x.b[k]}`).join(' · ')}</td><td class="note" style="margin:0">${x.add.some(Boolean) ? SN.map((s, k) => x.add[k] ? `${s} +${x.add[k]}` : '').filter(Boolean).join(' ') : ''}${sk.length ? ' · ' + sk.map(esc).join(', ') : ''}</td></tr>`;
+  }).join('');
+  const hero = H.map((h, i) => `<tr><td class="a${side(i)}">${esc(h.n)}</td><td>${h.dealt.toLocaleString()}</td><td>${h.taken.toLocaleString()}</td><td>${h.healed.toLocaleString()}</td><td>${Math.round(h.surv * 100)}%</td></tr>`).join('');
+  const L = b.log || {}, tg = L.tags || [], ev = L.ev || [], res = L.w === 0 ? '<b class="a0">승리</b>' : L.w === 1 ? '<b class="a1">패배</b>' : '<b>무승부</b>';
+  const turns = []; ev.forEach(e => { const id = e[1] + '-' + e[2]; let t = turns.find(x => x.id === id); if (!t) turns.push(t = {id, r: e[1], t: e[2], es: []}); t.es.push(e); });
+  const line = e => {
+    if (e[0] === 'h') return `<div class="e"><span><span class="a${side(e[3])}">${esc(nm(e[3]))}</span> → <span class="a${side(e[4])}">${esc(nm(e[4]))}</span> ${esc(tg[e[5]])}${e[7] ? ' <span class="cr">★회심·묘책</span>' : ''}</span><span>-${e[6].toLocaleString()} (${e[8]}%)</span></div>`;
+    if (e[0] === '+') return `<div class="e"><span><span class="a${side(e[3])}">${esc(nm(e[3]))}</span> → ${esc(nm(e[4]))} ${esc(tg[e[5]])}</span><span class="a0">+${e[6].toLocaleString()}</span></div>`;
+    if (e[0] === 'd') return `<div class="e"><span>${esc(nm(e[4]))} 피신 (${esc(tg[e[5]])})</span><span></span></div>`;
+    if (e[0] === 's') return `<div class="e"><span><span class="a${side(e[3])}">${esc(nm(e[3]))}</span> ${esc(tg[e[4]])}</span><span>상태</span></div>`;
+    if (e[0] === 'n') return `<div class="e note" style="margin:0"><span>남은 병력: ${e[3].map((v, i) => `<span class="a${side(i)}">${esc(nm(i))} ${v.toLocaleString()}</span>`).join(' · ')}</span></div>`;
+    return '';
+  };
+  const lg = turns.map(t => { const dm = [0, 1].map(s => t.es.filter(e => e[0] === 'h' && side(e[3]) === s).reduce((a, e) => a + e[6], 0));
+    return `<details><summary>${t.r}라운드 ${t.t}턴 · <span class="a0">내 덱 ${dm[0].toLocaleString()}</span> · <span class="a1">상대 ${dm[1].toLocaleString()}</span></summary>${t.es.map(line).join('')}</details>`; }).join('');
+  return `<div class="bt"><b>${esc((o || {}).name || '')}</b> <span class="note">${esc((o || {}).form || '')}</span><table>${team(0)}${team(1)}</table>`
+    + `<div class="note">내 덱 왼쪽으로 ${b.runs}판: ${b.win}승 ${b.loss}패 ${b.draw}무 · 평균 ${b.turns}턴</div>`
+    + `<table><tr><th>장수</th><th>준 피해</th><th>받은 피해</th><th>회복</th><th>생존</th></tr>${hero}</table>`
+    + `<div style="margin-top:8px"><b>첫 판 전보</b> ${res} · ${L.turns}턴 · 남은 병력 ${(L.rem || []).map(x => x.toLocaleString()).join(' : ')}${L.cut ? ' · 길어서 앞부분만' : ''}</div><div class="lg">${lg}</div></div>`;
+}
+
+async function loadDet(jid, k) {
+  const key = jid + ':' + k; if (key in DET) return;
+  DET[key] = undefined;
+  try { DET[key] = (await api('detail', {job: jid, unit: k})).battles || []; } catch (e) { DET[key] = null; }
+  renderJobs(JOBS);
+}
+
+document.addEventListener('click', e => {
+  const row = e.target.closest('tr.r');
+  if (row) { const key = row.closest('.unit').dataset.u, q = +row.dataset.b; SEL[key] = SEL[key] === q ? null : q; const [jid, k] = key.split(':'); loadDet(jid, +k); renderJobs(JOBS); return; }
+  if (e.target.closest('.det')) return;
+  const u = e.target.closest('.unit[data-u]'); if (!u) return;
+  OPEN[u.dataset.u] = !OPEN[u.dataset.u]; renderJobs(JOBS);
+});
+
 function renderJobs(js) {
+  JOBS = js;
   if (!js.length) { $('#jobs').innerHTML = '<div class="note">아직 분석한 기록이 없어요.</div>'; return; }
   $('#jobs').innerHTML = js.map(j => {
     const lab = {queued: '준비 중', running: '분석 중', done: '완료', failed: '실패'}[j.status] || j.status;
@@ -121,9 +222,9 @@ function renderJobs(js) {
     else if (j.result) {
       const r = j.result, avg = r.units.reduce((a, u) => a + u.rate, 0) / (r.units.length || 1);
       const base = (r.baseline || []), bavg = base.length ? base.reduce((a, u) => a + u.rate, 0) / base.length : null;
-      body = `<div class="note">보유 장수 ${r.owned?.heroes ?? '-'}명 · 전법 ${r.owned?.tactics ?? '-'}개 · 상대 티어덱 ${r.opponents.length}개와 상대마다 100번씩 겨룸</div>`
+      body = `<div class="note">보유 장수 ${r.owned?.heroes ?? '-'}명 · 전법 ${r.owned?.tactics ?? '-'}개 · 상대 티어덱 ${r.opponents.length}개와 겨룸${r.search_opponents ? ` (고를 때는 상위 ${r.search_opponents}덱)` : ''}</div>`
         + `<div class="msg">5부대 평균 <b>${pct(avg)}</b>${bavg != null ? ` (기존 /추천 5부대 평균 ${pct(bavg)})` : ''}</div>`
-        + r.units.map((u, k) => unitHtml(u, k + 1)).join('');
+        + r.units.map((u, k) => unitHtml(u, k + 1, j.id)).join('');
     }
     return `<div class="job"><div class="row"><span class="st ${esc(j.status)}">${lab}</span><b>시즌 ${esc(j.season)}</b><span class="note" style="margin:0">${j.created ? day(j.created) : ''}</span></div>${body}</div>`;
   }).join('');

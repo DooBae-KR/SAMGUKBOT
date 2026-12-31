@@ -31,10 +31,11 @@ PORT = int(os.environ.get("PORT", "8080"))
 PUBLIC_URL = (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or f"http://127.0.0.1:{PORT}").rstrip("/")
 GAME = D.load_game()
 SEASONS = [s for s in (1, 2, 3, 5) if GAME.get(f"S{s}")]
-LIGHT = {"quick": 2, "opt_battles": 2, "final": 10, "shortlist": 9, "top_first": 3, "top_next": 2}
-LIGHT_BIG = {"quick": 1, "opt_battles": 1, "final": 4, "shortlist": 7, "appear": 4, "top_first": 1, "top_next": 1}   # 불러온 보유 목록(장수가 많을 때)
+LIGHT = {"quick": 2, "opt_battles": 2, "final": 10, "shortlist": 9, "top_first": 3, "top_next": 2, "detail": 5}
+LIGHT_BIG = {"quick": 1, "opt_battles": 1, "final": 4, "shortlist": 7, "appear": 4, "top_first": 1, "top_next": 1, "detail": 4}   # 불러온 보유 목록(장수가 많을 때)
 LOCK = threading.Lock()
 PASSES, ORDERS, JOBS, OWNED = {}, {}, {}, {}     # OWNED: 사람마다 불러온 보유 목록 {"name", "heroes", "tactics"}
+DETAIL, STATS = {}, {}                           # 작업별 전보, 모인 부대 승률(누가 돌렸는지 없이)
 
 
 def _public_host(host):
@@ -166,6 +167,10 @@ class H(BaseHTTPRequestHandler):
         with LOCK:
             if op == "state": return self.send(200, state(u))
             if op == "clear_owned": OWNED.pop(u, None); return self.send(200, state(u))
+            if op == "detail":
+                j = JOBS.get(str(b.get("job") or "")); k = int(b.get("unit") or 0); d = DETAIL.get(str(b.get("job") or "")) or []
+                if not j or j["did"] != u or j["status"] != "done": return self.send(404, {"ok": False, "error": "결과를 찾지 못했어요."})
+                return self.send(200, {"ok": True, "battles": d[k] if 0 <= k < len(d) else []})
             if op == "start":
                 season = int(b.get("season") or 0)
                 if season not in SEASONS: return self.send(400, {"ok": False, "error": "시즌을 골라 주세요."})
@@ -202,19 +207,24 @@ class H(BaseHTTPRequestHandler):
             if not j or j["status"] not in ("queued", "running"): return self.send(404, {"ok": False, "error": "끝났거나 없는 작업"})
             if raw is None:
                 j.update(status="running", started=O.now(), progress="장수 조합을 겨루는 중"); s = j["season"]
-                return self.send(200, {"ok": True, "ref": "local", "season": s, "units": 5, "opponents": 6, "owned": j["owned"], "params": LIGHT_BIG,
+                return self.send(200, {"ok": True, "ref": "local", "season": s, "units": 5, "opponents": 6, "report_opponents": 0, "known": O.stats_known(STATS, s),
+                                       "owned": j["owned"], "params": LIGHT_BIG,
                                        "game": {"SD": GAME["SD"], f"S{s}": D.season_decks(GAME, s)}})
             try: b = json.loads(raw)
             except ValueError: return self.send(400, {"ok": False})
             t = O.now()
             if "result" in b:
                 r = O.slim_result(b["result"])
-                if r and r.get("units"): j.update(status="done", result=r, finished=t, progress="")
+                if r and r.get("units"):
+                    O.stats_lookup(STATS, r.get("season"), r["units"]); O.stats_learn(STATS, r.get("season"), r["units"] + (r.get("baseline") or []), t)
+                    DETAIL[jid] = O.split_detail(b["result"]); j.update(status="done", result=r, finished=t, progress="")
                 else: j.update(status="failed", error="결과가 비어 있어요. 이용권은 돌려드렸어요.", finished=t); PASSES[j["did"]] = O.refund(PASSES.get(j["did"]), j["src"], t)
             elif "error" in b:
                 j.update(status="failed", error=str(b["error"])[:300] + " 이용권은 돌려드렸어요.", finished=t); PASSES[j["did"]] = O.refund(PASSES.get(j["did"]), j["src"], t)
             else: j["progress"] = str(b.get("progress") or "")[:120]
-            if j["status"] in ("done", "failed"): j.pop("owned", None); O.trim_jobs(JOBS, j["did"])
+            if j["status"] in ("done", "failed"):
+                j.pop("owned", None)
+                for k in O.trim_jobs(JOBS, j["did"]): DETAIL.pop(k, None)
         return self.send(200, {"ok": True})
 
     def payapp(self):

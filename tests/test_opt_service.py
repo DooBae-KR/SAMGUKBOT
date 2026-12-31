@@ -113,4 +113,16 @@ def test_expire_refunds_and_trim():
 
 def test_slim_result_keeps_units():
     r = O.slim_result({"season": 2, "units": [{"heroes": [{"n": "조조"}], "rate": .9, "stage": 1}], "stages": [1], "baseline": {"units": []}, "opponents": [{"name": "a", "tier": "T1", "team": []}]})
-    assert r["units"] == [{"heroes": [{"n": "조조"}], "rate": .9}] and "stages" not in r and r["opponents"] == [{"name": "a", "tier": "T1"}]
+    assert r["units"] == [{"heroes": [{"n": "조조"}], "rate": .9}] and "stages" not in r and r["opponents"] == [{"name": "a", "tier": "T1", "form": None, "team": []}]
+
+
+def test_split_detail_and_stats():
+    res = {"units": [{"heroes": [{"n": "a", "tactics": ["x"]}, {"n": "b", "tactics": []}, {"n": "c", "tactics": ["y", "z"]}], "form": "f", "rate": .8, "runs": 100,
+                      "battles": [{"name": "o", "log": {}}]}]}
+    assert O.split_detail(res) == [[{"name": "o", "log": {}}]] and "battles" not in O.slim_result(res)["units"][0]
+    st = {}
+    O.stats_learn(st, 3, res["units"], T); O.stats_learn(st, 3, [{**res["units"][0], "rate": .6}], T)
+    (x,) = st.values()
+    assert x["n"] == 2 and abs(x["rate"] - .7) < 1e-9 and x["runs"] == 200 and "did" not in x       # 누가 돌렸는지는 남기지 않음
+    k = O.stats_known(st, 3); assert k[0]["order"] == ["a", "b", "c"] and k[0]["tac"]["c"] == ["y", "z"] and O.stats_known(st, 2) == []
+    us = O.stats_lookup(st, 3, [dict(res["units"][0])]); assert us[0]["seen"] == {"n": 2, "rate": x["rate"]}

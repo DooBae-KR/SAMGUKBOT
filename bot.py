@@ -9838,6 +9838,10 @@ import sys
 OPT_JOB = os.environ.get("OPT_JOB", "").strip()          # projects/P/locations/R/jobs/J — 비우면 서버 분석을 시작하지 않음
 OPT_LOCAL = os.environ.get("OPT_LOCAL") == "1"           # 개발용: Cloud Run 대신 이 컴퓨터에서 작업 스크립트를 돌림(Node 필요)
 OPT_PASS_PATH, OPT_ORDER_PATH, OPT_JOB_PATH = Path("opt_pass.json"), Path("opt_order.json"), Path("opt_job.json")
+OPT_STATS_PATH = Path("opt_stats.json")                  # 모인 부대 승률(누가 돌렸는지는 저장하지 않음)
+
+
+def opt_det_path(jid): return Path("opt_det") / f"{re.sub(r'[^0-9a-f-]', '', str(jid))}.json"
 OPT_LOCK = asyncio.Lock()
 _OPT_REF = []
 
@@ -9897,7 +9901,8 @@ def opt_launch(job_id):
 def opt_input(j):
     """작업이 받아 갈 입력: 보유 목록 + 봇과 같은 장수·전법 데이터(시트 반영) + 그 시즌 티어덱."""
     hd, skd = reco_defs(); s = int(j["season"])
-    return {"ok": True, "ref": opt_ref(), "season": s, "units": 5, "opponents": 8, "owned": j["owned"],
+    known = OPT.stats_known(store_get("opt_stats", OPT_STATS_PATH, {}) or {}, s)
+    return {"ok": True, "ref": opt_ref(), "season": s, "units": 5, "opponents": 8, "report_opponents": 0, "known": known, "owned": j["owned"],
             "game": {"SD": {"HD": hd, "SKD": skd}, f"S{s}": tier_data().get(f"S{s}") or []}}
 
 
@@ -9929,6 +9934,16 @@ async def web_opt_api(request):
     cid = acct or pr[1]
     if op == "state":
         return web.json_response({"ok": True, **await asyncio.to_thread(opt_state, did)})
+    if op == "detail":                                            # 한 부대의 상대별 전보(분석한 본인만)
+        jid = str(b.get("job") or ""); k = int(b.get("unit") or 0)
+        def det():
+            _p, _o, jobs = opt_load(); j = jobs.get(jid)
+            if not j or j["did"] != did or j["status"] != "done": return None
+            d = store_get(f"opt_det_{jid}", opt_det_path(jid), []) or []
+            return d[k] if 0 <= k < len(d) else []
+        d = await asyncio.to_thread(det)
+        if d is None: return web.json_response({"ok": False, "error": "결과를 찾지 못했어요."}, status=404)
+        return web.json_response({"ok": True, "battles": d})
     if op == "start":
         season = reco_season(b.get("season"), 0)
         if not season: return web.json_response({"ok": False, "error": "시즌을 골라 주세요."}, status=400)
@@ -10019,12 +10034,19 @@ async def web_opt_job(request):
             if "result" in b:
                 r = OPT.slim_result(b["result"])
                 if not r or not r.get("units"): j.update(status="failed", error="결과가 비어 있어요. 이용권은 돌려드렸어요.", finished=t); passes[j["did"]] = OPT.refund(passes.get(j["did"]), j["src"], t)
-                else: j.update(status="done", result=r, finished=t, progress="")
+                else:
+                    stats = store_get("opt_stats", OPT_STATS_PATH, {}) or {}; season = r.get("season") or j.get("season")
+                    OPT.stats_lookup(stats, season, r["units"])                      # 다른 분석에서 같은 부대가 나온 적 있으면 그 승률을 붙인다
+                    OPT.stats_learn(stats, season, r["units"] + (r.get("baseline") or []), t); store_set("opt_stats", OPT_STATS_PATH, stats)
+                    store_set(f"opt_det_{jid}", opt_det_path(jid), OPT.split_detail(b["result"]))
+                    j.update(status="done", result=r, finished=t, progress="")
             elif "error" in b:
                 j.update(status="failed", error=str(b["error"])[:300] + " 이용권은 돌려드렸어요.", finished=t); passes[j["did"]] = OPT.refund(passes.get(j["did"]), j["src"], t)
             else:
                 j["progress"] = str(b.get("progress") or "")[:120]; opt_save(jobs=jobs); return True
-            j.pop("owned", None); OPT.trim_jobs(jobs, j["did"]); opt_save(passes=passes, jobs=jobs); return True
+            j.pop("owned", None)
+            for k in OPT.trim_jobs(jobs, j["did"]): store_set(f"opt_det_{k}", opt_det_path(k), [])
+            opt_save(passes=passes, jobs=jobs); return True
         ok = await asyncio.to_thread(put)
     return web.json_response({"ok": ok}, status=200 if ok else 404)
 

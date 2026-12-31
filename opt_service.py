@@ -113,8 +113,8 @@ def new_order_id(gid): return f"opt_{int(gid)}_{secrets.token_urlsafe(12)}"
 
 
 def order_gid(order_id):
-    parts = str(order_id or "").split("_")
-    return int(parts[1]) if len(parts) == 3 and parts[0] == "opt" and parts[1].isdigit() else None
+    parts = str(order_id or "").split("_", 2)          # 뒤쪽 무작위 부분(token_urlsafe)에도 '_'가 들어갈 수 있다
+    return int(parts[1]) if len(parts) == 3 and parts[0] == "opt" and parts[1].isdigit() and parts[2] else None
 
 
 def payapp_conf(env=None):
@@ -205,19 +205,69 @@ def expire(jobs, passes, t=None):
 
 def trim_jobs(jobs, did):
     mine = sorted((k for k, j in jobs.items() if j["did"] == did and j["status"] in ("done", "failed")), key=lambda k: jobs[k].get("created", 0))
-    for k in mine[:-KEEP_JOBS]: jobs.pop(k, None)
+    gone = mine[:-KEEP_JOBS]
+    for k in gone: jobs.pop(k, None)
+    return gone                                           # 지운 작업 번호(따로 저장한 전보도 비우라고)
 
 
 def slim_result(r):
-    """저장할 결과만 남긴다(전투 수·단계 기록 등은 뺀다)."""
+    """저장할 결과만 남긴다(전투 수·단계 기록·전보는 뺀다. 전보는 split_detail로 따로 저장)."""
     if not isinstance(r, dict): return None
-    keep_u = lambda u: {k: u.get(k) for k in ("heroes", "form", "rate", "win", "loss", "draw", "runs", "per", "rule_rate", "changed", "deck", "pick") if k in u}
+    keys = ("heroes", "form", "rate", "win", "loss", "draw", "runs", "per", "rule_rate", "changed", "deck", "pick", "eval", "stats", "from_known", "seen")
+    keep_u = lambda u: {k: u.get(k) for k in keys if k in u}
     b = r.get("baseline") or {}
-    return {"season": r.get("season"), "owned": r.get("owned"), "seconds": r.get("seconds"),
-            "opponents": [{"name": o.get("name"), "tier": o.get("tier")} for o in (r.get("opponents") or [])][:12],
+    return {"season": r.get("season"), "owned": r.get("owned"), "seconds": r.get("seconds"), "search_opponents": r.get("search_opponents"),
+            "opponents": [{"name": o.get("name"), "tier": o.get("tier"), "form": o.get("form"), "team": o.get("team") or []} for o in (r.get("opponents") or [])][:40],
             "units": [keep_u(u) for u in (r.get("units") or [])][:5],
             "baseline": [keep_u(u) for u in (b.get("units") or [])][:5],
             "hero_rank": (r.get("hero_rank") or [])[:15]}
+
+
+def split_detail(r):
+    """추천 부대마다 상대별 전보 목록(slim_result의 units 순서와 같음)."""
+    return [list(u.get("battles") or [])[:40] for u in ((r or {}).get("units") or [])[:5]]
+
+
+# ---------------- 모인 승률 ----------------
+# 분석이 끝날 때마다 부대(장수 순서·전법·진형)별 모의 승률만 모은다. 누가 돌렸는지는 남기지 않는다.
+# opt_stats {"<시즌>|<진형>|<장수:전법,전법>/…": {"s", "form", "order", "tac", "rate", "runs", "n", "t"}}
+STATS_KEEP = 3000
+
+
+def unit_key(season, u):
+    hs = u.get("heroes") or []
+    return f"{season}|{u.get('form') or ''}|" + "/".join(f"{h.get('n')}:{','.join(h.get('tactics') or [])}" for h in hs)
+
+
+def stats_lookup(stats, season, units):
+    """다른 분석에서 같은 부대가 나왔으면 그 승률을 붙인다(u['seen'] = {"n": 횟수, "rate": 평균})."""
+    for u in units or []:
+        x = (stats or {}).get(unit_key(season, u))
+        if x and x.get("n"): u["seen"] = {"n": x["n"], "rate": x["rate"]}
+    return units
+
+
+def stats_learn(stats, season, units, t=None):
+    """부대 승률을 모은다(전투 수로 가중 평균). stats는 그 자리에서 바뀐다."""
+    t = t or now()
+    for u in units or []:
+        hs = u.get("heroes") or []
+        if len(hs) != 3 or not u.get("runs"): continue
+        k = unit_key(season, u); x = stats.get(k) or {"s": season, "form": u.get("form") or "", "order": [h.get("n") for h in hs],
+                                                     "tac": {h.get("n"): list(h.get("tactics") or []) for h in hs}, "rate": 0.0, "runs": 0, "n": 0}
+        runs = int(u["runs"]); tot = x["runs"] + runs
+        x["rate"] = (x["rate"] * x["runs"] + float(u.get("rate") or 0) * runs) / tot if tot else 0.0
+        x.update(runs=tot, n=x["n"] + 1, t=t); stats[k] = x
+    if len(stats) > STATS_KEEP:
+        for k in sorted(stats, key=lambda k: (stats[k].get("n", 0), stats[k].get("t", 0)))[:len(stats) - STATS_KEEP]: stats.pop(k, None)
+    return stats
+
+
+def stats_known(stats, season, limit=60):
+    """작업에 넘길 이 시즌의 승률 높은 부대."""
+    xs = [x for x in (stats or {}).values() if x.get("s") == season]
+    return [{"order": x["order"], "tac": x["tac"], "form": x["form"], "rate": round(x["rate"], 4), "runs": x["runs"], "n": x["n"]}
+            for x in sorted(xs, key=lambda x: -x["rate"])[:limit]]
 
 
 def job_view(job_id, j):
