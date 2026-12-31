@@ -483,7 +483,7 @@ class Analyzer:
             plan, pick_info = self.balance(plan + pool_all + list(getattr(self, "_base_all", [])), final, units)
             self._p(86, "추천 부대 검증 전투 중")
             # 보고하는 승률은 고르는 데 쓰지 않은 새 전투(salt 2)로 다시 잰다 → 운 좋게 뽑힌 결과가 부풀려지지 않는다.
-            self.evaluate(plan + [u["rule"] for u in plan] + baseline.get("units", []), final, salt=2)
+            self.evaluate(plan + [u["rule"] for u in plan if "rule" in u] + baseline.get("units", []), final, salt=2)
             self._p(95, "전보 만드는 중")
             det = self.details(plan, detail) if detail else []
             self._p(100, "결과 정리 중")

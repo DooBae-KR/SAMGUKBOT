@@ -1008,7 +1008,7 @@ function strat(){const r=D.mk.rank;const md=['🥇','🥈','🥉'];
   return `<div class="m" style="margin-bottom:8px"><b>점수 = 받은 👍 + 채택×${D.mk.adopt_bonus}</b> 순위입니다(의뢰에 짜 준 편성·공유한 편성 모두 포함). <b>TOP3는 🧠 지략가</b>가 되어 마켓에 배지가 붙고, 디스코드 서버에서 <b>지략가 역할</b>을 받습니다(순위가 바뀌면 자동 회수·부여).</div>
   <table><tr><th>#</th><th>유저</th><th>점수</th><th>받은 👍</th><th>채택</th><th>공유 편성</th><th></th></tr>${r.map((x,i)=>`<tr ${x.me?'style="background:var(--card2)"':''}><td>${md[i]||i+1}</td><td><b>${esc(x.by)}</b>${x.me?' <span class="m">(나)</span>':''}</td><td><b>${x.score}</b></td><td>${x.likes}</td><td>${x.adopt}</td><td>${x.posts}</td><td>${x.strat?'<span class="strat">🧠 지략가</span>':''}</td></tr>`).join('')||'<tr><td colspan="7" class="m">아직 순위가 없습니다</td></tr>'}</table>`}
 /* ===== 전투 시뮬레이터 (BETA) 엔진 ===== */
-const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1,LOSS:0.43};
+const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,DT:1300,DB:0,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1,LOSS:0.43};
 /* LOSS: 받은 피해 중 '손실'(죽은 병사)이 되는 비율. 나머지는 부상병이라 다음 라운드(다음 전투)에 돌아온다.
    다음 라운드는 각 장수가 (처음 병력 - 지금까지 손실)로 다시 시작(두배님 12-31). 0.43은 전투 결과 화면 2장의 손실/피해 비율(46.9%·39.2%·43.6%) 평균 근사. */
 function simParse(name,type,rate,desc){
@@ -1177,7 +1177,7 @@ const SIM_COND={
   '관우 왕예':{d:'책략 피해를 받은 후 50% 확률로 2턴 동안 액티브 발동률 4% 증가',hit:(o,a,d,dm,k,ty,C)=>{if(d===o&&k==='책략'&&dm>0&&C.rnd()<.5)C.buff(o,'wy',C.turn,C.turn+2,'actR',.04)}},
   '관우 오상':{d:'병력이 자신보다 많은 목표에게 주는 피해 10% 증가',x:'탈주병',oB:(o,a,d)=>a===o&&d.hp>o.hp?.10:0},
   '제갈량 출사표':{d:'홀수 턴 적군 2명 받는 피해 12% 증가, 짝수 턴 아군 2명 받는 피해 12% 감소',ts:(o,C)=>{const odd=C.turn%2===1;C.pick(C.alive(odd?1-o.team:o.team),2).forEach(x=>C.buff(x,'',C.turn,C.turn,'in',odd?-.12:.12))}},
-  '제갈량 융중대':{d:'전열이면 받는 피해 12% 감소',init:(o,C)=>{if(o.slot===0)C.buff(o,'',1,99,'dr',.12)}},
+  '제갈량 융중대':{d:'전열이면 받는 피해 12% 감소',init:(o,C)=>{if(o.front)C.buff(o,'',1,99,'dr',.12)}},
   '방통 책략':{x:'전달 효과'},
   '서서 장검행':{d:'무력이 지력의 25%만큼 증가, 책략 피해를 준 뒤 다음 병기 피해 40% 증가',init:(o,C)=>{o.cs.jg=0;C.buff(o,'',1,99,'st.무력',.25*o.b.지력)},
     oB:(o,a,d,k)=>a===o&&k==='병기'&&o.cs.jg?.40:0,hit:(o,a,d,dm,k)=>{if(a!==o)return;if(k==='병기')o.cs.jg=0;else if(k==='책략'&&dm>0)o.cs.jg=1}},
@@ -1249,9 +1249,9 @@ Object.assign(SIM_COND,{
   '전법:난공불락':{d:'자신의 통솔 20% 증가',x:'조롱',init:(o,C)=>C.buff(o,'ng|'+o.name,1,99,'st.통솔',.2*(o.b.통솔||0))},
   '전법:서량 웅거':{d:'첫 3턴 우군 2명 추격 전법 피해 20% 증가',x:'턴 끝 추가 일반 공격',
     init:(o,C)=>C.pick(C.alive(o.team).filter(x=>x!==o),2).forEach(x=>C.buff(x,'',1,3,'out.추격',.20))},
-  '전법:선봉의 사수':{d:'발동 시 1턴 동안 자신·랜덤 우군 1명 받는 피해 20% 감소, 자신이 전열(부장)이면 자기 회복(치유율 120%, 지력·선공)',
+  '전법:선봉의 사수':{d:'발동 시 1턴 동안 자신·랜덤 우군 1명 받는 피해 20% 감소, 자신이 전열이면 자기 회복(치유율 120%, 지력·선공)',
     acted:(o,a,s,C)=>{if(a!==o||s.name!=='선봉의 사수')return;[o].concat(C.pick(C.alive(o.team).filter(x=>x!==o),1)).forEach(x=>C.buff(x,'',C.turn,C.turn,'dr',.20));
-      if(o.slot>0)C.heal(o,o,1.2*(C.S(o,'지력')+C.S(o,'선공'))/2*1.07,'선봉의 사수')}},
+      if(o.front)C.heal(o,o,1.2*(C.S(o,'지력')+C.S(o,'선공'))/2*1.07,'선봉의 사수')}},
   '전법:형주 분할':{d:'발동 시 적·아군 전체 중 랜덤 4명 무장 해제 1턴, 아군은 받는 피해 20% 감소·적군은 20% 증가(1턴)',
     acted:(o,a,s,C)=>{if(a!==o||s.name!=='형주 분할')return;C.pick(C.alive(0).concat(C.alive(1)),4).forEach(x=>{C.st(x,'dis');C.buff(x,'',C.turn,C.turn,x.team===o.team?'dr':'in',x.team===o.team?.20:-.20)})}},
   '전법:우천의 흑운':{d:'자신이 받는 피해 20%→ 운신 스택이 줄며 감소(평균 15%로 계산)',x:'우군 액티브 재판정',
@@ -1298,7 +1298,7 @@ function simGear(n,ti,tacs,HD,SKD,eq,cur){ti=ti||{};const src={},o={};const cell
   if(!tr&&!ef.length){const q=eq||simEqRec(n,tacs,HD,SKD);tr=q.trait&&okTr(q.trait)?q.trait:'';ef=(q.effects||[]).filter(e=>SIM_EFF.includes(e)).slice(0,2);es='추천 장비'}
   o.tr=tr;o.sw=SIM_EXC.includes(tr);o.ef=ef.length?ef:[''];src.eq=(tr||ef.length)?es:'';
   const f=simBfFix(n,ti['병법']);o.bs=f.bs;src.bfDrop=f.drop;src.bfSwap=f.swap;o.src=src;return o}
-function simFx(X,n,slot,troop){
+function simFx(X,n,slot,troop,front){if(front===undefined)front=slot===0;
   const K2=()=>({병기:0,책략:0});
   const f={k:K2(),ik:K2(),critK:K2(),critDK:K2(),leechK:K2(),vs:{},norm:0,inorm:0,act:0,chase:0,iact:0,ichase:0,dr:0,crit:0,critD:0,stat:0,pierce:0,ganpa:0,dodge:0,healIn:0,healOut:0,outS:0,rateAll:0,rate3:0,rateOwn:0,actR:0,chaseR:0,ownDyn:0,tsub:'',tbase:'',tr:'',bf:(X.bs||[]).filter(Boolean),sunbang:false};
   const tr=X.tr||'';f.tr=(!SIM_EXH[tr]||SIM_EXH[tr]===n)?tr:'';
@@ -1312,8 +1312,8 @@ function simFx(X,n,slot,troop){
   if(f.tr==='풍운')f.critK.책략+=.10;
   f.bf.forEach(b=>{switch(b){
     case'기동':f.rateAll+=.03;break;case'귀모':f.act+=.08;break;case'여심':f.rate3+=.05;break;case'피험':f.dr+=.045;break;
-    case'수세':if(slot>0)f.dr+=.05;break;case'수토':if(slot===0)f.dr+=.05;break;case'기예':f.dodge+=.045;break;
-    case'승민':if(slot===0)f.dodge+=.05;break;case'합전':f.ik.병기+=.055;break;case'모전':f.ik.책략+=.055;break;case'연사':f.stat+=15;break;
+    case'수세':if(!front)f.dr+=.05;break;case'수토':if(front)f.dr+=.05;break;case'기예':f.dodge+=.045;break;
+    case'승민':if(front)f.dodge+=.05;break;case'합전':f.ik.병기+=.055;break;case'모전':f.ik.책략+=.055;break;case'연사':f.stat+=15;break;
     case'철기령':f.crit+=.06;f.critD+=.10;break;case'복한':f.critK.책략+=.06;f.critDK.책략+=.10;break;
     case'치국론':f.dr+=.045;break;case'대략':f.dr+=.046;break;case'동등':f.ik.책략+=.06;break;case'도발':f.ik.병기+=.07;break;case'원도':f.dr+=.03;break;
     case'작전':f.k.병기+=.065;break;case'승전':f.k.병기+=.05;break;case'상련':f.pierce+=.09;break;
@@ -1368,25 +1368,30 @@ function simAutoAdd(hs,HD){
     t.P.top.forEach(k=>{const o=T.filter(x=>x!==t);if(o.length)move(t,k,Math.floor(Math.max(...o.map(x=>cur(x,k))))+1-cur(t,k))});
     t.P.gt.forEach(g=>{const o=T.find(x=>x!==t&&sameN(x.n,g.who));if(o)move(t,g.s,cur(o,g.s)+g.d-cur(t,g.s))})});
   return T.map(t=>t.skip?null:t.add)}
+/* 진형 칸: 위 줄 전열, 아래 줄 후열. 장수는 왼쪽 칸부터(같은 칸이면 전열 먼저) 순서대로 선다(전투기록 12-30 안형진: 1번 후열·2·3번 전열, 12-31 기형진: 1번 전열·2·3번 후열) */
+const SIM_FGRID={일자진:[[1,1,1],[0,0,0]],기형진:[[0,1,0],[0,1,1]],안형진:[[0,1,1],[1,0,0]],방원진:[[1,1,0],[0,0,1]],추형진:[[0,1,0],[1,0,1]],어린진:[[1,0,0],[0,1,1]],구행진:[[0,1,0],[1,0,1]],언월진:[[1,0,1],[0,1,0]]};
+function simFront(form){const g=SIM_FGRID[form];if(!g)return[true,false,false];const o=[];for(let c=0;c<3;c++)for(let r=0;r<2;r++)if(g[r][c])o.push(r===0);return o}
+function simDef(v,k){return k?Math.max(.2,1-v/k):1}
 const SIM_FORM={일자진:{전:{dr:.08}},기형진:{전:{dr:.06},후:{out:.12}},안형진:{후:{out:.15}},방원진:{전:{dr:.05},후:{yt:.40}},추형진:{전:{out:.16},후:{dr:.05}},어린진:{전:{dod:.12},후:{cr:.08}},구행진:{전:{dr:.08},후:{yt:.25}},언월진:{전:{out:.14},후:{dr:.05}}};
 function simBuild(side,HD,SKD,opt,form){
   const hs=side.filter(x=>x&&x.n&&HD[x.n]),AA=simAutoAdd(hs,HD);
   const cnt={};hs.forEach(x=>{const n=HD[x.n].nation;cnt[n]=(cnt[n]||0)+1});
   const mx=Math.max(0,...Object.values(cnt)),kinds=Object.keys(cnt).length;
   const realm=hs.length<3?0:mx===3?0.10:mx===2?0.05:0;   /* 진영 보너스: 같은 진영 2명 5%, 3명 10%(게임 설명 12-31). 위·촉·오 혼성 보너스는 없음 */   /* 진영 강화: 같은 진영 3명·위촉오 3국 혼성 10%, 2명 5%. 군이 섞인 혼성은 없음(전투기록 12-31: 마초·원소·주태 진영 효과 없음) */
+  const FR=simFront(form);
   const r=hs.map((x,i)=>{
     const h=HD[x.n],st=(h.st||[]).map(v=>parseFloat(v)||0);while(st.length<4)st.push(0);
     const mul=(1+opt.up/100)*(1+realm);
     const sk=[];if(h.sk){const o=simParse(h.sk,h.sktype,h.rate,h.desc);o.own=true;sk.push(o)}
     (x.sk||[]).forEach(n=>{const d=SKD[n];if(d)sk.push(simParse(n,d.type,d.rate,d.desc))});
-    const X=x.x||{},ad=AA[i]||(X.add||[0,0,0,0]).map(v=>+v||0),tro=X.troop||h.troop||'',fx=simFx(X,x.n,i,tro);
-    const fl=form==='안형진'&&i!==0?20:0;   /* 안형진 부장 통솔 +20은 진영 % 전에 더한다(전투기록 12-30: 진궁 (245.7+20)×1.05=278.98) */
+    const X=x.x||{},ad=AA[i]||(X.add||[0,0,0,0]).map(v=>+v||0),tro=X.troop||h.troop||'',fx=simFx(X,x.n,i,tro,!!FR[i]);
+    const fl=form==='안형진'&&FR[i]?20:0;   /* 안형진 부장 통솔 +20은 진영 % 전에 더한다(전투기록 12-30: 진궁 (245.7+20)×1.05=278.98) */
     const b={무력:(st[0]+ad[0])*mul+20,지력:(st[1]+ad[1])*mul+20,통솔:(st[2]+ad[2]+fl)*mul+20+fx.stat,선공:(st[3]+ad[3])*mul+20};   /* 진영 %는 기본+투자 능력치에 곱하고, 건물 기술 4스탯 +20은 그 뒤에 더한다(전투기록 12-30) */
     if(X.fs){b.무력=+X.fs[0];b.지력=+X.fs[1];b.통솔=+X.fs[2];b.선공=+X.fs[3]}   /* 전투기록 최종 스탯 직접 지정 */
     let out=0.05+0.02,dr=0.05+0.019;   /* 건물 기술 ±5%, 장비·말. 병종 보너스는 initRound에서 팀 병종 기준으로 한 번만 더한다(전투기록 12-30: 병종 보너스는 한 번만 나옴) */
-    /* 진형(게임 설명 12-31): 전열 = 부장 2명, 후열 = 주장. 안형진 통솔 +20이 부장에게 붙은 전투기록(12-30)과 맞춘 자리 */
-    const fe=((SIM_FORM[form]||{})[i===0?'후':'전'])||{};dr+=fe.dr||0;out+=fe.out||0;
-    return{name:x.n,troop:tro,slot:i,b,sk,mx:opt.troops,out,dr:dr+fx.dr,fx,ad,auto:!!AA[i],fyt:fe.yt||0,fdod:fe.dod||0,fcr:fe.cr||0};
+    /* 진형: 전열·후열은 SIM_FGRID 칸 순서로 정한다 */
+    const fe=((SIM_FORM[form]||{})[FR[i]?'전':'후'])||{};dr+=fe.dr||0;out+=fe.out||0;
+    return{name:x.n,troop:tro,slot:i,front:!!FR[i],b,sk,mx:opt.troops,out,dr:dr+fx.dr,fx,ad,auto:!!AA[i],fyt:fe.yt||0,fdod:fe.dod||0,fcr:fe.cr||0};
   });
   const R2=simRefApply(r,hs);
   R2.forEach(h=>h.sk.forEach(q=>{const k='전법:'+q.name;if(SIM_COND[k]&&!(h.cr||[]).includes(k))(h.cr=h.cr||[]).push(k)}));   /* 전법 조건부 효과 */
@@ -1423,8 +1428,8 @@ function simOnce(A,B,opt,logOn){
     if(ts==='단창병'&&turn>=4)v+=.08;
     if(ts==='경기병'){if(turn<=3)v+=.05;if(d.hp/d.mx<.5)v+=.06}
     if(ts==='검방패병'&&a.bloodT>=turn)v+=.04*a.blood;
-    if(ts==='석궁병'){v+=.05+.01*Math.min(3,nSt(d));if(d.slot>=1)v+=.05}   /* 후방 와해: 후열 적군에게 주는 피해 5% */   /* 강노: 주는 피해 5%, 목표의 이상 상태 1개당 1% 더(3회까지) */
-    if(f.tr==='혈투'&&turn>=3)v+=.14;if(f.tr==='효희'&&turn<=3&&d.slot>=1)v+=.05;
+    if(ts==='석궁병'){v+=.05+.01*Math.min(3,nSt(d));if(!d.front)v+=.05}   /* 후방 와해: 후열 적군에게 주는 피해 5% */   /* 강노: 주는 피해 5%, 목표의 이상 상태 1개당 1% 더(3회까지) */
+    if(f.tr==='혈투'&&turn>=3)v+=.14;if(f.tr==='효희'&&turn<=3&&!d.front)v+=.05;
     if(a.dbT>=turn)v-=.06;v+=cxv(a,'out')+cxv(a,'out.'+kind)+cxv(a,'out.'+ty)+hv('oB',a,d,kind,ty);return v};
   const iB=(d,a,kind,ty)=>{const f=d.fx;let v=(f.ik[kind]||0)+(d.au.inAll||0)+(d.au.in[kind]||0);
     if(ty==='일반')v+=f.inorm;if(ty==='추격')v+=f.ichase;if(ty==='액티브')v+=f.iact;
@@ -1433,7 +1438,7 @@ function simOnce(A,B,opt,logOn){
     if(T[d.team].some(x=>has(x,'적모')))v+=.012*(T[d.team].jm||0);
     if(f.tsub==='중방패병')v+=d.fk||0;
     if(f.tsub==='장창병'&&d.taoT>=turn)v+=.04*d.tao;
-    if(f.tsub==='중기병'){if(nSt(d)>0)v+=.05;if(d.slot===0&&a.slot>=1)v+=.06}
+    if(f.tsub==='중기병'){if(nSt(d)>0)v+=.05;if(d.front&&!a.front)v+=.06}
     if(f.tj&&f.tbase==='방패병'&&S(a,'통솔')<S(d,'통솔'))v+=.04;
     v-=.01*(d.jy||0);
     if(d.pohuiT>=turn)v-=.035*d.pohui;
@@ -1456,7 +1461,7 @@ function simOnce(A,B,opt,logOn){
     if(d.fx.tsub==='검방패병'&&rnd()<.65){d.blood=Math.min(2,(d.bloodT>=turn?d.blood:0)+1);d.bloodT=turn+1}};
   const hit=(a,d,coef,kind,pierce,tag,cr0,nocr)=>{
     if(d.hp<=0)return 0;const own=cr0||a,ty=tyOf(own,tag);
-    const atk=SIM.A+SIM.B*S(a,kind==='병기'?'무력':'지력');
+    const atk=(SIM.A+SIM.B*S(a,kind==='병기'?'무력':'지력'))*simDef(S(d,kind==='병기'?'통솔':'지력'),kind==='병기'?SIM.DB:SIM.DT);   /* 방어: 책략은 목표 지력만큼 줄어든다(전투기록 12-31 맹렬한 화염·예측의 신: 지력 135·303·346 목표 피해가 1-지력/1300에 맞음). 병기·통솔은 자료 부족이라 아직 없음 */
     const dp=d.fx.dodge+(d.fdod||0)+(d.stormT>=turn&&d.sk.some(q=>q.cl)?.10:0)+d.sk.reduce((t,q)=>t+(q.dodSelf||0),0)+(d.dodT>=turn?d.dodX:0)+(has(d,'금고')&&turn<=4?.06:0)+(has(d,'승민')?0:0)+(d.fx.tsub==='경기병'&&turn<=3?.03:0)-(a.fx.ganpa+(a.pgan||0))-cxv(a,'ganpa');
     if(dp>0&&rnd()<dp){if(d.fx.tj&&d.fx.tbase==='기병'&&(d.yc||0)<2&&d.hp>0){d.yc=(d.yc||0)+1;healTo(d,d,.55*S(d,'통솔')*1.5,'여유만만')}
       if(logOn)L.push({k:'dodge',r:round,t:turn,a:a.name,at:a.team,d:d.name,tag});hk('dodge',d,a);if(d.hp>0)d.sk.forEach(q=>{if(q.yd)yong(d,q)});return 0}
