@@ -952,28 +952,27 @@ table.g2dt td.lv{width:52px}
  .s3m .slot .tac span{font-size:9px}
 }
 
-/* 개척 08장 5군: 한 줄에 3부대(1·2·3군 순서), 작게. 부대 안 장수는 위아래로, 사진 왼쪽, 이름·전법 그림 오른쪽, 세팅 표 아래 */
-.g5{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
-.g5 .combo{padding:8px;margin:0}
-.g5 .combo-h{gap:6px;margin-bottom:6px}
-.g5 .combo-h .n{font-size:18px}
-.g5 .combo-h h3{font-size:15px}
-.g5 .combo-h h3 small.alias{font-size:11px}
-.g5 .combo-h .form{font-size:11px}
-.g5 .trio{grid-template-columns:minmax(0,1fr);gap:6px}
-.g5 .mem{padding:6px;display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:7px;row-gap:3px;align-items:start}
-.g5 .mem::before{width:56px}
+/* 개척 08장 5군: 한 줄에 2부대, 부대 안 장수 3명은 가로로(예시 그림 형태). 사진 왼쪽, 이름·전법 그림 오른쪽, 세팅 표 아래 */
+.g5{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.g5 .combo{padding:10px;margin:0}
+.g5 .combo-h{gap:6px;margin-bottom:8px}
+.g5 .combo-h .n{font-size:20px}
+.g5 .combo-h h3{font-size:16px}
+.g5 .combo-h h3 small.alias{font-size:11.5px}
+.g5 .trio{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.g5 .mem{padding:6px;display:grid;grid-template-columns:50px minmax(0,1fr);column-gap:7px;row-gap:3px;align-items:start}
+.g5 .mem::before{width:62px}
 .g5 .mem .por{display:contents}
 .g5 .mem .pimg{grid-column:1;grid-row:1/3}
 .g5 .mem .por>div:not(.pimg){grid-column:2;grid-row:1}
 .g5 .mem .pos,.g5 .mem .tl{display:none}
-.g5 .mem .nm{font-size:13.5px;margin:0}
+.g5 .mem .nm{font-size:14px;margin:0}
 .g5 .mem .slots{grid-column:2;grid-row:2;margin:0;gap:3px}
 .g5 .mem .slot{flex:0 0 auto;gap:3px}
 .g5 .mem .slot.multi{flex-basis:auto;padding:1px}
-.g5 .mem .slot .tac{width:34px;flex:none}
+.g5 .mem .slot .tac{width:36px;flex:none}
 .g5 .mem .slot .tac span{font-size:9.5px;line-height:1.15}
-.g5 .s3m dl.dh-t{grid-column:1/-1;margin-top:4px;padding-top:5px;font-size:11px;line-height:1.35;gap:1px 6px}
-.g5 .desc{margin-top:6px;padding:6px 8px;font-size:12px;line-height:1.5}
-@media (max-width:640px){.g5{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:440px){.g5{grid-template-columns:minmax(0,1fr)}}
+.g5 .s3m dl.dh-t{grid-column:1/-1;margin-top:4px;padding-top:5px;font-size:11.5px;line-height:1.4;gap:1px 6px}
+.g5 .desc{margin-top:6px;padding:6px 8px;font-size:12.5px;line-height:1.5}
+@media (max-width:1000px){.g5{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.g5 .trio{grid-template-columns:minmax(0,1fr)}}
