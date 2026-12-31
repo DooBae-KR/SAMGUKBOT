@@ -81,6 +81,27 @@ def demo_owned(season):
     return {"heroes": hs[:15], "tactics": ts[:30]}
 
 
+_PICS = {}
+
+
+def pic(k, size, name):
+    """장수(H)·전법(S) 사진. Pillow가 있으면 봇과 같은 썸네일(reco_img), 없으면 tier_template.html의 원본 그림."""
+    try:
+        import reco_img
+        return reco_img.img_bytes(k, size, name), "image/jpeg"
+    except Exception: pass
+    if not _PICS:
+        import base64
+        t = (ROOT / "tier_template.html").read_text("utf-8"); dec = json.JSONDecoder()
+        for kind, key in (("HERO", "H"), ("SKI", "S")):
+            i = t.index(f"const {kind}=") + len(f"const {kind}="); _PICS[key] = dec.raw_decode(t[i:])[0]
+        _PICS["_b64"] = base64
+    b = (_PICS.get(k) or {}).get(name)
+    if not b: return None, ""
+    raw = _PICS["_b64"].b64decode(b.split(",", 1)[-1])
+    return raw, "image/png" if raw[:4] == b"\x89PNG" else "image/webp" if raw[8:12] == b"WEBP" else "image/jpeg"
+
+
 def state(uid):
     O.expire(JOBS, PASSES)
     mine = sorted(((k, j) for k, j in JOBS.items() if j["did"] == uid), key=lambda x: -x[1].get("created", 0))[:O.KEEP_JOBS]
@@ -125,7 +146,8 @@ class H(BaseHTTPRequestHandler):
 
     def send(self, code, body, ctype="application/json; charset=utf-8", headers=None):
         b = body if isinstance(body, bytes) else (json.dumps(body, ensure_ascii=False) if not isinstance(body, str) else body).encode()
-        self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(b))); self.send_header("Cache-Control", "no-store")
+        self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(b)))
+        if "Cache-Control" not in (headers or {}): self.send_header("Cache-Control", "no-store")
         for k, v in (headers or {}).items(): self.send_header(k, v)
         self.end_headers(); self.wfile.write(b)
 
@@ -148,6 +170,11 @@ class H(BaseHTTPRequestHandler):
             u = self.uid() or str(secrets.randbelow(10 ** 12) + 10 ** 11)
             return self.send(200, page(u), "text/html; charset=utf-8", {"Set-Cookie": f"demo_uid={u}; Path=/; Max-Age=2592000; SameSite=Lax; HttpOnly"})
         if path.startswith("/api/opt/job/"): return self.job(path.rsplit("/", 1)[1], None)
+        m = re.fullmatch(r"/img/([HS])/(\d+x\d+)/(.+)", path)
+        if m:
+            raw, ct = pic(m[1], m[2], urllib.parse.unquote(m[3]))
+            if not raw: return self.send(404, b"", "text/plain")
+            return self.send(200, raw, ct, {"Cache-Control": "public, max-age=86400"})
         return self.send(404, {"ok": False, "error": "없음"})
 
     def do_POST(self):

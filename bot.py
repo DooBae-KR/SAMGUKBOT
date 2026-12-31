@@ -9906,6 +9906,14 @@ def opt_input(j):
             "game": {"SD": {"HD": hd, "SKD": skd}, f"S{s}": tier_data().get(f"S{s}") or []}}
 
 
+def _opt_imgv():
+    """장수·전법 사진 주소(/img/…)의 캐시 버전."""
+    try:
+        import reco_img
+        return reco_img._IMGV
+    except Exception: return ""
+
+
 async def web_opt(request):
     pr = tier_parse(request.query.get("t"))
     if not pr: return notice_page("링크가 올바르지 않습니다", "디스코드에서 /추천 으로 새 링크를 받으세요.")
@@ -9916,7 +9924,7 @@ async def web_opt(request):
             "season": reco_season(pref_get(did).get("season"), 1), "live": conf["live"], "ready": bool(OPT_JOB or OPT_LOCAL),
             "owner": bool(OWNER_ID) and str(did) == str(OWNER_ID),
             "products": [{"id": k, "name": v["name"], "price": v["price"], "credits": v.get("credits", 0), "days": v.get("days", 0)} for k, v in OPT.PRODUCTS.items()],
-            "period_runs": OPT.PERIOD_RUNS}
+            "period_runs": OPT.PERIOD_RUNS, "imgv": _opt_imgv()}
     html = (Path(__file__).parent / "opt_template.html").read_text("utf-8").replace("/*__BOOT__*/null", json.dumps(boot, ensure_ascii=False).replace("</", "<\\/"))
     return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
 

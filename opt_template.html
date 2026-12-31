@@ -48,7 +48,17 @@ select{padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--warn);border-right-color:transparent;border-radius:50%;animation:s 1s linear infinite;vertical-align:-1px;margin-right:6px}
 @keyframes s{to{transform:rotate(360deg)}}
 @media(max-width:520px){.heroes{grid-template-columns:1fr}}
-.unit{cursor:pointer}.unit.open{border-color:var(--p);box-shadow:0 0 0 1px var(--p)}
+.unit{cursor:pointer}
+.ph{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--ps);float:left;margin:0 8px 0 0}
+.ti{display:inline-flex;align-items:center;gap:4px;margin:3px 6px 0 0;font-size:12.5px;color:var(--t2)}.ti img{width:22px;height:22px;border-radius:5px;object-fit:cover;background:var(--ps)}
+.oh{display:inline-flex;gap:2px;margin-top:3px}.oh img{width:22px;height:22px;border-radius:6px;object-fit:cover;background:var(--ps)}
+.bt .tp{width:26px;height:26px;border-radius:7px;object-fit:cover;vertical-align:middle;margin-right:4px;background:var(--ps)}
+@keyframes grow{from{width:0}}.anim .b i{animation:grow .9s cubic-bezier(.2,.8,.2,1) both}
+.anim .mt tr:nth-child(n) .b i{animation-delay:calc(var(--d,0)*40ms)}
+.tc{width:100%;height:auto;max-height:200px;display:block;margin:6px 0}.tc .ln{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.4s ease-out forwards}
+.tc .a{stroke:#28774C}.tc .e{stroke:#BD4141}.tc .gd{stroke:var(--bd);stroke-width:1}.tc text{font-size:9px;fill:var(--tm)}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.anim .b i,.tc .ln{animation:none;stroke-dashoffset:0}}.unit.open{border-color:var(--p);box-shadow:0 0 0 1px var(--p)}
 .gr{display:inline-block;font-weight:800;border-radius:6px;padding:0 7px;margin-left:6px;font-size:13px;background:var(--ps);color:var(--p)}
 .gr.S{background:#173C30;color:#fff}.gr.A{background:#28774C;color:#fff}.gr.C,.gr.D{background:#F6E3E3;color:var(--bad)}
 .tag{display:inline-block;font-size:11.5px;border-radius:999px;padding:1px 8px;margin:4px 4px 0 0;background:#F5ECDD;color:var(--warn)}
@@ -126,13 +136,16 @@ function renderPass(p) {
   $('#pass').innerHTML = c.join('');
 }
 
-const OPEN = {}, DET = {}, SEL = {};
+const OPEN = {}, DET = {}, SEL = {}, ANIM = new Set();
+const IMGV = (B && B.imgv) || '';
+const img = (k, n, sz) => n ? `<img src="/img/${k}/${sz}x${sz}/${encodeURIComponent(n)}${IMGV ? '?v=' + IMGV : ''}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '';
+const tacHtml = ts => (ts || []).map(t => `<span class="ti">${img('S', t, 44)}${esc(t)}</span>`).join('') || '<span class="ti">전법 없음</span>';
 let JOBS = [];
 const SN = ['무력', '지력', '통솔', '선공'];
 const grade = u => (u.eval && u.eval.grade) ? `<span class="gr ${esc(u.eval.grade)}">${esc(u.eval.grade)}</span>` : '';
 
 function unitHtml(u, i, jid) {
-  const hs = (u.heroes || []).map(h => `<div class="hero"><b>${esc(h.n)}</b><small>${esc([h.nation, h.pos].filter(Boolean).join(' · '))}</small><small>${(h.tactics || []).map(esc).join(', ') || '전법 없음'}</small></div>`).join('');
+  const hs = (u.heroes || []).map(h => `<div class="hero">${img('H', h.n, 88).replace('<img ', '<img class="ph" ')}<b>${esc(h.n)}</b><small>${esc([h.nation, h.pos].filter(Boolean).join(' · '))}</small><div style="clear:both">${tacHtml(h.tactics)}</div></div>`).join('');
   const key = jid + ':' + (i - 1), open = OPEN[key];
   const tags = [u.from_known ? '<span class="tag">다른 분석에서 승률이 높았던 부대</span>' : '',
     u.seen ? `<span class="tag">다른 분석 ${u.seen.n}번 · 평균 ${pct(u.seen.rate)}</span>` : ''].join('');
@@ -160,22 +173,24 @@ function detHtml(u, jid, k) {
   const key = jid + ':' + k, d = DET[key], job = JOBS.find(j => j.id === jid) || {}, opp = (job.result || {}).opponents || [];
   const rows = (u.per || []).map((p, q) => {
     const r = p.runs ? p.win / p.runs : 0, cls = r >= .7 ? 'hi' : r < .4 ? 'lo' : '';
-    return `<tr class="r ${SEL[key] === q ? 'on' : ''}" data-b="${q}"><td>${esc(p.name)}<div class="note" style="margin:0">${esc(p.tier || (opp[q] || {}).tier || '')}</div></td><td style="width:38%"><div class="b"><i style="width:${Math.round(r * 100)}%"></i></div></td><td class="pc ${cls}">${pct(r)}</td><td class="note" style="margin:0">${p.win}/${p.runs}</td></tr>`
-      + (SEL[key] === q ? `<tr><td colspan="4">${battleHtml(d, q, opp[q])}</td></tr>` : '');
+    return `<tr class="r ${SEL[key] === q ? 'on' : ''}" data-b="${q}" style="--d:${q}"><td>${esc(p.name)}<div class="note" style="margin:0">${esc(p.tier || (opp[q] || {}).tier || '')}</div><div class="oh">${((opp[q] || {}).team || []).map(x => img('H', x.n, 44)).join('')}</div></td><td style="width:38%"><div class="b"><i style="width:${Math.round(r * 100)}%"></i></div></td><td class="pc ${cls}">${pct(r)}</td><td class="note" style="margin:0">${p.win}/${p.runs}</td></tr>`
+      + (SEL[key] === q ? `<tr><td colspan="4">${battleHtml(d, q, opp[q], u)}</td></tr>` : '');
   }).join('');
-  return `<div class="det"><h3>스탯 (자동 배분 포함)</h3>${statHtml(u)}<h3>종합 능력 평가</h3>${evalHtml(u)}`
+  const an = !ANIM.has(key); ANIM.add(key);
+  return `<div class="det${an ? ' anim' : ''}"><h3>스탯 (자동 배분 포함)</h3>${statHtml(u)}<h3>종합 능력 평가</h3>${evalHtml(u)}`
     + `<h3>티어덱 상성표 · 상대를 누르면 전보</h3><table class="mt">${rows}</table>`
     + `<div class="note">상대 티어덱은 돌 0단계(50포인트)를 티어덱 스탯 칸대로 배분했어요. 승률은 상대마다 좌우를 바꿔 겨룬 값이에요.</div></div>`;
 }
 
-function battleHtml(d, q, o) {
+function battleHtml(d, q, o, u0) {
   if (d === undefined) return '<div class="note"><span class="spin"></span>전보를 불러오는 중</div>';
   if (d === null) return '<div class="msg err">전보를 불러오지 못했어요.</div>';
   const b = d[q]; if (!b) return '<div class="note">이 결과에는 전보가 없어요(새로 분석하면 보여요).</div>';
   const H = b.H || [], st = b.stats || [[], []], nm = i => (H[i] || {}).n || '?', side = i => i < 3 ? 0 : 1;
   const team = (t) => (st[t] || []).map((x, i) => {
     const sk = t ? (((o || {}).team || [])[i] || {}).sk || [] : [];
-    return `<tr><td class="a${t}">${esc(x.n)}</td><td>${SN.map((s, k) => `${s[0]} ${x.b[k]}`).join(' · ')}</td><td class="note" style="margin:0">${x.add.some(Boolean) ? SN.map((s, k) => x.add[k] ? `${s} +${x.add[k]}` : '').filter(Boolean).join(' ') : ''}${sk.length ? ' · ' + sk.map(esc).join(', ') : ''}</td></tr>`;
+    const sk2 = t ? sk : (((u0 || {}).heroes || []).find(h => h.n === x.n) || {}).tactics || [];
+    return `<tr><td class="a${t}">${img('H', x.n, 52).replace('<img ', '<img class="tp" ')}${esc(x.n)}<div>${tacHtml(sk2)}</div></td><td>${SN.map((s, k) => `${s[0]} ${x.b[k]}`).join(' · ')}</td><td class="note" style="margin:0">${x.add.some(Boolean) ? SN.map((s, k) => x.add[k] ? `${s} +${x.add[k]}` : '').filter(Boolean).join(' ') : ''}</td></tr>`;
   }).join('');
   const hero = H.map((h, i) => `<tr><td class="a${side(i)}">${esc(h.n)}</td><td>${h.dealt.toLocaleString()}</td><td>${h.taken.toLocaleString()}</td><td>${(h.lost || 0).toLocaleString()}</td><td>${h.healed.toLocaleString()}</td><td>${Math.round(h.surv * 100)}%</td></tr>`).join('');
   const L = b.log || {}, tg = L.tags || [], ev = L.ev || [], res = L.w === 0 ? '<b class="a0">승리</b>' : L.w === 1 ? '<b class="a1">패배</b>' : '<b>무승부</b>';
@@ -191,10 +206,18 @@ function battleHtml(d, q, o) {
   };
   const lg = turns.map((t, i) => { const head = t.r > 1 && (i === 0 || turns[i - 1].r !== t.r) ? `<div class="rd">${t.r}라운드 · 부상병은 돌아오고 손실만 빼고 다시 싸워요${RS[t.r] ? `<div class="note" style="margin:4px 0 0;font-weight:400">${RS[t.r].map((x, i) => `<span class="a${side(i)}">${esc(nm(i))} ${x[0].toLocaleString()}</span> (손실 ${x[1].toLocaleString()})`).join(' · ')}</div>` : ''}</div>` : ''; const dm = [0, 1].map(s => t.es.filter(e => e[0] === 'h' && side(e[3]) === s).reduce((a, e) => a + e[6], 0));
     return head + `<details><summary>${t.r}라운드 ${t.t}턴 · <span class="a0">내 덱 ${dm[0].toLocaleString()}</span> · <span class="a1">상대 ${dm[1].toLocaleString()}</span></summary>${t.es.map(line).join('')}</details>`; }).join('');
+  const pts = ev.filter(e => e[0] === 'n' || e[0] === 'r').map(e => { const hp = e[0] === 'r' ? e[3].map(x => x[0]) : e[3]; return [hp.slice(0, 3).reduce((a, b) => a + b, 0), hp.slice(3).reduce((a, b) => a + b, 0), e[0] === 'r' ? e[1] : 0]; });
+  let chart = '';
+  if (pts.length > 1) {
+    const W = 300, Hh = 100, mx = Math.max(1, ...pts.map(p => Math.max(p[0], p[1]))), X = i => 8 + i * (W - 16) / (pts.length - 1), Y = v => 8 + (1 - v / mx) * (Hh - 22);
+    const line = (k, c) => { const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p[k]).toFixed(1)}`).join(''); return `<path class="ln ${c}" style="--len:2000" d="${d}"/>`; };
+    const rl = pts.map((p, i) => p[2] ? `<line class="gd" x1="${X(i)}" x2="${X(i)}" y1="6" y2="${Hh - 14}"/><text x="${X(i) + 2}" y="14">${p[2]}라운드</text>` : '').join('');
+    chart = `<div class="note" style="margin:8px 0 0">턴마다 남은 병력 <span class="a0">— 내 덱</span> <span class="a1">— 상대</span></div><svg class="tc" viewBox="0 0 ${W} ${Hh}">${rl}${line(0, 'a')}${line(1, 'e')}<text x="8" y="${Hh - 2}">1턴</text><text x="${W - 40}" y="${Hh - 2}">${L.turns}턴</text></svg>`;
+  }
   return `<div class="bt"><b>${esc((o || {}).name || '')}</b> <span class="note">${esc((o || {}).form || '')}</span><table>${team(0)}${team(1)}</table>`
     + `<div class="note">내 덱 왼쪽으로 ${b.runs}판: ${b.win}승 ${b.loss}패 ${b.draw}무 · 평균 ${b.turns}턴</div>`
     + `<table><tr><th>장수</th><th>준 피해</th><th>받은 피해</th><th>손실</th><th>회복</th><th>생존</th></tr>${hero}</table>`
-    + `<div style="margin-top:8px"><b>첫 판 전보</b> ${res} · ${Math.max(1, ...turns.map(t => t.r))}라운드 ${L.turns}턴 · 남은 병력 ${(L.rem || []).map(x => x.toLocaleString()).join(' : ')}${L.cut ? ' · 길어서 앞부분만' : ''}</div><div class="lg">${lg}</div></div>`;
+    + `<div style="margin-top:8px"><b>첫 판 전보</b> ${res} · ${Math.max(1, ...turns.map(t => t.r))}라운드 ${L.turns}턴 · 남은 병력 ${(L.rem || []).map(x => x.toLocaleString()).join(' : ')}${L.cut ? ' · 길어서 앞부분만' : ''}</div>${chart}<div class="lg">${lg}</div></div>`;
 }
 
 async function loadDet(jid, k) {
