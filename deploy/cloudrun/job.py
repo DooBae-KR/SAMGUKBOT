@@ -69,7 +69,7 @@ def main():
                                      workers=int(os.environ.get("OPT_WORKERS") or 0) or os.cpu_count(), log=log, game=inp.get("game"))
         log(f"보유 장수 {len(an.heroes)}명 · 전법 {len(an.tactics)}개 · 상대 {len(an.opponents)}덱 · CPU {an.workers}개")
         if len(an.heroes) < 3: raise RuntimeError("겨룰 수 있는 보유 장수가 3명보다 적어요. 도감에서 보유 장수를 먼저 체크해 주세요.")
-        keep = ("quick", "opt_battles", "final", "shortlist", "top_first", "top_next")           # 데모 서버 등에서 가볍게 돌릴 때
+        keep = ("quick", "opt_battles", "final", "shortlist", "appear", "top_first", "top_next")           # 데모 서버 등에서 가볍게 돌릴 때
         params = {k: int(v) for k, v in (inp.get("params") or {}).items() if k in keep}
         res = an.run(units=int(inp.get("units") or 5), **params)
         call("POST", f"/api/opt/job/{JOB}", {"result": res}, timeout=120)

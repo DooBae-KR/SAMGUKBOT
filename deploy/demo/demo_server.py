@@ -7,8 +7,12 @@
 - /reset: 내 이용권·결과를 지우고 무료 1회부터 다시.
 실행: python deploy/demo/demo_server.py  (PORT 기본 8080, PUBLIC_URL 은 페이앱 결제 때만 필요)
 """
+import ipaddress
 import json
 import os
+import re
+import socket
+import urllib.request
 import secrets
 import subprocess
 import sys
@@ -28,8 +32,38 @@ PUBLIC_URL = (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_UR
 GAME = D.load_game()
 SEASONS = [s for s in (1, 2, 3, 5) if GAME.get(f"S{s}")]
 LIGHT = {"quick": 2, "opt_battles": 2, "final": 10, "shortlist": 9, "top_first": 3, "top_next": 2}
+LIGHT_BIG = {"quick": 2, "opt_battles": 2, "final": 6, "shortlist": 9, "appear": 10, "top_first": 2, "top_next": 2}   # 불러온 보유 목록(장수가 많을 때)
 LOCK = threading.Lock()
-PASSES, ORDERS, JOBS = {}, {}, {}
+PASSES, ORDERS, JOBS, OWNED = {}, {}, {}, {}     # OWNED: 사람마다 불러온 보유 목록 {"name", "heroes", "tactics"}
+
+
+def _public_host(host):
+    """사설·내부 주소로는 가지 않는다(데모 서버가 남의 내부망을 대신 열지 않게)."""
+    try: infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+    except OSError: return False
+    return bool(infos) and all(ipaddress.ip_address(i[4][0]).is_global for i in infos)
+
+
+def import_owned(link):
+    """실제 봇의 /추천 링크(…?t=…)로 그 사람 도감의 보유 장수·전법을 불러온다. 봇의 연무 페이지에 들어 있는 보유 목록을 읽는다."""
+    u = urllib.parse.urlsplit(str(link or "").strip())
+    q = urllib.parse.parse_qs(u.query); t = (q.get("t") or [""])[0]
+    if u.scheme != "https" or not u.hostname or not t: raise ValueError("디스코드 /추천 으로 받은 링크(https://…?t=…)를 그대로 붙여 넣어 주세요.")
+    allow = [h.strip().lower() for h in os.environ.get("DEMO_BOT_HOSTS", "").split(",") if h.strip()]
+    host = u.hostname.lower()
+    if allow and host not in allow: raise ValueError("이 데모가 허용한 봇 주소의 링크가 아니에요.")
+    if not _public_host(host): raise ValueError("이 주소는 열 수 없어요.")
+    url = f"https://{host}/yeonmu?" + urllib.parse.urlencode({"t": t})
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 samgukbot-opt-demo"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r: html = r.read(6_000_000).decode("utf-8", "replace")
+    except Exception: raise ValueError("봇에서 도감을 불러오지 못했어요. 링크가 만료됐으면 /추천 으로 새 링크를 받아 주세요.")
+    m = re.search(r"OWN=(\{.*?\});", html)
+    if not m: raise ValueError("봇 페이지에서 보유 목록을 찾지 못했어요.")
+    own = json.loads(m.group(1))
+    hs = [str(x) for x in own.get("h") or []][:400]; ts = [str(x) for x in own.get("s") or []][:600]
+    if len(hs) < 3: raise ValueError("도감에 보유 장수가 3명보다 적어요. /추천 페이지에서 보유 장수와 전법을 먼저 체크해 주세요.")
+    return {"heroes": hs, "tactics": ts}
 
 
 def demo_owned(season):
@@ -49,7 +83,9 @@ def demo_owned(season):
 def state(uid):
     O.expire(JOBS, PASSES)
     mine = sorted(((k, j) for k, j in JOBS.items() if j["did"] == uid), key=lambda x: -x[1].get("created", 0))[:O.KEEP_JOBS]
-    return {"ok": True, "pass": O.view(PASSES.get(uid)), "jobs": [O.job_view(k, j) for k, j in mine]}
+    o = OWNED.get(uid)
+    return {"ok": True, "pass": O.view(PASSES.get(uid)), "jobs": [O.job_view(k, j) for k, j in mine],
+            "owned": {"heroes": len(o["heroes"]), "tactics": len(o["tactics"])} if o else None}
 
 
 def launch(jid):
@@ -65,9 +101,17 @@ def page(uid):
     html = (ROOT / "opt_template.html").read_text("utf-8").replace("/*__BOOT__*/null", json.dumps(boot, ensure_ascii=False).replace("</", "<\\/"))
     note = ("테스트 결제는 돈이 나가지 않아요." if not conf["live"] else "페이앱 값이 들어 있어 실제로 결제돼요.")
     banner = ('<p style="background:#F5ECDD;color:#7a4f10;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:14px">'
-              f'<b>데모 서버</b> · 예시 보유 장수 9명·전법 24개로 3부대만 가볍게 분석해요(1~3분). {note} '
-              '<a href="/reset" style="color:inherit">처음부터 다시</a></p>')
-    return html.replace('<h1>덱 전수 분석</h1>', banner + '<h1>덱 전수 분석</h1>', 1)
+              f'<b>데모 서버</b> · 3부대만 가볍게 분석해요. 보유 목록을 안 불러오면 예시 장수 9명·전법 24개로 1~3분, 불러오면 장수 수에 따라 10분 넘게 걸릴 수 있어요. {note} '
+              '<a href="/reset" style="color:inherit">처음부터 다시</a></p>'
+              '<div class="card"><h2>내 도감 불러오기</h2><p class="note" style="margin:0 0 8px">디스코드에서 /추천 으로 받은 링크를 붙여 넣으면 그 도감의 보유 장수·전법으로 분석해요.</p>'
+              '<div class="row"><input id="impLink" type="url" placeholder="https://…/reco?t=…" style="flex:1;min-width:220px;font:inherit;padding:9px 10px;border:1px solid var(--bd);border-radius:10px">'
+              '<button class="btn" id="impBtn">불러오기</button><button class="btn ghost" id="impClr">예시로 되돌리기</button></div><div class="msg" id="impMsg"></div></div>')
+    js = """<script>{const m=document.getElementById('impMsg'),show=o=>{m.className='msg'+(o?' ok':'');m.textContent=o?`불러온 도감: 장수 ${o.heroes}명 · 전법 ${o.tactics}개로 분석해요.`:'지금은 예시 보유 목록(장수 9명·전법 24개)으로 분석해요.'};
+const go=async(op,extra)=>{const r=await fetch('/api/opt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...extra})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error(j.error||'잠시 후 다시 시도해 주세요.');return j};
+document.getElementById('impBtn').onclick=async e=>{e.target.disabled=true;m.className='msg';m.textContent='불러오는 중…';try{show((await go('import',{link:document.getElementById('impLink').value})).owned)}catch(x){m.className='msg err';m.textContent=x.message}finally{e.target.disabled=false}};
+document.getElementById('impClr').onclick=async()=>{try{show((await go('clear_owned')).owned)}catch(x){m.className='msg err';m.textContent=x.message}};
+go('state').then(j=>show(j.owned)).catch(()=>{})}</script>"""
+    return html.replace('<h1>덱 전수 분석</h1>', banner + '<h1>덱 전수 분석</h1>', 1).replace("</body>", js + "</body>", 1)
 
 
 class H(BaseHTTPRequestHandler):
@@ -96,7 +140,7 @@ class H(BaseHTTPRequestHandler):
             u = self.uid()
             if u:
                 with LOCK:
-                    PASSES.pop(u, None)
+                    PASSES.pop(u, None); OWNED.pop(u, None)
                     for k in [k for k, j in JOBS.items() if j["did"] == u]: JOBS.pop(k, None)
             return self.send(302, "", "text/plain", {"Location": "/opt"})
         if path == "/opt":
@@ -115,8 +159,13 @@ class H(BaseHTTPRequestHandler):
         try: b = json.loads(self.body() or b"{}")
         except ValueError: return self.send(400, {"ok": False, "error": "형식 오류"})
         op = b.get("op"); conf = O.payapp_conf()
+        if op == "import":                                    # 네트워크로 불러오는 동안 다른 요청을 막지 않게 잠금 밖에서
+            try: own = import_owned(b.get("link"))
+            except ValueError as e: return self.send(400, {"ok": False, "error": str(e)})
+            with LOCK: OWNED[u] = own; return self.send(200, state(u))
         with LOCK:
             if op == "state": return self.send(200, state(u))
+            if op == "clear_owned": OWNED.pop(u, None); return self.send(200, state(u))
             if op == "start":
                 season = int(b.get("season") or 0)
                 if season not in SEASONS: return self.send(400, {"ok": False, "error": "시즌을 골라 주세요."})
@@ -125,7 +174,7 @@ class H(BaseHTTPRequestHandler):
                 p, src = O.consume(PASSES.get(u))
                 if not src: return self.send(402, {"ok": False, "code": "pass", "error": "무료 1회를 이미 쓰셨어요. 이용권을 사면 계속 분석할 수 있어요."})
                 PASSES[u] = p; jid = O.new_job_id(1)
-                JOBS[jid] = {"did": u, "season": season, "status": "queued", "src": src, "created": O.now(), "owned": demo_owned(season), "progress": "분석 서버를 켜는 중"}
+                JOBS[jid] = {"did": u, "season": season, "status": "queued", "src": src, "created": O.now(), "owned": OWNED.get(u) or demo_owned(season), "big": u in OWNED, "progress": "분석 서버를 켜는 중"}
                 launch(jid)
                 return self.send(200, state(u))
             if op == "buy":
@@ -153,7 +202,7 @@ class H(BaseHTTPRequestHandler):
             if not j or j["status"] not in ("queued", "running"): return self.send(404, {"ok": False, "error": "끝났거나 없는 작업"})
             if raw is None:
                 j.update(status="running", started=O.now(), progress="장수 조합을 겨루는 중"); s = j["season"]
-                return self.send(200, {"ok": True, "ref": "local", "season": s, "units": 3, "opponents": 6, "owned": j["owned"], "params": LIGHT,
+                return self.send(200, {"ok": True, "ref": "local", "season": s, "units": 3, "opponents": 6, "owned": j["owned"], "params": LIGHT_BIG if j.get("big") else LIGHT,
                                        "game": {"SD": GAME["SD"], f"S{s}": D.season_decks(GAME, s)}})
             try: b = json.loads(raw)
             except ValueError: return self.send(400, {"ok": False})
