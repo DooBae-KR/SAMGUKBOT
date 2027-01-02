@@ -65,6 +65,16 @@
     ph.forEach(function (k) { phraseMap[k] = d[k]; });
     if (ph.length) phraseRe = new RegExp(ph.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|"), "g");
   }
+  // 숫자 + 단위(어휘표에 통째로 없는 동적 문구용): "12위" → "第12名", "3월 4일" → "3月4日"
+  var TW = L === "zh-TW";
+  var UNITS = [
+    [/(\d+)\s*월\s*(\d+)\s*일/g, "$1月$2日"], [/(\d+)\s*위/g, "第$1名"], [/(\d+)\s*명/g, "$1人"], [/(\d+)\s*개/g, TW ? "$1個" : "$1个"],
+    [/(\d+)\s*건/g, "$1件"], [/(\d+)\s*점/g, "$1分"], [/(\d+)\s*시간/g, TW ? "$1小時" : "$1小时"], [/(\d+)\s*분/g, TW ? "$1分鐘" : "$1分钟"],
+    [/(\d+)\s*초/g, "$1秒"], [/(\d+)\s*일/g, "$1日"], [/(\d+)\s*주/g, TW ? "$1週" : "$1周"], [/(\d+)\s*회/g, "$1次"], [/(\d+)\s*턴/g, TW ? "$1回合" : "$1回合"],
+    [/(\d+)\s*월/g, "$1月"], [/(\d+)\s*년/g, "$1年"], [/(\d+)\s*군/g, TW ? "$1隊" : "$1队"], [/(\d+)\s*조/g, TW ? "$1組" : "$1组"]
+  ];
+  var CMDN = TW ? { "/인증": "/認證", "/언어": "/語言" } : { "/인증": "/认证", "/언어": "/语言" };
+  function units(t) { UNITS.forEach(function (u) { t = t.replace(u[0], u[1]); }); return t; }
   function tr(s) {
     if (!s || !HG.test(s)) return null;
     var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), a = m[1], t = m[2], z = m[3];
@@ -74,8 +84,10 @@
       var k = tpl[t.replace(NUM, "\u0000")];
       if (k) return a + k.replace(/\u0001(\d+)\u0001/g, function (_, i) { return nums[+i]; }) + z;
     }
-    if (!phraseRe) return null;
-    var out = t.replace(phraseRe, function (w) { return phraseMap[w] || w; });
+    var cmds = [], t2 = t.replace(/\/[가-힣]+/g, function (c) { cmds.push(CMDN[c] || c); return "\u0002" + (cmds.length - 1) + "\u0002"; });   // /추천 같은 명령어 이름은 그대로
+    var out = phraseRe ? t2.replace(phraseRe, function (w) { return phraseMap[w] || w; }) : t2;
+    out = out.replace(/\u0002(\d+)\u0002/g, function (_, i) { return cmds[+i]; });
+    out = units(out);
     return out === t ? null : a + out + z;
   }
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, CODE: 1, PRE: 1 };

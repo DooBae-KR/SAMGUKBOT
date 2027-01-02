@@ -108,3 +108,20 @@ def test_web_vocab_file_and_wiring():
     assert '"sam_i18n": ("ko",)' in SRC
     sql = (ROOT / "migrations" / "011_sam_i18n.sql").read_text("utf-8")
     assert "create table if not exists public.sam_i18n" in sql and "ko         text primary key" in sql
+
+
+def test_tr_text_discord_replies():
+    names = {"tr_text", "_tr_tables", "i18n_reload", "i18n_file_rows", "i18n_maybe_reload"}
+    code = [ast.get_source_segment(SRC, n) for n in ast.parse(SRC).body if isinstance(n, ast.FunctionDef) and n.name in names]
+    pre = [ast.get_source_segment(SRC, n) for n in ast.parse(SRC).body if isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("_NUM", "_TRC", "_UNITS_PY", "_UNITS_RE", "_HG_RE", "I18N_FILE", "_I18N", "I18N_REFRESH") for t in n.targets)]
+    import types, hashlib, threading, time, os
+    ns = {"re": re, "json": json, "i18n": i18n, "Path": pathlib.Path, "__file__": str(ROOT / "bot.py"), "SB_ON": False, "hashlib": hashlib, "threading": threading, "time": time, "os": os,
+          "log": types.SimpleNamespace(warning=print, info=print)}
+    exec("\n".join(pre + code), ns)
+    ns["i18n_reload"]()
+    tr = ns["tr_text"]
+    assert tr("장수 도감", "zh-TW") == "武將圖鑑" and tr("장수 도감", "ko") == "장수 도감"
+    assert tr("유비", "zh-CN") == "刘备" and tr("장비", "zh-TW") == "張飛"
+    assert "12" in tr("종합 12위", "zh-CN") and "第12名" in tr("종합 12위", "zh-CN")
+    assert tr("hello", "zh-CN") == "hello"
+    assert "i18n_discord_patch()" in SRC and "isinstance(modal, VerifyModal)" in SRC

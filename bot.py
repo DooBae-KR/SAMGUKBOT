@@ -1903,6 +1903,8 @@ class Bot(discord.Client):
         await asyncio.to_thread(lambda: (db_load(), jc_load()))      # 시트에 저장된 인증·정철 상태를 미리 불러옴
         _WEB_READY[0] = True                                       # 데이터 준비 끝 → 상황판·추천 등 나머지 웹 주소 열기
         self.add_view(VerifyView()); self.add_view(DipView()); self.add_view(InqView()); self.add_view(InqEscView()); self.add_view(InqResolveView()); self.add_view(InqRateView()); self.add_view(WelcomeView())
+        try: i18n_discord_patch(); await asyncio.to_thread(i18n_reload)        # 디스코드 안내 번역(나에게만 보이는 답) + 어휘표 미리 읽기
+        except Exception: log.warning("디스코드 안내 번역 설정 실패", exc_info=True)
         try: await self.tree.set_translator(LocTranslator())          # 디스코드 앱이 중국어면 /认证·/語言·번역 메뉴가 중국어 이름으로 보이게
         except Exception: log.warning("명령어 현지화 설정 실패", exc_info=True)
         g = discord.Object(GUILD_ID)
@@ -7112,6 +7114,169 @@ def page_lang(request):
     return ""
 
 
+# ---------- 디스코드 안내 번역: 나에게만 보이는 답·창을 고른 나라 언어로 ----------
+# 인증·/언어에서 중국·대만을 고른 사람에게 가는 '나에게만 보임' 답(본문·임베드·버튼 글자)과 입력 창을 어휘표로 옮긴다.
+# 모두가 보는 채널 글은 그대로(한국어) 둔다. 어휘표에 없는 문장은 아는 단어만 바뀐다.
+_NUM = re.compile(r"\d+(?:\.\d+)?")
+_TRC = {}                                                               # (언어, 어휘표 버전) → (정확, 숫자 틀, 구절 정규식, 구절 표)
+_UNITS_PY = [(r"(\d+)\s*월\s*(\d+)\s*일", r"\1月\2日"), (r"(\d+)\s*위", r"第\1名"), (r"(\d+)\s*명", r"\1人"), (r"(\d+)\s*개", (r"\1个", r"\1個")),
+             (r"(\d+)\s*건", r"\1件"), (r"(\d+)\s*점", r"\1分"), (r"(\d+)\s*시간", (r"\1小时", r"\1小時")), (r"(\d+)\s*분", (r"\1分钟", r"\1分鐘")),
+             (r"(\d+)\s*초", r"\1秒"), (r"(\d+)\s*일", r"\1日"), (r"(\d+)\s*주", (r"\1周", r"\1週")), (r"(\d+)\s*회", r"\1次"), (r"(\d+)\s*턴", r"\1回合"),
+             (r"(\d+)\s*월", r"\1月"), (r"(\d+)\s*년", r"\1年")]
+_UNITS_RE = [(re.compile(a), b) for a, b in _UNITS_PY]
+_HG_RE = re.compile(r"[가-힣]")
+
+
+def _tr_tables(lang):
+    key = (lang, _I18N["ver"])
+    t = _TRC.get(key)
+    if t is None:
+        d = _I18N["d"].get(lang) or {}
+        tpl = {}
+        for ko, v in d.items():
+            kn = _NUM.findall(ko)
+            if kn and _NUM.findall(v) == kn:
+                it = iter(range(len(kn)))
+                tpl[_NUM.sub("\x00", ko)] = _NUM.sub(lambda m: f"\x01{next(it)}\x01", v)
+        ph = sorted((k for k in d if len(k) >= 2 and not _NUM.search(k)), key=len, reverse=True)
+        rx = re.compile("|".join(map(re.escape, ph))) if ph else None
+        t = _TRC[key] = (d, tpl, rx)
+        for k in [k for k in _TRC if k != key and k[0] == lang]: _TRC.pop(k, None)
+    return t
+
+
+def tr_text(s, lang):
+    """한국어 문구를 어휘표로 옮긴다(줄마다: 통째 → 숫자 틀 → 아는 구절 → 숫자+단위). 한국어면·모르면 그대로."""
+    lang = i18n.norm(lang)
+    if lang == i18n.KO or not s or not isinstance(s, str) or not _HG_RE.search(s): return s
+    if not _I18N["ver"]: i18n_maybe_reload(); return s                  # 어휘표를 아직 못 읽었으면 이번엔 그대로
+    d, tpl, rx = _tr_tables(lang); tw = lang == i18n.ZHT
+    out = []
+    for line in s.split("\n"):
+        m = re.match(r"^(\s*)(.*?)(\s*)$", line, re.S); a, t, z = m.group(1), m.group(2), m.group(3)
+        if not _HG_RE.search(t): out.append(line); continue
+        if t in d: out.append(a + d[t] + z); continue
+        nums = _NUM.findall(t)
+        if nums:
+            k = tpl.get(_NUM.sub("\x00", t))
+            if k: out.append(a + re.sub("\x01(\\d+)\x01", lambda mm: nums[int(mm.group(1))], k) + z); continue
+        cmds = []                                                           # /추천 같은 명령어 이름은 그대로(/인증·/언어는 중국어 이름이 있음)
+        t2 = re.sub(r"/[가-힣]+", lambda mm: (cmds.append("/" + i18n.CMD_LOC.get(mm.group(0)[1:], {}).get(lang, mm.group(0)[1:])), f"\x02{len(cmds) - 1}\x02")[1], t)
+        v = rx.sub(lambda mm: d.get(mm.group(0), mm.group(0)), t2) if rx else t2
+        v = re.sub("\x02(\\d+)\x02", lambda mm: cmds[int(mm.group(1))], v)
+        for r_, b in _UNITS_RE: v = r_.sub(b[1] if isinstance(b, tuple) and tw else (b[0] if isinstance(b, tuple) else b), v)
+        out.append(a + v + z)
+    return "\n".join(out)
+
+
+def it_lang(it):
+    """버튼·명령을 누른 사람이 고른 언어(인증·/언어). 고른 적 없으면 한국어."""
+    try:
+        did = str(it.user.id); gid = unit_parent(int(it.guild_id)) if it.guild_id else GUILD_ID
+        for g in dict.fromkeys([gid, GUILD_ID]):
+            v = (_vcache(g).get("lang") or {}).get(did)
+            if v: return i18n.norm(v)
+    except Exception: pass
+    return i18n.KO
+
+
+def _tr_embed(e, L):
+    try:
+        e = e.copy()
+        if e.title: e.title = tr_text(e.title, L)[:256]
+        if e.description: e.description = tr_text(e.description, L)[:4096]
+        for i, f in enumerate(list(e.fields)): e.set_field_at(i, name=tr_text(f.name, L)[:256], value=tr_text(f.value, L)[:1024], inline=f.inline)
+        if e.footer and e.footer.text: e.set_footer(text=tr_text(e.footer.text, L)[:2048], icon_url=e.footer.icon_url)
+        if e.author and e.author.name: e.set_author(name=tr_text(e.author.name, L)[:256], url=e.author.url, icon_url=e.author.icon_url)
+    except Exception: log.warning("임베드 번역 실패", exc_info=True)
+    return e
+
+
+def _tr_view(v, L):
+    try:
+        for c in getattr(v, "children", []) or []:
+            if getattr(c, "label", None): c.label = tr_text(c.label, L)[:80]
+            if getattr(c, "placeholder", None): c.placeholder = tr_text(c.placeholder, L)[:150]
+            for o in getattr(c, "options", None) or []:
+                if getattr(o, "label", None): o.label = tr_text(o.label, L)[:100]
+                if getattr(o, "description", None): o.description = tr_text(o.description, L)[:100]
+    except Exception: log.warning("버튼 글자 번역 실패", exc_info=True)
+
+
+def _tr_kw(L, content, kw):
+    if content is not None and content is not discord.utils.MISSING: content = tr_text(str(content), L)[:2000]
+    if kw.get("embed") not in (None, discord.utils.MISSING): kw["embed"] = _tr_embed(kw["embed"], L)
+    if kw.get("embeds") not in (None, discord.utils.MISSING): kw["embeds"] = [_tr_embed(e, L) for e in kw["embeds"]]
+    if kw.get("view") not in (None, discord.utils.MISSING): _tr_view(kw["view"], L)
+    return content, kw
+
+
+def _tr_modal(m, L):
+    try:
+        if getattr(m, "title", None): m.title = tr_text(m.title, L)[:45]
+        for c in getattr(m, "children", []) or []:
+            if getattr(c, "label", None): c.label = tr_text(c.label, L)[:45]
+            if getattr(c, "placeholder", None): c.placeholder = tr_text(c.placeholder, L)[:100]
+    except Exception: log.warning("입력 창 번역 실패", exc_info=True)
+
+
+def i18n_discord_patch():
+    """discord.py 응답 함수에 번역을 끼운다(한 번만). 나에게만 보이는 답·입력 창만 옮긴다."""
+    IR, I = discord.InteractionResponse, discord.Interaction
+    if getattr(IR, "_sgk_i18n", False): return
+    o_send, o_defer, o_edit, o_modal = IR.send_message, IR.defer, IR.edit_message, IR.send_modal
+    o_eor, o_fu = I.edit_original_response, I.followup
+
+    async def send_message(self, content=None, **kw):
+        it = self._parent
+        if kw.get("ephemeral"):
+            it.extras["sgk_eph"] = True; L = it_lang(it)
+            if L != i18n.KO: content, kw = _tr_kw(L, content, kw)
+        return await o_send(self, content, **kw)
+
+    async def defer(self, **kw):
+        if kw.get("ephemeral"): self._parent.extras["sgk_eph"] = True
+        return await o_defer(self, **kw)
+
+    async def edit_message(self, **kw):
+        it = self._parent; msg = getattr(it, "message", None)
+        if msg is not None and getattr(getattr(msg, "flags", None), "ephemeral", False):
+            L = it_lang(it)
+            if L != i18n.KO:
+                c, kw = _tr_kw(L, kw.pop("content", None), kw)
+                if c is not None: kw["content"] = c
+        return await o_edit(self, **kw)
+
+    async def send_modal(self, modal):
+        L = it_lang(self._parent)
+        if L != i18n.KO and not isinstance(modal, VerifyModal): _tr_modal(modal, L)     # 인증 창은 누른 나라 버튼 언어 그대로
+        return await o_modal(self, modal)
+
+    async def edit_original_response(self, **kw):
+        if self.extras.get("sgk_eph"):
+            L = it_lang(self)
+            if L != i18n.KO:
+                c, kw = _tr_kw(L, kw.pop("content", discord.utils.MISSING), kw)
+                if c is not discord.utils.MISSING: kw["content"] = c
+        return await o_eor(self, **kw)
+
+    class _Followup:
+        def __init__(self, wh, it): self._wh, self._it = wh, it
+        def __getattr__(self, k): return getattr(self._wh, k)
+
+        async def send(self, content=discord.utils.MISSING, **kw):
+            it = self._it
+            if kw.get("ephemeral") or (it.extras.get("sgk_eph") and "ephemeral" not in kw):     # defer(ephemeral=True) 뒤 첫 답도 나에게만 보임
+                L = it_lang(it)
+                if L != i18n.KO: content, kw = _tr_kw(L, content, kw)
+            return await self._wh.send(content, **kw)
+
+    IR.send_message, IR.defer, IR.edit_message, IR.send_modal = send_message, defer, edit_message, send_modal
+    I.edit_original_response = edit_original_response
+    I.followup = property(lambda self: _Followup(o_fu.fget(self), self))
+    IR._sgk_i18n = True
+
+
 _I18N_SKIP = ("/owner",)                                                  # 제작자 화면은 번역하지 않음
 
 
@@ -9414,6 +9579,8 @@ async def web_guide_w1(request):
     except Exception: return web.Response(status=404)
     if GUIDE_W1_DIR not in f.parents or not f.is_file(): return web.Response(status=404)
     cc = "no-cache" if f.suffix == ".html" else "public, max-age=86400"
+    if f.suffix == ".html":                                              # HTML은 본문으로 보내 다국어 스크립트(i18n_mw)가 붙게
+        return web.Response(text=await asyncio.to_thread(f.read_text, "utf-8"), content_type="text/html", headers={"Cache-Control": cc, "X-Robots-Tag": "noindex"})
     return web.FileResponse(f, headers={"Cache-Control": cc, "X-Robots-Tag": "noindex"})
 
 
