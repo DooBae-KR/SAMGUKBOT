@@ -42,3 +42,19 @@ def test_page_guide_tags():
     assert h.count('data-page="reco"') == 1 and h.index('data-page="reco"') < h.index("</body>")
     import reco_web
     assert 'data-page="recotools"' in reco_web.render(D)
+
+
+def test_render_style_link_with_cache_version():
+    """개척 가이드가 style.css?v=… 로 바꿔도 추천 화면 CSS 경로·추천 전용 CSS가 살아 있어야 한다(1-2 추천 화면 CSS 깨짐)."""
+    head, defs, chrome, tail = reco_gc._skeleton()
+    saved = list(reco_gc._SK)
+    try:
+        for link in ('href="../css/style.css"', 'href="../css/style.css?v=20270102b"'):
+            import re as _re
+            h2 = _re.sub(r'href="\.\./css/style\.css[^"]*"', link, head)
+            reco_gc._SK[:] = [(h2, defs, chrome, tail)]
+            h = reco_gc.render(D, None, (1, 2, 3), {"t": "tok"})
+            assert 'href="/w1/css/style.css' in h and "../css/" not in h
+            assert "/reco-gc/gc-extra.css?v=" in h and "/reco-gc/gc-anim.css?v=" in h
+    finally:
+        reco_gc._SK[:] = saved
