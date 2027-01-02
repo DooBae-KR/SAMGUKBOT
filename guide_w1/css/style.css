@@ -1018,7 +1018,9 @@ table.g2dt td.lv{width:52px}
 .eq span{display:block;font-size:12px;font-weight:700;padding:4px 2px;line-height:1.25;word-break:keep-all;color:#f3e6c8}
 .eq[data-tt]:hover img{filter:brightness(1.12)}
 .eqc[data-tt]:hover img{filter:brightness(1.12)}
-.eqcs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;max-width:420px;border:1px solid #3a3530;background:#2a2521}
+.eqcs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;max-width:612px;border:1px solid #3a3530;background:#2a2521}
+@media(max-width:900px){.eqcs{grid-template-columns:repeat(4,minmax(0,1fr));max-width:420px}}
+@media(max-width:560px){.eqcs{grid-template-columns:repeat(3,minmax(0,1fr));max-width:320px}}
 .eqcs-lab{font-size:12px;font-weight:700;color:var(--sub);margin:10px 0 4px}
 .eqc{display:flex;flex-direction:column;align-items:stretch;min-width:0;text-align:center;line-height:1.2;background:#2a2521;padding-bottom:5px}
 .eqc-img img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;transition:filter .25s}
