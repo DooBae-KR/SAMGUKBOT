@@ -4,7 +4,7 @@
 """
 import urllib.parse, urllib.error, urllib.request, hmac, hashlib, unicodedata
 import http.client, concurrent.futures
-import people, units
+import people, units, i18n, translate
 import traceback, gzip, uuid, base64, tempfile, os, json, re, csv, io, shutil, logging, urllib.request, datetime, asyncio, time, copy, threading, queue, contextvars
 from aiohttp import web
 from pathlib import Path
@@ -45,6 +45,7 @@ RESERVE_ROLE = os.environ.get("RESERVE_ROLE", "예비")           # 정규 소�
 DIPLOMAT_ROLE = os.environ.get("DIPLOMAT_ROLE", "외교관")     # 외교 목적으로 들어온 타 동맹원 역할
 OFFICER_TITLES = {s.replace(" ", "") for s in os.environ.get("OFFICER_TITLES", "태위,군주,사공,사도,대장군,대홍려,진군장군,무군장군,익군장군,안국장군,분무장군,복파장군,파로장군,호위장군").split(",") if s.strip()}
 MAX_TRIES = int(os.environ.get("MAX_TRIES", "5"))
+TR_AUTO = os.environ.get("TRANSLATE_AUTO", "").strip().lower() in ("1", "true", "on", "yes")   # 채널 자동 번역: 켜면 메시지 내용 인텐트를 요청한다(디스코드 개발자 포털에서 Message Content Intent를 먼저 켜야 봇이 접속됨)
 SHEET_ID = os.environ.get("SHEET_ID", "")          # 구글 시트에서 명단을 받을 때(선택)
 ROSTER_GID = os.environ.get("ROSTER_GID", "")      # 명단 탭의 gid
 TALK_GID = os.environ.get("TALK_GID", "")          # 톡방참여자 탭 gid(선택)
@@ -249,7 +250,7 @@ _SB_TB = {                                                          # 이어받�
     "sam_emp_stat": ("guild_id", "cid", "snap_date"), "sam_emp": ("guild_id", "cid"), "sam_emp_alt": ("guild_id", "alt_cid"),
     "sam_emp_left": ("guild_id", "cid", "left_date"), "sam_emp_event": ("at", "cid", "kind"), "sam_auth_log": ("at", "discord_id", "cid"), "sam_store": ("guild_id", "name"),
     "sam_user_history": ("guild_id", "season", "cid", "snap_date", "kind"), "sam_person_season": ("guild_id", "season", "cid"), "sam_person_nick": ("guild_id", "cid", "nick"),
-    "sam_person": ("cid",), "sam_blacklist": ("cid", "guild_id"),
+    "sam_person": ("cid",), "sam_blacklist": ("cid", "guild_id"), "sam_i18n": ("ko",),
 }
 _SB_CACHE, _SB_GEN, _SB_CACHE_BYTES = {}, [0], [0]
 _SB_LOCK = threading.Lock()
@@ -591,7 +592,7 @@ def make_nick(job, nick, badge=""):
     return s if len(s) <= 32 else s[:32]
 
 
-async def apply_verification(member: discord.Member, uid, job, nick, info):
+async def apply_verification(member: discord.Member, uid, job, nick, info, lang=i18n.KO):
     guild = member.guild
     mem_role = discord.utils.get(guild.roles, name=MEMBER_ROLE)
     off_role = discord.utils.get(guild.roles, name=OFFICER_ROLE)
@@ -603,7 +604,7 @@ async def apply_verification(member: discord.Member, uid, job, nick, info):
     if target is None: raise RuntimeError(f"서버에 '{OFFICER_ROLE if is_officer else MEMBER_ROLE}' 역할이 없습니다.")
     notes = []
     try: await member.edit(nick=make_nick(job, nick, badge_emoji(db_load(), member)), reason="연맹 인증")
-    except discord.Forbidden: notes.append("별명 변경 권한이 없습니다(서버 주인이거나 봇 역할이 낮음).")
+    except discord.Forbidden: notes.append(i18n.t(lang, "nick_perm"))
     roles_add = [target] + ([mem_role] if is_officer and mem_role else [])   # 간부는 동맹원 역할도 함께
     await member.add_roles(*roles_add, reason="연맹 인증")
     return target.name, notes
@@ -631,56 +632,69 @@ class CtxModal(discord.ui.Modal):
     async def interaction_check(self, it): set_gid(it.guild_id); return True
 
 
-class VerifyModal(CtxModal, title="연맹 인증"):
-    uid = discord.ui.TextInput(label="CID (캐릭터 ID)", placeholder="게임 내 캐릭터 ID", max_length=30)
-    job = discord.ui.TextInput(label="직업 (비우면 명단 값 사용)", placeholder="예) 천공", max_length=10, required=False)
-    nick = discord.ui.TextInput(label="닉네임 (비우면 명단 값 사용)", placeholder="게임 내 닉네임", max_length=25, required=False)
+class VerifyModal(CtxModal):
+    """CID 인증 창. lang(ko·zh-CN·zh-TW)으로 창·안내·오류 문구를 보여 주고, 인증에 성공하면 그 언어를 db["lang"]에 남긴다."""
+    def __init__(self, lang=i18n.KO):
+        self.lang = lang = i18n.norm(lang)
+        super().__init__(title=i18n.t(lang, "modal_title"))
+        self.uid = discord.ui.TextInput(label=i18n.t(lang, "cid_label"), placeholder=i18n.t(lang, "cid_ph"), max_length=30)
+        self.job = discord.ui.TextInput(label=i18n.t(lang, "job_label"), placeholder=i18n.t(lang, "job_ph"), max_length=10, required=False)
+        self.nick = discord.ui.TextInput(label=i18n.t(lang, "nick_label"), placeholder=i18n.t(lang, "nick_ph"), max_length=25, required=False)
+        for x in (self.uid, self.job, self.nick): self.add_item(x)
 
     async def on_submit(self, it: discord.Interaction):
+        L = self.lang; tr = lambda k, **kw: i18n.t(L, k, **kw)
         db = db_load(); did = str(it.user.id)
         tries = db["tries"].get(did, 0)
         if tries >= MAX_TRIES:
-            return await it.response.send_message("실패 횟수를 초과했습니다. 관리자에게 문의하세요.", ephemeral=True)
+            return await it.response.send_message(tr("too_many"), ephemeral=True)
         uid = Roster.user_uid(self.uid.value); job = self.job.value.strip(); nick = self.nick.value.strip()
         if not uid.isdigit():                                              # 닉네임 등을 넣은 경우는 실패 횟수에 넣지 않고 안내만
-            return await it.response.send_message("❌ CID는 **숫자**입니다. 닉네임이 아니라 게임 내 캐릭터 ID(숫자)를 입력해 주세요. (실패 횟수에는 포함되지 않았습니다)", ephemeral=True)
+            return await it.response.send_message(tr("cid_digits"), ephemeral=True)
         if bl_get(uid, db):                                                 # 블랙리스트: 인증 차단(실패 횟수에는 넣지 않음) + 관리자 알림
             asyncio.create_task(asyncio.to_thread(auth_log, it.guild_id, did, uid, False, "blacklist"))
-            await it.response.send_message("❌ 인증할 수 없는 CID입니다. 관리자에게 문의해 주세요.", ephemeral=True)
+            await it.response.send_message(tr("blocked"), ephemeral=True)
             return await bl_alert(it.guild, it.user, uid, "인증하기")
         try:
             info = roster.get(uid)                                         # 본맹 명단(엑셀·DB)
             unit = cur_gid()
             if info is None: info, unit = await asyncio.to_thread(roster_find, uid, None, True)     # 없으면 이 서버에 등록된 부맹 명단
         except Exception as e:
-            log.exception("명단 로드 실패"); return await it.response.send_message("명단 파일을 읽지 못했습니다. 관리자에게 문의하세요.", ephemeral=True)
+            log.exception("명단 로드 실패"); return await it.response.send_message(tr("roster_fail"), ephemeral=True)
         err = soft = None                                                 # soft = 입력만 고치면 되는 오류(실패 횟수에 넣지 않음)
-        if info is None: err = "명단에 없는 CID입니다. CID를 다시 확인해 주세요. 방금 명단에 추가됐다면 간부에게 CID가 맞는지 확인해 주세요."
-        elif uid in db["uid"] and db["uid"][uid] != did: err = "이미 다른 계정으로 인증된 CID입니다. 관리자에게 문의하세요."
+        if info is None: err = tr("not_in_roster")
+        elif uid in db["uid"] and db["uid"][uid] != did: err = tr("cid_taken")
         else:
             jobs = roster.job_list()
             if unit != cur_gid() and jobs: jobs = list(dict.fromkeys(list(jobs) + list(roster_for(unit).jobs)))     # 부맹 명단의 직업도 허용
             job = job or info["job"]; nick = nick or info["name"]      # 비우면 인사 명단 값 사용
-            if not job or not nick: soft = "명단에 직업/닉네임이 없습니다. 인증하기를 다시 눌러 **직업과 닉네임을 직접 입력**해 주세요."
-            elif jobs and job not in jobs: soft = f"직업은 다음 중 하나여야 합니다: {', '.join(jobs)}"
+            if not job or not nick: soft = tr("need_job_nick")
+            elif jobs and job not in jobs: soft = tr("bad_job", jobs=", ".join(jobs))
         if soft:
             asyncio.create_task(asyncio.to_thread(auth_log, it.guild_id, did, uid, False, soft))
-            return await it.response.send_message(f"❌ {soft} (실패 횟수에는 포함되지 않았습니다)", ephemeral=True)
+            return await it.response.send_message(tr("soft_err", err=soft), ephemeral=True)
         if err:
             asyncio.create_task(asyncio.to_thread(auth_log, it.guild_id, did, uid, False, err))
             db["tries"][did] = tries + 1; db.setdefault("tried", {})[did] = uid; db_save(db)     # 어떤 CID로 실패했는지 기록(관리자가 CID로 초기화할 수 있게)
-            return await it.response.send_message(f"❌ {err} (남은 시도 {MAX_TRIES - tries - 1}회)", ephemeral=True)
+            return await it.response.send_message(tr("tries_left", err=err, n=MAX_TRIES - tries - 1), ephemeral=True)
         await it.response.defer(ephemeral=True)
         member = await it_member(it)                                    # 서버 캐시가 비어 User로 와도 서버·멤버를 다시 불러온다
         if member is None:
-            return await it.followup.send("⚠️ 디스코드 서버 정보를 잠깐 불러오지 못했어요. 1~2분 뒤 서버의 인증 채널에서 **인증하기**를 다시 눌러 주세요. (실패 횟수에는 포함되지 않았습니다)", ephemeral=True)
-        try: role, notes = await apply_verification(member, uid, job, nick, info)
+            return await it.followup.send(tr("server_busy"), ephemeral=True)
+        try: role, notes = await apply_verification(member, uid, job, nick, info, L)
         except Exception as e:
-            log.exception("역할 부여 실패"); return await it.followup.send(f"처리 중 오류: {e}", ephemeral=True)
+            log.exception("역할 부여 실패"); return await it.followup.send(tr("proc_error", e=e), ephemeral=True)
         db = db_load()                                                  # 역할 부여(await) 중에 다른 사람의 실패 기록이 바뀌었을 수 있으니 최신본에 반영(덮어쓰기 방지)
-        db["uid"][uid] = did; db.setdefault("nick", {})[uid] = nick; db["tries"].pop(did, None); db.get("tried", {}).pop(did, None); db_save(db)
+        db["uid"][uid] = did; db.setdefault("nick", {})[uid] = nick; db["tries"].pop(did, None); db.get("tried", {}).pop(did, None)
+        db.setdefault("lang", {})[did] = L; db_save(db)                 # 고른 언어: 번역 메뉴·안내에 쓴다
         asyncio.create_task(asyncio.to_thread(auth_log, it.guild_id, did, uid, True, ""))
-        await it.followup.send(f"✅ 인증 완료! 별명: **{make_nick(job, nick)}** · 역할: **{role}**" + "\n📌 인증이 완료되면 `/추천`의 **장수 도감·전법** 탭에서 **보유한 장수와 전법을 등록**해 주세요~" + ("\n" + "\n".join(notes) if notes else ""), ephemeral=True)
+        await it.followup.send(tr("done", nick=make_nick(job, nick), role=role) + "\n" + tr("done_tip") + "\n" + tr("done_lang") + ("\n" + "\n".join(notes) if notes else ""), ephemeral=True)
+
+
+def user_lang(did, db=None, locale=None):
+    """이 사람의 봇 안내·번역 언어: 인증·/언어에서 고른 값 → 없으면 디스코드 앱 언어 → 한국어."""
+    v = ((db or db_load()).get("lang") or {}).get(str(did))
+    return i18n.norm(v) if v else i18n.from_locale(locale)
 
 
 _BL = {"at": 0.0, "map": {}, "busy": False}
@@ -845,11 +859,26 @@ class DipView(CtxView):
 
 
 class VerifyView(CtxView):
+    """인증 버튼: 나라(언어)별 3개. 누른 버튼의 언어로 인증 창이 열린다. (예전 안내 글의 verify_btn = 한국어는 그대로 동작)"""
     def __init__(self): super().__init__(timeout=None)
 
-    @discord.ui.button(label="인증하기", style=discord.ButtonStyle.primary, custom_id="verify_btn")
+    @discord.ui.button(label="🇰🇷 한국 · 인증하기", style=discord.ButtonStyle.primary, custom_id="verify_btn")
     async def go(self, it: discord.Interaction, _):
-        await it.response.send_modal(VerifyModal())
+        await it.response.send_modal(VerifyModal(i18n.KO))
+
+    @discord.ui.button(label="🇨🇳 中国 · 认证", style=discord.ButtonStyle.secondary, custom_id="verify_btn_zhs")
+    async def go_zhs(self, it: discord.Interaction, _):
+        await it.response.send_modal(VerifyModal(i18n.ZHS))
+
+    @discord.ui.button(label="🇹🇼 台灣 · 認證", style=discord.ButtonStyle.secondary, custom_id="verify_btn_zht")
+    async def go_zht(self, it: discord.Interaction, _):
+        await it.response.send_modal(VerifyModal(i18n.ZHT))
+
+
+VERIFY_TEXT = ("**연맹 인증** — 나라 버튼을 누르고 CID · 직업 · 닉네임을 입력하면 별명과 역할이 자동으로 설정됩니다.\n"
+               "**同盟认证** — 中国玩家请点 🇨🇳，输入 CID（角色ID）即可。职业、昵称可留空。\n"
+               "**同盟認證** — 台灣玩家請點 🇹🇼，輸入 CID（角色ID）即可。職業、暱稱可留空。")
+VERIFY_PANEL_VER = "i18n-1"                                            # 안내 글 문구를 바꾸면 올려서 #인증 고정 글을 새로 올리게 한다
 
 
 # ---------- 명단 이탈 의심: 관리자 확인 후 처리 ----------
@@ -1839,9 +1868,15 @@ async def warm_all():
         except Exception: log.warning("저장소 미리 읽기 실패 %s", gid, exc_info=True)
 
 
+class LocTranslator(app_commands.Translator):
+    """슬래시 명령어 이름·설명·선택지의 중국어(간체·번체) 표기. i18n.CMD_LOC 에 없는 문자열은 그대로(한국어)."""
+    async def translate(self, string, locale, context):
+        return i18n.CMD_LOC.get(string.message, {}).get(getattr(locale, "value", str(locale)))
+
+
 class Bot(discord.Client):
     def __init__(self):
-        intents = discord.Intents.default(); intents.members = True
+        intents = discord.Intents.default(); intents.members = True; intents.message_content = TR_AUTO
         super().__init__(intents=intents); self.tree = GuildTree(self)
 
     def get_guild(self, id, /):
@@ -1868,6 +1903,8 @@ class Bot(discord.Client):
         await asyncio.to_thread(lambda: (db_load(), jc_load()))      # 시트에 저장된 인증·정철 상태를 미리 불러옴
         _WEB_READY[0] = True                                       # 데이터 준비 끝 → 상황판·추천 등 나머지 웹 주소 열기
         self.add_view(VerifyView()); self.add_view(DipView()); self.add_view(InqView()); self.add_view(InqEscView()); self.add_view(InqResolveView()); self.add_view(InqRateView()); self.add_view(WelcomeView())
+        try: await self.tree.set_translator(LocTranslator())          # 디스코드 앱이 중국어면 /认证·/語言·번역 메뉴가 중국어 이름으로 보이게
+        except Exception: log.warning("명령어 현지화 설정 실패", exc_info=True)
         g = discord.Object(GUILD_ID)
         if OPEN_SERVERS:                                   # 다른 서버에서도 명령이 보이게 전역 등록(허가 안 된 서버는 /동맹등록만 가능)
             self.tree.clear_commands(guild=g); await self.tree.sync(guild=g); await self.tree.sync()
@@ -1951,7 +1988,8 @@ class Bot(discord.Client):
         f = GUIDE_DIR / "verify_example.png"
         where = f"#{ch.name} 채널의 " if ch else ""
         try:
-            await m.send(f"**{m.guild.name}** 에 오신 것을 환영합니다! 아래 **인증하기** 버튼을 눌러 CID · 직업 · 닉네임을 입력해 주세요. ({where}인증하기 버튼이나 `/인증` 으로도 열 수 있습니다)",
+            await m.send(f"**{m.guild.name}** 에 오신 것을 환영합니다! 아래 나라 버튼을 눌러 CID · 직업 · 닉네임을 입력해 주세요. ({where}인증하기 버튼이나 `/인증` 으로도 열 수 있습니다)\n"
+                         f"欢迎来到 **{m.guild.name}**！中国玩家请点 🇨🇳 认证 · 歡迎來到 **{m.guild.name}**！台灣玩家請點 🇹🇼 認證",
                          file=discord.File(f, filename="인증_안내.png") if f.is_file() else discord.utils.MISSING, view=VerifyView())
         except discord.Forbidden: log.warning("신규 유저 DM 안내 실패(DM 차단): %s", m)
 
@@ -1989,7 +2027,7 @@ async def verify_panel(g):
     f = GUIDE_DIR / "verify_example.png"
     ch = await verify_channel(g)
     if ch is None or g.me is None or not f.is_file() or not ch.permissions_for(g.me).attach_files: return
-    ver = hashlib.sha1(f.read_bytes()).hexdigest()[:10]
+    ver = hashlib.sha1(f.read_bytes() + VERIFY_PANEL_VER.encode()).hexdigest()[:10]
     def ld():
         tok = _CTX.set(g.id)
         try: return dict((dict(store_get("guide", GUIDE_PATH, {}) or {})).get("verify") or {})
@@ -2000,7 +2038,7 @@ async def verify_panel(g):
         try: await (await ch.fetch_message(mid)).delete()
         except Exception: pass
     try:
-        m = await ch.send("**연맹 인증** — 아래 **인증하기** 버튼을 누르고 CID · 직업 · 닉네임을 입력해 주세요. (CID 확인 방법은 이미지 참고)", file=discord.File(f, filename="인증_안내.png"), view=VerifyView())
+        m = await ch.send(VERIFY_TEXT + "\n(CID 확인 방법은 이미지 참고 · CID 查看方法请参考图片 · CID 查看方法請參考圖片)", file=discord.File(f, filename="인증_안내.png"), view=VerifyView())
         try: await m.pin()
         except Exception: pass
     except Exception: log.warning("인증 안내 게시 실패 %s", g.id, exc_info=True); return
@@ -2086,9 +2124,106 @@ async def dip_remove(it: discord.Interaction, cid: str):
 
 
 @bot.tree.command(name="인증", description="CID 인증 창을 엽니다(나에게만 보임)")
-async def cmd_verify(it: discord.Interaction):
+@app_commands.describe(나라="나라(언어)를 고르면 그 언어로 인증 창이 열립니다")
+@app_commands.choices(나라=[app_commands.Choice(name=f"{i18n.FLAG[l]} {i18n.COUNTRY[l]} · {i18n.LANG_NAME[l]}", value=l) for l in i18n.LANGS])
+async def cmd_verify(it: discord.Interaction, 나라: app_commands.Choice[str] = None):
     if not it.guild_id: return await it.response.send_message("서버 안에서 사용해 주세요.", ephemeral=True)
-    await it.response.send_message("**연맹 인증**\n버튼을 눌러 CID · 직업 · 닉네임을 입력하면 별명과 역할이 자동으로 설정됩니다.", view=VerifyView(), ephemeral=True)
+    if 나라 is not None: return await it.response.send_modal(VerifyModal(나라.value))      # 나라를 고르면 바로 그 언어로 인증 창
+    await it.response.send_message(i18n.t(i18n.from_locale(it.locale), "pick_country"), view=VerifyView(), ephemeral=True)
+
+
+@bot.tree.command(name="언어", description="봇 안내·번역 언어를 바꿉니다(나에게만 보임)")
+@app_commands.describe(나라="봇 안내와 번역에 쓸 나라(언어)")
+@app_commands.choices(나라=[app_commands.Choice(name=f"{i18n.FLAG[l]} {i18n.COUNTRY[l]} · {i18n.LANG_NAME[l]}", value=l) for l in i18n.LANGS])
+async def cmd_lang(it: discord.Interaction, 나라: app_commands.Choice[str]):
+    def sv():
+        d = db_load(); d.setdefault("lang", {})[str(it.user.id)] = i18n.norm(나라.value); db_save(d)
+    await asyncio.to_thread(sv)
+    await it.response.send_message(i18n.t(나라.value, "lang_set"), ephemeral=True)
+
+
+# ---------- 번역: 메시지 메뉴 '번역' + 채널 자동 번역 ----------
+TR_PATH = Path(os.environ.get("TR_PATH", "translate.json"))
+_TR_CH = {}                                                             # 서버 ID → 자동 번역 채널 ID 집합(메모리)
+_TR_WARN = {"d": ""}
+
+
+def tr_lines(out):
+    """{언어: 번역문} → 국기 붙인 줄들."""
+    return "\n".join(f"{i18n.FLAG[l]} {v}" for l, v in out.items())
+
+
+def tr_ch_load(gid):
+    tok = _CTX.set(gid)
+    try: return {int(x) for x in ((store_get("translate", TR_PATH, {}) or {}).get("channels") or [])}
+    finally: _CTX.reset(tok)
+
+
+def tr_ch_save(gid, chs):
+    tok = _CTX.set(gid)
+    try:
+        d = dict(store_get("translate", TR_PATH, {}) or {}); d["channels"] = sorted(chs); store_set("translate", TR_PATH, d)
+    finally: _CTX.reset(tok)
+
+
+async def tr_channels(gid):
+    if gid not in _TR_CH: _TR_CH[gid] = await asyncio.to_thread(tr_ch_load, gid)
+    return _TR_CH[gid]
+
+
+@bot.tree.context_menu(name="번역")
+async def ctx_translate(it: discord.Interaction, message: discord.Message):
+    """메시지를 길게 누르거나 우클릭 › 앱 › 번역: 내 언어(인증·/언어에서 고른 언어)로 옮겨 나에게만 보여 준다."""
+    db = await asyncio.to_thread(db_load); L = user_lang(it.user.id, db, it.locale)
+    if not translate.enabled(): return await it.response.send_message(i18n.t(L, "tr_off"), ephemeral=True)
+    text = message.content or "\n".join(e.description or "" for e in message.embeds)
+    if not i18n.worth(text): return await it.response.send_message(i18n.t(L, "tr_empty"), ephemeral=True)
+    await it.response.defer(ephemeral=True, thinking=True)
+    try: _src, out = await asyncio.to_thread(translate.translate, text, [L])
+    except translate.LimitReached: return await it.followup.send(i18n.t(L, "tr_limit"), ephemeral=True)
+    except Exception as e: log.warning("번역 실패: %r", e); return await it.followup.send(i18n.t(L, "tr_fail"), ephemeral=True)
+    if not out.get(L): return await it.followup.send(i18n.t(L, "tr_same"), ephemeral=True)
+    await it.followup.send(f"{i18n.FLAG[L]} {out[L]}"[:1990], ephemeral=True)
+
+
+@bot.tree.command(name="번역채널", description="[관리자] 이 채널의 한국어·중국어 글을 자동으로 번역해 답글로 붙입니다")
+@admin
+@app_commands.describe(상태="켜기 · 끄기 · 상태 보기")
+@app_commands.choices(상태=[app_commands.Choice(name="켜기", value="on"), app_commands.Choice(name="끄기", value="off"), app_commands.Choice(name="상태 보기", value="show")])
+async def cmd_tr_channel(it: discord.Interaction, 상태: app_commands.Choice[str]):
+    if not it.guild_id or it.channel is None: return await it.response.send_message("서버 채널에서 사용해 주세요.", ephemeral=True)
+    gid = it.guild_id; chs = set(await tr_channels(gid)); cid = getattr(it.channel, "parent_id", None) if isinstance(it.channel, discord.Thread) else it.channel.id
+    if 상태.value in ("on", "off"):
+        (chs.add if 상태.value == "on" else chs.discard)(cid)
+        await asyncio.to_thread(tr_ch_save, gid, chs); _TR_CH[gid] = chs
+    names = ", ".join(f"<#{c}>" for c in sorted(chs)) or "없음"
+    warn = []
+    if not translate.enabled(): warn.append(f"⚠️ 번역기가 아직 꺼져 있어요({translate.status()}). 서버 환경변수 TRANSLATE_PROVIDER와 키를 넣어야 번역됩니다.")
+    if not TR_AUTO: warn.append("⚠️ 자동 번역(TRANSLATE_AUTO)이 꺼져 있어 지금은 이 채널 글을 읽지 않아요. 메시지 메뉴 › 앱 › **번역**은 그대로 쓸 수 있어요.")
+    head = {"on": f"✅ <#{cid}> 자동 번역을 켰어요.", "off": f"✅ <#{cid}> 자동 번역을 껐어요.", "show": "🌐 자동 번역 상태"}[상태.value]
+    await it.response.send_message(f"{head}\n자동 번역 채널: {names}\n번역기: {translate.status()}" + ("\n" + "\n".join(warn) if warn else ""), ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+
+@bot.event
+async def on_message(msg: discord.Message):
+    """자동 번역 채널(및 그 채널의 스레드)에 한국어·중국어 글이 오면 다른 언어로 옮긴 답글을 단다."""
+    if not TR_AUTO or msg.author.bot or msg.webhook_id or msg.guild is None or not translate.enabled(): return
+    try:
+        chs = await tr_channels(msg.guild.id)
+        if msg.channel.id not in chs and getattr(msg.channel, "parent_id", None) not in chs: return
+        text = msg.content or ""
+        if not i18n.worth(text): return
+        src = i18n.guess(text)
+        if not src: return                                             # 한글·한자가 없는 글(영어·숫자·기호)은 자동 번역하지 않는다
+        try: _s, out = await asyncio.to_thread(translate.translate, text, i18n.targets_for(src))
+        except translate.LimitReached:
+            today = datetime.datetime.now(KST).strftime("%Y-%m-%d")
+            if _TR_WARN["d"] != today: _TR_WARN["d"] = today; log.warning("번역 하루 상한(TRANSLATE_DAILY_CHARS)에 닿아 오늘 자동 번역을 멈춥니다")
+            return
+        if not out: return
+        await msg.reply(("🌐 " if len(out) == 1 else "🌐\n") + tr_lines(out)[:1980], mention_author=False, allowed_mentions=discord.AllowedMentions.none())
+    except discord.Forbidden: return
+    except Exception: log.warning("자동 번역 실패", exc_info=True)
 
 
 @bot.tree.command(name="인증패널", description="인증 버튼 패널을 이 채널에 게시합니다")
@@ -2096,7 +2231,7 @@ async def cmd_verify(it: discord.Interaction):
 async def panel(it: discord.Interaction):
     await it.response.defer(ephemeral=True)
     try:
-        await it.channel.send("**연맹 인증**\n버튼을 눌러 CID · 직업 · 닉네임을 입력하면 별명과 역할이 자동으로 설정됩니다.", view=VerifyView())
+        await it.channel.send(VERIFY_TEXT, view=VerifyView())
     except discord.Forbidden:
         return await it.followup.send("❌ 이 채널에서 봇이 메시지를 보낼 수 없습니다. 채널 설정 → 권한에서 봇(또는 봇 역할)에 '채널 보기'와 '메시지 보내기'를 허용해 주세요.", ephemeral=True)
     except Exception as e:
@@ -3277,7 +3412,9 @@ async def cmd_title(it: discord.Interaction):
 
 CMD_HELP = {
     "동맹원": [("/동맹등록", "서버 번호·동맹명을 등록(관리자, 바로 이용 가능)"),
-             ("/인증", "CID 인증 창 열기(나에게만 보임)"),
+             ("/인증", "CID 인증 창 열기(나에게만 보임) · 나라(한국·中国·台灣)를 고르면 그 언어로"),
+             ("/언어", "봇 안내·번역 언어 바꾸기(한국어·简体中文·繁體中文)"),
+             ("메시지 메뉴 › 앱 › 번역", "메시지를 내 언어로 번역해 나에게만 보여 주기"),
              ("/추천", "내 장수·전법으로 PvP·개척 5부대 편성 + 도감·상성 차트 등(개인 링크)"),
              ("/랭킹", "내 종합 순위·무훈·공헌·등급·최근 7일 활동·도감 기준 내 강함(나에게만 보임)"),
              ("/내정보", "내 활동·부계정·랭킹·덱·공성 달력·시즌결산 한 페이지(개인 링크, 카카오 로그인·앱 설치 가능)"),
@@ -3291,7 +3428,7 @@ CMD_HELP = {
            ("/동맹원추가", "게임 엑셀(오전 8시 반영)에 아직 없는 동맹원을 직접 추가"),
            ("/부캐대리", "[웹 권한] /인사 페이지 등록 탭에서 부계정 대리 등록 · 유저검색에서 닉네임 변경 등록"),
            ("/외부인원", "[웹 권한] /인사 페이지 유저검색 탭에서 적·중립 인원 등록")],
-    "관리자": [("/시즌종료", "이번 시즌 결산 통계(애니메이션 페이지) 만들기"), ("/카테고리정리", "중복 카테고리(관리·봇·시작하기)를 합치고 빈 '공략' 카테고리를 삭제"), ("/시즌결산삭제", "보관된 지난 시즌 결산 하나 삭제"), ("/시즌시작", "새 시즌 시작: 동맹원 명단(CID·닉네임 엑셀 또는 MemberWeek)으로 처음부터 집계"), ("/관리", "관리 페이지: 톡방 참여자·동맹원 추가·관리자 권한 부여(DB 실시간 연동)")],
+    "관리자": [("/번역채널", "이 채널의 한국어·중국어 글에 자동 번역 답글 달기(켜기·끄기)"), ("/시즌종료", "이번 시즌 결산 통계(애니메이션 페이지) 만들기"), ("/카테고리정리", "중복 카테고리(관리·봇·시작하기)를 합치고 빈 '공략' 카테고리를 삭제"), ("/시즌결산삭제", "보관된 지난 시즌 결산 하나 삭제"), ("/시즌시작", "새 시즌 시작: 동맹원 명단(CID·닉네임 엑셀 또는 MemberWeek)으로 처음부터 집계"), ("/관리", "관리 페이지: 톡방 참여자·동맹원 추가·관리자 권한 부여(DB 실시간 연동)")],
 }
 
 
@@ -6876,10 +7013,136 @@ async def web_me_icon(request):
 async def web_ui_asset(request):
     """여러 페이지가 같이 쓰는 화면 부품(ui/ 폴더: hr-ui.css)"""
     name = request.match_info.get("name", "")
+    if name == "i18n.js": return await web_i18n_js(request)
     if not re.fullmatch(r"[a-z0-9-]+\.css", name): return web.Response(status=404)
     p = Path(__file__).parent / "ui" / name
     if not p.exists(): return web.Response(status=404)
     return web.Response(text=p.read_text("utf-8"), content_type="text/css", headers={"Cache-Control": "public, max-age=600"})
+
+
+# ---------- 웹페이지 다국어(어휘표 sam_i18n) ----------
+# 화면의 한국어 문구 → 중국어 간체(zh_cn)·번체(zh_tw). 표(DB)를 먼저 쓰고, 표가 없거나 비었으면 레포의 i18n/web_vocab.json.
+# 봇이 켜지면 레포 파일에 있는데 표에 없는 문구를 표에 채워 넣는다(표에서 고친 번역은 덮어쓰지 않음). 표에서 고친 내용은 30분 안에 화면에 반영된다.
+I18N_FILE = Path(__file__).parent / "i18n" / "web_vocab.json"
+I18N_JS = Path(__file__).parent / "ui" / "i18n.js"
+I18N_REFRESH = int(os.environ.get("I18N_REFRESH_SEC", "1800"))
+_I18N = {"at": 0.0, "busy": False, "ver": "", "src": "", "d": {"zh-CN": {}, "zh-TW": {}}, "json": {}}
+
+
+def i18n_file_rows():
+    try: return json.loads(I18N_FILE.read_text("utf-8"))
+    except Exception: log.warning("어휘표 파일을 읽지 못했습니다", exc_info=True); return []
+
+
+def i18n_reload():
+    """어휘표를 메모리에 올린다(DB 표 → 없으면 레포 파일). 스레드에서 호출."""
+    try:
+        rows, src = None, "file"
+        if SB_ON:
+            try:
+                rows = _sb_all("sam_i18n?select=ko,zh_cn,zh_tw&order=ko.asc"); src = "db"
+                have = {r["ko"] for r in rows}
+                add = [{"ko": r["ko"], "zh_cn": r["zh_cn"], "zh_tw": r["zh_tw"], "src": r.get("src", "")} for r in i18n_file_rows() if r.get("ko") not in have]
+                if add:                                                    # 새로 생긴 문구만 채운다(이미 있는 행은 그대로 = 표에서 고친 번역 유지)
+                    for i in range(0, len(add), 500): _sb_req("POST", "sam_i18n?on_conflict=ko", add[i:i + 500], prefer="resolution=ignore-duplicates,return=minimal")
+                    rows += add; log.info("어휘표에 새 문구 %d개를 넣었습니다", len(add))
+            except Exception as e:
+                log.warning("어휘표(sam_i18n) 읽기 실패 — 레포 파일로 대신합니다(표가 없다면 migrations/011_sam_i18n.sql 을 실행해 주세요): %s", e); rows = None
+        if not rows: rows, src = i18n_file_rows(), "file"
+        d = {"zh-CN": {}, "zh-TW": {}}
+        for r in rows:
+            ko = r.get("ko")
+            if not ko: continue
+            if r.get("zh_cn"): d["zh-CN"][ko] = r["zh_cn"]
+            if r.get("zh_tw") or r.get("zh_cn"): d["zh-TW"][ko] = r.get("zh_tw") or r["zh_cn"]
+        js = {k: json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode() for k, v in d.items()}
+        ver = hashlib.sha1(js["zh-CN"] + js["zh-TW"]).hexdigest()[:10]
+        _I18N.update(d=d, json=js, ver=ver, src=src, at=time.time())
+        return len(rows)
+    finally: _I18N["busy"] = False
+
+
+def i18n_maybe_reload():
+    if (time.time() - _I18N["at"] > I18N_REFRESH or not _I18N["ver"]) and not _I18N["busy"]:
+        _I18N["busy"] = True; threading.Thread(target=i18n_reload, daemon=True).start()
+
+
+async def web_i18n(request):
+    """어휘표 JSON(한 언어) — /api/i18n?l=zh-TW"""
+    l = i18n.norm(request.query.get("l"))
+    if not _I18N["ver"]: await asyncio.to_thread(i18n_reload)
+    else: i18n_maybe_reload()
+    body = _I18N["json"].get(l, b"{}")
+    return web.Response(body=body, content_type="application/json", headers={"Cache-Control": "public, max-age=600", "ETag": f'"{_I18N["ver"]}-{l}"'})
+
+
+async def web_i18n_js(request):
+    try: txt = I18N_JS.read_text("utf-8")
+    except Exception: return web.Response(status=404)
+    return web.Response(text=txt, content_type="application/javascript", headers={"Cache-Control": "public, max-age=600"})
+
+
+def _vcache(gid):
+    """인증 기록(verified)을 복사 없이 읽는다(이미 메모리에 있을 때만, 아니면 빈 값). 웹 요청마다 큰 기록을 복사하지 않으려고."""
+    with _lock: return _cache.get((int(gid), "verified")) or {}
+
+
+def page_lang(request):
+    """이 페이지를 연 사람의 봇 언어(인증·/언어에서 고른 값) → 'ko'·'zh-CN'·'zh-TW' 또는 ''(모름)."""
+    try:
+        q = request.query.get("lang")
+        if q: return i18n.norm(q)
+        did, gid = None, None
+        t = request.query.get("t") or ""
+        if request.path == "/me" and t:
+            p = hr_agent.unsign(TIER_SECRET, t)
+            if p: gid, did = int(p["g"]), str(p["d"])
+        elif t:
+            pr = tier_parse(t)
+            if pr:
+                gid = int(pr[0]); did = (_vcache(unit_parent(gid)).get("uid") or {}).get(str(pr[1]))
+        if did is None and request.cookies.get(ME_COOKIE):
+            p = hr_agent.unsign(TIER_SECRET, request.cookies.get(ME_COOKIE))
+            if p and p.get("t") != "link": gid, did = int(p["g"]), str(p["d"])
+        if did is None: return ""
+        for g in dict.fromkeys([unit_parent(gid) if gid else GUILD_ID, GUILD_ID]):
+            v = (_vcache(g).get("lang") or {}).get(str(did))
+            if v: return i18n.norm(v)
+    except Exception: log.warning("페이지 언어 확인 실패", exc_info=True)
+    return ""
+
+
+_I18N_SKIP = ("/owner",)                                                  # 제작자 화면은 번역하지 않음
+
+
+def i18n_inject(request, resp):
+    """HTML 응답에 다국어 스크립트를 넣고, 봇이 아는 언어가 있으면 쿠키(sgk_lang)에도 남긴다."""
+    if request.path.startswith(_I18N_SKIP): return
+    lang = page_lang(request)
+    if lang and request.cookies.get("sgk_lang") != lang:
+        resp.set_cookie("sgk_lang", lang, max_age=31536000, path="/", samesite="Lax")
+    if not (isinstance(resp, web.Response) and not resp.prepared and resp.content_type == "text/html" and resp.body is not None): return
+    try:
+        b = bytes(resp.body)
+        if b"/ui/i18n.js" in b: return
+        tag = (f'<script>window.SGK_LANG={json.dumps(lang)};window.SGK_I18N_VER={json.dumps(_I18N["ver"])};</script>'
+               f'<script src="/ui/i18n.js?v={hashlib.sha1(I18N_JS.read_bytes()).hexdigest()[:8] if I18N_JS.exists() else "0"}" defer></script>').encode()
+        low = b[:4096].lower(); i = low.find(b"</head>")
+        b = (b[:i] + tag + b[i:]) if i >= 0 else (b + tag)
+        resp.body = b
+    except Exception: log.warning("다국어 스크립트 넣기 실패", exc_info=True)
+
+
+@web.middleware
+async def i18n_mw(request, handler):
+    try: resp = await handler(request)
+    except web.HTTPFound as e:                                           # /me?t= → /me 로 넘길 때도 언어 쿠키를 남긴다
+        lang = page_lang(request)
+        if lang: e.set_cookie("sgk_lang", lang, max_age=31536000, path="/", samesite="Lax")
+        raise
+    i18n_maybe_reload()
+    i18n_inject(request, resp)
+    return resp
 
 
 def me_patrol(gid):
@@ -7008,12 +7271,12 @@ async def ready_mw(request, handler):
 
 async def start_web():
     if not WEB_PORT: _WEB_READY[0] = True; return
-    app = web.Application(middlewares=[ready_mw, gzip_mw], client_max_size=4 * 1024 * 1024); app.router.add_get("/", web_index)   # 공지 사진(3장) 올릴 수 있게 4MB
+    app = web.Application(middlewares=[ready_mw, gzip_mw, i18n_mw], client_max_size=4 * 1024 * 1024); app.router.add_get("/", web_index)   # 공지 사진(3장) 올릴 수 있게 4MB
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
     app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/{name:jc-bg\\.(?:mp4|jpg)}", web_jcbg); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_get("/reco-gc/{name}", web_reco_gc_asset); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
-    app.router.add_get("/api/errstats", web_errstats)
+    app.router.add_get("/api/errstats", web_errstats); app.router.add_get("/api/i18n", web_i18n)      # 웹페이지 다국어 어휘표
     app.router.add_get("/opt", web_opt); app.router.add_post("/api/opt", web_opt_api); app.router.add_route("*", "/api/opt/job/{jid}", web_opt_job); app.router.add_post("/api/opt/payapp", web_opt_payapp)      # 덱 전수 분석(Cloud Run·이용권)
     app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
     app.router.add_get("/api/gameref", web_gameref_check)
