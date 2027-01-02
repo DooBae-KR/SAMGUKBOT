@@ -1008,7 +1008,7 @@ function strat(){const r=D.mk.rank;const md=['🥇','🥈','🥉'];
   return `<div class="m" style="margin-bottom:8px"><b>점수 = 받은 👍 + 채택×${D.mk.adopt_bonus}</b> 순위입니다(의뢰에 짜 준 편성·공유한 편성 모두 포함). <b>TOP3는 🧠 지략가</b>가 되어 마켓에 배지가 붙고, 디스코드 서버에서 <b>지략가 역할</b>을 받습니다(순위가 바뀌면 자동 회수·부여).</div>
   <table><tr><th>#</th><th>유저</th><th>점수</th><th>받은 👍</th><th>채택</th><th>공유 편성</th><th></th></tr>${r.map((x,i)=>`<tr ${x.me?'style="background:var(--card2)"':''}><td>${md[i]||i+1}</td><td><b>${esc(x.by)}</b>${x.me?' <span class="m">(나)</span>':''}</td><td><b>${x.score}</b></td><td>${x.likes}</td><td>${x.adopt}</td><td>${x.posts}</td><td>${x.strat?'<span class="strat">🧠 지략가</span>':''}</td></tr>`).join('')||'<tr><td colspan="7" class="m">아직 순위가 없습니다</td></tr>'}</table>`}
 /* ===== 전투 시뮬레이터 (BETA) 엔진 ===== */
-const SIM={K:1.0,KB:1.35,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,DT:1300,DB:100,DR:200,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1,LOSS:0.43};
+const SIM={K:1.0,KB:1.35,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.48,CHASE:2,A:76,B:0.91,DT:1300,DB:100,DR:200,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1,LOSS:0.43};
 /* LOSS: 받은 피해 중 '손실'(죽은 병사)이 되는 비율. 나머지는 부상병이라 다음 라운드(다음 전투)에 돌아온다.
    다음 라운드는 각 장수가 (처음 병력 - 지금까지 손실)로 다시 시작(두배님 12-31). 0.43은 전투 결과 화면 2장의 손실/피해 비율(46.9%·39.2%·43.6%) 평균 근사. */
 function simParse(name,type,rate,desc){
@@ -1057,6 +1057,7 @@ function simParse(name,type,rate,desc){
   const ax=desc.match(/매 턴 행동 시, 자신과 랜덤 우군 1명의 병력을 회복한다\(치유율 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(ax)s.ax={h:+ax[1]/100}   /* 일심협력 */
   const rb=desc.match(/화공 상태를 보유한 적군 목표에게.*?연소 상태를 1스택 부여하며, [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 책략 피해.*?([\d.]+)\s*% 확률로/);if(rb){s.rb={c:+rb[1]/100,p:+rb[2]/100};s.dmg=[]}   /* 화소연영: 화공 보유자에게 연소 스택+책략 */
   if(/전체 적군에게 \d턴 동안 지속되는 화공/.test(desc))s.fireAll=true;
+  else if(/지속되는 화공을\(를\) 부여/.test(desc)&&s.dmg.length)s.fire=true;   /* 고육지계 등: 맞은 목표에게 화공(지력 -15, 재해 이용 혼란 조건) */
   const qj=desc.match(/무력\/지력\/선공이 가장 높은 아군 단일 목표가.*?각각 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 병기와 책략/);if(qj){s.qj=+qj[1]/100;s.dmg=[]}   /* 군웅 집결 */
   const ds=desc.match(/매 턴 시작 시, 자신이 주는 책략 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(ds)s.ds=+ds[1]/100   /* 도광양회 */
   const dsr=desc.match(/고유 액티브 전법 발동률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(dsr)s.dsR=+dsr[1]/100
@@ -1565,7 +1566,7 @@ function simOnce(A,B,opt,logOn){
     for(let z=0;z<SIM.CHASE;z++)c.dmg.forEach(q=>hit(src,d,q.c,q.k,q.pierce,c.name+'(추격)'))});
   const dealSkill=(a,s,tag)=>{if(s.lcSelf)C.buff(a,'lc|'+s.name,turn,turn+s.lcSelf.t-1,'leech.병기',s.lcSelf.v);if(s.sg){a.sgT=turn+s.sg.t-1;a.sgV=s.sg.v}if(s.type==='추격'&&a.zkT===turn&&a.zkS&&a.zkS.hp>0){const z=a.zkS.sk.find(q=>q.zk),en=alive(1-a.team);if(z&&en.length)hit(a.zkS,en[Math.floor(rnd()*en.length)],z.zk.c,'책략',false,'지략전',a.zkS)}const bmu=s.type==='추격'?1+.02*a.nm+(has(a,'질전')&&turn<=4?.09:0):1;if(s.type==='추격'){const nh=alive(a.team).find(x=>has(x,'논무'));if(nh&&alive(a.team).filter(x=>x!==nh).sort((x,y)=>S(y,'무력')-S(x,'무력'))[0]===a)a.nm=Math.min(10,a.nm+1)}   /* 논무: 가진 장수가 아니라 무력 최고 우군이 쌓는다, 최대 10회(전투기록 12-30: 진궁의 논무가 여포에게 쌓임) */const sgm=s.sg?1+Math.max(0,S(a,'선공')-SIM.SGB)/SIM.SGK:1;if(s.fireAll)alive(1-a.team).forEach(d=>{d.fireT=turn+1});const reps=s.casts?Math.floor(s.casts[Math.min(turn,8)-1]+rnd()):s.rep;for(let q=0;q<reps;q++)s.dmg.forEach(g=>{let src=a;if(g.best){const al=alive(a.team);const key=g.k==='병기'?'무력':'지력';src=al.slice().sort((x,y)=>S(y,key)-S(x,key))[0]||a}
     (g.self?[a]:targets(a,g.n).concat(s.ff?alive(a.team).filter(x=>x!==a):[])).forEach(d=>{if(s.steal&&!g.self){const am=s.steal+.032*S(a,'지력');a.mod=a.mod||[];d.mod=d.mod||[];['지력','통솔'].forEach(k=>{d.mod.push({k,t:turn+1,v:-am});a.mod.push({k,t:turn+1,v:am})})}
-    const r=hit(src,d,g.c*(CH.coef?1+hv('coef',a,s,g.k):1)*sgm*bmu*(s.yao&&d.yaoT>=turn?1+s.yao:1)*(s.floodB&&d.floodT>=turn?1+s.floodB:1),g.k,g.pierce,tag,a);if(s.flood)d.floodT=turn+1;if(s.stm){d.stormT=turn+1;d.yaoT=turn+1}if(s.cl&&d.stormT>=turn){a.sbT=turn+1;a.sbN=Math.min(2,(a.sbT-1===turn&&a.sbN?a.sbN:0)+1)}if(s.jh&&r){if(d.stormT>=turn&&rnd()<.4)giveSt(d,'sil');if(d.floodT>=turn&&rnd()<.4)giveSt(d,'dis')}if(r){grow(src,g.k);
+    const r=hit(src,d,g.c*(CH.coef?1+hv('coef',a,s,g.k):1)*sgm*bmu*(s.yao&&d.yaoT>=turn?1+s.yao:1)*(s.floodB&&d.floodT>=turn?1+s.floodB:1),g.k,g.pierce,tag,a);if(s.flood)d.floodT=turn+1;if(s.fire&&r&&d.team!==a.team){if(d.fireT<turn){d.mod=d.mod||[];d.mod.push({k:'지력',v:-15,t:turn+1})}d.fireT=turn+1}if(s.stm){d.stormT=turn+1;d.yaoT=turn+1}if(s.cl&&d.stormT>=turn){a.sbT=turn+1;a.sbN=Math.min(2,(a.sbT-1===turn&&a.sbN?a.sbN:0)+1)}if(s.jh&&r&&d.team!==a.team&&d.hp>0){if(d.fireT>=turn&&rnd()<.4&&d.jzT<turn){d.confT=turn;if(logOn)L.push({k:'st',r:round,t:turn,d:d.name,dt:d.team,tag:'혼란'})}if(d.floodT>=turn&&rnd()<.4)giveSt(d,'dis');if(d.stormT>=turn&&rnd()<.4)giveSt(d,'sil')}   /* 재해 이용: 적군 목표만(전투기록 01-02: 폭풍인 아군 제갈량·황월영은 침묵 없음), 화공→혼란·홍수→무장 해제·폭풍→침묵 */if(r){grow(src,g.k);
     if(r===2&&g.k==='병기')critChase(src,d)}})})};
   const normalAtk=(a,dd,tg)=>{if(a.naT!==turn){a.naT=turn;a.naN=0}a.naN++;hk('nAtk',a);const r=hit(a,dd,SIM.NORM,'병기',false,tg);if(r)grow(a,'병기');
     if(a.fx.tr==='깃털')a.feather=Math.min(4,(a.feather||0)+1);
@@ -1578,7 +1579,7 @@ function simOnce(A,B,opt,logOn){
   const initRound=()=>{
     T.forEach(tm=>{tm.jb=0;tm.jm=0;tm.forEach(h=>{Object.assign(h,{add:{무력:0,지력:0,통솔:0,선공:0},stack:{},drT:0,drX:0,guard:0,dr:h.dr0,out:h.out0,leech:0,ketsa:0,dajim:false,
       shin:0,feather:0,wcnt:0,pohui:0,pohuiT:-1,gtT:-1,gvT:-1,jzT:-1,jzU:0,tao:0,taoT:-1,jy:0,hw:0,hwT:-1,tianqi:false,insT:-1,tcT:-1,disT:-1,silT:-1,taunt:null,dbT:-1,smT:-1,smK:'',leadDebT:-1,leadBufT:-1,
-      gwT:-1,gwX:0,bn:0,bnT:-1,bnS:null,fireT:-1,ytT:-1,ytP:0,sgT:-1,sgV:0,zkT:-1,zkS:null,stormT:-1,yaoT:-1,sbT:-1,sbN:0,nm:0,gj:0,tg:0,yjT:-1,dodT:-1,dodX:0,mwT:-1,mwV:0,fyT:-1,fyL:[],ydT:-1,ydN:0,pb:{무력:0,지력:0,통솔:0,선공:0},pcr:0,pgan:0,pleech:0,pos:0,pool:null,prepT:{},cs:{},cx:[],noAtkT:-1,noActT:-1,naT:-1,naN:0,floodT:-1,blood:0,bloodT:-1,ownDyn:h.fx.ownDyn,fk:0,imsiT:-1,yc:0,gc:0,gx:0,sm:1,au:{outAll:0,out:{병기:0,책략:0},inAll:0,in:{병기:0,책략:0},leech:{병기:0,책략:0}}})})});
+      gwT:-1,gwX:0,bn:0,bnT:-1,bnS:null,fireT:-1,ytT:-1,ytP:0,sgT:-1,sgV:0,zkT:-1,zkS:null,stormT:-1,yaoT:-1,confT:-1,sbT:-1,sbN:0,nm:0,gj:0,tg:0,yjT:-1,dodT:-1,dodX:0,mwT:-1,mwV:0,fyT:-1,fyL:[],ydT:-1,ydN:0,pb:{무력:0,지력:0,통솔:0,선공:0},pcr:0,pgan:0,pleech:0,pos:0,pool:null,prepT:{},cs:{},cx:[],noAtkT:-1,noActT:-1,naT:-1,naN:0,floodT:-1,blood:0,bloodT:-1,ownDyn:h.fx.ownDyn,fk:0,imsiT:-1,yc:0,gc:0,gx:0,sm:1,au:{outAll:0,out:{병기:0,책략:0},inAll:0,in:{병기:0,책략:0},leech:{병기:0,책략:0}}})})});
     T.forEach(tm=>{const c={};tm.forEach(h=>{const b=SIM_TB(h.troop);if(b)c[b]=(c[b]||0)+1});const mb=Object.keys(c).find(b=>c[b]>=2),B=mb&&SIM_BONUS[mb][Math.min(3,c[mb])];   /* 병종 보너스: 같은 병종 2명 이상(전투기록 관측) */
       if(B)tm.forEach(h=>{h.out+=B.o;h.dr+=B.d})});   /* 주는·받는 피해는 진형·병종·건물·전법이 한 값에 합산된다(전투기록 12-30: 노숙 받는 피해 -6-5-1.78-6.10=-18.88%) */
     T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.drAll&&s.type!=='액티브')tm.forEach(a=>a.dr+=s.dr);else if(s.dr&&s.type!=='액티브'&&!s.drAll)h.dr+=s.dr})));
@@ -1684,7 +1685,8 @@ function simOnce(A,B,opt,logOn){
       /* 액티브 전법이 먼저, 그다음 일반 공격(두배님 12-31: 액티브가 평타보다 먼저) */
       if(a.hp>0&&alive(1-a.team).length){
         const tt=a.taunt&&a.taunt.t>=turn&&a.taunt.by.hp>0?a.taunt.by:null;
-        const d0=a.disT>=turn||a.noAtkT===turn?null:(tt||targets(a,1)[0]);
+        const cf=a.confT>=turn?alive(a.team).filter(x=>x!==a).concat(alive(1-a.team)):null;   /* 혼란: 자신 외 전체(아군 포함)에서 랜덤 목표 */
+        const d0=a.disT>=turn||a.noAtkT===turn?null:(cf?cf[Math.floor(rnd()*cf.length)]:(tt||targets(a,1)[0]));
         if(d0){let k=0,dd=d0,tg='일반 공격';
           for(;;){normalAtk(a,dd,tg);
             const yp=(a.ytT>=turn?a.ytP:0)+cxv(a,'yt')+(a.fyt||0);if(k<1&&yp>0&&a.hp>0&&alive(1-a.team).length&&rnd()<yp){k++;dd=targets(a,1)[0];tg='일반 공격(연타)'}else break}}
