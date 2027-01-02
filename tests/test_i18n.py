@@ -95,3 +95,16 @@ def test_bot_wiring():
     assert "VerifyModal(나라.value)" in seg["cmd_verify"] and "i18n.norm" in seg["cmd_lang"]
     assert "intents.message_content = TR_AUTO" in SRC and "set_translator(LocTranslator())" in seg["setup_hook"]
     assert "VERIFY_PANEL_VER" in seg["verify_panel"]
+
+
+def test_web_vocab_file_and_wiring():
+    rows = json.loads((ROOT / "i18n" / "web_vocab.json").read_text("utf-8"))
+    assert len(rows) > 5000 and len({r["ko"] for r in rows}) == len(rows)
+    for r in rows:
+        assert r["zh_cn"] and r["zh_tw"] and not re.search(r"[가-힣]", r["zh_cn"] + r["zh_tw"]), r["ko"]
+    js = (ROOT / "ui" / "i18n.js").read_text("utf-8")
+    assert "/api/i18n?l=" in js and "MutationObserver" in js and "data-noi18n" in js
+    assert "i18n_mw], client_max_size" in SRC and 'add_get("/api/i18n", web_i18n)' in SRC
+    assert '"sam_i18n": ("ko",)' in SRC
+    sql = (ROOT / "migrations" / "011_sam_i18n.sql").read_text("utf-8")
+    assert "create table if not exists public.sam_i18n" in sql and "ko         text primary key" in sql

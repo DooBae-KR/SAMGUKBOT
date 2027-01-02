@@ -250,7 +250,7 @@ _SB_TB = {                                                          # 이어받�
     "sam_emp_stat": ("guild_id", "cid", "snap_date"), "sam_emp": ("guild_id", "cid"), "sam_emp_alt": ("guild_id", "alt_cid"),
     "sam_emp_left": ("guild_id", "cid", "left_date"), "sam_emp_event": ("at", "cid", "kind"), "sam_auth_log": ("at", "discord_id", "cid"), "sam_store": ("guild_id", "name"),
     "sam_user_history": ("guild_id", "season", "cid", "snap_date", "kind"), "sam_person_season": ("guild_id", "season", "cid"), "sam_person_nick": ("guild_id", "cid", "nick"),
-    "sam_person": ("cid",), "sam_blacklist": ("cid", "guild_id"),
+    "sam_person": ("cid",), "sam_blacklist": ("cid", "guild_id"), "sam_i18n": ("ko",),
 }
 _SB_CACHE, _SB_GEN, _SB_CACHE_BYTES = {}, [0], [0]
 _SB_LOCK = threading.Lock()
@@ -7013,10 +7013,136 @@ async def web_me_icon(request):
 async def web_ui_asset(request):
     """여러 페이지가 같이 쓰는 화면 부품(ui/ 폴더: hr-ui.css)"""
     name = request.match_info.get("name", "")
+    if name == "i18n.js": return await web_i18n_js(request)
     if not re.fullmatch(r"[a-z0-9-]+\.css", name): return web.Response(status=404)
     p = Path(__file__).parent / "ui" / name
     if not p.exists(): return web.Response(status=404)
     return web.Response(text=p.read_text("utf-8"), content_type="text/css", headers={"Cache-Control": "public, max-age=600"})
+
+
+# ---------- 웹페이지 다국어(어휘표 sam_i18n) ----------
+# 화면의 한국어 문구 → 중국어 간체(zh_cn)·번체(zh_tw). 표(DB)를 먼저 쓰고, 표가 없거나 비었으면 레포의 i18n/web_vocab.json.
+# 봇이 켜지면 레포 파일에 있는데 표에 없는 문구를 표에 채워 넣는다(표에서 고친 번역은 덮어쓰지 않음). 표에서 고친 내용은 30분 안에 화면에 반영된다.
+I18N_FILE = Path(__file__).parent / "i18n" / "web_vocab.json"
+I18N_JS = Path(__file__).parent / "ui" / "i18n.js"
+I18N_REFRESH = int(os.environ.get("I18N_REFRESH_SEC", "1800"))
+_I18N = {"at": 0.0, "busy": False, "ver": "", "src": "", "d": {"zh-CN": {}, "zh-TW": {}}, "json": {}}
+
+
+def i18n_file_rows():
+    try: return json.loads(I18N_FILE.read_text("utf-8"))
+    except Exception: log.warning("어휘표 파일을 읽지 못했습니다", exc_info=True); return []
+
+
+def i18n_reload():
+    """어휘표를 메모리에 올린다(DB 표 → 없으면 레포 파일). 스레드에서 호출."""
+    try:
+        rows, src = None, "file"
+        if SB_ON:
+            try:
+                rows = _sb_all("sam_i18n?select=ko,zh_cn,zh_tw&order=ko.asc"); src = "db"
+                have = {r["ko"] for r in rows}
+                add = [{"ko": r["ko"], "zh_cn": r["zh_cn"], "zh_tw": r["zh_tw"], "src": r.get("src", "")} for r in i18n_file_rows() if r.get("ko") not in have]
+                if add:                                                    # 새로 생긴 문구만 채운다(이미 있는 행은 그대로 = 표에서 고친 번역 유지)
+                    for i in range(0, len(add), 500): _sb_req("POST", "sam_i18n?on_conflict=ko", add[i:i + 500], prefer="resolution=ignore-duplicates,return=minimal")
+                    rows += add; log.info("어휘표에 새 문구 %d개를 넣었습니다", len(add))
+            except Exception as e:
+                log.warning("어휘표(sam_i18n) 읽기 실패 — 레포 파일로 대신합니다(표가 없다면 migrations/011_sam_i18n.sql 을 실행해 주세요): %s", e); rows = None
+        if not rows: rows, src = i18n_file_rows(), "file"
+        d = {"zh-CN": {}, "zh-TW": {}}
+        for r in rows:
+            ko = r.get("ko")
+            if not ko: continue
+            if r.get("zh_cn"): d["zh-CN"][ko] = r["zh_cn"]
+            if r.get("zh_tw") or r.get("zh_cn"): d["zh-TW"][ko] = r.get("zh_tw") or r["zh_cn"]
+        js = {k: json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode() for k, v in d.items()}
+        ver = hashlib.sha1(js["zh-CN"] + js["zh-TW"]).hexdigest()[:10]
+        _I18N.update(d=d, json=js, ver=ver, src=src, at=time.time())
+        return len(rows)
+    finally: _I18N["busy"] = False
+
+
+def i18n_maybe_reload():
+    if (time.time() - _I18N["at"] > I18N_REFRESH or not _I18N["ver"]) and not _I18N["busy"]:
+        _I18N["busy"] = True; threading.Thread(target=i18n_reload, daemon=True).start()
+
+
+async def web_i18n(request):
+    """어휘표 JSON(한 언어) — /api/i18n?l=zh-TW"""
+    l = i18n.norm(request.query.get("l"))
+    if not _I18N["ver"]: await asyncio.to_thread(i18n_reload)
+    else: i18n_maybe_reload()
+    body = _I18N["json"].get(l, b"{}")
+    return web.Response(body=body, content_type="application/json", headers={"Cache-Control": "public, max-age=600", "ETag": f'"{_I18N["ver"]}-{l}"'})
+
+
+async def web_i18n_js(request):
+    try: txt = I18N_JS.read_text("utf-8")
+    except Exception: return web.Response(status=404)
+    return web.Response(text=txt, content_type="application/javascript", headers={"Cache-Control": "public, max-age=600"})
+
+
+def _vcache(gid):
+    """인증 기록(verified)을 복사 없이 읽는다(이미 메모리에 있을 때만, 아니면 빈 값). 웹 요청마다 큰 기록을 복사하지 않으려고."""
+    with _lock: return _cache.get((int(gid), "verified")) or {}
+
+
+def page_lang(request):
+    """이 페이지를 연 사람의 봇 언어(인증·/언어에서 고른 값) → 'ko'·'zh-CN'·'zh-TW' 또는 ''(모름)."""
+    try:
+        q = request.query.get("lang")
+        if q: return i18n.norm(q)
+        did, gid = None, None
+        t = request.query.get("t") or ""
+        if request.path == "/me" and t:
+            p = hr_agent.unsign(TIER_SECRET, t)
+            if p: gid, did = int(p["g"]), str(p["d"])
+        elif t:
+            pr = tier_parse(t)
+            if pr:
+                gid = int(pr[0]); did = (_vcache(unit_parent(gid)).get("uid") or {}).get(str(pr[1]))
+        if did is None and request.cookies.get(ME_COOKIE):
+            p = hr_agent.unsign(TIER_SECRET, request.cookies.get(ME_COOKIE))
+            if p and p.get("t") != "link": gid, did = int(p["g"]), str(p["d"])
+        if did is None: return ""
+        for g in dict.fromkeys([unit_parent(gid) if gid else GUILD_ID, GUILD_ID]):
+            v = (_vcache(g).get("lang") or {}).get(str(did))
+            if v: return i18n.norm(v)
+    except Exception: log.warning("페이지 언어 확인 실패", exc_info=True)
+    return ""
+
+
+_I18N_SKIP = ("/owner",)                                                  # 제작자 화면은 번역하지 않음
+
+
+def i18n_inject(request, resp):
+    """HTML 응답에 다국어 스크립트를 넣고, 봇이 아는 언어가 있으면 쿠키(sgk_lang)에도 남긴다."""
+    if request.path.startswith(_I18N_SKIP): return
+    lang = page_lang(request)
+    if lang and request.cookies.get("sgk_lang") != lang:
+        resp.set_cookie("sgk_lang", lang, max_age=31536000, path="/", samesite="Lax")
+    if not (isinstance(resp, web.Response) and not resp.prepared and resp.content_type == "text/html" and resp.body is not None): return
+    try:
+        b = bytes(resp.body)
+        if b"/ui/i18n.js" in b: return
+        tag = (f'<script>window.SGK_LANG={json.dumps(lang)};window.SGK_I18N_VER={json.dumps(_I18N["ver"])};</script>'
+               f'<script src="/ui/i18n.js?v={hashlib.sha1(I18N_JS.read_bytes()).hexdigest()[:8] if I18N_JS.exists() else "0"}" defer></script>').encode()
+        low = b[:4096].lower(); i = low.find(b"</head>")
+        b = (b[:i] + tag + b[i:]) if i >= 0 else (b + tag)
+        resp.body = b
+    except Exception: log.warning("다국어 스크립트 넣기 실패", exc_info=True)
+
+
+@web.middleware
+async def i18n_mw(request, handler):
+    try: resp = await handler(request)
+    except web.HTTPFound as e:                                           # /me?t= → /me 로 넘길 때도 언어 쿠키를 남긴다
+        lang = page_lang(request)
+        if lang: e.set_cookie("sgk_lang", lang, max_age=31536000, path="/", samesite="Lax")
+        raise
+    i18n_maybe_reload()
+    i18n_inject(request, resp)
+    return resp
 
 
 def me_patrol(gid):
@@ -7145,12 +7271,12 @@ async def ready_mw(request, handler):
 
 async def start_web():
     if not WEB_PORT: _WEB_READY[0] = True; return
-    app = web.Application(middlewares=[ready_mw, gzip_mw], client_max_size=4 * 1024 * 1024); app.router.add_get("/", web_index)   # 공지 사진(3장) 올릴 수 있게 4MB
+    app = web.Application(middlewares=[ready_mw, gzip_mw, i18n_mw], client_max_size=4 * 1024 * 1024); app.router.add_get("/", web_index)   # 공지 사진(3장) 올릴 수 있게 4MB
     app.router.add_get("/img/{k}/{size}/{name}", web_img); app.router.add_get("/guide/{name}", web_guide)
     app.router.add_get("/tier", web_tier); app.router.add_get("/yeonmu", web_yeonmu); app.router.add_get("/jungchul", web_jungchul); app.router.add_get("/{name:jc-bg\\.(?:mp4|jpg)}", web_jcbg); app.router.add_post("/api/jungchul", web_jungchul_api); app.router.add_get("/hr", web_hr); app.router.add_post("/api/dex", web_dex_save); app.router.add_post("/api/talk", web_talk); app.router.add_post("/api/rules", web_rules); app.router.add_post("/api/hrpreview", web_hrpreview); app.router.add_post("/api/hrreg", web_hrreg); app.router.add_post("/api/hrpeople", web_hrpeople)
     app.router.add_get("/admin", web_admin); app.router.add_get("/owner", web_owner); app.router.add_get("/owner.webmanifest", web_owner_manifest); app.router.add_get("/owner-sw.js", web_owner_sw); app.router.add_get("/owner-icon-{n}.png", web_owner_icon); app.router.add_get("/recojoin", web_recojoin); app.router.add_post("/api/owner", web_owner_api); app.router.add_get("/reco", web_reco); app.router.add_get("/reco-gc/{name}", web_reco_gc_asset); app.router.add_post("/api/reco", web_reco_api); app.router.add_post("/api/admin", web_admin_api)
     app.router.add_get("/season", web_season); app.router.add_get("/admin/season_template.xlsx", web_admin_tpl); app.router.add_get("/invite", web_invite); app.router.add_get("/bimg/{iid}", web_bimg)
-    app.router.add_get("/api/errstats", web_errstats)
+    app.router.add_get("/api/errstats", web_errstats); app.router.add_get("/api/i18n", web_i18n)      # 웹페이지 다국어 어휘표
     app.router.add_get("/opt", web_opt); app.router.add_post("/api/opt", web_opt_api); app.router.add_route("*", "/api/opt/job/{jid}", web_opt_job); app.router.add_post("/api/opt/payapp", web_opt_payapp)      # 덱 전수 분석(Cloud Run·이용권)
     app.router.add_get("/w1", lambda r: web.Response(status=302, headers={"Location": "/w1/"})); app.router.add_get("/w1/{path:.*}", web_guide_w1)      # 시즌 공략·개척 가이드 정적 페이지(/개척)
     app.router.add_get("/api/gameref", web_gameref_check)
