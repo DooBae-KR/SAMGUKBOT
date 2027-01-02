@@ -102,3 +102,12 @@ def test_tier_marks_for_grayscale():
     """1-2 두배님: 티어덱의 장수 사진·추천 전법에 흑백 표시용 이름표(data-oh / data-os)가 붙는다."""
     h = reco_gc.render(D, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
     assert 'data-oh="유비"' in h and 'data-os="허점 공략"' in h
+
+
+def test_tools_open_in_new_look():
+    """1-2 두배님: 추천 페이지에서 편성기 등 도구로 넘어가면 새 화면 모양(from=gc)으로 연다."""
+    import reco_web
+    h = reco_gc.render(D, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
+    assert "ui=old&amp;from=gc&amp;tab=build" in h and "from=gc&amp;tab=market" in h
+    o = reco_web.render({"units": [], "rank": {"decks": [], "tacs": [], "syn": []}, "t": "", "season": 3, "who": "", "stone": ""})
+    assert "GCSKIN" in o and "gc-top" in o and "html.gc{" in o and "← 추천 페이지" in o

@@ -164,7 +164,7 @@ class _Page:
     def ch_tier(self, old_url=""):
         """02 티어덱: 요약 카드 3개 · 장수 이름 찾기 · 정렬 · 덱마다 한 줄(장수 사진·추천 전법·티어·내 상황), 누르면 부대 카드가 펼쳐진다."""
         D = self.D; decks = D["rank"]["decks"]; groups = []; rows = []
-        put = lambda n: (old_url + ("&" if "?" in old_url else "?") + urlencode({"tab": "build", "put": n})) if old_url else ""
+        put = lambda n: (old_url + ("&" if "?" in old_url else "?") + urlencode({"from": "gc", "tab": "build", "put": n})) if old_url else ""      # 편성기는 새 화면 모양(from=gc)으로 연다
         pics = lambda d, w, h: "".join((f'<img loading="lazy" src="{e(self.pic("HERO", c["n"], w, h))}" alt="{e(c["n"])}" title="{e(c["n"])}" data-oh="{e(c["n"])}">' if self.pic("HERO", c["n"], w, h) else f'<span class="ph" title="{e(c["n"])}" data-oh="{e(c["n"])}">{e(c["n"][:2])}</span>') for c in d.get("cards") or [])
         for k, d in enumerate(decks):
             first = not groups or groups[-1][0] != d.get("tier")
@@ -292,7 +292,7 @@ class _Page:
     def ch_tools(self, old_url):
         cards = "".join(
             f'<div class="gjob {c}"><div class="gj-h"><b>{e(n)}</b><span>{e(tg)}</span></div><p class="cp">{e(p)}</p><div class="gj-w">할 수 있는 것</div><ol>{"".join(f"<li class=cp>{e(x)}</li>" for x in L)}</ol>'
-            f'<p style="margin:10px 0 0"><a class="cc-go" href="{e(old_url)}" data-old-tab="{e(tab)}" onclick="try{{sessionStorage.setItem(\'rtab\',this.dataset.oldTab)}}catch(e){{}}">열기</a></p></div>'
+            f'<p style="margin:10px 0 0"><a class="cc-go" href="{e(old_url + ("&" if "?" in old_url else "?") + urlencode({"from": "gc", "tab": tab}))}" data-old-tab="{e(tab)}" onclick="try{{sessionStorage.setItem(\'rtab\',this.dataset.oldTab)}}catch(e){{}}">열기</a></p></div>'
             for c, n, tg, tab, p, L in TOOL_TABS)
         don = self.D.get("don") or {}
         dhtml = ""
@@ -300,7 +300,7 @@ class _Page:
             img = f'<img alt="후원 QR" src="data:image/{e(don.get("ext") or "png")};base64,{e(don["img"])}" style="max-width:200px;width:60%;border-radius:10px;display:block;margin:8px 0">' if don.get("img") else ""
             link = f'<a class="cc-go" href="{e(don["link"])}" target="_blank" rel="noopener">후원하러 가기</a>' if str(don.get("link") or "").startswith("https://") else ""
             dhtml = f'<div class="panel" id="tl-d"><div class="note">☕ {e(don.get("text") or "봇 제작자의 커피타임을 만들어주시면 더욱 좋은 기능으로 찾아뵙겠습니다!")}</div>{img}{link}</div>'
-        b = (f'<div class="panel" id="tl-a"><div class="note">도감과 시뮬레이션은 앞 장에서 바로 쓸 수 있어요. 편성기처럼 손으로 고치는 나머지 화면은 <b>열기</b>를 누르면 예전 화면에서 열려요. '
+        b = (f'<div class="panel" id="tl-a"><div class="note">도감과 시뮬레이션은 앞 장에서 바로 쓸 수 있어요. 편성기처럼 손으로 고치는 나머지 도구는 <b>열기</b>를 누르면 이 페이지와 같은 모양의 도구 화면으로 열리고, 위쪽 <b>← 추천 페이지</b>로 돌아올 수 있어요. '
              f'예전 화면 전체는 <a href="{e(old_url)}">여기</a>에서 볼 수 있어요.</div><div class="gjobs">{cards}</div></div>{dhtml}')
         return self.sec(7, "e-wall", "도구 모음", "편성기 · 공유마켓 · 자유게시판 · 지략가 · 상성 · 연무 · 개척 가이드", "도구 7가지:tl-a" + ("|후원:tl-d" if dhtml else ""), b)
 
