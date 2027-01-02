@@ -175,7 +175,7 @@ class _Page:
             d0 = decks[0]
             top = (f'<div class="rkx-top"><div class="rkx-hl"><small>추천 1위</small><b>{e(" · ".join(c["n"] for c in d0.get("cards") or []))}</b><div class="rkx-pics big">{pics(d0, 120, 188)}</div><em>{e(d0.get("tier") or "")}</em></div>'
                    f'<div class="rkx-hl" data-rkx="near"><small>내 보유로 바로 가능</small><b>확인 중…</b></div>'
-                   f'<div class="rkx-hl"><small>내 보유로 가능한 덱</small><div class="rkx-big"><span data-rkx="cnt">–</span><small> / {len(decks)}</small></div><p>등록한 장수·전법으로 덱마다 바로 가능한지, 무엇이 부족한지 알려 드려요.</p><a class="rkx-put" href="#s3">보유 등록 ›</a></div></div>')
+                   f'<div class="rkx-hl"><small>내 보유로 가능한 덱</small><div class="rkx-big"><span data-rkx="cnt">–</span><small> / {len(decks)}</small></div><p>등록한 장수·전법으로 덱마다 바로 가능한지, 무엇이 부족한지 알려 드려요.</p><a class="rkx-put" href="#s3" onclick="if(window.GCNAV){{event.preventDefault();event.stopPropagation();GCNAV.open(2)}}">보유 등록 ›</a></div></div>')
         tools = ('<div class="rkx-tools"><input type="search" class="rkx-q" placeholder="장수 이름으로 덱 찾기 (여러 명은 띄어 쓰기)" aria-label="덱 찾기" oninput="window.RKX&&RKX.find(this.value)">'
                  '<button type="button" class="rkx-sb on" data-s="tier" onclick="window.RKX&&RKX.sort(\'tier\')">추천 순</button><button type="button" class="rkx-sb" data-s="own" onclick="window.RKX&&RKX.sort(\'own\')">내 상황 순</button></div>')
         b = (f'<div class="panel" id="rkt"><div class="note">덱을 누르면 장수별 전법·병종·병법과 <b>부족한 것</b>이 펼쳐져요. <b>편성기에 담기</b>를 누르면 빈 부대에 이 덱을 내 보유 기준으로 채워 편성기로 넘어가요.</div>'
