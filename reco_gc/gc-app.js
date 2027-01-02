@@ -4,6 +4,7 @@
 (function(){
 'use strict';
 var GC=window.GCDATA=window.GCDATA||{};
+var plain=function(s){return String(s==null?'':s).replace(/\*\*|`/g,'')};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 function eng(){var f=document.getElementById('gceng');try{return f&&f.contentWindow&&f.contentWindow.ENG||null}catch(e){return null}}
 function sized(u,w,h){return u?String(u).replace(/^\/img\/([HS])\/\d+x\d+\//,'/img/$1/'+w+'x'+h+'/'):''}
@@ -18,7 +19,7 @@ function tac(t){var n=t&&t.n||t||'',x=(GC.tinfo||{})[n]||{},src=sized(t&&t.img||
 function mem(h){var n=h.n,src=sized(h.img||(GC.himg||{})[n],120,188),tacs=h.tac||[];
  var im=src?'<img loading="lazy" src="'+esc(src)+'" width="120" height="188" alt="'+esc(n)+'">':'<div class="ph"><b>'+esc(n)+'</b></div>';
  var tl=tacs.map(function(t){return t.n}).join(' · ')||'전법 부족',eq=h.eq||{},ti=h.ti||{};
- var dl=[['병종',[h.pos,h.troop].filter(Boolean).join(' · ')],['스탯',(ti['스탯']||[]).join(' / ')],['특기',eq.trait?eq.trait+(eq.alt?' (대체 '+eq.alt+')':''):''],['이펙트',(eq.effects||[]).join(', ')],['대체',h.src||'']];
+ var dl=[['위치 · 병종',[h.pos,h.troop].filter(Boolean).join(' · ')],['스탯',(ti['스탯']||[]).join(' / ')],['특기',eq.trait?eq.trait+(eq.alt?' (대체 '+eq.alt+')':''):''],['이펙트',(eq.effects||[]).join(', ')],['대체',h.src||'']];
  var dls=dl.filter(function(x){return x[1]}).map(function(x){return '<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>'}).join('');
  return '<div class="mem s3m"><div class="por"><div class="pimg" '+hattrs(n)+'>'+im+'</div><div><div class="nm">'+esc(n)+'</div><div class="pos">전법</div><div class="tl">'+esc(tl)+'</div></div></div><div class="slots">'+tacs.map(tac).join('')+'</div>'+(dls?'<dl class="dh-t">'+dls+'</dl>':'')+'</div>'}
 function flow(u){var f=u.flow||{},s=f.start||{},L=['전투 시작: 지휘 '+((s['지휘']||[]).join(' · ')||'-')+' → 패시브 '+((s['패시브']||[]).join(' · ')||'-')];
@@ -59,7 +60,7 @@ function simOpts(){var p=ST.pvp.status==='ready'?ST.pvp.units||[]:[],d=ST.dev.st
 /* 티어덱 '내 상황' */
 function deckStats(){var E=eng();if(!E||!E.deckStat)return;
  document.querySelectorAll('[data-ds]').forEach(function(el){if(el._ds)return;var s=E.deckStat(el.getAttribute('data-ds'));if(!s)return;el._ds=1;
-  var t=s.full?'✓ 바로 편성 가능':'장수 '+s.hh+'/'+s.th+' · 전법 '+s.ht+'/'+s.tt;
+  var t=s.full?'✓ 바로 편성 가능':'장수 '+s.hh+'/'+s.th+(s.at!=null?(s.at?' · 전법 '+s.ah+'/'+s.at:''):' · 전법 '+s.ht+'/'+s.tt);
   if(el.getAttribute('data-dk')==='miss'){var L=s.mh.map(function(m){return '장수 '+m.want+' 없음 → 대체 후보 '+((m.sub||[]).join(', ')||'없음')}).concat(s.mt.map(function(m){return m.hero+'의 전법 '+m.want+' 없음 → 대체 후보 '+((m.sub||[]).join(', ')||'없음')}));
    el.innerHTML=L.length?L.map(esc).join('<br>'):'부족한 것이 없어요.';return}
   el.innerHTML=s.full?'<b>'+esc(t)+'</b>':esc(t)})
@@ -76,12 +77,17 @@ window.RKX={find:function(v){var q=String(v||'').trim().split(/\s+/).filter(Bool
   L.forEach(function(d,i){box.appendChild(d);var no=d.querySelector('.rkx-no');if(no)no.textContent=i+1});[].forEach.call(document.querySelectorAll('.rkx-sb'),function(x){x.classList.toggle('on',x.getAttribute('data-s')===m)})}};
 
 /* ---------- 계산기가 준비되면 추천을 불러온다 ---------- */
-function load(mode){var E=eng();ST[mode]={status:'loading',progress:'추천을 불러오는 중이에요…'};paint();
+function load(mode){var E=eng();if(!E||!E.recommend){T0=Date.now();start();return Promise.resolve()}ST[mode]={status:'loading',progress:'추천을 불러오는 중이에요…'};paint();
  return new Promise(function(res){E.recommend(mode,function(s){s=s||{};
-  ST[mode]={status:s.status||'loading',progress:s.progress,units:s.units,notice:s.notice};paint();if(s.status==='ready'||s.status==='error')res()})})}
-function start(){var E=eng();if(!E||!E.recommend){setTimeout(start,400);return}
+  ST[mode]={status:s.status||'loading',progress:s.progress,units:s.units,notice:s.notice?plain(s.notice):s.notice};paint();if(s.status==='ready'||s.status==='error')res()})})}
+var T0=Date.now(),ENG_WAIT=60000;
+function start(){var E=eng();if(!E||!E.recommend){
+  if(Date.now()-T0>ENG_WAIT){['pvp','dev'].forEach(function(m){ST[m]={status:'error',notice:'추천 계산기를 불러오지 못했어요. 새로고침해 주세요. 계속 안 되면 디스코드에서 /추천 으로 새 링크를 받아 주세요.'}});paint();
+   var f=document.getElementById('gceng');if(f&&!f._re){f._re=1;T0=Date.now();f.src=f.src;setTimeout(start,400)}return}
+  setTimeout(start,400);return}
  deckStats();load('pvp').then(function(){return load('dev')})}
-window.GCAPP={retry:function(m){load(m)},paint:paint,state:ST};
+function own(h,s){var E=eng();if(!E||!E.setOwn)return;E.setOwn(h,s);document.querySelectorAll('[data-ds]').forEach(function(el){el._ds=0});deckStats()}
+window.GCAPP={retry:function(m){load(m)},paint:paint,state:ST,own:own};
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.closest&&t.closest('.gcsim')){var b=t.closest('.gcsim');b._touched=true}},true);
 var cc=document.getElementById('chcard');
 if(cc&&'MutationObserver' in window)new MutationObserver(function(ms){if(ms.some(function(m){return [].some.call(m.addedNodes,function(n){return n.nodeType===1&&n.classList&&n.classList.contains('cv-body')})}))setTimeout(paint,0)}).observe(cc,{childList:true});

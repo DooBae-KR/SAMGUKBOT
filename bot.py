@@ -9215,7 +9215,7 @@ def reco_run(did, season, candidates=False):
     cid = RECO_CID.get() or next((c for c, d in db_load()["uid"].items() if str(d) == str(did)), None)
     if not cid: return "먼저 `/인증`으로 CID 인증을 해 주세요.", None, None, None, None, None, None
     dex = store_get(f"dex_{cid}", dex_path(cid), {}) or {}
-    if not dex.get("own"): return "보유 장수가 없습니다. `/추천` 페이지의 **장수 도감·전법** 탭에서 보유 장수와 전법을 먼저 체크해 주세요.", None, None, None, None, None, None
+    if not dex.get("own"): return "보유 장수가 없습니다. `/추천` 페이지의 **03 장수·전법 등록**에서 보유 장수와 전법을 먼저 눌러 등록해 주세요.", None, None, None, None, None, None
     sd = tier_data()["SD"]; cfg = tier_sheet_cfg()
     hd, skd = {**sd["HD"], **cfg.get("hd", {})}, {**sd["SKD"], **cfg.get("skd", {})}
     deal = "도트딜"                                                  # 딜 방식은 고정(누적 딜 우선) — 사용자가 고르지 않음
@@ -10523,7 +10523,7 @@ async def web_opt_api(request):
         if OPT_PAUSE: return web.json_response({"ok": False, "code": "paused", "error": OPT_PAUSE_MSG}, status=503)   # 서버 쪽 검사: 멈춤 중엔 Cloud Run을 켜지 않음
         if not (OPT_JOB or OPT_LOCAL): return web.json_response({"ok": False, "error": "서버 분석을 준비하고 있어요. 조금만 기다려 주세요."}, status=503)
         dex = await asyncio.to_thread(lambda: store_get(f"dex_{cid}", dex_path(cid), {}) or {})
-        if len(dex.get("own") or []) < 3: return web.json_response({"ok": False, "error": "추천 페이지의 장수 도감·전법 탭에서 보유 장수와 전법을 먼저 체크해 주세요."}, status=400)
+        if len(dex.get("own") or []) < 3: return web.json_response({"ok": False, "error": "추천 페이지의 03 장수·전법 등록에서 보유 장수를 3명 이상 등록해 주세요."}, status=400)
         owned = {"heroes": list(dex.get("own") or []), "tactics": list(dex.get("ownsk") or []), "add": dex.get("tr") or {}}
         async with OPT_LOCK:
             def take():
@@ -10631,7 +10631,10 @@ async def web_opt_job(request):
             elif "error" in b:
                 j.update(status="failed", error=str(b["error"])[:300] + " 이용권은 돌려드렸어요.", finished=t); passes[j["did"]] = OPT.refund(passes.get(j["did"]), j["src"], t)
             else:
-                j["progress"] = str(b.get("progress") or "")[:120]; opt_save(jobs=jobs); return True
+                j["progress"] = str(b.get("progress") or "")[:120]
+                try: j["pct"] = max(0, min(100, int(b.get("pct"))))
+                except (TypeError, ValueError): pass
+                opt_save(jobs=jobs); return True
             j.pop("owned", None); opt_use(OPT.use_end, jid, t, j["status"])
             for k in OPT.trim_jobs(jobs, j["did"]): store_set(f"opt_det_{k}", opt_det_path(k), [])
             opt_save(passes=passes, jobs=jobs); return True

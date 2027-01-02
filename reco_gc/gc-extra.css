@@ -140,3 +140,15 @@
 .gx-auto{font:inherit;font-size:12.5px;margin-left:4px;padding:3px 8px;border:1px solid var(--fire);border-radius:4px;background:#fff;color:var(--fire);cursor:pointer}
 .gx-auto:disabled{opacity:.45;cursor:default}
 @media (max-width:560px){.gx-st{grid-template-columns:1fr}}
+
+/* 머리 막대: 시즌·계정 고르기 두 개가 폰에서 한 줄을 넘치지 않게 */
+.seasons{display:flex;gap:6px;align-items:center}
+@media(max-width:560px){.seasons select{max-width:128px}.seasons select.acctSel{max-width:108px}}
+@media(max-width:380px){.seasons select{max-width:104px;padding-right:24px;background-position:right 8px center}.seasons select.acctSel{max-width:92px}}
+
+/* 03 등록: 저장 중·저장 실패 표시(누른 칸이 흐려지고, 실패 문구는 붉게) */
+.rg-h.busy,.rg-s.busy,.rg-b.busy{opacity:.55;cursor:progress}
+.rg-msg.err{color:#b3261e;font-weight:700}
+
+/* 05 도감: 폰에서도 국가·위치 줄을 보여 준다(부대 카드는 좁아서 숨김) */
+@media(max-width:860px){.gcdex .s3m .pos{display:block;font-size:11px;color:var(--sub)}}

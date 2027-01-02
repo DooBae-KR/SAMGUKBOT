@@ -32,6 +32,7 @@ select{padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background
 .prod .pr{font-size:20px;font-weight:800;color:var(--p)}
 .prod .ds{color:var(--t2);font-size:13px;flex:1}
 .msg{margin-top:10px;font-size:14px}
+.pg{margin-top:8px;height:10px;border-radius:5px;background:#eee4d2;overflow:hidden}.pg i{display:block;height:100%;background:var(--warn);transition:width .6s ease}
 .msg.err{color:var(--bad)} .msg.ok{color:var(--ok)}
 .job{border-top:1px solid var(--bd);padding-top:12px;margin-top:12px}
 .job:first-child{border-top:0;padding-top:0;margin-top:0}
@@ -255,20 +256,26 @@ function renderJobs(js) {
   $('#jobs').innerHTML = js.map(j => {
     const lab = {queued: '준비 중', running: '분석 중', done: '완료', failed: '실패'}[j.status] || j.status;
     let body = '';
-    if (j.status === 'queued' || j.status === 'running') body = `<div class="msg"><span class="spin"></span>${esc(j.progress || '분석 중이에요')}</div>`;
+    if (j.status === 'queued' || j.status === 'running') {
+      const p = j.pct == null ? (j.status === 'queued' ? 0 : null) : +j.pct, t0 = j.started || j.created, el = t0 ? Math.max(0, Math.round(Date.now() / 1000 - t0)) : null;
+      const tm = el == null ? '' : ` · ${Math.floor(el / 60)}분 ${el % 60}초 지남`;
+      body = `<div class="msg"><span class="spin"></span>${esc(j.progress || '분석 중이에요')}${p != null ? ` <b>${p}%</b>` : ''}${tm}</div>`
+        + (p != null ? `<div class="pg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="분석 진행률"><i style="width:${p}%"></i></div>` : '');
+    }
     else if (j.status === 'failed') body = `<div class="msg err">${esc(j.error)}</div>`;
     else if (j.result) {
       const r = j.result, avg = r.units.reduce((a, u) => a + u.rate, 0) / (r.units.length || 1);
       const base = (r.baseline || []), bavg = base.length ? base.reduce((a, u) => a + u.rate, 0) / base.length : null;
       body = `<div class="note">보유 장수 ${r.owned?.heroes ?? '-'}명 · 전법 ${r.owned?.tactics ?? '-'}개 · 상대 티어덱 ${r.opponents.length}개와 겨룸${r.search_opponents ? ` (고를 때는 상위 ${r.search_opponents}덱)` : ''}</div>`
-        + `<div class="msg">5부대 평균 <b>${pct(avg)}</b>${bavg != null ? ` (기존 /추천 5부대 평균 ${pct(bavg)})` : ''}</div>`
+        + `<div class="msg">${r.units.length}부대 평균 <b>${pct(avg)}</b>${bavg != null ? ` (기존 /추천 5부대 평균 ${pct(bavg)})` : ''}</div>`
+        + (r.pick ? `<div class="note">${r.pick.pass ? `가장 약한 부대도 고르기 전투에서 ${pct(r.pick.min)} 이상이 되게 ${r.pick.k}부대로 나눴어요.${r.pick.k < 5 ? ' 더 많이 나누면 50%가 안 되는 부대가 생겨요.' : ''}` : `보유 장수·전법으로는 모든 부대가 50%를 넘는 조합이 없어서 가장 나은 ${r.pick.k}부대만 골랐어요.`}</div>` : '')
         + r.units.map((u, k) => unitHtml(u, k + 1, j.id)).join('');
     }
     return `<div class="job"><div class="row"><span class="st ${esc(j.status)}">${lab}</span><b>${esc(({3:'W1',5:'W2'})[+j.season]||'시즌 '+j.season)}</b><span class="note" style="margin:0">${j.created ? day(j.created) : ''}</span></div>${body}</div>`;
   }).join('');
   const busy = js.some(j => j.status === 'queued' || j.status === 'running');
   $('#start').disabled = !B.paused && (busy || !B.ready);
-  clearTimeout(timer); if (busy) timer = setTimeout(refresh, 15000);
+  clearTimeout(timer); if (busy) timer = setTimeout(refresh, 6000);   // 분석 중에는 6초마다 진행률을 새로 읽는다
 }
 
 async function refresh() {

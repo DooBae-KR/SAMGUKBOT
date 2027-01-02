@@ -67,6 +67,15 @@ TOOL_TABS = [("t0", "편성기", "시뮬레이션", "build", "5부대를 직접 
 PG_TAGS = '<link rel="stylesheet" href="/pg/pageguide.css"><script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="reco" defer></script>'
 
 
+_PG_ANY = re.compile(r'<link rel="stylesheet" href="/pg/pageguide\.css[^"]*">\s*|<script src="/pg/guides\.js[^"]*"></script>\s*|<script src="/pg/pageguide\.js[^"]*"[^>]*></script>\s*')
+
+
+def who_name(D):
+    """화면에 쓸 이름. 명부에 이름이 없으면 봇이 '내'를 넘겨 주는데, 그때는 이름을 쓰지 않는다('내 님'이 되지 않게)."""
+    w = str((D or {}).get("who") or "").strip()
+    return "" if w in ("", "내") else w
+
+
 class _Page:
     def __init__(self, D):
         self.D = D
@@ -125,12 +134,16 @@ class _Page:
         return " · ".join(x for x in [a.get("nation"), a.get("pos"), a.get("troop")] if x), a
 
     # ---------- 장 ----------
-    def ch_mine(self):
+    def ch_mine(self, opt_url=""):
         D = self.D; nh, ns = len(D["own"]["h"]), len(D["own"]["s"])
         base = f"{season_label(D.get('season'))} · 보유 장수 {nh}명 · 보유 전법 {ns}개 기준"
-        b = ('<div class="panel"><div class="note" id="rp"><b>PvP 추천</b> · 티어덱 상대 모의 승률 순, 장수가 겹치지 않게 최대 5부대.</div><div data-gc="pvp"></div></div><div data-gc="pvp-cards"></div>'
+        go = (opt_url + ("&" if "?" in opt_url else "?") + urlencode({"s": D.get("season") or "", "go": 1})) if opt_url else ""
+        top = (f'<div class="panel" id="rk"><div class="note"><b>내 덱 추천</b> · 아래 PvP 추천은 이 화면(브라우저)에서 바로 계산한 결과예요. '
+               '<b>덱 전수 분석</b>은 보유한 장수·전법을 전부 서버에서 겨뤄 최상의 5부대와 상성표·전보를 보여 드려요(6분 안팎, 장비·병법·병종 포함). 지금 시즌으로 분석해요.</div>'
+               f'<p style="margin:10px 0 0"><a class="cc-go" href="{e(go)}">덱 전수 분석 하기</a></p></div>') if go else ""
+        b = (top + '<div class="panel"><div class="note" id="rp"><b>PvP 추천</b> · 티어덱 상대 모의 승률 순, 장수가 겹치지 않게 최대 5부대.</div><div data-gc="pvp"></div></div><div data-gc="pvp-cards"></div>'
              '<div class="panel"><div class="note" id="rd"><b>개척 추천</b> · 보유 장수와 전법에 맞춘 개척용 부대.</div><div data-gc="dev"></div></div><div data-gc="dev-cards"></div>')
-        return self.sec(1, "e-ram", "내 추천 편성", base + " · 계산 중", "PvP 추천:rp|개척 추천:rd", b, f' data-gc="sub1" data-base="{e(base)}"')
+        return self.sec(1, "e-ram", "내 추천 편성", base + " · 계산 중", ("덱 전수 분석:rk|" if go else "") + "PvP 추천:rp|개척 추천:rd", b, f' data-gc="sub1" data-base="{e(base)}"')
 
     def ch_tier(self, old_url=""):
         """02 티어덱: 요약 카드 3개 · 장수 이름 찾기 · 정렬 · 덱마다 한 줄(장수 사진·추천 전법·티어·내 상황), 누르면 부대 카드가 펼쳐진다."""
@@ -163,9 +176,9 @@ class _Page:
                    f'<div class="rkx-hl"><small>내 보유로 가능한 덱</small><div class="rkx-big"><span data-rkx="cnt">–</span><small> / {len(decks)}</small></div><p>등록한 장수·전법으로 덱마다 바로 가능한지, 무엇이 부족한지 알려 드려요.</p><a class="rkx-put" href="#s3">보유 등록 ›</a></div></div>')
         tools = ('<div class="rkx-tools"><input type="search" class="rkx-q" placeholder="장수 이름으로 덱 찾기 (여러 명은 띄어 쓰기)" aria-label="덱 찾기" oninput="window.RKX&&RKX.find(this.value)">'
                  '<button type="button" class="rkx-sb on" data-s="tier" onclick="window.RKX&&RKX.sort(\'tier\')">추천 순</button><button type="button" class="rkx-sb" data-s="own" onclick="window.RKX&&RKX.sort(\'own\')">내 상황 순</button></div>')
-        b = (f'<div class="panel" id="rk"><div class="note">덱을 누르면 장수별 전법·병종·병법과 <b>부족한 것</b>이 펼쳐져요. <b>편성기에 담기</b>를 누르면 빈 부대에 이 덱을 내 보유 기준으로 채워 편성기로 넘어가요.</div>'
+        b = (f'<div class="panel" id="rkt"><div class="note">덱을 누르면 장수별 전법·병종·병법과 <b>부족한 것</b>이 펼쳐져요. <b>편성기에 담기</b>를 누르면 빈 부대에 이 덱을 내 보유 기준으로 채워 편성기로 넘어가요.</div>'
              f'{top}{tools}<div class="rkx-hd"><span>#</span><span>덱</span><span>추천 전법</span><span>티어</span><span>내 상황</span></div><div class="rkx-list">{"".join(rows)}</div><p class="rkx-none" hidden>찾는 장수가 들어간 덱이 없어요.</p></div>')
-        return self.sec(2, "e-tower", "티어덱", f"{season_label(D.get('season'))} 티어덱 {len(decks)}개 · 추천 순 · 내 보유 기준 부족한 것", "표:rk|" + "|".join(f"{short(t)}:{i}" for t, i in groups), b)
+        return self.sec(2, "e-tower", "티어덱", f"{season_label(D.get('season'))} 티어덱 {len(decks)}개 · 추천 순 · 내 보유 기준 부족한 것", "표:rkt|" + "|".join(f"{short(t)}:{i}" for t, i in groups), b)
 
     def ch_reg(self, byn, ss):
         D = self.D
@@ -217,7 +230,7 @@ class _Page:
             ms = []
             for h in sorted(byn[nat], key=lambda x: x["n"]):
                 n = h["n"]; tm, a = self.hinfo(n)
-                m = self.mem(n, [], [("고유", f'{a.get("sk", "")} ({a.get("sktype", "")}{", " + a["rate"] if a.get("rate") else ""})' if a.get("sk") else ""), ("병종", tm), ("시즌", season_label(a.get("season")) if a.get("season") else "")])
+                m = self.mem(n, [], [("고유", f'{a.get("sk", "")} ({a.get("sktype", "")}{", " + a["rate"] if a.get("rate") else ""})' if a.get("sk") else ""), ("병종", a.get("troop") or ""), ("시즌", season_label(a.get("season")) if a.get("season") else "")])
                 kb = " ".join(x for x in [n, a.get("nation"), a.get("pos"), a.get("troop"), a.get("sk")] if x).replace(" ", "")
                 k = kb + ("보유" if n in self.OWN_H else "")
                 m = m.replace('<div class="mem s3m">', f'<div class="mem s3m" data-hn="{e(n)}" data-kb="{e(kb)}" data-k="{e(k)}">', 1)
@@ -247,12 +260,11 @@ class _Page:
         optL = optT(True)
         b = ('<div class="panel" id="sm"><div class="note">왼쪽은 <b>내 추천이나 티어덱</b>, 오른쪽은 <b>티어덱</b>을 골라 붙여 봐요. 전법 칸을 바꿔 비교할 수 있고, 장수마다 <b>병종·병종 특화·병법·특기·이펙트</b>를 고를 수 있어요. '
              '처음 값은 티어덱 정보와 추천 장비에서 가져와요. 병법은 <b>그 장수에 매핑된 금병법</b>(병법 시트)과 <b>공통 병법</b>만 고를 수 있고, 티어덱 원문 중 둘 다 아닌 이름은 빼고 시작해요. 내 추천은 01장 계산이 끝나면 목록에 들어와요. 한 번 누르면 100번 싸운 결과가 나와요.</div>'
-             '<div class="note" style="margin-top:8px">계산은 추천 페이지의 시뮬레이터를 그대로 써요. 아직 계산에 없는 것: 궁병 기본 특성, 병종 상성 배율, 특기 중 간계·설한·묘책·의지·신궁·침착, 금인장 병법 일부(설정 칸에 <i>설명만</i>으로 표시), 탈것 특기.</div></div>'
+             '<div class="note" style="margin-top:8px">계산은 덱 전수 분석과 같은 시뮬레이터예요. 진형과 장수마다 돌 단계·스탯 배분도 고를 수 있어요. 병종 정통·특화는 시즌2에서만 계산해요. 아직 계산에 없는 것: 특기 중 간계·설한·묘책·의지·신궁·침착, 효과 자료가 없는 병법(설정 칸에 <i>설명만</i>으로 표시), 탈것 특기.</div></div>'
              '<div class="gcsim">'
              f'<div class="gver"><div class="gv"><span class="gv-t">왼쪽 · 내 편</span>{sel("L", optL)}<div class="gcs-deck" data-side="L"></div></div>'
              f'<div class="gv sp"><span class="gv-t">오른쪽 · 상대</span>{sel("R", optT(True))}<div class="gcs-deck" data-side="R"></div></div></div>'
-             + (f'<div class="panel" id="sm-opt"><div class="note"><b>덱 전수 분석</b>: 보유한 장수·전법을 전부 겨뤄 최상의 5부대를 서버에서 찾아 드려요(10~15분, 처음 1회 무료).</div>'
-                f'<p style="margin:10px 0 0"><a class="cc-go" href="{e(opt_url)}">전수 분석 열기</a></p></div>' if opt_url else '') +
+             +
              '<div class="panel" id="sm-run"><div class="gx-match"></div><p style="margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label>스탯 보정 + <input class="gcs-up" type="number" min="0" max="200" value="0" style="font:inherit;width:70px;padding:4px 6px"> %</label>'
              '<button type="button" class="cc-go" style="border:0;cursor:pointer;font:inherit;font-weight:700" onclick="GCS.run(this)">⚔ 시뮬레이션 실행 (100회)</button></p><div class="gcs-res" id="sm-res"></div></div></div>')
         return self.sec(6, "e-treb", "시뮬레이션", "내 덱과 티어덱을 붙여 100번 싸워 보기 · 병종·병법·특기·이펙트까지 고르기 · 첫 전투 재생", "덱 고르기:sm|실행·결과:sm-run", b)
@@ -274,8 +286,9 @@ class _Page:
 
     # ---------- 계산기·화면 스크립트에 넘길 자료 ----------
     def gcdata(self, ss):
-        D = self.D; grp = {}
-        for s in ss: grp.setdefault(s.get("type") or "기타", []).append(s["n"])
+        D = self.D; grp = {}; cur = D.get("season") or 1
+        use = [s for s in ss if (s.get("season") or 1) <= cur]           # 시뮬레이션 전법 칸은 이 시즌에 쓸 수 있는 전법만(시즌1 화면에 W2 전법이 나오지 않게)
+        for s in use: grp.setdefault(s.get("type") or "기타", []).append(s["n"])
         himg = {}; hinf = {}
         for h in D["all"]["h"]:
             n = h["n"]; tm, a = self.hinfo(n); himg[n] = self.pic("HERO", n, 120, 188)
@@ -286,7 +299,7 @@ class _Page:
                             "td": _ar(s.get("desc") or s.get("sdesc")), "img": self.pic("SKI", s["n"], 104, 160)}
         return {"api": {"t": D.get("t"), "acct": D.get("acct") or "", "season": D.get("season")},
                 "own": {"h": sorted(self.OWN_H), "s": [x["n"] for x in D["all"]["s"] if nk(x["n"]) in self.OWN_S], "tr": D["own"].get("tr") or {}},
-                "pvp": [], "dev": [], "tacs": [[t, grp[t]] for t in grp], "tacIdx": {s["n"]: 1 for s in ss},
+                "pvp": [], "dev": [], "tacs": [[t, grp[t]] for t in grp], "tacIdx": {s["n"]: 1 for s in use},
                 "himg": {k: v for k, v in himg.items() if v}, "hinfo": hinf, "tinfo": tinf}
 
 
@@ -304,24 +317,27 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
     byn = {}
     for h in D["all"]["h"]: byn.setdefault(h.get("nation") or "기타", []).append(h)
     ss = sorted(D["all"]["s"], key=lambda s: (TO.index(s.get("type")) if s.get("type") in TO else 9, GO.get(s.get("grade"), 5), s["n"]))
-    secs = P.ch_mine() + P.ch_tier(old_url) + P.ch_reg(byn, ss) + P.ch_equip() + P.ch_dex(byn, ss) + P.ch_sim(opt_url) + P.ch_tools(old_url)
+    secs = P.ch_mine(opt_url) + P.ch_tier(old_url) + P.ch_reg(byn, ss) + P.ch_equip() + P.ch_dex(byn, ss) + P.ch_sim(opt_url) + P.ch_tools(old_url)
     names = ["내 추천 편성", "티어덱", "장수·전법 등록", "장비 추천", "도감", "시뮬레이션", "도구 모음"]
     brief = '<div class="brief">' + "".join(f'<a href="#s{k + 1}"><i>{k + 1:02d}</i><b>{n}</b></a>' for k, n in enumerate(names)) + "</div>"
     # 머리
-    hd = re.sub(r"<title>.*?</title>", f"<title>덱 검색기 · {e(D.get('who') or '')} · {e(season_label(D.get('season')))}</title>", head, flags=re.S)
+    hd = re.sub(r"<title>.*?</title>", f"<title>{' · '.join(x for x in ['덱 검색기', e(who_name(D)), e(season_label(D.get('season')))] if x)}</title>", head, flags=re.S)
     hd = re.sub(r'<meta name="claude:search"[^>]*>\s*', "", hd)
     # 개척 가이드가 style.css 뒤에 캐시 무효화 ?v= 를 붙여도(1-2) 경로를 바꾸고 추천 전용 CSS를 잇는다
     hd = re.sub(r'href="(?:\.\./|/w1/)css/style\.css(\?[^"]*)?"', lambda m: f'href="/w1/css/style.css{m.group(1) or ""}"', hd)
     hd = re.sub(r'(<link\b[^>]*href="/w1/css/style\.css[^"]*"[^>]*>)', lambda m: m.group(1) + f'\n<link rel="stylesheet" href="/reco-gc/gc-extra.css?v={v}">\n<link rel="stylesheet" href="/reco-gc/gc-anim.css?v={v}">', hd, count=1)
     # 바탕 장식·머리 막대
     ch = chrome.replace('src="../img/', 'src="/w1/img/').replace("url(../img/", "url(/w1/img/")
-    ch = re.sub(r"<b>[^<]*</b><small>[^<]*</small>", f"<b>덱 검색기</b><small>{e(D.get('who') or '')} 님{(' · ' + e(D['ally'])) if isinstance(D.get('ally'), str) and D.get('ally') else ''} · {e(season_label(D.get('season')))}</small>", ch, count=1)
+    who = who_name(D)
+    meta = " · ".join(x for x in [(e(who) + " 님") if who else "", e(D["ally"]) if isinstance(D.get("ally"), str) and D.get("ally") else "", e(season_label(D.get("season")))] if x)
+    ch = re.sub(r"<b>[^<]*</b><small>[^<]*</small>", f"<b>덱 검색기</b><small>{meta}</small>", ch, count=1)
     sopt = "".join(f'<option value="{e(url(s=str(s)))}"{" selected" if s == D.get("season") else ""}>{season_label(s)} 추천</option>' for s in seasons)
     acc = ""
     if D.get("accts"):
-        acc = "".join([f'<option value="{e(url(acct=""))}">{e(D.get("mainName") or "본계")} (본계)</option>'] + [f'<option value="{e(url(acct=a["cid"]))}"{" selected" if a["cid"] == D.get("acct") else ""}>{e(a["name"])} (부계)</option>' for a in D["accts"]])
+        mn = D.get("mainName") or ""
+        acc = "".join([f'<option value="{e(url(acct=""))}">{e(mn + " (본계)" if mn and mn != "본계" else "본계")}</option>'] + [f'<option value="{e(url(acct=a["cid"]))}"{" selected" if a["cid"] == D.get("acct") else ""}>{e(a["name"])} (부계)</option>' for a in D["accts"]])
     ch = re.sub(r'<select id="seasonSel".*?</select>', f'<select id="seasonSel" aria-label="시즌 선택">{sopt}</select>'
-                + (f'<select aria-label="계정 선택" onchange="location.href=this.value" style="margin-left:6px">{acc}</select>' if acc else ""), ch, count=1, flags=re.S)
+                + (f'<select class="acctSel" aria-label="계정 선택" onchange="location.href=this.value">{acc}</select>' if acc else ""), ch, count=1, flags=re.S)
     ch = ch.replace('<span class="sr">페이지 선택</span>', '<span class="sr">시즌 선택</span>')
     # 꼬리
     tl = re.sub(r"<footer>.*?</footer>", f'<footer>\n <div>덱 검색기 · {e(season_label(D.get("season")))} · <a href="{e(old_url)}">예전 화면으로 보기</a></div>\n</footer>', tail, flags=re.S)
@@ -331,6 +347,7 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
                     f'<script>window.GCDATA={gd};</script>\n<script src="/reco-gc/main.js?v={v}"></script>\n<script src="/reco-gc/gc-anim.js?v={v}"></script>\n'
                     f'<script src="/reco-gc/gc-tools.js?v={v}"></script>\n<script src="/reco-gc/gc-reg.js?v={v}"></script>\n<script src="/reco-gc/gc-app.js?v={v}"></script>', 1)
     tl = tl.replace("</main>", f'</main>\n<iframe id="gceng" src="{e(eng_url)}" title="시뮬레이션 계산기" hidden tabindex="-1" aria-hidden="true" style="display:none"></iframe>', 1)
+    tl = _PG_ANY.sub("", tl)
     tl = tl.replace("</body>", PG_TAGS + "\n</body>", 1)
     return hd + '<body class="nojs">' + defs + "\n" + ch + "<main> " + brief + "\n" + secs + tl
 

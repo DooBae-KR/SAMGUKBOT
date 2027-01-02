@@ -248,7 +248,10 @@ class H(BaseHTTPRequestHandler):
                 else: j.update(status="failed", error="결과가 비어 있어요. 이용권은 돌려드렸어요.", finished=t); PASSES[j["did"]] = O.refund(PASSES.get(j["did"]), j["src"], t)
             elif "error" in b:
                 j.update(status="failed", error=str(b["error"])[:300] + " 이용권은 돌려드렸어요.", finished=t); PASSES[j["did"]] = O.refund(PASSES.get(j["did"]), j["src"], t)
-            else: j["progress"] = str(b.get("progress") or "")[:120]
+            else:
+                j["progress"] = str(b.get("progress") or "")[:120]
+                try: j["pct"] = max(0, min(100, int(b.get("pct"))))
+                except (TypeError, ValueError): pass
             if j["status"] in ("done", "failed"):
                 j.pop("owned", None)
                 for k in O.trim_jobs(JOBS, j["did"]): DETAIL.pop(k, None)

@@ -1,5 +1,5 @@
 """새 /추천 화면(reco_gc.py): 장 7개가 나오고, 계산기 주소·자료 파일이 맞는지."""
-import sys
+import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import reco_gc  # noqa: E402
@@ -58,3 +58,20 @@ def test_render_style_link_with_cache_version():
             assert "/reco-gc/gc-extra.css?v=" in h and "/reco-gc/gc-anim.css?v=" in h
     finally:
         reco_gc._SK[:] = saved
+
+
+def test_audit_0102_guide_ids_header_and_season_tacs():
+    """1-2 전수 점검: 개척 가이드용 사용 안내가 같이 붙지 않고, id가 겹치지 않고, 이름 없는 '내 님'·'본계 (본계)'가 안 나오고, 시뮬레이션 전법은 그 시즌 것만."""
+    import copy, re as _re
+    d = copy.deepcopy(D)
+    d["all"]["s"].append({"n": "훗날전법", "type": "지휘", "grade": "전설", "trait": "방어", "desc": "설명", "season": 5})
+    d["who"] = "내"; d["accts"] = [{"cid": "7", "name": "부계A"}]; d["mainName"] = ""
+    h = reco_gc.render(d, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
+    assert h.count("/pg/pageguide.js") == 1 and 'data-page="gaecheok"' not in h
+    ids = _re.findall(r'\sid="([^"]+)"', h)
+    assert len(ids) == len(set(ids)), [i for i in set(ids) if ids.count(i) > 1]
+    assert "내 님" not in h and "본계 (본계)" not in h and ">본계</option>" in h
+    i = h.index("window.GCDATA=") + len("window.GCDATA=")
+    g = json.JSONDecoder().raw_decode(h[i:])[0]
+    names = [n for _t, L in g["tacs"] for n in L]
+    assert "허점 공략" in names and "훗날전법" not in names

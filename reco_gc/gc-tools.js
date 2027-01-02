@@ -63,7 +63,7 @@ function editor(side,u,k){var E=eng(),m=M(),n=u.h[k],x=u.x[k];if(!E||!n||!x)retu
  var r0=row('돌 · 스탯','<div>'+stn+'</div>'+sts,'on',sDesc);
  /* 병종 */
  var bl=(m.bases||[]).map(function(b){return [b,b]}),tB=(m.trBase||{})[base]||[];
- var tDesc=(base?tB.map(function(z){return esc(z)}).join('<br>'):'병종을 고르면 기본 특성이 나와요.')+'<br><span class="gx-src">장수 기본 '+esc(def||'없음')+(src.troop==='티어덱'?' · 지금 값은 티어덱 정보에서 가져왔어요':'')+'</span>';
+ var tDesc=(m.season&&m.season!==2?'병종 정통·특화는 시즌2에만 있어요. 이 시즌은 병종 상성과 같은 병종 2명 보너스만 계산해요.':base?tB.map(function(z){return esc(z)}).join('<br>'):'병종을 고르면 기본 특성이 나와요.')+'<br><span class="gx-src">장수 기본 '+esc(def||'없음')+(src.troop==='티어덱'?' · 지금 값은 티어덱 정보에서 가져왔어요':'')+'</span>';
  var r1=row('병종',seg(side,k,'base',bl,base,'병종'),base?troopSt(x.troop):'',tDesc);
  /* 병종 특화 */
  var s2=!m.season||m.season===2,subs=s2?Object.keys(m.sub||{}).filter(function(z){return m.sub[z]===base}):[];
@@ -109,7 +109,8 @@ function drawSide(box,side){var el=box.querySelector('.gcs-deck[data-side="'+sid
   +(k!=null?'<div class="gx-ed'+(box._edOpen===side?' gca-open':'')+'">'+editor(side,u,k)+'</div>':'');if(box._edOpen===side)box._edOpen=null;
  drawMatch(box)}
 function prep(box,cb){var E=eng();
- if(!E){var r=box.querySelector('.gcs-res');if(r)r.innerHTML='<p class="cp-hint">계산기를 불러오는 중이에요…</p>';setTimeout(function(){prep(box,cb)},400);return}
+ if(!E){var r=box.querySelector('.gcs-res');if(r&&!r.innerHTML){r.innerHTML='<p class="cp-hint gcs-wait">계산기를 불러오는 중이에요…</p>'}setTimeout(function(){prep(box,cb)},400);return}
+ var w=box.querySelector('.gcs-res .gcs-wait');if(w)w.parentNode.removeChild(w);   /* 계산기가 뜨면 '불러오는 중' 문구를 지운다 */
  box._s=box._s||{};['L','R'].forEach(function(s){if(!box._s[s]){var sel=box.querySelector('select.gcs-sel[data-side="'+s+'"]');box._s[s]=sel?sideFrom(sel.value):null;drawSide(box,s)}});
  if(cb)cb()}
 function pc(x){return Math.round(x*1000)/10}
@@ -175,7 +176,8 @@ window.GCS={
    if(window.GCA)GCA.result(r,o,box)},window.GCA&&!GCA.reduced?260:30)})}
 };
 /* 장이 카드에 그려질 때마다 시뮬레이션 상자의 덱을 채운다 */
-function fill(){document.querySelectorAll('#chcard .gcsim').forEach(function(b){if(!b._s)prep(b)})}
+/* 본문 06장 상자도 처음부터 채운다(예전에는 카드 안 상자만 채워서, 본문에서는 덱을 다시 고르기 전까지 장수 칸이 비어 있었다) */
+function fill(){document.querySelectorAll('.gcsim').forEach(function(b){if(!b._s&&!b._wait){b._wait=1;prep(b,function(){b._wait=0})}})}
 var cc=document.getElementById('chcard');
 if(cc&&'MutationObserver' in window)new MutationObserver(function(){setTimeout(fill,0)}).observe(cc,{childList:true});
 fill();

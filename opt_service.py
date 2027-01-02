@@ -276,7 +276,7 @@ def stats_known(stats, season, limit=60):
 
 def job_view(job_id, j):
     return {"id": job_id, "status": j["status"], "season": j.get("season"), "created": j.get("created"), "finished": j.get("finished"),
-            "progress": j.get("progress", ""), "error": j.get("error", ""), "result": j.get("result") if j["status"] == "done" else None}
+            "progress": j.get("progress", ""), "pct": j.get("pct"), "started": j.get("started"), "error": j.get("error", ""), "result": j.get("result") if j["status"] == "done" else None}
 
 
 # ---------------- 제작자 페이지: 사용량·결제 기록 ----------------
