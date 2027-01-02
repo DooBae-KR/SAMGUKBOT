@@ -42,4 +42,8 @@ ENG.recommend=function(mode,cb){var st=RECOMMEND[mode];cb=cb||function(){};
  Promise.resolve(loadRecommendation(mode,st.status==='error')).then(done,done)};
 /* 티어덱 '내 상황': 가진 장수·전법으로 이 덱을 얼마나 채우는지 */
 ENG.deckStat=function(name){var d=(D.rank.decks||[]).find(function(x){return x.name===name});if(!d)return null;var s=deckStat(d);
- return {full:s.full,hh:s.hh,th:s.th,ht:s.ht,tt:s.tt,mh:s.mh||[],mt:s.mt||[]}};
+ /* 화면에 보일 전법 수는 덱 전체 칸 기준(가진 장수 칸만 세면 장수 0명일 때 '전법 0/0'이 됐다) */
+ var os=ownS(),at=0,ah=0;(d.slots||[]).forEach(function(_,k){((d.tc||[])[k]||[]).slice(0,2).forEach(function(c){var nm=cellNames(c);if(!nm.length)return;at++;if(nm.some(function(x){return os.has(x)}))ah++})});
+ return {full:s.full,hh:s.hh,th:s.th,ht:s.ht,tt:s.tt,at:at,ah:ah,mh:s.mh||[],mt:s.mt||[]}};
+/* 03장에서 보유를 바꾸면 새 화면이 알려 준다. 티어덱 '내 상황'을 다시 세는 데 쓴다 */
+ENG.setOwn=function(h,s){D.own.h=(h||[]).slice();D.own.s=(s||[]).slice();try{OWNS=null}catch(e){}};
