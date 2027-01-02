@@ -547,8 +547,9 @@ function rank(){const R=D.rank;
   const sorted=R.decks.map((d,k)=>({d,k})).sort((a,b)=>tierNum(a.d.tier)-tierNum(b.d.tier)||a.d.idx-b.d.idx);let lastT=null;
   const stt=d=>{const st=deckStat(d);const miss=[...st.mh.map(m=>`<div>🔸 장수 <b>${esc(m.want)}</b> 없음 → 대체 후보 ${m.sub.length?m.sub.map(esc).join(', '):'없음'}</div>`),...st.mt.map(m=>`<div>🔹 ${esc(m.hero)}의 전법 <b>${esc(m.want)}</b> 없음 → 대체 후보 ${m.sub.length?m.sub.map(esc).join(', '):'없음'}</div>`)].join('');return{st,miss}};
   const qs=s=>esc(s).replace(/'/g,"\\'");
-  const pics=d=>`<div class="rk-pics">${d.cards.map(c=>`<img src="${c.img?IMS(c.img):PH}" alt="${esc(c.n)}" title="${esc(c.n)}">`).join('')}</div>`;
-  const tacs=d=>d.cards.map(c=>{const ts=c.tac.filter(t=>!t.memo).slice(0,2).map(t=>t.n);return `<div class="rk-tac"><img src="${c.img?IMS(c.img):PH}" alt=""><span>${ts.length?esc(ts.join(' · ')):'<span class="m">추천 전법 정보 없음</span>'}</span></div>`}).join('');
+  const OH=ownH(),OS=ownS(),gh=n=>OH.has(n)?'':' style="filter:grayscale(1);opacity:.6"',gs=n=>OS.has(n)?'':' style="opacity:.5"';   /* 미보유 장수·전법은 흑백(두배님 1-2) */
+  const pics=d=>`<div class="rk-pics">${d.cards.map(c=>`<img src="${c.img?IMS(c.img):PH}" alt="${esc(c.n)}" title="${esc(c.n)}"${gh(c.n)}>`).join('')}</div>`;
+  const tacs=d=>d.cards.map(c=>{const ts=c.tac.filter(t=>!t.memo).slice(0,2).map(t=>t.n);return `<div class="rk-tac"><img src="${c.img?IMS(c.img):PH}" alt=""${gh(c.n)}><span>${ts.length?ts.map(t=>`<span${gs(t)}>${esc(t)}</span>`).join(' · '):'<span class="m">추천 전법 정보 없음</span>'}</span></div>`}).join('');
   const sts=sorted.map(o=>Object.assign(o,stt(o.d))),fulls=sts.filter(o=>o.st.full),rate=o=>(o.st.hh+o.st.ht)/Math.max(1,o.st.th+o.st.tt);
   const near=fulls[0]||sts.slice().sort((a,b)=>rate(b)-rate(a))[0];
   const badge=st=>st.full?'<span class="rk-ok">✓ 바로 편성 가능</span>':`<span class="rk-lack">장수 ${st.hh}/${st.th} · 전법 ${st.ht}/${st.tt}</span>`;

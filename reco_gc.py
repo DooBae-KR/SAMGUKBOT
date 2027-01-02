@@ -165,7 +165,7 @@ class _Page:
         """02 티어덱: 요약 카드 3개 · 장수 이름 찾기 · 정렬 · 덱마다 한 줄(장수 사진·추천 전법·티어·내 상황), 누르면 부대 카드가 펼쳐진다."""
         D = self.D; decks = D["rank"]["decks"]; groups = []; rows = []
         put = lambda n: (old_url + ("&" if "?" in old_url else "?") + urlencode({"tab": "build", "put": n})) if old_url else ""
-        pics = lambda d, w, h: "".join((f'<img loading="lazy" src="{e(self.pic("HERO", c["n"], w, h))}" alt="{e(c["n"])}" title="{e(c["n"])}">' if self.pic("HERO", c["n"], w, h) else f'<span class="ph" title="{e(c["n"])}">{e(c["n"][:2])}</span>') for c in d.get("cards") or [])
+        pics = lambda d, w, h: "".join((f'<img loading="lazy" src="{e(self.pic("HERO", c["n"], w, h))}" alt="{e(c["n"])}" title="{e(c["n"])}" data-oh="{e(c["n"])}">' if self.pic("HERO", c["n"], w, h) else f'<span class="ph" title="{e(c["n"])}" data-oh="{e(c["n"])}">{e(c["n"][:2])}</span>') for c in d.get("cards") or [])
         for k, d in enumerate(decks):
             first = not groups or groups[-1][0] != d.get("tier")
             if first: groups.append((d.get("tier"), f"rk{k + 1}"))
@@ -175,8 +175,9 @@ class _Page:
                 mems.append(self.mem(c["n"], c.get("tac") or [], [("병종", g("병종")), ("스탯", g("스탯")), ("병법", g("병법")), ("장비", g("장비 속성"))], c))
             card = self.combo(f"rkc{k + 1}", k + 1, d["name"], d.get("tier") or "", d.get("form", ""), mems,
                               [("부족한 것 메우기", f'<span data-ds="{e(d["name"])}" data-dk="miss">확인 중…</span>'), ("비고", e(d.get("note", "")))])
-            ti = lambda src: ('<img loading="lazy" src="' + e(src) + '" alt="">') if src else ""
-            tacs = "".join(f'<div class="rkx-tc">{ti(self.pic("HERO", c["n"], 60, 94))}<span>{e(" · ".join(t["n"] if isinstance(t, dict) else t for t in (c.get("tac") or [])[:2]) or "추천 전법 정보 없음")}</span></div>' for c in d.get("cards") or [])
+            ti = lambda src, n: ('<img loading="lazy" src="' + e(src) + '" alt="" data-oh="' + e(n) + '">') if src else ""
+            tn = lambda t: t["n"] if isinstance(t, dict) else t
+            tacs = "".join(f'<div class="rkx-tc">{ti(self.pic("HERO", c["n"], 60, 94), c["n"])}<span>{" · ".join(f"<span data-os={chr(34)}{e(tn(t))}{chr(34)}>{e(tn(t))}</span>" for t in (c.get("tac") or [])[:2]) or "추천 전법 정보 없음"}</span></div>' for c in d.get("cards") or [])
             heroes = " · ".join(c["n"] for c in d.get("cards") or []) or " · ".join(d.get("heroes") or [])
             pu = put(d["name"])
             rows.append(f'<details class="rkx" id="rk{k + 1}" data-i="{k}" data-q="{e(nk(d["name"] + heroes + " ".join(d.get("heroes") or [])))}"><summary class="rkx-row">'

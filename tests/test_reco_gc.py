@@ -96,3 +96,9 @@ def test_season_view_and_owned_summary_card():
     e = copy.deepcopy(D); e["own"] = {"h": [], "s": [], "tr": {}}
     h = reco_gc.render(e, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
     assert '<div data-rkx="reco" hidden>' in h and '<div data-rkx="reg">' in h
+
+
+def test_tier_marks_for_grayscale():
+    """1-2 두배님: 티어덱의 장수 사진·추천 전법에 흑백 표시용 이름표(data-oh / data-os)가 붙는다."""
+    h = reco_gc.render(D, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
+    assert 'data-oh="유비"' in h and 'data-os="허점 공략"' in h

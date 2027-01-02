@@ -160,3 +160,8 @@
 .rkx-rl a:hover b{text-decoration:underline}
 .rkx-rl small{color:var(--sub)}
 .rkx-rl .rkx-ds{font-size:12px}
+
+/* 02 티어덱: 미보유 장수·전법은 흑백 */
+img.gc-no,.gc-no img,.rkx-pics .ph.gc-no{filter:grayscale(1);opacity:.6}
+span.gc-no{color:var(--muted)}
+.rkx .combo .tac.gc-no span,.rkx .combo .pimg.gc-no+div .nm{color:var(--muted)}

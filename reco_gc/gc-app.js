@@ -46,7 +46,7 @@ function paint(){['pvp','dev'].forEach(function(m){
    if(el.closest&&el.closest('#chcard'))h=h.replace(/\sid="/g,' data-cv="');   /* 카드(#chcard) 안 복사본은 main.js처럼 id 대신 data-cv(본문과 id가 겹치지 않게) */
    el.innerHTML=h})});
  document.querySelectorAll('[data-gc="sub1"]').forEach(function(el){var p=ST.pvp,d=ST.dev;el.textContent=el.getAttribute('data-base')+' · PvP '+(p.status==='ready'?(p.units||[]).length+'부대':'계산 중')+' · 개척 '+(d.status==='ready'?(d.units||[]).length+'부대':'계산 중')});
- simOpts();deckStats();if(window.GCA)GCA.stagger(document.getElementById('chcard'))}
+ simOpts();deckStats();mono();if(window.GCA)GCA.stagger(document.getElementById('chcard'))}
 
 /* ---------- 시뮬레이션 왼쪽 목록에 내 추천을 넣는다 ---------- */
 function mini(u){return {form:u.form||'',heroes:(u.heroes||[]).map(function(h){return {n:h.n||'',tac:(h.tac||[]).slice(0,2).map(function(t){return {n:t.n}}),add:h.add,tr:h.tr,
@@ -67,6 +67,13 @@ function deckStats(){var E=eng();if(!E||!E.deckStat)return;
    el.innerHTML=L.length?L.map(esc).join('<br>'):'부족한 것이 없어요.';return}
   el.innerHTML=s.full?'<b>'+esc(t)+'</b>':esc(t)})
  rkxSum()}
+/* 02 티어덱: 내가 갖지 않은 장수·전법은 흑백(두배님 1-2). 03장 등록이 바뀌면 바로 다시 칠한다 */
+var nkj=function(x){return String(x||'').replace(/[\s·\-*]/g,'')};
+function mono(){var o=GC.own||{},H={},S={};(o.h||[]).forEach(function(n){H[n]=1});(o.s||[]).forEach(function(n){S[nkj(n)]=1});
+ document.querySelectorAll('[data-oh]').forEach(function(el){el.classList.toggle('gc-no',!H[el.getAttribute('data-oh')])});
+ document.querySelectorAll('[data-os]').forEach(function(el){el.classList.toggle('gc-no',!S[nkj(el.getAttribute('data-os'))])});
+ document.querySelectorAll('.rkx .combo .pimg[data-tt]').forEach(function(el){el.classList.toggle('gc-no',!H[el.getAttribute('data-tt')])});
+ document.querySelectorAll('.rkx .combo .tac[data-tt]').forEach(function(el){el.classList.toggle('gc-no',!S[nkj(el.getAttribute('data-tt'))])})}
 /* 02 티어덱: 요약 카드 · 찾기 · 정렬 */
 function rkxSum(){var E=eng();if(!E||!E.deckStat)return;var L=[].slice.call(document.querySelectorAll('details.rkx')),n=0,best=null,bs=-1;
  L.forEach(function(d){var nm=(d.querySelector('[data-ds]')||{}).getAttribute&&d.querySelector('[data-ds]').getAttribute('data-ds'),s=nm&&E.deckStat(nm);if(!s)return;var r=s.full?2:(s.hh+s.ht)/Math.max(1,s.th+s.tt);d.setAttribute('data-r',r);if(s.full)n++;if(r>bs){bs=r;best=d}});
@@ -95,7 +102,7 @@ function start(){var E=eng();if(!E||!E.recommend){
    var f=document.getElementById('gceng');if(f&&!f._re){f._re=1;T0=Date.now();f.src=f.src;setTimeout(start,400)}return}
   setTimeout(start,400);return}
  deckStats();load('pvp').then(function(){return load('dev')})}
-function own(h,s){GC.ownN=(h||[]).length;var E=eng();if(!E||!E.setOwn)return;E.setOwn(h,s);document.querySelectorAll('[data-ds]').forEach(function(el){el._ds=0});deckStats()}
+function own(h,s){GC.ownN=(h||[]).length;GC.own=Object.assign({},GC.own||{},{h:(h||[]).slice(),s:(s||[]).slice()});mono();var E=eng();if(!E||!E.setOwn)return;E.setOwn(h,s);document.querySelectorAll('[data-ds]').forEach(function(el){el._ds=0});deckStats()}
 window.GCAPP={retry:function(m){load(m)},paint:paint,state:ST,own:own};
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.closest&&t.closest('.gcsim')){var b=t.closest('.gcsim');b._touched=true}},true);
 var cc=document.getElementById('chcard');
