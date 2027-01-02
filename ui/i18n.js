@@ -77,7 +77,16 @@
   function units(t) { UNITS.forEach(function (u) { t = t.replace(u[0], u[1]); }); return t; }
   function tr(s) {
     if (!s || !HG.test(s)) return null;
-    var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), a = m[1], t = m[2], z = m[3];
+    if (/\n/.test(s)) {                                     // 여러 줄(HTML 줄바꿈)은 줄마다 옮긴다: 어휘표도 줄 단위로 모았다
+      var parts = s.split(/(\s*\n\s*)/), ch = false;
+      for (var i = 0; i < parts.length; i += 2) { var r = tr1(parts[i]); if (r != null) { parts[i] = r; ch = true; } }
+      return ch ? parts.join("") : null;
+    }
+    return tr1(s);
+  }
+  function tr1(s) {
+    if (!s || !HG.test(s)) return null;
+    var m = s.match(/^([\s:,.·!?~\-\/*#>]*)([\s\S]*?)([\s:,.·!?~\-\/*#>]*)$/), a = m[1], t = m[2].replace(/\s+/g, " "), z = m[3];   // 앞뒤 문장부호는 떼고 찾는다(어휘표도 뗀 채로 모았다)
     if (exact[t]) return a + exact[t] + z;
     var nums = t.match(NUM);
     if (nums) {

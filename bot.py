@@ -7153,7 +7153,7 @@ def tr_text(s, lang):
     d, tpl, rx = _tr_tables(lang); tw = lang == i18n.ZHT
     out = []
     for line in s.split("\n"):
-        m = re.match(r"^(\s*)(.*?)(\s*)$", line, re.S); a, t, z = m.group(1), m.group(2), m.group(3)
+        m = re.match(r"^([\s:,.·!?~\-/*#>]*)(.*?)([\s:,.·!?~\-/*#>]*)$", line, re.S); a, t, z = m.group(1), re.sub(r"\s+", " ", m.group(2)), m.group(3)   # 앞뒤 문장부호는 떼고 찾는다
         if not _HG_RE.search(t): out.append(line); continue
         if t in d: out.append(a + d[t] + z); continue
         nums = _NUM.findall(t)
