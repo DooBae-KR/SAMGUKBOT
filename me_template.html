@@ -206,7 +206,7 @@ nav.hr-nav a.navgo{display:none;align-items:center;gap:8px;height:40px;padding:0
 .recap-btn{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:8px;padding:12px 14px;margin-bottom:12px;color:#fff;text-align:left;background:linear-gradient(115deg,#173C30,#285240 60%,#A56B16)}
 .recap-btn b{display:block;font-size:15px}.recap-btn span{font-size:12px;color:#DDEBE1}.recap-btn .go{margin-left:auto;font-weight:700;font-size:13px;background:rgba(255,255,255,.16);border-radius:6px;padding:6px 10px}
 .rc{position:fixed;inset:0;z-index:70;background:radial-gradient(120% 80% at 50% 0%,#285240 0%,#173C30 55%,#0c211a 100%);color:#F3F6F4;display:flex;flex-direction:column}
-.rc[hidden]{display:none}
+.rc[hidden]{display:none}[data-dkrec][hidden]{display:none!important}
 .rc .pb{display:flex;gap:4px;padding:12px 14px 0}.rc .pb i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden}.rc .pb i b{display:block;height:100%;width:0;background:#fff}
 .rc .pb i.done b{width:100%}.rc .pb i.on b{animation:pbf 6s linear forwards}@keyframes pbf{to{width:100%}}
 .rc .top{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:12px;color:#B8D0C0}.rc .top .x{margin-left:auto;border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:50%;width:36px;height:36px;font-size:16px}
@@ -556,7 +556,7 @@ function bldMini(a){
  if(!a.tier||peek)return `<h3>내 편성</h3><div class="bd"><p class="mut" style="margin:0">관리자 보기에서는 내 편성을 보여 주지 않아요.</p></div>`;
  const B=blLoad(),U=B.u?blUnits(B):null,n=U?U.filter(u=>u.h.some(Boolean)).length:0;
  const row=(u,i)=>{const has=u.h.some(Boolean);return `<div class="mslot${has?'':' empty'}" data-slot="${i}"><span class="badge">${i+1}</span>${has?`<button type="button" class="mx" data-bclr="${i}" title="${i+1}부대를 내 편성에서 빼요" aria-label="${i+1}부대 빼기">✕</button>`:''}${has?u.h.map((h,k)=>h?`<div class="mh">${himg(h,hcol(h))}<div><b>${esc(h)}</b><span>${u.t[k].map(t=>`${simg(t)}<em>${esc(t)}</em>`).join('')||'<em class="no">전법 없음</em>'}</span></div></div>`:'<div class="mh"><i class="nohero">—</i><div><b>빈 칸</b></div></div>').join(''):'<p>티어덱 부대를 여기로 끌어다 놓아요</p>'}</div>`};
- return `<h3>내 편성<span class="hr-chip">${n}/5</span><span class="sp"></span><button class="btn sm" type="button" data-dkrec="1">덱추천</button><button class="btn sm" type="button" data-t="deck">추천 부대</button><button class="btn sm pri" type="button" data-t="bld">내 편성 짜기</button></h3><div class="bd" data-bdrop="1">`+
+ return `<h3>내 편성<span class="hr-chip">${n}/5</span><span class="sp"></span><button class="btn sm" type="button" data-dkrec="1" hidden>덱추천</button><button class="btn sm" type="button" data-t="deck">추천 부대</button><button class="btn sm pri" type="button" data-t="bld">내 편성 짜기</button></h3><div class="bd" data-bdrop="1">`+
   (B.pending?'<p class="mut">내 편성을 불러오는 중이에요…</p>':B.err?`<p class="mut">${esc(B.err)}</p>`:`<div class="mslots">${U.map(row).join('')}</div>`)+`</div>`;
 }
 function tdMini(){
@@ -813,7 +813,7 @@ document.addEventListener('click',async e=>{
  if(g('#bldopen')){const u=bldUrl(cur());$('bldf').src=u;$('bldnew').href=u;$('bldov').hidden=false;return}
  if(g('#bldx')||e.target===$('bldov')){$('bldov').hidden=true;$('bldf').src='about:blank';delete BL[cur().id+':'+(tsea||seaDef())];if(tab==='bld')bldv();return}      // 편성기에서 고친 내용을 다시 읽는다
  if(g('#mvx')||e.target===$('mvov')){$('mvov').hidden=true;$('mvf').src='about:blank';return}
- if(b=g('[data-dkrec]')){const a=cur();if(a&&a.tier||D.acc.some(x=>x.main&&x.tier))location.href=optUrl(a||{});return}
+ if(b=g('[data-dkrec]')){return}   // 덱추천(엔진 추천·분석 페이지)은 작업 중이라 단추를 숨김(두배님 1-2). 다시 열 때: 단추의 hidden을 빼고 location.href=optUrl(cur()||{})
  if(b=g('[data-dkgo]')){tab='deck';dsel=+b.dataset.dkgo;show();scrollTo(0,0);return}
  if(b=g('[data-dk]')){const i=+b.dataset.dk;dsel=dsel===i?-1:i;deck();const el=$('ddet');if(el&&dsel>=0&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return}
  if(b=g('[data-tdgo]')){tdOpen=b.dataset.tdgo;tab='ally';show();scrollTo(0,0);return}
