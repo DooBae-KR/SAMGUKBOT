@@ -390,6 +390,7 @@ async function oppSave(reset){
     const j=await r.json();if(!j.ok){alert(j.error||'저장하지 못했습니다');return}D.opp=j.opp||null}catch(e){alert('네트워크 오류');return}
   OPPE=null;OPPI=-1;RECOMMEND.pvp={};loadRecommendation('pvp',true);oppRe()}
 function oppPanel(){
+  if(RECO_ENGINE_OFF)return'';   /* 엔진 순위를 끈 동안(두배님 1-2)에는 상대 티어덱 편집도 쓸 데가 없어 숨김 */
   if(MODE!=='pvp'||!((D.rank&&D.rank.decks)||[]).length)return'';
   const L=OPPE||oppList(),ed=!!OPPE,full=L.length>=RECO_OPP;
   const ko=(a,b)=>a.localeCompare(b,'ko');
@@ -477,6 +478,7 @@ function meditPanel(u,i){
     <div class="bar"><button type="button" class="sbtn on" onclick="meDiag(${i})" ${pb||(run&&run.status==='loading')?'disabled':''}>🩺 진단</button>${ch?`<button type="button" class="sbtn" onclick="meReset(${i})">원래 추천으로</button>`:''}</div>
     ${meResult(u,run,curSig)}</details>`}
 
+const RECO_ENGINE_OFF=true;   /* PvP 추천의 엔진(시뮬레이션) 순위: 작업 중이라 끔. 다시 켜려면 false 로 바꾸고 아래 loadRecommendation 의 rankRecommendations 를 되살린다 */
 async function loadRecommendation(mode,retry=false) {
   const state=RECOMMEND[mode];
   if(state.status&&!retry)return;
@@ -487,10 +489,7 @@ async function loadRecommendation(mode,retry=false) {
     const data=await response.json();
     if(!response.ok||!data.ok)throw new Error(data.error||'추천을 불러오지 못했습니다.');
     const candidates=Array.isArray(data.units)?data.units:[];
-    state.units=mode==='pvp'?await rankRecommendations(candidates,(done,total)=>{
-      state.progress=`티어덱 상대 승률 계산 중… ${done}/${total}`;
-      if(TAB==='mine'&&MODE===mode)draw();
-    }):candidates.slice(0,5);
+    state.units=candidates.slice(0,5);   /* PvP도 티어덱 채우기 결과 그대로(장수 다 찬 덱 먼저·티어덱 순서). 엔진 순위(rankRecommendations)는 작업 중이라 끔(두배님 1-2) */
     state.notice=data.notice;TP=data.tp||{};
     state.status='ready';
   }catch(error){
@@ -522,7 +521,7 @@ function useRecommendation() {
 function mine() {
   const state=RECOMMEND[MODE];
   if(!state.status)loadRecommendation(MODE);
-  const title=`<section class="reco-head"><div class="m">SAMGUKBOT · 시즌 ${D.season}</div><h2>내 추천 편성</h2><p class="m">${MODE==='pvp'?'티어덱 상대 모의 승률 순 · 중복 없는 최대 5부대':'보유 장수와 전법에 맞춘 5부대'}</p></section>`;
+  const title=`<section class="reco-head"><div class="m">SAMGUKBOT · 시즌 ${D.season}</div><h2>내 추천 편성</h2><p class="m">${MODE==='pvp'?'티어덱 순서대로 내 보유로 채움 · 장수 3명이 다 찬 덱 먼저 · 중복 없는 최대 5부대':'보유 장수와 전법에 맞춘 5부대'}</p></section>`;
   const modes=`<div class="bar"><button type="button" class="sbtn ${MODE==='pvp'?'on':''}" data-reco-mode="pvp" aria-pressed="${MODE==='pvp'}" onclick="setMode('pvp')">PvP</button><button type="button" class="sbtn ${MODE==='dev'?'on':''}" data-reco-mode="dev" aria-pressed="${MODE==='dev'}" onclick="setMode('dev')">개척</button><span class="sp"></span>${US().length&&!ANS?'<button type="button" class="sbtn" onclick="useRecommendation()">편성기에 가져오기</button>':''}</div>`;
   if(state.status==='loading')return title+modes+`<p class="m" role="status">${esc(state.progress)}</p>`;
   if(state.status==='error')return title+modes+oppPanel()+`<p class="m" role="status">${esc(state.notice)}</p><button class="sbtn" type="button" onclick="retryRecommendation()">다시 시도</button>`;

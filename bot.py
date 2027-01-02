@@ -8875,9 +8875,10 @@ def reco_decks(season):
     return dev_decks() if RECO_MODE.get() == "dev" else tier_data()["S%d" % reco_season(season, 2)]
 
 
-def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", banned=(), votes=None, tpen=None, pins=()):
+def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", banned=(), votes=None, tpen=None, pins=(), strict=False):
     """티어덱 순서대로 5부대 편성. 한 번 쓴 장수·전법은 다시 쓰지 않는다.
-    덱을 통째로 못 만들면 2명 이상, 그다음 1명 이상 보유한 덱을 고르고 빈자리는 같은 역할의 미사용 보유 장수로 채운다."""
+    덱을 통째로 못 만들면 2명 이상, 그다음 1명 이상 보유한 덱을 고르고 빈자리는 같은 역할의 미사용 보유 장수로 채운다.
+    strict=True(추천 페이지 PvP, 두배님 1-2): 보유 장수가 많이 채워진 덱 먼저, 같으면 티어덱 순서. 투표·상성 점수와 전법 보유 수는 순서에 쓰지 않고, 장수 3명이 다 찬 부대만 낸다."""
     decks = reco_decks(season)
     own_h = {h for h in own_h if (hd.get(h) or {}).get("season", 1) <= season and h not in NOT_USED}      # 실전에서 쓰지 않는 장수는 빈자리 채우기에도 쓰지 않음
     skn = {_nk(k): k for k in skd}
@@ -8890,7 +8891,7 @@ def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", ba
 
     votes = votes or {}                                                   # 덱 이름 → (좋아요 - 싫어요), 모든 서버 합산
     pins = set(pins or ())                                                # 랭킹에서 '내 추천에 적용'한 덱은 항상 먼저
-    order = sorted(range(len(decks)), key=lambda i: (decks[i]["name"] not in pins, -((len(decks) - i) + VOTE_W * votes.get(decks[i]["name"], 0) + matchup_bonus(decks[i]["name"], season)), i))      # 추천 점수 = 티어 순위 점수 + 투표 점수 + 시즌2 상성 점수
+    order = sorted(range(len(decks)), key=lambda i: (decks[i]["name"] not in pins, i) if strict else (decks[i]["name"] not in pins, -((len(decks) - i) + VOTE_W * votes.get(decks[i]["name"], 0) + matchup_bonus(decks[i]["name"], season)), i))      # 추천 점수 = 티어 순위 점수 + 투표 점수 + 시즌2 상성 점수
 
     def tac_hit(d):
         """덱의 추천 전법 중 내가 가진 전법 수(완성도 보조 점수). 칸마다 '>'·'/'로 이어진 후보는 하나라도 있으면 1."""
@@ -8913,7 +8914,7 @@ def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", ba
                 alts = [a for a in slot.split("/") if a in own_h and a not in usedH and a not in got]
                 got.append(alts[0] if alts else None)
             n = sum(1 for g in got if g)
-            if n >= minc: cands.append((d["name"] not in pins, -n, -tac_hit(d), pos, i, got))
+            if n >= minc: cands.append((d["name"] not in pins, -n, 0 if strict else -tac_hit(d), pos, i, got))
         if not cands: return None
         c = min(cands)
         return c[4], c[5]
@@ -8949,6 +8950,7 @@ def recommend_decks(own_h, own_s, season, hd, skd, units=5, deal="도트딜", ba
     for (deck, hs), st in zip(plan, sts):
         tac, ss = finish_tactics(st, hd, skd)
         res.append((deck, [(h, tac.get(h["n"], [])) for h in hs], ss))
+    if strict: res = [r for r in res if r[0] and len(r[1]) == 3 and all(h["n"] for h, _t in r[1])]
     return res
 
 
@@ -9210,7 +9212,7 @@ def reco_env(did):
     return roster_info(cid).get("name") or "내", hd, skd, dex.get("tr") or {}
 
 
-def reco_run(did, season, candidates=False):
+def reco_run(did, season, candidates=False, strict=False):
     """내 도감(보유 장수·전법) 기준 추천 계산. → (오류 안내문 또는 None, 결과, 이름, 딜 방식, 장수 데이터, 전법 데이터)"""
     cid = RECO_CID.get() or next((c for c, d in db_load()["uid"].items() if str(d) == str(did)), None)
     if not cid: return "먼저 `/인증`으로 CID 인증을 해 주세요.", None, None, None, None, None, None
@@ -9221,7 +9223,8 @@ def reco_run(did, season, candidates=False):
     deal = "도트딜"                                                  # 딜 방식은 고정(누적 딜 우선) — 사용자가 고르지 않음
     recommender = recommendation_candidates if candidates else recommend_decks
     tok_tp = RECO_TP.set({_nk(n): (TP_LIKE if v > 0 else TP_DISLIKE) for n, v in reco_tpref(did).items()})
-    try: res = recommender(dex.get("own", []), dex.get("ownsk", []), season, hd, skd, deal=deal, banned=reco_banned(did, season), votes=reco_scores(season), tpen=reco_tpen(did, season), pins=reco_pins(did, season))
+    kw = {"strict": True} if strict and not candidates else {}
+    try: res = recommender(dex.get("own", []), dex.get("ownsk", []), season, hd, skd, deal=deal, banned=reco_banned(did, season), votes=reco_scores(season), tpen=reco_tpen(did, season), pins=reco_pins(did, season), **kw)
     finally: RECO_TP.reset(tok_tp)
     who = roster_info(cid).get("name") or "내"
     dex_tr = dex.get("tr") or {}
@@ -9301,10 +9304,10 @@ async def reco_deliver(it, did, season, first_edit=False, note=""):
     else: auto_delete(it, await it.followup.send(head[:1990], view=view, ephemeral=True))
 
 
-def _reco_page_core(did, season, token, with_units=True, only_units=False, candidates=False):
+def _reco_page_core(did, season, token, with_units=True, only_units=False, candidates=False, strict=False):
     """추천덱 HTML 페이지에 쓸 데이터(장수 카드·전법·돌·턴 순서·평가 수·랭킹)."""
     if with_units:
-        err, res, who, deal, hd, skd, tr = reco_run(did, season, candidates=candidates)
+        err, res, who, deal, hd, skd, tr = reco_run(did, season, candidates=candidates, strict=strict)
         if err: return None, err
     else:                                                      # 페이지 열 때는 서버 추천 계산을 하지 않는다(과부하 방지) — 자동 편성 버튼은 브라우저에서 계산
         who, hd, skd, tr = reco_env(did); res = []
@@ -10702,7 +10705,7 @@ async def web_reco_api(request):
         if cached and time.time() - cached[0] < RECO_TTL: return web.json_response(cached[1])
         ctx = RECO_MODE.set(mode)
         try:
-            data, err = await asyncio.to_thread(_reco_page_core, did, season, None, only_units=True, candidates=mode == "pvp")
+            data, err = await asyncio.to_thread(_reco_page_core, did, season, None, only_units=True, strict=mode == "pvp")   # PvP: 티어덱 채우기(장수 다 찬 덱 먼저·티어덱 순서). 엔진(시뮬레이션) 순위는 작업 중이라 쓰지 않음(두배님 1-2)
         except Exception:
             log.exception("추천 계산 실패 (%s)", mode)
             return web.json_response({"ok": False, "error": "추천 계산 중 오류가 났습니다. 다시 시도해 주세요."}, status=500)

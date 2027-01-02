@@ -67,6 +67,7 @@ TOOL_TABS = [("t0", "편성기", "시뮬레이션", "build", "5부대를 직접 
 PG_TAGS = '<link rel="stylesheet" href="/pg/pageguide.css"><script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="reco" defer></script>'
 
 
+ENGINE_WIP = "엔진 추천(덱 전수 분석)은 지금 작업 중이에요. 준비되면 다시 열어 드릴게요."
 _PG_ANY = re.compile(r'<link rel="stylesheet" href="/pg/pageguide\.css[^"]*">\s*|<script src="/pg/guides\.js[^"]*"></script>\s*|<script src="/pg/pageguide\.js[^"]*"[^>]*></script>\s*')
 
 
@@ -137,13 +138,14 @@ class _Page:
     def ch_mine(self, opt_url=""):
         D = self.D; nh, ns = len(D["own"]["h"]), len(D["own"]["s"])
         base = f"{season_label(D.get('season'))} · 보유 장수 {nh}명 · 보유 전법 {ns}개 기준"
-        go = (opt_url + ("&" if "?" in opt_url else "?") + urlencode({"s": D.get("season") or "", "go": 1})) if opt_url else ""
-        top = (f'<div class="panel" id="rk"><div class="note"><b>내 덱 추천</b> · 아래 PvP 추천은 이 화면(브라우저)에서 바로 계산한 결과예요. '
-               '<b>덱 전수 분석</b>은 보유한 장수·전법을 전부 서버에서 겨뤄 최상의 5부대와 상성표·전보를 보여 드려요(6분 안팎, 장비·병법·병종 포함). 지금 시즌으로 분석해요.</div>'
-               f'<p style="margin:10px 0 0"><a class="cc-go" href="{e(go)}">덱 전수 분석 하기</a></p></div>') if go else ""
-        b = (top + '<div class="panel"><div class="note" id="rp"><b>PvP 추천</b> · 티어덱 상대 모의 승률 순, 장수가 겹치지 않게 최대 5부대.</div><div data-gc="pvp"></div></div><div data-gc="pvp-cards"></div>'
+        go = bool(opt_url)
+        # 엔진 추천(덱 전수 분석)은 작업 중: 누르면 알림만 띄우고 분석·결제 페이지(/opt)로는 보내지 않는다(두배님 1-2)
+        top = (f'<div class="panel" id="rk"><div class="note"><b>내 덱 추천</b> · 아래 PvP 추천은 티어덱을 내 보유 장수·전법으로 채운 결과예요. '
+               '<b>엔진 추천(덱 전수 분석)</b>은 지금 작업 중이에요.</div>'
+               f'<p style="margin:10px 0 0"><button type="button" class="cc-go" style="border:0;cursor:pointer;font:inherit;font-weight:700" onclick="alert({e(json.dumps(ENGINE_WIP, ensure_ascii=False))})">엔진 추천 (작업 중)</button></p></div>') if go else ""
+        b = (top + '<div class="panel"><div class="note" id="rp"><b>PvP 추천</b> · 티어덱 순서대로 내 보유로 채워요. 장수 3명이 다 찬 덱이 먼저 나오고, 없는 장수는 비슷한 보유 장수로 채워요. 장수가 겹치지 않게 최대 5부대.</div><div data-gc="pvp"></div></div><div data-gc="pvp-cards"></div>'
              '<div class="panel"><div class="note" id="rd"><b>개척 추천</b> · 보유 장수와 전법에 맞춘 개척용 부대.</div><div data-gc="dev"></div></div><div data-gc="dev-cards"></div>')
-        return self.sec(1, "e-ram", "내 추천 편성", base + " · 계산 중", ("덱 전수 분석:rk|" if go else "") + "PvP 추천:rp|개척 추천:rd", b, f' data-gc="sub1" data-base="{e(base)}"')
+        return self.sec(1, "e-ram", "내 추천 편성", base + " · 계산 중", ("엔진 추천:rk|" if go else "") + "PvP 추천:rp|개척 추천:rd", b, f' data-gc="sub1" data-base="{e(base)}"')
 
     def ch_tier(self, old_url=""):
         """02 티어덱: 요약 카드 3개 · 장수 이름 찾기 · 정렬 · 덱마다 한 줄(장수 사진·추천 전법·티어·내 상황), 누르면 부대 카드가 펼쳐진다."""
