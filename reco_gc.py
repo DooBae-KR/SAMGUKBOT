@@ -67,6 +67,7 @@ TOOL_TABS = [("t0", "편성기", "시뮬레이션", "build", "5부대를 직접 
 PG_TAGS = '<link rel="stylesheet" href="/pg/pageguide.css"><script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="reco" defer></script>'
 
 
+ENGINE_WIP = "엔진 추천(덱 전수 분석)은 지금 작업 중이에요. 준비되면 다시 열어 드릴게요."
 _PG_ANY = re.compile(r'<link rel="stylesheet" href="/pg/pageguide\.css[^"]*">\s*|<script src="/pg/guides\.js[^"]*"></script>\s*|<script src="/pg/pageguide\.js[^"]*"[^>]*></script>\s*')
 
 
@@ -137,13 +138,14 @@ class _Page:
     def ch_mine(self, opt_url=""):
         D = self.D; nh, ns = len(D["own"]["h"]), len(D["own"]["s"])
         base = f"{season_label(D.get('season'))} · 보유 장수 {nh}명 · 보유 전법 {ns}개 기준"
-        go = (opt_url + ("&" if "?" in opt_url else "?") + urlencode({"s": D.get("season") or "", "go": 1})) if opt_url else ""
-        top = (f'<div class="panel" id="rk"><div class="note"><b>내 덱 추천</b> · 아래 PvP 추천은 이 화면(브라우저)에서 바로 계산한 결과예요. '
-               '<b>덱 전수 분석</b>은 보유한 장수·전법을 전부 서버에서 겨뤄 최상의 5부대와 상성표·전보를 보여 드려요(6분 안팎, 장비·병법·병종 포함). 지금 시즌으로 분석해요.</div>'
-               f'<p style="margin:10px 0 0"><a class="cc-go" href="{e(go)}">덱 전수 분석 하기</a></p></div>') if go else ""
-        b = (top + '<div class="panel"><div class="note" id="rp"><b>PvP 추천</b> · 티어덱 상대 모의 승률 순, 장수가 겹치지 않게 최대 5부대.</div><div data-gc="pvp"></div></div><div data-gc="pvp-cards"></div>'
+        go = bool(opt_url)
+        # 엔진 추천(덱 전수 분석)은 작업 중: 누르면 알림만 띄우고 분석·결제 페이지(/opt)로는 보내지 않는다(두배님 1-2)
+        top = (f'<div class="panel" id="rk"><div class="note"><b>내 덱 추천</b> · 아래 PvP 추천은 티어덱을 내 보유 장수·전법으로 채운 결과예요. '
+               '<b>엔진 추천(덱 전수 분석)</b>은 지금 작업 중이에요.</div>'
+               f'<p style="margin:10px 0 0"><button type="button" class="cc-go" style="border:0;cursor:pointer;font:inherit;font-weight:700" onclick="alert({e(json.dumps(ENGINE_WIP, ensure_ascii=False))})">엔진 추천 (작업 중)</button></p></div>') if go else ""
+        b = (top + '<div class="panel"><div class="note" id="rp"><b>PvP 추천</b> · 티어덱 순서대로 내 보유로 채워요. 장수 3명이 다 찬 덱이 먼저 나오고, 없는 장수는 비슷한 보유 장수로 채워요. 장수가 겹치지 않게 최대 5부대.</div><div data-gc="pvp"></div></div><div data-gc="pvp-cards"></div>'
              '<div class="panel"><div class="note" id="rd"><b>개척 추천</b> · 보유 장수와 전법에 맞춘 개척용 부대.</div><div data-gc="dev"></div></div><div data-gc="dev-cards"></div>')
-        return self.sec(1, "e-ram", "내 추천 편성", base + " · 계산 중", ("덱 전수 분석:rk|" if go else "") + "PvP 추천:rp|개척 추천:rd", b, f' data-gc="sub1" data-base="{e(base)}"')
+        return self.sec(1, "e-ram", "내 추천 편성", base + " · 계산 중", ("엔진 추천:rk|" if go else "") + "PvP 추천:rp|개척 추천:rd", b, f' data-gc="sub1" data-base="{e(base)}"')
 
     def ch_tier(self, old_url=""):
         """02 티어덱: 요약 카드 3개 · 장수 이름 찾기 · 정렬 · 덱마다 한 줄(장수 사진·추천 전법·티어·내 상황), 누르면 부대 카드가 펼쳐진다."""
@@ -173,7 +175,7 @@ class _Page:
             d0 = decks[0]
             top = (f'<div class="rkx-top"><div class="rkx-hl"><small>추천 1위</small><b>{e(" · ".join(c["n"] for c in d0.get("cards") or []))}</b><div class="rkx-pics big">{pics(d0, 120, 188)}</div><em>{e(d0.get("tier") or "")}</em></div>'
                    f'<div class="rkx-hl" data-rkx="near"><small>내 보유로 바로 가능</small><b>확인 중…</b></div>'
-                   f'<div class="rkx-hl"><small>내 보유로 가능한 덱</small><div class="rkx-big"><span data-rkx="cnt">–</span><small> / {len(decks)}</small></div><p>등록한 장수·전법으로 덱마다 바로 가능한지, 무엇이 부족한지 알려 드려요.</p><a class="rkx-put" href="#s3">보유 등록 ›</a></div></div>')
+                   f'<div class="rkx-hl"><small>내 보유로 가능한 덱</small><div class="rkx-big"><span data-rkx="cnt">–</span><small> / {len(decks)}</small></div><p>등록한 장수·전법으로 덱마다 바로 가능한지, 무엇이 부족한지 알려 드려요.</p><a class="rkx-put" href="#s3" onclick="if(window.GCNAV){{event.preventDefault();event.stopPropagation();GCNAV.open(2)}}">보유 등록 ›</a></div></div>')
         tools = ('<div class="rkx-tools"><input type="search" class="rkx-q" placeholder="장수 이름으로 덱 찾기 (여러 명은 띄어 쓰기)" aria-label="덱 찾기" oninput="window.RKX&&RKX.find(this.value)">'
                  '<button type="button" class="rkx-sb on" data-s="tier" onclick="window.RKX&&RKX.sort(\'tier\')">추천 순</button><button type="button" class="rkx-sb" data-s="own" onclick="window.RKX&&RKX.sort(\'own\')">내 상황 순</button></div>')
         b = (f'<div class="panel" id="rkt"><div class="note">덱을 누르면 장수별 전법·병종·병법과 <b>부족한 것</b>이 펼쳐져요. <b>편성기에 담기</b>를 누르면 빈 부대에 이 덱을 내 보유 기준으로 채워 편성기로 넘어가요.</div>'

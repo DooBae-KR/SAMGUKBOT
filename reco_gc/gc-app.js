@@ -31,18 +31,20 @@ function combo(u,cid){var hs=(u.heroes||[]).filter(function(h){return h.n}),ds=[
  ds.push(['행동 순서',flow(u)]);if(u.note)ds.push(['비고',esc(u.note)]);
  return '<div class="combo s3c" id="'+cid+'"><div class="combo-h"><span class="n">'+('0'+u.i).slice(-2)+'</span><h3>'+esc(u.name||'자유 편성')+' <small class="alias">'+esc(u.tier||'')+'</small></h3><span class="form">'+esc(u.form||'')+'</span></div><div class="trio">'+hs.map(mem).join('')+'</div>'
   +ds.map(function(d){return '<div class="desc cp"><b class="lab">'+esc(d[0])+'</b>'+d[1]+'</div>'}).join('')+'</div>'}
-function oneLine(units,pre){return '<div class="scroll"><table class="t gtab ol-t"><tr><th>부대</th><th>장수 3명</th><th>진형</th><th>모의 승률</th></tr>'+units.map(function(u,k){
+function oneLine(units,pre){var hasW=units.some(function(u){return avg(u)!=null});return '<div class="scroll"><table class="t gtab ol-t"><tr><th>부대</th><th>장수 3명</th><th>진형</th>'+(hasW?'<th>모의 승률</th>':'<th>티어</th>')+'</tr>'+units.map(function(u,k){
   var chips=(u.heroes||[]).filter(function(h){return h.n}).map(function(h){var s=sized(h.img||(GC.himg||{})[h.n],28,44);return '<span class="ol-h">'+(s?'<img src="'+esc(s)+'" width="28" height="44" alt="">':'')+'<b>'+esc(h.n)+'</b></span>'}).join('');
-  var w=avg(u);return '<tr><td class="lv"><a href="#'+pre+(k+1)+'">'+('0'+u.i).slice(-2)+'</a></td><td><div class="ol">'+chips+'</div><span class="cp-hint">'+esc(u.name||'자유 편성')+'</span></td><td>'+esc(u.form||'')+'</td><td>'+(w==null?'-':w+'%')+'</td></tr>'}).join('')+'</table></div>'}
+  var w=avg(u);return '<tr><td class="lv"><a href="#'+pre+(k+1)+'">'+('0'+u.i).slice(-2)+'</a></td><td><div class="ol">'+chips+'</div><span class="cp-hint">'+esc(u.name||'자유 편성')+'</span></td><td>'+esc(u.form||'')+'</td><td>'+(hasW?(w==null?'-':w+'%'):esc(u.tier||'-'))+'</td></tr>'}).join('')+'</table></div>'}
 function block(mode){var s=ST[mode],pre=mode==='pvp'?'rp':'rd';
  if(s.status==='loading')return '<div class="gca-load" role="status"><span class="gca-sw" aria-hidden="true"><i></i><i></i></span><span>'+esc(s.progress||'추천을 불러오는 중이에요…')+'</span></div>';
  if(s.status==='error')return '<p class="cp-hint" role="status">'+esc(s.notice||'추천을 불러오지 못했어요.')+'</p><p><button type="button" class="cc-go" style="border:0;cursor:pointer;font:inherit;font-weight:700" onclick="GCAPP.retry(\''+mode+'\')">다시 불러오기</button></p>';
  var U=s.units||[];if(!U.length)return '<p class="cp-hint">'+esc(s.notice||'지금 보유 장수로는 추천 부대를 만들지 못했어요. 03장에서 보유 장수와 전법을 등록해 주세요.')+'</p>';
- return '<p class="cp-hint" style="margin:6px 0 0">'+(mode==='pvp'?'티어덱 상대 모의 승률 순이고, 장수가 겹치지 않게 최대 5부대예요.':'보유 장수와 전법에 맞춘 개척용 부대예요.')+' 지금 '+U.length+'부대가 나와요.'+(s.notice?' '+esc(s.notice):'')+'</p>'+oneLine(U,pre)}
+ return '<p class="cp-hint" style="margin:6px 0 0">'+(mode==='pvp'?'티어덱 순서대로 내 보유로 채웠고, 장수 3명이 다 찬 덱이 먼저예요. 장수가 겹치지 않게 최대 5부대예요.':'보유 장수와 전법에 맞춘 개척용 부대예요.')+' 지금 '+U.length+'부대가 나와요.'+(s.notice?' '+esc(s.notice):'')+'</p>'+oneLine(U,pre)}
 function cards(mode){var s=ST[mode];if(s.status!=='ready')return '';var pre=mode==='pvp'?'rp':'rd';return (s.units||[]).map(function(u,k){return combo(u,pre+(k+1))}).join('')}
 function paint(){['pvp','dev'].forEach(function(m){
   document.querySelectorAll('[data-gc="'+m+'"]').forEach(function(el){el.innerHTML=block(m)});
-  document.querySelectorAll('[data-gc="'+m+'-cards"]').forEach(function(el){el.innerHTML=cards(m)})});
+  document.querySelectorAll('[data-gc="'+m+'-cards"]').forEach(function(el){var h=cards(m);
+   if(el.closest&&el.closest('#chcard'))h=h.replace(/\sid="/g,' data-cv="');   /* 카드(#chcard) 안 복사본은 main.js처럼 id 대신 data-cv(본문과 id가 겹치지 않게) */
+   el.innerHTML=h})});
  document.querySelectorAll('[data-gc="sub1"]').forEach(function(el){var p=ST.pvp,d=ST.dev;el.textContent=el.getAttribute('data-base')+' · PvP '+(p.status==='ready'?(p.units||[]).length+'부대':'계산 중')+' · 개척 '+(d.status==='ready'?(d.units||[]).length+'부대':'계산 중')});
  simOpts();deckStats();if(window.GCA)GCA.stagger(document.getElementById('chcard'))}
 

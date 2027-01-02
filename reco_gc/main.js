@@ -195,6 +195,8 @@ if(chips){chips.innerHTML='';chips.setAttribute('aria-label','챕터 목록');
  idx=names.map((n,i)=>{const b=document.createElement('button');b.type='button';b.className='ix';b.innerHTML='<i>'+('0'+(i+1)).slice(-2)+'</i>'+n;
   b.addEventListener('click',()=>{pick(i);const h=$('.hero');if(h&&h.getBoundingClientRect().top<-40)goTo(h,true)});chips.appendChild(b);return b})}
 place();shownCard=sel;show();
+/* 본문의 링크가 장을 위쪽 바퀴 카드에 열 때 쓴다(02장 '보유 등록 ›' → 03장, 두배님 1-2) */
+window.GCNAV={open:i=>{pick(i);const h=$('.hero');if(h&&h.getBoundingClientRect().top<-40)goTo(h,true)}};
 const dbox=$('#dialbox'),heroEl=$('.hero');
 if(dbox&&heroEl&&'IntersectionObserver' in window){new IntersectionObserver(es=>es.forEach(e=>dbox.classList.toggle('away',!e.isIntersecting)),{threshold:.2}).observe(heroEl)}
 if(hasG&&!reduce){

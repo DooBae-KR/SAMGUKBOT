@@ -75,3 +75,10 @@ def test_audit_0102_guide_ids_header_and_season_tacs():
     g = json.JSONDecoder().raw_decode(h[i:])[0]
     names = [n for _t, L in g["tacs"] for n in L]
     assert "허점 공략" in names and "훗날전법" not in names
+
+
+def test_engine_reco_is_wip_alert_only():
+    """1-2 두배님: 엔진 추천(덱 전수 분석)은 작업 중 — 누르면 알림만, 분석·결제 페이지(/opt)로 가는 주소가 없어야 한다."""
+    h = reco_gc.render(D, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
+    assert "/opt?" not in h and "엔진 추천 (작업 중)" in h and "onclick=\"alert(" in h
+    assert "모의 승률 순" not in h
