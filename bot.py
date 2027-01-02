@@ -7288,14 +7288,35 @@ def i18n_inject(request, resp):
         resp.set_cookie("sgk_lang", lang, max_age=31536000, path="/", samesite="Lax")
     if not (isinstance(resp, web.Response) and not resp.prepared and resp.content_type == "text/html" and resp.body is not None): return
     try:
-        b = bytes(resp.body)
-        if b"/ui/i18n.js" in b: return
+        enc = (resp.headers.get("Content-Encoding") or "").lower()
+        if enc and enc != "gzip": return                                # 모르는 압축은 건드리지 않는다
+        raw = bytes(resp.body)
         tag = (f'<script>window.SGK_LANG={json.dumps(lang)};window.SGK_I18N_VER={json.dumps(_I18N["ver"])};</script>'
-               f'<script src="/ui/i18n.js?v={hashlib.sha1(I18N_JS.read_bytes()).hexdigest()[:8] if I18N_JS.exists() else "0"}" defer></script>').encode()
-        low = b[:4096].lower(); i = low.find(b"</head>")
+               f'<script src="/ui/i18n.js?v={_i18n_js_ver()}" defer></script>').encode()
+        if enc == "gzip":                                              # gz_html_response 가 미리 압축한 본문(추천·티어·인사·연무): 풀어서 넣고 다시 압축
+            ck = (hashlib.sha1(raw).digest(), tag); hit = _I18N_GZC.get(ck)
+            if hit is not None: resp.body = hit; return
+            b = gzip.decompress(raw)
+        else: b = raw
+        if b"/ui/i18n.js" in b: return
+        i = b[:262144].lower().find(b"</head>")
         b = (b[:i] + tag + b[i:]) if i >= 0 else (b + tag)
+        if enc == "gzip":
+            b = gzip.compress(b, 1, mtime=0); _I18N_GZC[ck] = b
+            while len(_I18N_GZC) > 16 or sum(map(len, _I18N_GZC.values())) > 4_000_000: _I18N_GZC.pop(next(iter(_I18N_GZC)))
         resp.body = b
     except Exception: log.warning("다국어 스크립트 넣기 실패", exc_info=True)
+
+
+_I18N_GZC = {}
+_I18N_JSV = [0.0, "0"]
+def _i18n_js_ver():
+    """i18n.js 파일이 바뀌면 주소의 ?v= 도 바뀌게(파일 시각이 같으면 다시 읽지 않는다)"""
+    try:
+        m = I18N_JS.stat().st_mtime
+        if m != _I18N_JSV[0]: _I18N_JSV[:] = [m, hashlib.sha1(I18N_JS.read_bytes()).hexdigest()[:8]]
+    except Exception: pass
+    return _I18N_JSV[1]
 
 
 @web.middleware

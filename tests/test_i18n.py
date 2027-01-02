@@ -125,3 +125,30 @@ def test_tr_text_discord_replies():
     assert "12" in tr("종합 12위", "zh-CN") and "第12名" in tr("종합 12위", "zh-CN")
     assert tr("hello", "zh-CN") == "hello"
     assert "i18n_discord_patch()" in SRC and "isinstance(modal, VerifyModal)" in SRC
+
+
+def test_i18n_inject_handles_pre_gzipped_html():
+    """추천·티어·인사·연무는 gz_html_response 로 미리 압축해 보낸다: 압축된 본문에 글자를 끼워 넣어 페이지가 깨지면 안 된다."""
+    import gzip, hashlib, types
+    names = {"i18n_inject", "_i18n_js_ver", "page_lang"}
+    tree = ast.parse(SRC)
+    code = [ast.get_source_segment(SRC, n) for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in {"i18n_inject", "_i18n_js_ver"}]
+    pre = [ast.get_source_segment(SRC, n) for n in tree.body if isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("_I18N_GZC", "_I18N_JSV", "I18N_JS", "_I18N_SKIP") for t in n.targets)]
+
+    class Resp:
+        prepared = False
+        def __init__(self, body, enc=None):
+            self.body, self.content_type, self.headers = body, "text/html", ({"Content-Encoding": enc} if enc else {})
+        def set_cookie(self, *a, **k): pass
+    web = types.SimpleNamespace(Response=Resp)
+    ns = {"web": web, "json": json, "gzip": gzip, "hashlib": hashlib, "Path": pathlib.Path, "__file__": str(ROOT / "bot.py"),
+          "_I18N": {"ver": "v1"}, "page_lang": lambda r: "", "log": types.SimpleNamespace(warning=print)}
+    exec("\n".join(pre + code), ns)
+    html = ("<html><head><style>" + "x" * 10000 + "</style></head><body>추천</body></html>").encode()
+    req = types.SimpleNamespace(path="/reco", cookies={})
+    r = Resp(gzip.compress(html), "gzip"); ns["i18n_inject"](req, r)
+    out = gzip.decompress(r.body)                                   # 그대로 풀려야 하고
+    assert b"/ui/i18n.js" in out and out.index(b"/ui/i18n.js") < out.index(b"</head>") and out.endswith(b"</html>")
+    r2 = Resp(gzip.compress(html), "gzip"); ns["i18n_inject"](req, r2); assert r2.body == r.body   # 두 번째는 보관본
+    r3 = Resp(html); ns["i18n_inject"](req, r3); assert b"/ui/i18n.js" in r3.body and r3.body.endswith(b"</html>")
+    r4 = Resp(b"\x00\x01", "br"); ns["i18n_inject"](req, r4); assert r4.body == b"\x00\x01"
