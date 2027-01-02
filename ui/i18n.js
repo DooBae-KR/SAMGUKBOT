@@ -29,8 +29,11 @@
 
   function switcher() {
     if (document.getElementById("sgk-lang")) return;
+    // 한국어로 보는 사람(대부분)에게는 단추를 띄우지 않는다: 아래 탭바·안내 단추를 가렸다(1-2 두배님 "추천사이트 이상해졌어").
+    var nav = String(navigator.language || "").toLowerCase();
+    if (L === "ko" && nav.indexOf("zh") !== 0) return;
     var s = document.createElement("select"); s.id = "sgk-lang"; s.setAttribute("data-noi18n", "1"); s.title = "Language";
-    s.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:2147483000;font:13px system-ui,sans-serif;padding:4px 6px;border-radius:8px;border:1px solid rgba(128,128,128,.5);background:rgba(20,20,24,.85);color:#fff;opacity:.85";
+    s.style.cssText = "position:fixed;left:0;top:38%;z-index:2147483000;max-width:118px;font:12px system-ui,sans-serif;padding:3px 4px;border-radius:0 8px 8px 0;border:1px solid rgba(128,128,128,.5);border-left:0;background:rgba(20,20,24,.82);color:#fff;opacity:.8";   // 왼쪽 가운데: 아래 탭바·안내 단추·맨 위 헤더와 겹치지 않게
     Object.keys(LANGS).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = "🌐 " + LANGS[k]; if (k === L) o.selected = true; s.appendChild(o); });
     s.onchange = function () {
       save(s.value);
