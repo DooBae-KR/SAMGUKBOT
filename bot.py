@@ -632,7 +632,10 @@ class VerifyModal(CtxModal, title="연맹 인증"):
             asyncio.create_task(asyncio.to_thread(auth_log, it.guild_id, did, uid, False, "blacklist"))
             await it.response.send_message("❌ 인증할 수 없는 CID입니다. 관리자에게 문의해 주세요.", ephemeral=True)
             return await bl_alert(it.guild, it.user, uid, "인증하기")
-        try: info = roster.get(uid)
+        try:
+            info = roster.get(uid)                                         # 본맹 명단(엑셀·DB)
+            unit = cur_gid()
+            if info is None: info, unit = await asyncio.to_thread(roster_find, uid, None, True)     # 없으면 이 서버에 등록된 부맹 명단
         except Exception as e:
             log.exception("명단 로드 실패"); return await it.response.send_message("명단 파일을 읽지 못했습니다. 관리자에게 문의하세요.", ephemeral=True)
         err = None
@@ -640,6 +643,7 @@ class VerifyModal(CtxModal, title="연맹 인증"):
         elif uid in db["uid"] and db["uid"][uid] != did: err = "이미 다른 계정으로 인증된 CID입니다. 관리자에게 문의하세요."
         else:
             jobs = roster.job_list()
+            if unit != cur_gid() and jobs: jobs = list(dict.fromkeys(list(jobs) + list(roster_for(unit).jobs)))     # 부맹 명단의 직업도 허용
             job = job or info["job"]; nick = nick or info["name"]      # 비우면 인사 명단 값 사용
             if not job or not nick: err = "명단에 직업/닉네임이 없습니다. 직업과 닉네임을 직접 입력해 주세요."
             elif jobs and job not in jobs: err = f"직업은 다음 중 하나여야 합니다: {', '.join(jobs)}"
@@ -790,7 +794,7 @@ class DipModal(CtxModal, title="외교관 등록"):
         err = None
         if not (ally and uid and name): err = "동맹명, CID, 닉네임을 모두 입력해 주세요."
         elif bl_get(uid, db): err = "등록할 수 없는 CID입니다. 관리자에게 문의해 주세요."
-        elif roster.by_uid.get(uid): err = "우리 연맹 명단에 있는 CID입니다. 일반 인증(인증하기)을 이용해 주세요."
+        elif roster_find(uid)[0]: err = "우리 연맹 명단에 있는 CID입니다. 일반 인증(인증하기)을 이용해 주세요."
         elif uid in db["uid"] and db["uid"][uid] != did: err = "이미 다른 계정으로 등록된 CID입니다. 관리자에게 문의하세요."
         elif did in db["uid"].values() and db["uid"].get(uid) != did: err = "이미 인증된 계정입니다. 관리자에게 문의하세요."
         role = discord.utils.get(gg.roles, name=DIPLOMAT_ROLE) if gg else None
@@ -911,7 +915,7 @@ async def lv_apply(it, act, uid, gid, confirmed=False):
     if not entry: return await it.response.send_message("이미 처리되었거나 목록에 없는 건입니다.", ephemeral=True)
     by = it.user.display_name; stamp = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime("%m.%d %H:%M")
     if act in ("role", "kick"):
-        if roster.by_uid.get(uid):
+        if roster_find(uid, gid)[0]:
             lv["pending"].pop(uid); leave_save(lv); await lv_finish(entry, f"✅ 명단에 다시 등록되어 처리하지 않았습니다. (CID `{uid}` · {entry['nick']})")
             return await it.response.send_message("이미 인사 탭에 있는 CID라 처리하지 않았습니다.", ephemeral=True)
         if act == "kick" and not confirmed:
@@ -967,7 +971,7 @@ async def sync_members(guild: discord.Guild):
         m = guild.get_member(int(did))
         if m is None: continue
         res["total"] += 1
-        info = roster.by_uid.get(uid)
+        info = roster_find(uid, guild.id)[0]                              # 본맹 명단에 없으면 부맹 명단
         if info and info.get("name") and nicks.get(uid) != info["name"]: nicks[uid] = info["name"]; nchg = True     # 인증 시트에 적을 닉네임(명단 기준)
         try:
             if info is None:
@@ -4032,6 +4036,25 @@ def unit_ensure_roster(gid):
         except Exception: log.warning("2군 명단 로드 실패 %s", gid, exc_info=True)
 
 
+def roster_find(uid, gid=None, load=False):
+    """CID를 그 디스코드 서버의 본맹 명단에서 찾고, 없으면 그 서버에 등록된 부맹(2군…) 명단에서 찾는다.
+    인증 기록(verified)은 디스코드 서버(본맹) 하나에 쌓이므로, 부맹 인원도 본맹 서버에서 인증·서비스를 쓸 수 있게 한다.
+    load=True면 아직 안 올린 부맹 명단을 DB에서 올린다(스레드에서 호출). → (명단 정보 또는 None, 찾은 맹 ID)"""
+    p = unit_parent(cur_gid() if gid is None else gid); c = Roster.norm_uid(uid)
+    info = roster_for(p).by_uid.get(c)
+    if info is not None or p not in UNIT_HAS: return info, p
+    for u in units.ids(units_get(p), p)[1:]:
+        if load: unit_ensure_roster(u)
+        x = roster_for(u).by_uid.get(c)
+        if x is not None: return x, u
+    return None, p
+
+
+def roster_info(cid, gid=None):
+    """본맹·부맹 명단에서 찾은 그 CID의 정보(없으면 빈 dict) — 이름·직위 표시용."""
+    return roster_find(cid, gid)[0] or {}
+
+
 def units_view(gid, uid, exp):
     """상황판 머리의 맹 고르기: 이 사람이 볼 수 있는 맹마다 이름·인원·링크·관리/보기."""
     p = unit_parent(gid)
@@ -4837,7 +4860,7 @@ async def web_tier(request):
     pr = tier_parse(request.query.get("t"))
     if not pr: return notice_page("링크가 올바르지 않습니다", "디스코드에서 /추천 으로 새 링크를 받으세요.")
     set_gid(pr[0]); cid = pr[1]
-    info = roster.by_uid.get(cid) or {}
+    info = roster_info(cid)
     dex = await asyncio.to_thread(store_get, f"dex_{cid}", dex_path(cid), {})
     cfg = await asyncio.to_thread(tier_sheet_cfg)
     accts = []
@@ -5130,7 +5153,7 @@ async def web_dex_save(request):
         if acct not in {a for a, _ in await asyncio.to_thread(my_alts, pr[0], cid)}:
             return web.json_response({"ok": False, "code": "noalt", "error": "등록되지 않은 부계입니다. 관리자에게 부계정 등록을 요청해 주세요."}, status=403)
         cid = acct
-    info = roster.by_uid.get(cid) or {}
+    info = roster_info(cid)
     data = {"cid": cid, "name": info.get("name", ""), "own": clean(b.get("own")), "ownsk": clean(b.get("ownsk")), "tr": clean_tr(b.get("tr")), "trs": clean_trs(b.get("trs")),
             "at": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M:%S")}
     DEX_DIR.mkdir(exist_ok=True)
@@ -6023,7 +6046,7 @@ def me_facts(gid, cid, did):
     set_gid(gid); g = bot.get_guild(int(gid))
     m = g.get_member(int(did)) if g and str(did).isdigit() else None
     return {"cid": cid, "did": did, "verified_did": (db_load().get("uid") or {}).get(cid), "in_guild": m is not None,
-            "blacklisted": bool(bl_get(cid)), "in_roster": any(x.get("_c") == cid for x in roster.members) or cid in roster.by_uid}, m
+            "blacklisted": bool(bl_get(cid)), "in_roster": any(x.get("_c") == cid for x in roster.members) or cid in roster.by_uid or roster_find(cid, gid)[0] is not None}, m
 
 
 def me_who(gid, did, m):
@@ -6531,7 +6554,7 @@ async def web_me_api(request):
     except Exception: return web.json_response({"ok": False}, status=400)
     if not hmac.compare_digest(str(b.get("csrf") or ""), _me_csrf(a["tok"])): return web.json_response({"ok": False, "err": "페이지를 새로 열어 주세요."}, status=403)
     gid, cid, op = a["gid"], a["cid"], b.get("op"); set_gid(gid)
-    nick = (roster.by_uid.get(cid) or {}).get("name", "")
+    nick = roster_info(cid).get("name", "")
     if op in ("bld_get", "bld_set"):                                       # 내정보 '내 편성' 탭: /추천 편성기의 5부대 초안을 같이 쓴다(본계 "시즌", 부계 "시즌:CID")
         tgt = str(b.get("c") or cid)
         if tgt != cid and tgt not in {x for x, _n in await asyncio.to_thread(my_alts, gid, cid)}: return web.json_response({"ok": False, "err": "내 계정이 아니에요."}, status=403)
@@ -8642,7 +8665,7 @@ def reco_env(did):
     dex = (store_get(f"dex_{cid}", dex_path(cid), {}) or {}) if cid else {}
     sd = tier_data()["SD"]; cfg = tier_sheet_cfg()
     hd, skd = {**sd["HD"], **cfg.get("hd", {})}, {**sd["SKD"], **cfg.get("skd", {})}
-    return (roster.by_uid.get(cid) or {}).get("name") or "내", hd, skd, dex.get("tr") or {}
+    return roster_info(cid).get("name") or "내", hd, skd, dex.get("tr") or {}
 
 
 def reco_run(did, season, candidates=False):
@@ -8658,7 +8681,7 @@ def reco_run(did, season, candidates=False):
     tok_tp = RECO_TP.set({_nk(n): (TP_LIKE if v > 0 else TP_DISLIKE) for n, v in reco_tpref(did).items()})
     try: res = recommender(dex.get("own", []), dex.get("ownsk", []), season, hd, skd, deal=deal, banned=reco_banned(did, season), votes=reco_scores(season), tpen=reco_tpen(did, season), pins=reco_pins(did, season))
     finally: RECO_TP.reset(tok_tp)
-    who = (roster.by_uid.get(cid) or {}).get("name") or "내"
+    who = roster_info(cid).get("name") or "내"
     dex_tr = dex.get("tr") or {}
     return None, res, who, deal, hd, skd, dex_tr
 
@@ -9038,7 +9061,7 @@ async def web_reco(request):
             data, err = await asyncio.to_thread(reco_page_data, did, season, request.query["t"], False)
             if isinstance(data, dict):
                 al = await asyncio.to_thread(my_alts, pr[0], cid)
-                data["gref"] = await asyncio.to_thread(game_ref); data["acct"] = acct or ""; data["accts"] = [{"cid": a, "name": n} for a, n in al]; data["mainName"] = (roster.by_uid.get(cid) or {}).get("name", "본계")
+                data["gref"] = await asyncio.to_thread(game_ref); data["acct"] = acct or ""; data["accts"] = [{"cid": a, "name": n} for a, n in al]; data["mainName"] = roster_info(cid).get("name", "본계")
             _RECO_D[dk] = (time.time(), (data, err))
             while len(_RECO_D) > RECO_CAP: _RECO_D.pop(next(iter(_RECO_D)))
         import reco_web, reco_gc
@@ -9241,7 +9264,7 @@ def rq_post(did, b, hd, skd):
         d = _mk_get(); reqs = dict(d.get("reqs") or {})
         if sum(1 for r in reqs.values() if r["cid"] == cid and not r.get("adopted")) >= 3: return "진행 중인 의뢰는 최대 3개입니다. 하나를 삭제하거나 채택해 주세요"
         rid = "r" + uuid.uuid4().hex[:7]
-        reqs[rid] = {"cid": cid, "by": (roster.by_uid.get(cid) or {}).get("name") or "익명", "gid": cur_gid(), "season": season, "title": title, "note": str(b.get("note", ""))[:160],
+        reqs[rid] = {"cid": cid, "by": roster_info(cid).get("name") or "익명", "gid": cur_gid(), "season": season, "title": title, "note": str(b.get("note", ""))[:160],
                      "own": {"h": sorted(oh), "s": sorted(os_), "tr": tr, "trs": {k: int(v) for k, v in (dex.get("trs") or {}).items() if k in os_ and str(v).isdigit() and int(v) > 0}}, "ts": int(time.time()), "adopted": None}
         d["reqs"] = reqs; _mk_set(d)
     return None
@@ -9257,7 +9280,7 @@ def _ans_notify_info(did, rid):
     try: tgt = (db_load().get("uid") or {}).get(r["cid"])
     finally: _CTX.reset(tok)
     if not tgt: return None
-    return int(tgt), r.get("title", ""), (roster.by_uid.get(me) or {}).get("name") or "익명"
+    return int(tgt), r.get("title", ""), roster_info(me).get("name") or "익명"
 
 
 async def ans_notify(uid, title, who):
@@ -9328,7 +9351,7 @@ def ans_post(did, b, hd, skd):
                     if t not in os_: return f"의뢰자가 보유하지 않은 전법: {t}"
         ans = dict(d.get("ans") or {}); old = next((k for k, a in ans.items() if a.get("rid") == rid and a["cid"] == cid), None)
         aid = old or "a" + uuid.uuid4().hex[:7]
-        ans[aid] = {"rid": rid, "cid": cid, "gid": cur_gid(), "by": (roster.by_uid.get(cid) or {}).get("name") or "익명", "note": str(b.get("note", ""))[:120], "units": units, "ts": int(time.time())}
+        ans[aid] = {"rid": rid, "cid": cid, "gid": cur_gid(), "by": roster_info(cid).get("name") or "익명", "note": str(b.get("note", ""))[:120], "units": units, "ts": int(time.time())}
         d["ans"] = ans
         if old: lk = dict(d.get("likes") or {}); lk.pop(old, None); d["likes"] = lk              # 답변을 고치면 이전 추천은 초기화
         _mk_set(d)
@@ -9368,7 +9391,7 @@ def mk_post(did, b, hd, skd):
     with _mk_lock:
         d = _mk_get(); posts = dict(d.get("posts") or {})
         if sum(1 for p in posts.values() if p["cid"] == cid) >= MK_MAX_POSTS: return f"편성은 최대 {MK_MAX_POSTS}개까지 올릴 수 있습니다. 하나를 삭제해 주세요"
-        by = (roster.by_uid.get(cid) or {}).get("name") or "익명"
+        by = roster_info(cid).get("name") or "익명"
         pid = uuid.uuid4().hex[:8]
         posts[pid] = {"cid": cid, "by": by, "gid": cur_gid(), "season": season, "title": title, "note": str(b.get("note", ""))[:120], "units": units, "ts": int(time.time())}
         d["posts"] = posts; _mk_set(d)
@@ -9442,7 +9465,7 @@ def _img_recent(d, cid, now):
     return sum(1 for x in list((d.get("board") or {}).values()) + list((d.get("bcom") or {}).values()) if x["cid"] == cid and x.get("img") and now - x.get("ts", 0) < 86400)
 
 
-def _bd_by(cid): return (roster.by_uid.get(cid) or {}).get("name") or "익명"
+def _bd_by(cid): return roster_info(cid).get("name") or "익명"
 
 
 def bd_post(did, b):
@@ -9881,7 +9904,7 @@ def dex_edit(did, add_h="", add_s="", del_h="", del_s=""):
     apply(add_h, hmap, own, "장수", True); apply(add_s, smap, ownsk, "전법", True)
     apply(del_h, hmap, own, "장수", False); apply(del_s, smap, ownsk, "전법", False)
     dex.update({"cid": cid, "own": sorted(own), "ownsk": sorted(ownsk), "tr": tr, "at": datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")})
-    dex.setdefault("name", (roster.by_uid.get(cid) or {}).get("name", ""))
+    dex.setdefault("name", roster_info(cid).get("name", ""))
     DEX_DIR.mkdir(exist_ok=True); store_set(f"dex_{cid}", dex_path(cid), dex)
     return out, None
 
@@ -10256,7 +10279,7 @@ def title_names():
 
 def my_title(did):
     cid = next((c for c, d in db_load()["uid"].items() if str(d) == str(did)), None)
-    return title_norm((roster.by_uid.get(cid) or {}).get("title")) if cid else ""
+    return title_norm(roster_info(cid).get("title")) if cid else ""
 
 
 def cmd_titles(cmd):
