@@ -555,7 +555,7 @@ function rank(){const R=D.rank;
   const top=sts.length?`<div class="rk-top">
     <div class="rk-hl"><div class="m">티어 1위</div><b>${esc(sts[0].d.heroes.join(' · '))}</b>${pics(sts[0].d)}<span class="rk-tier">${esc(sts[0].d.tier)}</span></div>
     <div class="rk-hl"><div class="m">${fulls.length?'내 보유로 바로 가능':'내 보유에 가장 가까운 덱'}</div><b>${esc(near.d.heroes.join(' · '))}</b>${pics(near.d)}${badge(near.st)}</div>
-    <div class="rk-hl"><div class="m">내 보유로 가능한 덱</div><div class="rk-big">${fulls.length}<small> / ${sts.length}</small></div><div class="m">도감에 보유 장수·전법을 넣으면 덱마다 바로 가능 여부와 부족한 장수를 알려 드려요.</div><button type="button" class="sbtn" onclick="setTab('dex')">보유 등록 ›</button></div>
+    <div class="rk-hl"><div class="m">내 보유로 가능한 덱</div><div class="rk-big">${fulls.length}<small> / ${sts.length}</small></div>${ownH().size?`<div class="m">내 보유로 추천하는 덱</div>${sts.slice().sort((a,b)=>(b.st.full-a.st.full)||rate(b)-rate(a)||a.d.idx-b.d.idx).slice(0,3).map(o=>`<div class="m" style="margin-top:2px"><b>${esc(o.d.heroes.join(' · '))}</b> ${badge(o.st)}</div>`).join('')}<button type="button" class="sbtn" onclick="RKS='own';draw()">내 상황 순으로 보기 ›</button>`:`<div class="m">아직 등록한 보유 장수가 없어요. 장수·전법을 등록하면 덱마다 바로 가능 여부와 부족한 장수를 알려 드려요.</div><button type="button" class="sbtn" onclick="setTab('dex')">보유 등록 ›</button>`}</div>
   </div>`:'';
   RKROWS=()=>{const q=RKQ.trim().split(/\s+/).filter(Boolean);
     let l=sts.filter(o=>q.every(w=>(o.d.name+' '+o.d.heroes.join(' ')).includes(w)));

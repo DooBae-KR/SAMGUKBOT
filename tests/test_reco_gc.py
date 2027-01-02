@@ -82,3 +82,17 @@ def test_engine_reco_is_wip_alert_only():
     h = reco_gc.render(D, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
     assert "/opt?" not in h and "엔진 추천 (작업 중)" in h and "onclick=\"alert(" in h
     assert "모의 승률 순" not in h
+
+
+def test_season_view_and_owned_summary_card():
+    """1-2 두배님: 고른 시즌까지 나온 장수·전법만 보이고, 보유가 없을 때만 02장 '보유 등록' 단추가 보인다."""
+    import copy
+    d = copy.deepcopy(D)
+    d["all"]["h"].append({"n": "나중장수", "nation": "위", "pos": "전열", "troop": "기병", "season": 5})
+    h = reco_gc.render(d, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
+    assert 'data-rh="나중장수"' not in h and 'data-rh="유비"' in h
+    assert '<div data-rkx="reco">' in h and '<div data-rkx="reg" hidden>' in h
+    d["season"] = 5; assert 'data-rh="나중장수"' in reco_gc.render(d, None, (1, 2, 3, 5), {"t": "tok", "s": "5"})
+    e = copy.deepcopy(D); e["own"] = {"h": [], "s": [], "tr": {}}
+    h = reco_gc.render(e, None, (1, 2, 3, 5), {"t": "tok", "s": "3"})
+    assert '<div data-rkx="reco" hidden>' in h and '<div data-rkx="reg">' in h

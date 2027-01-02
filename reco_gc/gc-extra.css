@@ -152,3 +152,11 @@
 
 /* 05 도감: 폰에서도 국가·위치 줄을 보여 준다(부대 카드는 좁아서 숨김) */
 @media(max-width:860px){.gcdex .s3m .pos{display:block;font-size:11px;color:var(--sub)}}
+
+/* 02 요약 카드: 내 보유로 추천하는 덱 3개 */
+.rkx-rl{margin:0;padding-left:18px;font-size:13px;line-height:1.45}
+.rkx-rl li{margin:2px 0}
+.rkx-rl a{color:var(--iron-d);text-decoration:none}
+.rkx-rl a:hover b{text-decoration:underline}
+.rkx-rl small{color:var(--sub)}
+.rkx-rl .rkx-ds{font-size:12px}
