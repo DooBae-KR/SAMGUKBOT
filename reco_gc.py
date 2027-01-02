@@ -313,8 +313,9 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
     # 머리
     hd = re.sub(r"<title>.*?</title>", f"<title>덱 검색기 · {e(D.get('who') or '')} · {e(season_label(D.get('season')))}</title>", head, flags=re.S)
     hd = re.sub(r'<meta name="claude:search"[^>]*>\s*', "", hd)
-    hd = hd.replace('href="../css/style.css"', 'href="/w1/css/style.css"')
-    hd = hd.replace('href="/w1/css/style.css">', f'href="/w1/css/style.css">\n<link rel="stylesheet" href="/reco-gc/gc-extra.css?v={v}">\n<link rel="stylesheet" href="/reco-gc/gc-anim.css?v={v}">', 1)
+    # 개척 가이드가 style.css 뒤에 캐시 무효화 ?v= 를 붙여도(1-2) 경로를 바꾸고 추천 전용 CSS를 잇는다
+    hd = re.sub(r'href="(?:\.\./|/w1/)css/style\.css(\?[^"]*)?"', lambda m: f'href="/w1/css/style.css{m.group(1) or ""}"', hd)
+    hd = re.sub(r'(<link\b[^>]*href="/w1/css/style\.css[^"]*"[^>]*>)', lambda m: m.group(1) + f'\n<link rel="stylesheet" href="/reco-gc/gc-extra.css?v={v}">\n<link rel="stylesheet" href="/reco-gc/gc-anim.css?v={v}">', hd, count=1)
     # 바탕 장식·머리 막대
     ch = chrome.replace('src="../img/', 'src="/w1/img/').replace("url(../img/", "url(/w1/img/")
     ch = re.sub(r"<b>[^<]*</b><small>[^<]*</small>", f"<b>덱 검색기</b><small>{e(D.get('who') or '')} 님{(' · ' + e(D['ally'])) if isinstance(D.get('ally'), str) and D.get('ally') else ''} · {e(season_label(D.get('season')))}</small>", ch, count=1)
