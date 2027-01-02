@@ -70,9 +70,16 @@ function deckStats(){var E=eng();if(!E||!E.deckStat)return;
 /* 02 티어덱: 요약 카드 · 찾기 · 정렬 */
 function rkxSum(){var E=eng();if(!E||!E.deckStat)return;var L=[].slice.call(document.querySelectorAll('details.rkx')),n=0,best=null,bs=-1;
  L.forEach(function(d){var nm=(d.querySelector('[data-ds]')||{}).getAttribute&&d.querySelector('[data-ds]').getAttribute('data-ds'),s=nm&&E.deckStat(nm);if(!s)return;var r=s.full?2:(s.hh+s.ht)/Math.max(1,s.th+s.tt);d.setAttribute('data-r',r);if(s.full)n++;if(r>bs){bs=r;best=d}});
- var c=document.querySelector('[data-rkx="cnt"]');if(c)c.textContent=n;var h=document.querySelector('[data-rkx="near"]');
+ [].forEach.call(document.querySelectorAll('[data-rkx="cnt"]'),function(c){c.textContent=n});
+ /* 세 번째 요약 카드: 보유가 없으면 '보유 등록' 단추, 있으면 내 보유로 가까운 덱 3개(다 찬 덱 먼저, 같으면 티어덱 순서) */
+ var own=GC.ownN!=null?GC.ownN:((GC.own||{}).h||[]).length,rec=L.filter(function(d){return d.getAttribute('data-r')!=null&&!(d.closest&&d.closest('#chcard'))}).sort(function(a,b){return (+b.getAttribute('data-r'))-(+a.getAttribute('data-r'))||(a.getAttribute('data-i')-b.getAttribute('data-i'))}).slice(0,3);
+ [].forEach.call(document.querySelectorAll('[data-rkx="reco"]'),function(box){box.hidden=!own;var ol=box.querySelector('.rkx-rl');if(!ol||!own)return;
+  ol.innerHTML=rec.map(function(d){var b=d.querySelector('.rkx-nm b'),nm=d.querySelector('[data-ds]').getAttribute('data-ds'),ds=d.querySelector('.rkx-ds'),id=d.id||d.getAttribute('data-cv');
+   return '<li><a href="#'+esc(id)+'" onclick="RKX.open(this)"><b>'+esc(b?b.textContent:nm)+'</b> <small>'+esc(nm)+'</small></a> <span class="rkx-ds">'+(ds?ds.innerHTML:'')+'</span></li>'}).join('')||'<li>확인 중…</li>'});
+ [].forEach.call(document.querySelectorAll('[data-rkx="reg"]'),function(box){box.hidden=!!own});var h=document.querySelector('[data-rkx="near"]');
  if(h&&best){var b=best.querySelector('.rkx-nm b'),p=best.querySelector('.rkx-pics'),ds=best.querySelector('.rkx-ds');h.innerHTML='<small>'+(n?'내 보유로 바로 가능':'내 보유에 가장 가까운 덱')+'</small><b>'+esc(b?b.textContent:'')+'</b><div class="rkx-pics big">'+(p?p.innerHTML:'')+'</div><span class="rkx-ds">'+(ds?ds.innerHTML:'')+'</span>'}}
-window.RKX={find:function(v){var q=String(v||'').trim().split(/\s+/).filter(Boolean).map(function(w){return w.replace(/[\s·\-*]/g,'')}),k=0;
+window.RKX={open:function(a){var id=(a.getAttribute('href')||'').slice(1),cc=a.closest('#chcard'),d=cc?cc.querySelector('[data-cv="'+id+'"]'):document.getElementById(id);if(d&&d.tagName==='DETAILS')d.open=true},
+ find:function(v){var q=String(v||'').trim().split(/\s+/).filter(Boolean).map(function(w){return w.replace(/[\s·\-*]/g,'')}),k=0;
   [].forEach.call(document.querySelectorAll('details.rkx'),function(d){var t=d.getAttribute('data-q')||'',ok=q.every(function(w){return t.indexOf(w)>=0});d.style.display=ok?'':'none';if(ok)k++});var no=document.querySelector('.rkx-none');if(no)no.hidden=k>0},
  sort:function(m){var box=document.querySelector('.rkx-list');if(!box)return;var L=[].slice.call(box.children);
   L.sort(function(a,b){return m==='own'?((+b.getAttribute('data-r')||0)-(+a.getAttribute('data-r')||0))||(a.getAttribute('data-i')-b.getAttribute('data-i')):(a.getAttribute('data-i')-b.getAttribute('data-i'))});
@@ -88,7 +95,7 @@ function start(){var E=eng();if(!E||!E.recommend){
    var f=document.getElementById('gceng');if(f&&!f._re){f._re=1;T0=Date.now();f.src=f.src;setTimeout(start,400)}return}
   setTimeout(start,400);return}
  deckStats();load('pvp').then(function(){return load('dev')})}
-function own(h,s){var E=eng();if(!E||!E.setOwn)return;E.setOwn(h,s);document.querySelectorAll('[data-ds]').forEach(function(el){el._ds=0});deckStats()}
+function own(h,s){GC.ownN=(h||[]).length;var E=eng();if(!E||!E.setOwn)return;E.setOwn(h,s);document.querySelectorAll('[data-ds]').forEach(function(el){el._ds=0});deckStats()}
 window.GCAPP={retry:function(m){load(m)},paint:paint,state:ST,own:own};
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.closest&&t.closest('.gcsim')){var b=t.closest('.gcsim');b._touched=true}},true);
 var cc=document.getElementById('chcard');

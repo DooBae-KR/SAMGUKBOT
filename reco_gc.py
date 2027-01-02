@@ -77,6 +77,20 @@ def who_name(D):
     return "" if w in ("", "내") else w
 
 
+def season_view(data):
+    """고른 시즌까지(그 시즌 포함, 순서 S1 → S2 → W1 → W2 → W3) 나온 장수·전법만 화면에 보이게 한다(두배님 1-2).
+    등록·도감·시뮬레이션·보유 수 모두 이 목록을 쓴다. 저장된 보유 목록은 건드리지 않는다."""
+    cur = data.get("season") or 1
+    ok = lambda x: (x.get("season") or 1) <= cur
+    hs = [h for h in data["all"]["h"] if ok(h)]; ss = [s for s in data["all"].get("s") or [] if ok(s)]
+    hn = {h["n"] for h in hs}; sn = {nk(s["n"]) for s in ss}
+    own = dict(data.get("own") or {})
+    own["h"] = [x for x in own.get("h") or [] if x in hn]
+    own["s"] = [x for x in own.get("s") or [] if nk(x) in sn]
+    own["tr"] = {k: v for k, v in (own.get("tr") or {}).items() if k in hn}
+    return {**data, "all": {**data["all"], "h": hs, "s": ss}, "own": own}
+
+
 class _Page:
     def __init__(self, D):
         self.D = D
@@ -175,7 +189,10 @@ class _Page:
             d0 = decks[0]
             top = (f'<div class="rkx-top"><div class="rkx-hl"><small>추천 1위</small><b>{e(" · ".join(c["n"] for c in d0.get("cards") or []))}</b><div class="rkx-pics big">{pics(d0, 120, 188)}</div><em>{e(d0.get("tier") or "")}</em></div>'
                    f'<div class="rkx-hl" data-rkx="near"><small>내 보유로 바로 가능</small><b>확인 중…</b></div>'
-                   f'<div class="rkx-hl"><small>내 보유로 가능한 덱</small><div class="rkx-big"><span data-rkx="cnt">–</span><small> / {len(decks)}</small></div><p>등록한 장수·전법으로 덱마다 바로 가능한지, 무엇이 부족한지 알려 드려요.</p><a class="rkx-put" href="#s3" onclick="if(window.GCNAV){{event.preventDefault();event.stopPropagation();GCNAV.open(2)}}">보유 등록 ›</a></div></div>')
+                   f'<div class="rkx-hl"><small>내 보유로 가능한 덱</small><div class="rkx-big"><span data-rkx="cnt">–</span><small> / {len(decks)}</small></div>'
+                   # 보유(도감)가 비어 있을 때만 '보유 등록' 단추, 있으면 내 보유로 가까운 덱 추천(gc-app.js rkxSum이 채움, 두배님 1-2)
+                   f'<div data-rkx="reco"{"" if self.OWN_H else " hidden"}><p>내 보유로 추천하는 덱</p><ol class="rkx-rl"><li>확인 중…</li></ol></div>'
+                   f'<div data-rkx="reg"{" hidden" if self.OWN_H else ""}><p>아직 등록한 보유 장수가 없어요. 장수·전법을 등록하면 덱마다 바로 가능한지, 무엇이 부족한지 알려 드려요.</p><a class="rkx-put" href="#s3" onclick="if(window.GCNAV){{event.preventDefault();event.stopPropagation();GCNAV.open(2)}}">보유 등록 ›</a></div></div></div>')
         tools = ('<div class="rkx-tools"><input type="search" class="rkx-q" placeholder="장수 이름으로 덱 찾기 (여러 명은 띄어 쓰기)" aria-label="덱 찾기" oninput="window.RKX&&RKX.find(this.value)">'
                  '<button type="button" class="rkx-sb on" data-s="tier" onclick="window.RKX&&RKX.sort(\'tier\')">추천 순</button><button type="button" class="rkx-sb" data-s="own" onclick="window.RKX&&RKX.sort(\'own\')">내 상황 순</button></div>')
         b = (f'<div class="panel" id="rkt"><div class="note">덱을 누르면 장수별 전법·병종·병법과 <b>부족한 것</b>이 펼쳐져요. <b>편성기에 담기</b>를 누르면 빈 부대에 이 덱을 내 보유 기준으로 채워 편성기로 넘어가요.</div>'
@@ -314,6 +331,7 @@ def render(data, err=None, seasons=(1, 2, 3), q=None):
     if err or not isinstance(data, dict) or not (data.get("all") or {}).get("h"):
         return ('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>덱 검색기</title></head>'
                 f'<body style="font-family:sans-serif;padding:24px;line-height:1.7"><h2>덱 검색기</h2><p>{e(err or "추천 자료를 불러오지 못했습니다.")}</p><p><a href="{e(old_url)}">예전 화면으로 보기</a></p></body></html>')
+    data = season_view(data)
     P = _Page(data); D = data; v = asset_ver()
     head, defs, chrome, tail = _skeleton()
     byn = {}
