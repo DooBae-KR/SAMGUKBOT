@@ -34,7 +34,7 @@ class DeckOptimizer(unittest.TestCase):
         for u in units:
             self.assertTrue(all(len(h['tactics']) == 2 for h in u['heroes']))     # 보유 전법이 넉넉하면 칸을 비우지 않음
             self.assertEqual(sum(p['win'] for p in u['per']), u['win'])
-            self.assertEqual(u['runs'], 3 * 2 * FAST['final'])
+            self.assertEqual(u['runs'], len(self.result['opponents']) * 2 * FAST['final'])   # 최종 승률은 쓸 수 있는 티어덱 전부와 겨룬 값
             if any(D._nk(t) == '원문사극' for h in u['heroes'] for t in h['tactics']):
                 self.assertIn('여포', [h['n'] for h in u['heroes']])
 
@@ -53,6 +53,59 @@ class DeckOptimizer(unittest.TestCase):
         self.assertEqual(a.heroes, ['조운', '조조'])
         self.assertEqual(a.tactics, ['청천벽력'])
         self.assertEqual(a.add['조조'], [5, 5, 0, 0])
+
+    def test_report_uses_all_tier_decks_and_search_uses_top(self):
+        self.assertEqual(self.result['search_opponents'], 3)
+        self.assertGreater(len(self.result['opponents']), 3)
+        self.assertEqual(len(self.result['units'][0]['per']), len(self.result['opponents']))
+
+    def test_stats_eval_and_battle_reports(self):
+        u = self.result['units'][0]
+        self.assertEqual(len(u['battles']), len(self.result['opponents']))
+        b = u['battles'][0]
+        self.assertEqual(len(b['H']), 6)
+        self.assertTrue(b['log']['ev'])
+        self.assertIn(u['eval']['grade'], 'SABCD')
+        for x in u['stats']:
+            cap = 50 + 10 * x['stone']
+            self.assertLessEqual(sum(x['add']), cap)
+            if x['n'] == '조운': self.assertEqual(x['add'], [10, 0, 0, 0]); self.assertFalse(x['auto'])   # 직접 넣은 배분은 그대로
+            else: self.assertTrue(x['auto']); self.assertEqual(sum(x['add']), cap)                     # 나머지는 포인트를 전부 배분
+        for t in b['stats'][1]: self.assertEqual(sum(t['add']), 50)                                      # 상대 티어덱도 50포인트
+
+    def test_dex_format_and_stone_points(self):
+        a = D.Analyzer(2, {'heroes': ['조조', '조운', '여포'], 'tactics': [], 'add': {'조조': {'n': 2, 'a': [0, 3, 0, 0]}, '여포': {'n': 1}}}, opponents=1, workers=1)
+        self.assertEqual(a.add['조조'], [0, 3, 0, 0]); self.assertEqual(a.stone['조조'], 2)
+        self.assertEqual(a.hero_x('여포')['stone'], 1); self.assertEqual(a.hero_x('여포')['add'], [0, 0, 0, 0])
+
+    def test_known_units_are_tried(self):
+        best = self.result['units'][0]
+        known = [{'order': [h['n'] for h in best['heroes']], 'tac': {h['n']: h['tactics'] for h in best['heroes']}, 'form': best['form'], 'rate': .99}]
+        a = D.Analyzer(2, self.owned, opponents=3, workers=1, log=QUIET, known=known)
+        fits = a.known_fits(a.heroes, a.tactics)
+        self.assertEqual(len(fits), 1); self.assertEqual(fits[0]['order'], known[0]['order'])
+        self.assertEqual(a.known_fits(['조조', '조운'], a.tactics), [])     # 장수가 없으면 쓰지 않음
+
+    def test_one_side_battles(self):
+        best = self.result['units'][0]
+        u = {'heroes': [h['n'] for h in best['heroes']], 'order': [h['n'] for h in best['heroes']], 'tac': {h['n']: h['tactics'] for h in best['heroes']}, 'form': best['form']}
+        a = D.Analyzer(2, self.owned, opponents=3, workers=1, log=QUIET, sides=1); a.start()
+        try:
+            a.evaluate([u], 7, salt=5); res = u['score'][(7, 5)]
+            self.assertEqual(res['runs'], len(a.opponents) * 7)          # 좌우를 바꾸지 않으면 상대마다 판수 그대로
+        finally: a.close()
+
+    def test_gear_cells_sent(self):
+        """두배님 12-31: 전수 분석에도 장비·병법·병종을 넣는다 — 상대는 그 덱 칸, 내 장수는 티어덱에 가장 자주 적힌 칸."""
+        a = D.Analyzer(3, {'heroes': ['조조', '조운', '마초'], 'tactics': []}, opponents=1, workers=1, log=QUIET)
+        ti = [x['x'].get('ti') for o in a.opponents for x in o['team']]
+        self.assertTrue(any(t and t.get('병법') for t in ti))
+        self.assertIn('ti', a.hero_x('조조'))
+        u = {'heroes': ['조조', '조운', '마초'], 'order': ['조조', '조운', '마초'], 'tac': {}, 'form': ''}
+        a.start()
+        try:
+            a.evaluate([u], 2, salt=3); self.assertGreater(u['score'][(2, 3)]['runs'], 0)
+        finally: a.close()
 
     def test_markdown_report(self):
         md = D.render_md(self.result)

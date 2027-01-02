@@ -8,6 +8,8 @@ from pathlib import Path
 
 BUCKET = 60            # 초
 USER_CAP = 400           # 하루에 따로 세는 유저 수 상한
+PV_PAGE_CAP = 80         # 하루에 따로 세는 페이지 종류 상한(넘으면 _기타)
+PV_VIS_CAP = 1000        # 페이지 하나에서 따로 기억하는 방문자 수 상한(넘으면 방문자 수는 이 값에서 멈춤)
 KEEP = 24 * 60         # 보관 개수(분) = 24시간
 SAVE_EVERY = 300       # 초
 _PATH = Path(os.environ.get("MONITOR_PATH", "monitor.json"))
@@ -103,7 +105,7 @@ class Monitor:
         d = self.dly.get(t)
         if d is None:
             d = self.dly[t] = {"cmd": 0, "cmd_err": 0, "cmd_ms": 0.0, "cmd_max": 0, "web": 0, "web_5xx": 0, "web_ms": 0.0, "web_max": 0, "cpu_sum": 0.0, "cpu_n": 0, "cpu_max": 0.0,
-                               "mem_max": 0.0, "lag_max": 0.0, "lagp_max": 0.0, "ev": {}, "cmds": {}, "gs": {}, "us": {}}
+                               "mem_max": 0.0, "lag_max": 0.0, "lagp_max": 0.0, "ev": {}, "cmds": {}, "gs": {}, "us": {}, "pv": {}, "pvis": {}}
         return d
 
     def _acc(self, b, x):
@@ -159,6 +161,18 @@ class Monitor:
         with self.lock:
             self._roll(); self.cur["web"].append(ms)
             if status >= 500: self.cur["w5"] += 1
+
+    def record_page(self, page, vid):
+        """사람이 연 페이지 한 번(조회 수). vid 는 방문자를 구분하는 짧은 해시(같은 날 같은 사람은 같은 값)."""
+        try:
+            day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600))
+            with self._dlock:
+                d = self._day(day); pv = d.setdefault("pv", {}); vs = d.setdefault("pvis", {})
+                if page not in pv and len(pv) >= PV_PAGE_CAP: page = "_기타"
+                pv[page] = pv.get(page, 0) + 1
+                s = vs.setdefault(page, set())
+                if vid and len(s) < PV_VIS_CAP: s.add(vid)
+        except Exception: pass
 
     def record_lag(self, ms):
         with self.lock: self._roll(); self.cur["lag"].append(ms)

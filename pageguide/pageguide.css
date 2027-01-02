@@ -15,6 +15,8 @@
 .pg-fab:hover{transform:translateY(-1px);box-shadow:0 10px 26px rgba(12,16,24,.2)}
 .pg-fab.pg-pulse::after{content:"";position:absolute;inset:-5px;border-radius:999px;border:2px solid var(--pg-acc);animation:pgPulse 1.6s ease-out 3}
 @keyframes pgPulse{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(1.22)}}
+.pg-fab{touch-action:none;user-select:none;-webkit-user-select:none}.pg-fab[hidden]{display:none}.pg-fab.pg-dragging{cursor:grabbing;transform:scale(1.06);box-shadow:0 14px 34px rgba(12,16,24,.3);transition:none}.pg-fab.pg-gone{opacity:.35;background:#fde8e8}
+.pg-news .pg-nd{color:var(--pg-mute);font-size:11px;margin-left:4px}
 @keyframes pgIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 
 /* 공통 카드·단추 */

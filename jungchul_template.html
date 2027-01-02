@@ -60,7 +60,7 @@
             <button data-go="rq" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition flex items-center gap-1.5"><span class="pointer-events-none">+ 하단에서 공성 바로 등록</span></button>
           </div>
         </div>
-        <div id="view-daily"><div id="allbb" class="space-y-5"></div></div>
+        <div id="view-daily"><div id="bulkbar"></div><div id="allbb" class="space-y-5"></div></div>
         <div id="view-history" class="hidden space-y-3"><div id="histb" class="space-y-3"></div><p class="text-[11px] text-slate-500 pt-1">공성시간이 지나면 자동으로 성공 처리되어 정철이 소모량으로 세어집니다. 실패 처리한 곳은 정철이 차감되지 않고, 나중에 지워도 정철은 변하지 않습니다.</p></div>
         <div id="view-occ" class="hidden space-y-4"><div id="occb" class="space-y-5"></div><p class="text-[11px] text-slate-500">점령 성지는 주별로 묶여 보여요. 공성일자는 완료된 공성 기록에서 가져오고, 난공불락은 체크하면 팝업 확인 후 정철 200개가 소모돼요.</p></div>
         <div id="view-settings" class="hidden space-y-4"><div class="text-xs text-slate-400">각 동맹의 현재 보유 정철량, 시간당 생산량, 정철량 기록, 점령 성지를 수정하면 모든 예측 수치가 즉시 다시 계산됩니다.</div><div id="als"></div><div id="addalw" style="display:none"><button class="lg p" id="addal">+ 상대 동맹 추가</button></div></div>
@@ -187,6 +187,18 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator{filter:invert(.8
     .siege-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--ac),color-mix(in srgb,var(--ac) 40%,#000))}
     .siege-card::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--ac) 18%,transparent),transparent 70%);pointer-events:none}
     .siege-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--ac) 55%,transparent);box-shadow:0 10px 26px -10px rgba(0,0,0,.7),0 0 0 1px color-mix(in srgb,var(--ac) 25%,transparent)}
+    .siege-card.is-sel{border-color:rgba(56,189,248,.75);box-shadow:0 0 0 1px rgba(56,189,248,.45)}
+    .sel-box{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);cursor:pointer}
+    .sel-box input{width:16px;height:16px;margin:0;accent-color:#38bdf8;cursor:pointer}
+    .bk-bar{position:sticky;top:6px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 12px;margin-bottom:14px;border-radius:14px;border:1px solid rgba(56,189,248,.4);background:rgba(12,24,34,.94);backdrop-filter:blur(6px);font-size:12px;color:#cbd5e1}
+    .bk-bar.idle{position:static;border-color:rgba(255,255,255,.08);background:rgba(255,255,255,.02)}
+    .bk-bar b{color:#7dd3fc}
+    .bk-bar button{padding:5px 9px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font-weight:700;font-size:12px}
+    .bk-bar button:hover{background:rgba(255,255,255,.1)}
+    .bk-bar button.bk-b{border-color:rgba(16,185,129,.45);color:#6ee7b7}
+    .bk-bar button.bk-f{border-color:rgba(245,158,11,.45);color:#fcd34d}
+    .bk-bar input,.bk-bar select{width:auto;padding:4px 6px;border-radius:8px;font-size:12px}
+    .bk-bar .bk-sep{width:1px;height:20px;background:rgba(255,255,255,.12);margin:0 2px}
     .siege-card.is-delay{border-color:rgba(245,158,11,.35)}
     .siege-card.is-blocked{border-color:rgba(244,63,94,.45)}
     .crest{position:relative;flex:none;width:52px;height:56px;display:flex;align-items:center;justify-content:center;color:#fff;
@@ -319,6 +331,7 @@ const seasons=Object.keys(SH);$('#season').innerHTML=seasons.map(s=>`<option val
  S.season=String(w==null?(SH[S.season]?+S.season:ks[ks.length-1]):(ks.filter(k=>k<=w).pop()??ks[0]));S.cap=(INIT&&INIT.cap)||10000}   // 정철 최대 보유량은 고정
 const byT=(a,b)=>(fromL(a.t)??1e15)-(fromL(b.t)??1e15);          // 공성 일시가 빠른 순 (일시가 비면 맨 뒤)
 const sortRows=(A,loc)=>{(loc?LR(A):A.rows).sort(byT)};
+const SEL=new Set();      // 시간을 한꺼번에 옮길 공성 일정(행 객체)
 const data=()=>SH[S.season]||{};
 const OCC_MAX=84;      // 한 동맹이 점령할 수 있는 성지는 최대 84개 (관문은 점령은 되지만 개수에는 포함하지 않음)
 const GATES=new Set('한중|미창도 형남|백제성 한중|양평관 관중|산관 파촉|강유 강한|협구 강한|운구 강회|시상 회남|무강구 완허|장평 회사|산상 회사|죽읍 회남|여현 연사|노현 회사|호육 회사|양국 하락|관도 산서|정형 하북|무안 관중|칠현 하락|동관 상어|거양 상어|남전 상어|무관 상어|만천관'.split(' '));
@@ -350,9 +363,10 @@ function rowHtml(al,a,x,i,loc,regs,E,nx,showAl){const arr=loc?LR(al):al.rows,ED=
  const open=OPENED.has(key)||!x.n?' open':'';
  const trash='<svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>';
  const AD=ED?`<div class="flex items-center gap-1.5">${st==='plan'?`<button class="btn-ok" data-a="${a}" data-i="${i}" ${LC} data-succ="1" title="공성 성공 처리 (지금 공성한 것으로 보고 정철을 차감해요)">성공</button>`:''}<button class="btn-fail" data-a="${a}" data-i="${i}" ${LC} data-flt="1" title="${x.fl?'다시 예정으로 되돌려요':'공성 실패 처리 (정철 미차감)'}">${x.fl?'↩ 되돌리기':'실패'}</button><button class="btn-del" data-a="${a}" data-i="${i}" ${LC} data-cancel="1" title="일정 삭제">${trash}</button></div>`:'';
- return `<article class="siege-card${loc?' lc':''}${short?' is-delay':''}${blocked?' is-blocked':''}${x.fl?' is-fail':''}${st==='done'?' is-done':''}" style="--ac:${ac}">
+ return `<article class="siege-card${SEL.has(x)?' is-sel':''}${loc?' lc':''}${short?' is-delay':''}${blocked?' is-blocked':''}${x.fl?' is-fail':''}${st==='done'?' is-done':''}" style="--ac:${ac}">
   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
    <div class="flex items-center gap-3.5 min-w-0">
+    ${ED&&st==='plan'&&fromL(x.t)!=null?`<label class="sel-box" title="여러 일정을 골라 한 번에 시간을 옮겨요"><input type="checkbox" data-sel="1" data-a="${a}" data-i="${i}" ${LC} ${SEL.has(x)?'checked':''}></label>`:''}
     <div class="crest ${tier}">${GATE_SVG}<span class="lv-medal">${lv?'Lv.'+lv:'?'}</span></div>
     <div class="min-w-0">
      <div class="flex items-center gap-2 flex-wrap"><h4 class="text-base sm:text-lg font-black text-white tracking-tight">${x.n||'성지 미선택'}</h4>${x.r?`<span class="text-[11px] font-semibold text-slate-300 px-2 py-0.5 rounded-md bg-white/5 border border-white/10">${x.r}</span>`:''}${showAl?`<span class="px-2 py-0.5 rounded-md border text-[11px] font-bold ${CS(a).bd}">${al.name}</span>`:''}${isNext?'<span class="next-flag">NEXT</span>':''}<span class="bd" data-bd data-a="${a}" data-i="${i}" ${LC} style="margin-left:0">${bdHtml(x)}</span></div>
@@ -392,15 +406,41 @@ function submitRq(){const a=+$('#rq-al').value,A=S.al[a],x={};if(!A)return;if(!p
  const row={r:x.r,n:x.n,t:tv,un:$('#rq-u').checked,en:$('#rq-e').checked},toLoc=SRV&&(!CAN||$('#rq-l').checked);
  if(toLoc){LR(A).push(row);sortRows(A,true);allLoc()}else{if(!CAN){msg('공유 일정은 공성 등록 권한이 있는 간부만 등록할 수 있어요.',true);return}A.rows.push(row);A.rows.sort(byT);all()}
  $('#rq-q').value='';$('#rq-u').checked=false;$('#rq-e').checked=false;$('#rq-t').value=rqDefT();rqPrev();msg('공성 일정을 등록했어요')}
+// ── 여러 공성 일정을 골라 한꺼번에 앞당기기·미루기 ──
+const selOk=o=>(o.loc||CAN)&&stOf(o.x)==='plan'&&fromL(o.x.t)!=null;      // 옮길 수 있는 일정: 수정 권한이 있고, 시각이 정해진 예정 공성
+const reBoard=()=>{renderAllBoard();lockUI()};      // 선택만 바뀌면 일정 보드만 다시 그린다
+function selItems(){return viewItems().filter(o=>SEL.has(o.x)&&selOk(o))}
+function pruneSel(){const live=new Set(viewItems().filter(selOk).map(o=>o.x));[...SEL].forEach(x=>{if(!live.has(x))SEL.delete(x)})}      // 지워지거나 지난 일정, 다른 간부 저장으로 바뀐 일정은 선택에서 뺀다
+function renderBulk(){const el=$('#bulkbar');if(!el)return;pruneSel();const can=viewItems().filter(selOk).length,n=SEL.size;
+ if(!can){el.innerHTML='';return}
+ if(!n){el.innerHTML=`<div class="bk-bar idle">☐ 카드 왼쪽 체크로 공성 일정을 여러 개 고르면 한꺼번에 시간을 앞당기거나 미룰 수 있어요.<button data-bk="all">모두 선택</button></div>`;return}
+ const u=S.bkU||'60',v=S.bkV||'1';
+ el.innerHTML=`<div class="bk-bar"><span><b>${n}건</b> 선택</span><span class="bk-sep"></span>
+  <button class="bk-b" data-shift="-60">−1시간</button><button class="bk-b" data-shift="-30">−30분</button><button class="bk-b" data-shift="-10">−10분</button>
+  <button class="bk-f" data-shift="10">+10분</button><button class="bk-f" data-shift="30">+30분</button><button class="bk-f" data-shift="60">+1시간</button><span class="bk-sep"></span>
+  <input type="number" id="bk-v" min="1" max="999" step="1" value="${v}" style="width:64px"><select id="bk-u"><option value="1"${u==='1'?' selected':''}>분</option><option value="60"${u==='60'?' selected':''}>시간</option><option value="1440"${u==='1440'?' selected':''}>일</option></select>
+  <button class="bk-b" data-bk="back">앞당기기</button><button class="bk-f" data-bk="fwd">미루기</button><span class="bk-sep"></span>
+  <button data-bk="all">모두 선택</button><button data-bk="none">선택 해제</button></div>`}
+function bulkShift(dm){dm=Math.round(dm);if(!dm)return;const L=selItems();if(!L.length){msg('옮길 공성 일정을 골라 주세요.',true);return}
+ const now=Date.now()/1000,mv=[],bad=[],past=[];
+ L.forEach(o=>{const nt=toL((fromL(o.x.t)+dm*60)*1000);if(fromL(nt)<=now)past.push(o);else if(NOSG(nt))bad.push(o);else mv.push({o,nt})});
+ const nm=a=>a.map(o=>o.x.n||'성지 미선택').slice(0,3).join(', ')+(a.length>3?` 외 ${a.length-3}곳`:'');
+ const go=()=>{if(!mv.length){msg('옮길 수 있는 일정이 없어요.',true);return}let sh=false;const als=new Set();
+  mv.forEach(({o,nt})=>{o.x.t=nt;als.add(o.al);if(!o.loc)sh=true});als.forEach(A=>{A.rows.sort(byT);LR(A).sort(byT)});
+  if(sh)all();else allLoc();const w=Math.abs(dm),wt=w%1440===0?w/1440+'일':w%60===0?w/60+'시간':w>60?Math.floor(w/60)+'시간 '+w%60+'분':w+'분';
+  msg(`${mv.length}건을 ${wt} ${dm<0?'앞당겼어요':'미뤘어요'}`+(bad.length+past.length?` · ${bad.length+past.length}건은 그대로`:''))};
+ const skip=[];if(past.length)skip.push(`${nm(past)}은(는) 지금보다 이른 시각이 돼요`);if(bad.length)skip.push(`${nm(bad)}은(는) 공성 불가 시간(${NOSG_WIN})에 걸려요`);
+ if(skip.length){if(!mv.length){msg(skip.join(' · ')+'. 옮기지 않았어요.',true);return}askYN(skip.join('. ')+`. 이 ${bad.length+past.length}건은 빼고 나머지 ${mv.length}건만 옮길까요?`,go,()=>{});return}
+ go()}
 // ── 일자별 공성 리스트(전체 동맹 또는 선택한 동맹) ──
 function viewItems(){const out=[];S.al.forEach((al,a)=>{if(ACT!=='all'&&String(a)!==String(ACT))return;al.rows.forEach((x,i)=>out.push({al,a,x,i,loc:0,g:fromL(x.t)}));if(SRV&&S.useLoc!==false)LR(al).forEach((x,i)=>out.push({al,a,x,i,loc:1,g:fromL(x.t)}))});out.sort((p,q)=>(p.g??1e15)-(q.g??1e15));return out}
-function renderAllBoard(){const el=$('#allbb');if(!el)return;const regs=Object.keys(data());
+function renderAllBoard(){const el=$('#allbb');if(!el)return;const regs=Object.keys(data());renderBulk();
  const EM=S.al.map(al=>{const m={};try{simulate(al,null).ev.forEach(e=>{m[`${e.loc}:${e.i}`]=e})}catch(e){}return m});
  const items=viewItems().filter(o=>stOf(o.x)==='plan'),now=Date.now()/1000,gnx=(items.find(o=>o.g!=null&&o.g>now)||{}).x;
  if(!items.length){el.innerHTML=`<div class="py-12 text-center border border-dashed border-borderSubtle rounded-2xl bg-bgInput/50 space-y-2"><div class="text-slate-300 font-bold text-sm">등록된 예정 공성 일정이 없습니다.</div><p class="text-xs text-slate-500">하단의 [신규 공성 일정 등록]에서 동맹과 성지명을 입력해 일정을 추가해 보세요.</p></div>`;return}
  const gs=[];let cur=null;items.forEach(o=>{const k=o.g!=null?o.x.t.slice(0,10):'미정';if(!cur||cur.k!==k){cur={k,L:[]};gs.push(cur)}cur.L.push(o)});
  el.innerHTML=gs.map(g=>{const d=g.k==='미정'?null:new Date(g.k+'T00:00'),tot=g.L.reduce((z,o)=>{const sh=(data()[o.x.r]||[]).find(y=>y[1]===o.x.n);return z+(sh&&!o.x.fl?need(sh[0],o.x.un,o.x.en):0)},0),names=[...new Set(g.L.map(o=>o.al.name))].join(' · ');
-  return `<div class="space-y-3"><div class="day-banner flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-borderSubtle"><div class="flex items-center gap-3.5"><div class="day-medal"><div class="text-[10px] font-bold tracking-widest text-emerald-300/80 leading-none">${d?d.getMonth()+1+'月':'-'}</div><div class="text-xl font-black text-white leading-none mt-0.5">${d?d.getDate():'?'}</div></div><div><div class="text-sm font-extrabold text-white">${d?`${d.getMonth()+1}/${d.getDate()} (${wk[d.getDay()]})`:'일시 미정'} 작전</div><div class="text-xs text-slate-400">공성 <strong class="text-emerald-300">${g.L.length}</strong>건 · ${names}</div></div></div><div class="text-right"><div class="text-[10px] text-slate-400">일일 총 필요 정철</div><div class="text-base font-black text-amber-300 tabular-nums">${fmt(tot)}</div></div></div>
+  return `<div class="space-y-3"><div class="day-banner flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-borderSubtle"><div class="flex items-center gap-3.5"><div class="day-medal"><div class="text-[10px] font-bold tracking-widest text-emerald-300/80 leading-none">${d?d.getMonth()+1+'月':'-'}</div><div class="text-xl font-black text-white leading-none mt-0.5">${d?d.getDate():'?'}</div></div><div><div class="text-sm font-extrabold text-white">${d?`${d.getMonth()+1}/${d.getDate()} (${wk[d.getDay()]})`:'일시 미정'} 작전</div><div class="text-xs text-slate-400">공성 <strong class="text-emerald-300">${g.L.length}</strong>건 · ${names}</div>${g.L.some(selOk)?`<button class="mt-1 text-[11px] font-bold text-sky-300 hover:text-sky-200" data-selday="${g.k}">${g.L.filter(selOk).every(o=>SEL.has(o.x))?'☑ 이 날 선택 해제':'☐ 이 날 일정 모두 선택'}</button>`:''}</div></div><div class="text-right"><div class="text-[10px] text-slate-400">일일 총 필요 정철</div><div class="text-base font-black text-amber-300 tabular-nums">${fmt(tot)}</div></div></div>
   <div class="tl-wrap space-y-3">${withNow(g.k,g.L,o=>o.g,o=>`<div class="tl-row flex gap-3" style="--ac:${colOf(o.a)}"><div class="tl-time w-14 shrink-0 text-center pt-3"><div class="text-sm font-black text-white tabular-nums">${o.g!=null?`${pad(new Date(o.g*1000).getHours())}:${pad(new Date(o.g*1000).getMinutes())}`:'--:--'}</div><div class="tl-node${o.x===gnx?' next':''}"></div></div><div class="flex-1 min-w-0">${rowHtml(o.al,o.a,o.x,o.i,!!o.loc,regs,EM[o.a][`${o.loc}:${o.i}`],gnx,true)}</div></div>`)}</div></div>`}).join('')}
 function renderAls(){
  $('#als').innerHTML=`<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">`+S.al.map((al,a)=>`<div class="lg p-4 rounded-xl border border-borderSubtle bg-bgInput" data-al="${a}"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">${stoneAv(a,'w-10 h-10')}<input class="nm" data-a="${a}" data-k="name" value="${al.name}" style="color:${colOf(a)}"> <span style="font-weight:400;font-size:12px;color:var(--mu)">정철 관리</span>${a?`<button class="s" data-delal="${a}" style="margin-left:auto">이 동맹 삭제</button>`:''}</div>
@@ -639,7 +679,10 @@ function lockUI(){if(!SRV)return;document.querySelectorAll('#als [data-k],#view-
  if(INIT&&INIT.ally){const nm=document.querySelector('#als [data-a="0"][data-k="name"]');if(nm)nm.disabled=true}           // 우리 동맹 현재량은 봇 계산값
  document.querySelectorAll('[data-delal]').forEach(b=>b.style.display=CANSN?'':'none');$('#addal').style.display=CANSN?'':'none'}
 function all(){sync();fillShl();renderAls();lockUI();render();save();applyAct()}
-document.addEventListener('input',e=>{const t=e.target;if(t.id&&t.id.indexOf('rq-')===0){if(t.id==='rq-al')rqList();rqPrev();return}const A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.sel!==undefined){const A=S.al[+t.dataset.a],x=A&&(t.dataset.loc?LR(A):A.rows)[+t.dataset.i];if(x){t.checked?SEL.add(x):SEL.delete(x);const c=t.closest('.siege-card');if(c)c.classList.toggle('is-sel',t.checked);reBoard()}return}
+ if(t.id==='bk-v'||t.id==='bk-u'){S[t.id==='bk-v'?'bkV':'bkU']=t.value;return}
+ if(t.id&&t.id.indexOf('rq-')===0){if(t.id==='rq-al')rqList();rqPrev();return}const A=t.dataset.a!==undefined?S.al[+t.dataset.a]:null;
  if(t.id==='season'){S.season=t.value;S.al.forEach(a=>{a.rows.forEach(r=>{r.r='';r.n=''});a.occ=[];a.xs=[];LR(a).length=0});return all()}
  if(t.id==='useloc'){S.useLoc=t.checked;sync();render();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}return}
  if(t.id==='tq'){S[t.id]=t.value;render();save();applyAct();return}
@@ -658,6 +701,10 @@ const confirmDel=n=>true;
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.k!=='t'||t.dataset.i===undefined)return;const A=S.al[+t.dataset.a];if(!A)return;
  const LOCR=!!t.dataset.loc;if(NOSG(t.value)){const xr=(LOCR?LR(A):A.rows)[+t.dataset.i];t.value=xr&&xr.t||'';msg(NOSG_MSG,true);return}sortRows(A,LOCR);if(LOCR){localOnly=true;all();localOnly=false}else all()});
 document.addEventListener('click',e=>{const t=e.target;
+ if(t.dataset.shift!==undefined){bulkShift(+t.dataset.shift);return}
+ if(t.dataset.bk){const k=t.dataset.bk;if(k==='all'){viewItems().filter(selOk).forEach(o=>SEL.add(o.x));reBoard();return}if(k==='none'){SEL.clear();reBoard();return}
+  const v=Math.max(0,Math.min(999,Math.round(+($('#bk-v')||{}).value||0))),u=+(($('#bk-u')||{}).value||60);if(!v){msg('옮길 시간을 1 이상으로 적어 주세요.',true);return}bulkShift((k==='back'?-1:1)*v*u);return}
+ if(t.dataset.selday!==undefined){const L=viewItems().filter(o=>selOk(o)&&o.x.t&&o.x.t.slice(0,10)===t.dataset.selday),on=L.every(o=>SEL.has(o.x));L.forEach(o=>on?SEL.delete(o.x):SEL.add(o.x));reBoard();return}
  if(t.id==='addal'){if(S.al.length<MAXAL){S.al.push(newAl('상대 동맹 '+S.al.length,0));all()}return}
  if(t.dataset.delal!==undefined){const i=+t.dataset.delal;if(i>0&&confirmDel(S.al[i].name)){S.al.splice(i,1);all()}return}
  if(t.id==='rq-go'){submitRq();return}

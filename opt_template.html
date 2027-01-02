@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>덱 전수 분석 · 삼국지봇</title>
+<link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<script src="https://lite.payapp.kr/public/api/v2/payapp-lite.js"></script>
+<style>
+:root{--p:#173C30;--ph:#285240;--ps:#E1EEE5;--bg:#F3F6F4;--sf:#fff;--sa:#F8FAF8;--bd:#D6E2D9;--tx:#203C2D;--t2:#52685A;--tm:#78877F;--ok:#28774C;--warn:#A56B16;--bad:#BD4141}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 Pretendard,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:22px;margin:4px 0 4px}
+.sub{color:var(--t2);margin:0 0 18px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.pass{display:flex;gap:10px;flex-wrap:wrap}
+.chip{background:var(--sa);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;min-width:120px}
+.chip b{display:block;font-size:18px}
+.chip span{color:var(--tm);font-size:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,button{font:inherit}
+select{padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:var(--tx)}
+.btn{border:0;border-radius:10px;padding:10px 16px;background:var(--p);color:#fff;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--ph)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{background:var(--ps);color:var(--p)}
+.prods{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.prod{border:1px solid var(--bd);border-radius:12px;padding:14px;background:var(--sa);display:flex;flex-direction:column;gap:6px}
+.prod .nm{font-weight:700}
+.prod .pr{font-size:20px;font-weight:800;color:var(--p)}
+.prod .ds{color:var(--t2);font-size:13px;flex:1}
+.msg{margin-top:10px;font-size:14px}
+.msg.err{color:var(--bad)} .msg.ok{color:var(--ok)}
+.job{border-top:1px solid var(--bd);padding-top:12px;margin-top:12px}
+.job:first-child{border-top:0;padding-top:0;margin-top:0}
+.st{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--ps);color:var(--p)}
+.st.failed{background:#F6E3E3;color:var(--bad)} .st.running,.st.queued{background:#F5ECDD;color:var(--warn)}
+.unit{border:1px solid var(--bd);border-radius:12px;padding:12px;margin-top:10px;background:#fff}
+.unit .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.unit .rate{font-size:20px;font-weight:800;color:var(--p)}
+.heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.hero{background:var(--sa);border-radius:10px;padding:8px}
+.hero b{display:block}
+.hero small{color:var(--t2);display:block;font-size:12.5px}
+.note{color:var(--tm);font-size:12.5px;margin-top:10px}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--warn);border-right-color:transparent;border-radius:50%;animation:s 1s linear infinite;vertical-align:-1px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media(max-width:520px){.heroes{grid-template-columns:1fr}}
+.unit{cursor:pointer}
+.ph{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--ps);float:left;margin:0 8px 0 0}
+.ti{display:inline-flex;align-items:center;gap:4px;margin:3px 6px 0 0;font-size:12.5px;color:var(--t2)}.ti img{width:22px;height:22px;border-radius:5px;object-fit:cover;background:var(--ps)}
+.oh{display:inline-flex;gap:2px;margin-top:3px}.oh img{width:22px;height:22px;border-radius:6px;object-fit:cover;background:var(--ps)}
+.bt .tp{width:26px;height:26px;border-radius:7px;object-fit:cover;vertical-align:middle;margin-right:4px;background:var(--ps)}
+#pay,#freeq{position:fixed;inset:0;background:rgba(10,25,18,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+#pay.on,#freeq.on{display:flex}#pay .box,#freeq .box{background:var(--sf);border-radius:16px;max-width:560px;width:100%;padding:18px;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+#freeq .box{max-width:420px}#freeq .bt{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+#pay h2,#freeq h2{margin:0 0 4px;font-size:18px}#pay .x,#freeq .x{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:var(--tm);line-height:1}
+@keyframes grow{from{width:0}}.anim .b i{animation:grow .9s cubic-bezier(.2,.8,.2,1) both}
+.anim .mt tr:nth-child(n) .b i{animation-delay:calc(var(--d,0)*40ms)}
+.tc{width:100%;height:auto;max-height:200px;display:block;margin:6px 0}.tc .ln{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.4s ease-out forwards}
+.tc .a{stroke:#28774C}.tc .e{stroke:#BD4141}.tc .gd{stroke:var(--bd);stroke-width:1}.tc text{font-size:9px;fill:var(--tm)}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.anim .b i,.tc .ln{animation:none;stroke-dashoffset:0}}.unit.open{border-color:var(--p);box-shadow:0 0 0 1px var(--p)}
+.gr{display:inline-block;font-weight:800;border-radius:6px;padding:0 7px;margin-left:6px;font-size:13px;background:var(--ps);color:var(--p)}
+.gr.S{background:#173C30;color:#fff}.gr.A{background:#28774C;color:#fff}.gr.C,.gr.D{background:#F6E3E3;color:var(--bad)}
+.tag{display:inline-block;font-size:11.5px;border-radius:999px;padding:1px 8px;margin:4px 4px 0 0;background:#F5ECDD;color:var(--warn)}
+.det{margin-top:12px;border-top:1px dashed var(--bd);padding-top:10px;cursor:default}
+.det h3{font-size:14px;margin:14px 0 6px}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sg .hero span{display:inline-block;margin-right:8px;font-size:12.5px}.sg .hero em{font-style:normal;color:var(--ok);font-size:11.5px}
+.ev{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px}
+.evr{font-size:13px}.evr .b,.mt .b{height:8px;border-radius:4px;background:var(--ps);overflow:hidden;margin-top:3px}.evr .b i,.mt .b i{display:block;height:100%;background:var(--p)}
+.mt{width:100%;border-collapse:collapse;font-size:13px}.mt td,.mt th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:middle}
+.mt tr.r{cursor:pointer}.mt tr.r:hover,.mt tr.on{background:var(--sa)}.mt .pc{font-weight:700;white-space:nowrap}
+.pc.hi{color:var(--ok)}.pc.lo{color:var(--bad)}
+.bt{background:var(--sa);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:4px 0 8px}
+.bt table{width:100%;border-collapse:collapse;font-size:12.5px}.bt td,.bt th{padding:3px 4px;text-align:left}
+.lg{max-height:360px;overflow:auto;font-size:12.5px;margin-top:6px}
+.lg details{border-bottom:1px solid var(--bd);padding:4px 0}.lg .rd{margin:10px 0 4px;padding:6px 8px;border-radius:8px;background:var(--ps);color:var(--p);font-weight:700}.lg summary{cursor:pointer}
+.lg .e{display:flex;justify-content:space-between;gap:6px;padding:1px 0 1px 10px}
+.a0{color:#1f6b45;font-weight:600}.a1{color:#a33a3a;font-weight:600}.cr{color:var(--warn);font-weight:700}
+@media(max-width:520px){.sg,.ev{grid-template-columns:1fr}}
+
+</style>
+</head>
+<body>
+<div id="pay" role="dialog" aria-modal="true" aria-labelledby="payT"><div class="box"><button class="x" type="button" aria-label="닫기" onclick="payClose()">×</button>
+  <h2 id="payT">이용권 구매</h2><p class="note" id="payMsg" style="margin:0 0 12px">무료 1회를 다 쓰셨어요. 재사용하려면 이용권을 구매해 주세요.</p>
+  <div class="prods" id="payProds"></div><div class="msg" id="payBuyMsg"></div></div></div>
+<div id="freeq" role="dialog" aria-modal="true" aria-labelledby="freeT"><div class="box"><button class="x" type="button" aria-label="닫기" onclick="freeClose()">×</button>
+  <h2 id="freeT">덱추천</h2><p style="margin:6px 0 0;line-height:1.6"><span id="freeQ">무료로 1회 가능합니다.</span><br>도감에 장수와 전법을 모두 추가했습니까?</p>
+  <div class="bt"><button class="btn ghost" type="button" onclick="freeClose()">아니요</button><button class="btn" type="button" id="freeYes">예</button></div></div></div>
+<div class="wrap">
+  <h1>덱 전수 분석</h1>
+  <p class="sub">보유한 장수·전법을 모두 겨뤄 최상의 5부대를 찾아 드려요. 분석은 서버에서 10~15분쯤 걸리고, 이 창을 닫아도 계속돼요.</p>
+
+  <div class="card">
+    <h2>내 이용권</h2>
+    <div class="pass" id="pass"><div class="chip"><b>…</b><span>불러오는 중</span></div></div>
+  </div>
+
+  <div class="card">
+    <h2>분석 시작</h2>
+    <div class="row">
+      <select id="season"></select>
+      <button class="btn" id="start">분석 시작</button>
+    </div>
+    <div class="msg" id="startMsg"></div>
+  </div>
+
+  <div class="card" id="buyCard">
+    <h2>이용권 구매</h2>
+    <div class="prods" id="prods"></div>
+    <div class="msg" id="buyMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>분석 결과</h2>
+    <div id="jobs"><div class="note">아직 분석한 기록이 없어요.</div></div>
+    <p class="note">브라우저 전투 엔진과 같은 근사 계산이에요. 실제 게임 승률을 보장하지 않고, 장비·병법 효과는 양쪽 모두 뺐어요. 스탯은 레벨 50(50포인트)+돌 1개당 10포인트이고, 배분을 넣지 않은 장수는 티어덱 스탯 칸대로 자동으로 나눠요. 분석 결과의 승률은 누가 돌렸는지 없이 모아 두었다가, 다음 분석 때 같은 장수로 만들 수 있으면 후보로 같이 겨뤄요.</p>
+  </div>
+</div>
+<script>
+const B = /*__BOOT__*/null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won = n => n.toLocaleString('ko-KR') + '원';
+const pct = x => (x * 100).toFixed(1) + '%';
+const day = ts => { const d = new Date(ts * 1000); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+let timer = null;
+
+async function api(op, extra) {
+  const r = await fetch('/api/opt', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({t: B.t, acct: B.acct, op, ...(extra || {})})});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok || !j.ok) { const e = new Error(j.error || '잠시 후 다시 시도해 주세요.'); e.code = j.code; throw e; }
+  return j;
+}
+
+let PASS = null;
+function renderPass(p) {
+  PASS = p;
+  if ($('#pay').classList.contains('on') && !noPass(p)) { payClose(); $('#startMsg').className = 'msg ok'; $('#startMsg').textContent = '이용권이 들어왔어요. 분석 시작을 눌러 주세요.'; }
+  const c = [];
+  if (p.open) c.push(`<div class="chip"><b>테스트 기간 무료</b><span>이용권 없이 몇 번이든 분석할 수 있어요</span></div>`);
+  else if (p.free) c.push(`<div class="chip"><b>무료 1회</b><span>처음 한 번은 무료예요</span></div>`);
+  if (p.plan) c.push(`<div class="chip"><b>${esc(p.plan)} · ${p.left}회 남음</b><span>${day(p.until)}까지 · ${day(p.reset)}에 ${p.period_runs}회로 다시 채워져요</span></div>`);
+  if (p.credits) c.push(`<div class="chip"><b>횟수권 ${p.credits}회</b><span>기간 없이 쓸 수 있어요</span></div>`);
+  if (!c.length) c.push(`<div class="chip"><b>0회</b><span>아래에서 이용권을 사면 바로 쓸 수 있어요</span></div>`);
+  $('#pass').innerHTML = c.join('');
+}
+
+const OPEN = {}, DET = {}, SEL = {}, ANIM = new Set();
+const IMGV = (B && B.imgv) || '';
+const img = (k, n, sz) => n ? `<img src="/img/${k}/${sz}x${sz}/${encodeURIComponent(n)}${IMGV ? '?v=' + IMGV : ''}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '';
+const tacHtml = ts => (ts || []).map(t => `<span class="ti">${img('S', t, 44)}${esc(t)}</span>`).join('') || '<span class="ti">전법 없음</span>';
+let JOBS = [];
+const SN = ['무력', '지력', '통솔', '선공'];
+const grade = u => (u.eval && u.eval.grade) ? `<span class="gr ${esc(u.eval.grade)}">${esc(u.eval.grade)}</span>` : '';
+
+function unitHtml(u, i, jid) {
+  const hs = (u.heroes || []).map(h => `<div class="hero">${img('H', h.n, 88).replace('<img ', '<img class="ph" ')}<b>${esc(h.n)}</b><small>${esc([h.nation, h.pos].filter(Boolean).join(' · '))}</small><div style="clear:both">${tacHtml(h.tactics)}</div></div>`).join('');
+  const key = jid + ':' + (i - 1), open = OPEN[key];
+  const tags = [u.from_known ? '<span class="tag">다른 분석에서 승률이 높았던 부대</span>' : '',
+    u.seen ? `<span class="tag">다른 분석 ${u.seen.n}번 · 평균 ${pct(u.seen.rate)}</span>` : ''].join('');
+  return `<div class="unit ${open ? 'open' : ''}" data-u="${esc(key)}"><div class="hd"><div><b>${i}부대</b> · ${esc(u.form || '진형 없음')}${grade(u)}</div><div class="rate">${pct(u.rate || 0)}</div></div>`
+    + `<div class="heroes">${hs}</div>${tags}<div class="note" style="margin-top:6px">${open ? '▴ 접기' : '▾ 눌러서 스탯·상성표·종합 평가·전보 보기'}</div>${open ? detHtml(u, jid, i - 1) : ''}</div>`;
+}
+
+function statHtml(u) {
+  if (!u.stats || !u.stats.length) return '<div class="note">이 결과에는 스탯 기록이 없어요(새로 분석하면 보여요).</div>';
+  return `<div class="sg">${u.stats.map(x => {
+    const cap = 50 + 10 * (x.stone || 0), sum = (x.add || []).reduce((a, b) => a + b, 0);
+    return `<div class="hero"><b>${esc(x.n)}</b><small>돌 ${x.stone || 0}단계 · 포인트 ${sum}/${cap}${x.auto ? ' · 티어덱 배분대로 자동' : ' · 내가 넣은 배분'}</small><div>${SN.map((k, q) => `<span>${k} ${Math.round(x.b[q])}${x.add[q] ? `<em> +${x.add[q]}</em>` : ''}</span>`).join('')}</div></div>`;
+  }).join('')}</div><div class="note">레벨 50 = 50포인트, 돌 1개당 10포인트. 표시한 능력치는 진영·건물 기술(+20)까지 더한 전투 시작 값이에요.</div>`;
+}
+
+function evalHtml(u) {
+  const e = u.eval || {}; if (!e.grade) return '';
+  const bar = (l, v, t) => `<div class="evr">${l} <b>${t}</b><div class="b"><i style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></i></div></div>`;
+  return `<div class="ev">${bar('승률', e.rate, pct(e.rate))}${bar('안정성 (가장 어려운 3덱 평균)', e.stable, pct(e.stable))}`
+    + (e.fire != null ? bar('화력 (양쪽 피해 중 내 몫)', e.fire, pct(e.fire)) + bar('생존 (끝까지 남은 장수)', e.surv, pct(e.surv)) : '') + `</div>`
+    + `<div class="note">${e.turns != null ? `평균 ${e.turns}턴 · ` : ''}${e.carry ? `주력 ${esc(e.carry)} · ` : ''}어려운 상대: ${(e.hard || []).map(esc).join(', ') || '-'}${(e.easy || []).length ? ` · 쉬운 상대: ${e.easy.map(esc).join(', ')}` : ''}</div>`;
+}
+
+function detHtml(u, jid, k) {
+  const key = jid + ':' + k, d = DET[key], job = JOBS.find(j => j.id === jid) || {}, opp = (job.result || {}).opponents || [];
+  const rows = (u.per || []).map((p, q) => {
+    const r = p.runs ? p.win / p.runs : 0, cls = r >= .7 ? 'hi' : r < .4 ? 'lo' : '';
+    return `<tr class="r ${SEL[key] === q ? 'on' : ''}" data-b="${q}" style="--d:${q}"><td>${esc(p.name)}<div class="note" style="margin:0">${esc(p.tier || (opp[q] || {}).tier || '')}</div><div class="oh">${((opp[q] || {}).team || []).map(x => img('H', x.n, 44)).join('')}</div></td><td style="width:38%"><div class="b"><i style="width:${Math.round(r * 100)}%"></i></div></td><td class="pc ${cls}">${pct(r)}</td><td class="note" style="margin:0">${p.win}/${p.runs}</td></tr>`
+      + (SEL[key] === q ? `<tr><td colspan="4">${battleHtml(d, q, opp[q], u)}</td></tr>` : '');
+  }).join('');
+  const an = !ANIM.has(key); ANIM.add(key);
+  return `<div class="det${an ? ' anim' : ''}"><h3>스탯 (자동 배분 포함)</h3>${statHtml(u)}<h3>종합 능력 평가</h3>${evalHtml(u)}`
+    + `<h3>티어덱 상성표 · 상대를 누르면 전보</h3><table class="mt">${rows}</table>`
+    + `<div class="note">상대 티어덱은 돌 0단계(50포인트)를 티어덱 스탯 칸대로 배분했어요. 승률은 상대마다 좌우를 바꿔 겨룬 값이에요.</div></div>`;
+}
+
+function battleHtml(d, q, o, u0) {
+  if (d === undefined) return '<div class="note"><span class="spin"></span>전보를 불러오는 중</div>';
+  if (d === null) return '<div class="msg err">전보를 불러오지 못했어요.</div>';
+  const b = d[q]; if (!b) return '<div class="note">이 결과에는 전보가 없어요(새로 분석하면 보여요).</div>';
+  const H = b.H || [], st = b.stats || [[], []], nm = i => (H[i] || {}).n || '?', side = i => i < 3 ? 0 : 1;
+  const team = (t) => (st[t] || []).map((x, i) => {
+    const sk = t ? (((o || {}).team || [])[i] || {}).sk || [] : [];
+    const sk2 = t ? sk : (((u0 || {}).heroes || []).find(h => h.n === x.n) || {}).tactics || [];
+    return `<tr><td class="a${t}">${img('H', x.n, 52).replace('<img ', '<img class="tp" ')}${esc(x.n)}<div>${tacHtml(sk2)}</div></td><td>${SN.map((s, k) => `${s[0]} ${x.b[k]}`).join(' · ')}</td><td class="note" style="margin:0">${x.add.some(Boolean) ? SN.map((s, k) => x.add[k] ? `${s} +${x.add[k]}` : '').filter(Boolean).join(' ') : ''}</td></tr>`;
+  }).join('');
+  const hero = H.map((h, i) => `<tr><td class="a${side(i)}">${esc(h.n)}</td><td>${h.dealt.toLocaleString()}</td><td>${h.taken.toLocaleString()}</td><td>${(h.lost || 0).toLocaleString()}</td><td>${h.healed.toLocaleString()}</td><td>${Math.round(h.surv * 100)}%</td></tr>`).join('');
+  const L = b.log || {}, tg = L.tags || [], ev = L.ev || [], res = L.w === 0 ? '<b class="a0">승리</b>' : L.w === 1 ? '<b class="a1">패배</b>' : '<b>무승부</b>';
+  const RS = {}; ev.forEach(e => { if (e[0] === 'r') RS[e[1]] = e[3]; });
+  const turns = []; ev.forEach(e => { if (e[0] === 'r') return; const id = e[1] + '-' + e[2]; let t = turns.find(x => x.id === id); if (!t) turns.push(t = {id, r: e[1], t: e[2], es: []}); t.es.push(e); });
+  const line = e => {
+    if (e[0] === 'h') return `<div class="e"><span><span class="a${side(e[3])}">${esc(nm(e[3]))}</span> → <span class="a${side(e[4])}">${esc(nm(e[4]))}</span> ${esc(tg[e[5]])}${e[7] ? ' <span class="cr">★회심·묘책</span>' : ''}</span><span>-${e[6].toLocaleString()} (${e[8]}%)</span></div>`;
+    if (e[0] === '+') return `<div class="e"><span><span class="a${side(e[3])}">${esc(nm(e[3]))}</span> → ${esc(nm(e[4]))} ${esc(tg[e[5]])}</span><span class="a0">+${e[6].toLocaleString()}</span></div>`;
+    if (e[0] === 'd') return `<div class="e"><span>${esc(nm(e[4]))} 피신 (${esc(tg[e[5]])})</span><span></span></div>`;
+    if (e[0] === 's') return `<div class="e"><span><span class="a${side(e[3])}">${esc(nm(e[3]))}</span> ${esc(tg[e[4]])}</span><span>상태</span></div>`;
+    if (e[0] === 'n') return `<div class="e note" style="margin:0"><span>남은 병력: ${e[3].map((v, i) => `<span class="a${side(i)}">${esc(nm(i))} ${v.toLocaleString()}</span>`).join(' · ')}</span></div>`;
+    return '';
+  };
+  const lg = turns.map((t, i) => { const head = t.r > 1 && (i === 0 || turns[i - 1].r !== t.r) ? `<div class="rd">${t.r}라운드 · 부상병은 돌아오고 손실만 빼고 다시 싸워요${RS[t.r] ? `<div class="note" style="margin:4px 0 0;font-weight:400">${RS[t.r].map((x, i) => `<span class="a${side(i)}">${esc(nm(i))} ${x[0].toLocaleString()}</span> (손실 ${x[1].toLocaleString()})`).join(' · ')}</div>` : ''}</div>` : ''; const dm = [0, 1].map(s => t.es.filter(e => e[0] === 'h' && side(e[3]) === s).reduce((a, e) => a + e[6], 0));
+    return head + `<details><summary>${t.r}라운드 ${t.t}턴 · <span class="a0">내 덱 ${dm[0].toLocaleString()}</span> · <span class="a1">상대 ${dm[1].toLocaleString()}</span></summary>${t.es.map(line).join('')}</details>`; }).join('');
+  const pts = ev.filter(e => e[0] === 'n' || e[0] === 'r').map(e => { const hp = e[0] === 'r' ? e[3].map(x => x[0]) : e[3]; return [hp.slice(0, 3).reduce((a, b) => a + b, 0), hp.slice(3).reduce((a, b) => a + b, 0), e[0] === 'r' ? e[1] : 0]; });
+  let chart = '';
+  if (pts.length > 1) {
+    const W = 300, Hh = 100, mx = Math.max(1, ...pts.map(p => Math.max(p[0], p[1]))), X = i => 8 + i * (W - 16) / (pts.length - 1), Y = v => 8 + (1 - v / mx) * (Hh - 22);
+    const line = (k, c) => { const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p[k]).toFixed(1)}`).join(''); return `<path class="ln ${c}" style="--len:2000" d="${d}"/>`; };
+    const rl = pts.map((p, i) => p[2] ? `<line class="gd" x1="${X(i)}" x2="${X(i)}" y1="6" y2="${Hh - 14}"/><text x="${X(i) + 2}" y="14">${p[2]}라운드</text>` : '').join('');
+    chart = `<div class="note" style="margin:8px 0 0">턴마다 남은 병력 <span class="a0">— 내 덱</span> <span class="a1">— 상대</span></div><svg class="tc" viewBox="0 0 ${W} ${Hh}">${rl}${line(0, 'a')}${line(1, 'e')}<text x="8" y="${Hh - 2}">1턴</text><text x="${W - 40}" y="${Hh - 2}">${L.turns}턴</text></svg>`;
+  }
+  return `<div class="bt"><b>${esc((o || {}).name || '')}</b> <span class="note">${esc((o || {}).form || '')}</span><table>${team(0)}${team(1)}</table>`
+    + `<div class="note">내 덱 왼쪽으로 ${b.runs}판: ${b.win}승 ${b.loss}패 ${b.draw}무 · 평균 ${b.turns}턴</div>`
+    + `<table><tr><th>장수</th><th>준 피해</th><th>받은 피해</th><th>손실</th><th>회복</th><th>생존</th></tr>${hero}</table>`
+    + `<div style="margin-top:8px"><b>첫 판 전보</b> ${res} · ${Math.max(1, ...turns.map(t => t.r))}라운드 ${L.turns}턴 · 남은 병력 ${(L.rem || []).map(x => x.toLocaleString()).join(' : ')}${L.cut ? ' · 길어서 앞부분만' : ''}</div>${chart}<div class="lg">${lg}</div></div>`;
+}
+
+async function loadDet(jid, k) {
+  const key = jid + ':' + k; if (key in DET) return;
+  DET[key] = undefined;
+  try { DET[key] = (await api('detail', {job: jid, unit: k})).battles || []; } catch (e) { DET[key] = null; }
+  renderJobs(JOBS);
+}
+
+document.addEventListener('click', e => {
+  const row = e.target.closest('tr.r');
+  if (row) { const key = row.closest('.unit').dataset.u, q = +row.dataset.b; SEL[key] = SEL[key] === q ? null : q; const [jid, k] = key.split(':'); loadDet(jid, +k); renderJobs(JOBS); return; }
+  if (e.target.closest('.det')) return;
+  const u = e.target.closest('.unit[data-u]'); if (!u) return;
+  OPEN[u.dataset.u] = !OPEN[u.dataset.u]; renderJobs(JOBS);
+});
+
+function renderJobs(js) {
+  JOBS = js;
+  if (!js.length) { $('#jobs').innerHTML = '<div class="note">아직 분석한 기록이 없어요.</div>'; return; }
+  $('#jobs').innerHTML = js.map(j => {
+    const lab = {queued: '준비 중', running: '분석 중', done: '완료', failed: '실패'}[j.status] || j.status;
+    let body = '';
+    if (j.status === 'queued' || j.status === 'running') body = `<div class="msg"><span class="spin"></span>${esc(j.progress || '분석 중이에요')}</div>`;
+    else if (j.status === 'failed') body = `<div class="msg err">${esc(j.error)}</div>`;
+    else if (j.result) {
+      const r = j.result, avg = r.units.reduce((a, u) => a + u.rate, 0) / (r.units.length || 1);
+      const base = (r.baseline || []), bavg = base.length ? base.reduce((a, u) => a + u.rate, 0) / base.length : null;
+      body = `<div class="note">보유 장수 ${r.owned?.heroes ?? '-'}명 · 전법 ${r.owned?.tactics ?? '-'}개 · 상대 티어덱 ${r.opponents.length}개와 겨룸${r.search_opponents ? ` (고를 때는 상위 ${r.search_opponents}덱)` : ''}</div>`
+        + `<div class="msg">5부대 평균 <b>${pct(avg)}</b>${bavg != null ? ` (기존 /추천 5부대 평균 ${pct(bavg)})` : ''}</div>`
+        + r.units.map((u, k) => unitHtml(u, k + 1, j.id)).join('');
+    }
+    return `<div class="job"><div class="row"><span class="st ${esc(j.status)}">${lab}</span><b>${esc(({3:'W1',5:'W2'})[+j.season]||'시즌 '+j.season)}</b><span class="note" style="margin:0">${j.created ? day(j.created) : ''}</span></div>${body}</div>`;
+  }).join('');
+  const busy = js.some(j => j.status === 'queued' || j.status === 'running');
+  $('#start').disabled = !B.paused && (busy || !B.ready);
+  clearTimeout(timer); if (busy) timer = setTimeout(refresh, 15000);
+}
+
+async function refresh() {
+  try { const s = await api('state'); renderPass(s.pass); renderJobs(s.jobs); }
+  catch (e) { $('#startMsg').className = 'msg err'; $('#startMsg').textContent = e.message; }
+}
+
+function prodCards() {
+  return B.products.map(p => {
+    const ds = p.credits ? `${p.credits}회 쓸 수 있어요. 기간 제한이 없어요.` : `${p.days}일 동안 30일마다 ${B.period_runs}회까지 쓸 수 있어요.`;
+    return `<div class="prod"><div class="nm">${esc(p.name)}</div><div class="pr">${won(p.price)}</div><div class="ds">${ds}</div><button class="btn ghost" data-p="${esc(p.id)}">구매하기</button></div>`;
+  }).join('');
+}
+function payOpen(msg) {
+  if (msg) $('#payMsg').textContent = msg;
+  const box = $('#payProds'); box.innerHTML = prodCards();
+  box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => buy(b.dataset.p, b, '#payBuyMsg'));
+  if (!B.live) $('#payBuyMsg').innerHTML = B.owner ? '<span class="note">결제 연동 전이라 제작자에게만 테스트 결제(실제 결제 없음)가 보여요.</span>' : '<span class="note">결제를 준비하고 있어요.</span>';
+  $('#pay').classList.add('on');
+}
+function payClose() { $('#pay').classList.remove('on'); }
+function freeClose() { $('#freeq').classList.remove('on'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { payClose(); freeClose(); } });
+const noPass = p => p && !p.open && !p.free && !p.left && !p.credits;
+function renderProds() {
+  $('#prods').innerHTML = B.products.map(p => {
+    const ds = p.credits ? `${p.credits}회 쓸 수 있어요. 기간 제한이 없어요.` : `${p.days}일 동안 30일마다 ${B.period_runs}회까지 쓸 수 있어요.`;
+    return `<div class="prod"><div class="nm">${esc(p.name)}</div><div class="pr">${won(p.price)}</div><div class="ds">${ds}</div><button class="btn ghost" data-p="${esc(p.id)}">구매하기</button></div>`;
+  }).join('');
+  if (!B.live) $('#buyMsg').innerHTML = B.owner ? '<span class="note">결제 연동 전이라 제작자에게만 테스트 결제(실제 결제 없음)가 보여요.</span>' : '<span class="note">결제를 준비하고 있어요.</span>';
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => buy(b.dataset.p, b));
+}
+
+async function buy(id, btn, where) {
+  const m = $(where || '#buyMsg'); m.className = 'msg'; btn.disabled = true;
+  try {
+    const o = await api('buy', {product: id});
+    if (o.test) {
+      if (!confirm(`테스트 결제: ${o.goodname} ${won(o.price)}\n실제 결제 없이 이용권을 넣어요.`)) return;
+      const s = await api('testpay', {order: o.order}); renderPass(s.pass); m.className = 'msg ok'; m.textContent = '테스트 이용권을 넣었어요.'; if (where) setTimeout(payClose, 900); return;
+    }
+    if (typeof PayApp === 'undefined') throw new Error('결제 모듈을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.');
+    const p = o.payapp;
+    PayApp.setDefault('userid', p.userid); PayApp.setDefault('shopname', p.shopname);
+    PayApp.setParam('goodname', o.goodname); PayApp.setParam('price', String(o.price));
+    PayApp.setParam('feedbackurl', p.feedbackurl); PayApp.setParam('returnurl', p.returnurl);
+    PayApp.setParam('var1', p.var1); PayApp.setParam('var2', p.var2);
+    PayApp.setParam('checkretry', 'y'); PayApp.setParam('smsuse', 'n');
+    PayApp.payrequest();
+    m.textContent = '결제창에서 결제를 마치면 이용권이 바로 들어와요.';
+    let n = 0; const poll = async () => { await refresh(); if (++n < 40) setTimeout(poll, 6000); }; setTimeout(poll, 6000);
+  } catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+  finally { btn.disabled = false; }
+}
+
+const onlyFree = p => p && (p.open || (p.free && !p.left && !p.credits));
+async function runStart() {
+  const m = $('#startMsg'); m.className = 'msg'; m.textContent = '';
+  $('#start').disabled = true;
+  try { const s = await api('start', {season: +$('#season').value}); renderPass(s.pass); renderJobs(s.jobs); m.className = 'msg ok'; m.textContent = '분석을 시작했어요. 10~15분쯤 걸려요.'; }
+  catch (e) { m.className = 'msg err'; m.textContent = e.message; $('#start').disabled = false; if (e.code === 'paused') { B.paused = e.message; alert(e.message); return; } if (e.code === 'pass') { m.textContent = ''; payOpen(e.message); } }
+}
+$('#start').onclick = () => {
+  if (B.paused) { alert(B.paused); $('#startMsg').className = 'msg'; $('#startMsg').textContent = B.paused; return; }   // 엔진 고치는 동안 멈춤(서버도 막음)
+  if (noPass(PASS)) { payOpen(); return; }                       // 무료 1회를 쓴 뒤에는 누르면 바로 이용권 구매 창
+  if (onlyFree(PASS)) { $('#freeQ').innerHTML = PASS.open ? '지금은 테스트 기간이라 무료예요.' : '무료로 1회 가능합니다.'; $('#freeq').classList.add('on'); return; }   // 무료 1회: 도감을 다 채웠는지 먼저 묻는다(두배님 12-31)
+  runStart();
+};
+$('#freeYes').onclick = () => { freeClose(); runStart(); };
+
+const Q = new URLSearchParams(location.search), QS = +Q.get('s'), LOCK = Q.get('go') === '1' && B.seasons.includes(QS);   // 내정보 덱추천: 현재 시즌으로 고정
+if (LOCK) B.season = QS;
+$('#season').innerHTML = B.seasons.map(s => `<option value="${s}"${s === B.season ? ' selected' : ''}>${({3:'W1',5:'W2'})[+s]||'시즌 '+s}</option>`).join('');
+if (LOCK) { $('#season').disabled = true; $('#season').title = '내정보 덱추천은 현재 시즌으로 분석해요'; }
+if (!B.ready && !B.paused) { $('#start').disabled = true; $('#startMsg').className = 'msg'; $('#startMsg').textContent = '서버 분석을 준비하고 있어요.'; }
+renderProds();
+if (B.paused) { $('#startMsg').className = 'msg'; $('#startMsg').textContent = B.paused; if (Q.get('go') === '1') alert(B.paused); }
+refresh().then(() => { if (!B.paused && new URLSearchParams(location.search).get('go') === '1' && B.ready && PASS && !$('#start').disabled) $('#start').click(); });   // 내정보 '덱추천' 버튼으로 들어오면 바로 무료 확인·이용권 창을 띄움
+</script>
+</body>
+</html>

@@ -134,6 +134,18 @@ h2{font-size:15px;color:var(--gold);margin:18px 0 8px}.chip{display:inline-block
   .reco-hero-card .pic{width:50px;margin:0}.reco-hero-card .tac .t{overflow-wrap:anywhere}
   .reco-detail .votes{margin-left:0}
 }
+
+.rk-head{position:relative;margin:6px 0 4px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(100deg,var(--card) 55%,var(--card2));border-left:4px solid var(--gold)}.rk-head h2{margin:0 0 2px;font-size:22px}
+.rk-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}.rk-hl{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}.rk-hl>b{font-size:14px}.rk-hl .rk-pics img{width:64px;height:82px}.rk-hl .sbtn{align-self:flex-start}
+.rk-big{font-size:30px;font-weight:800;color:var(--gold);line-height:1.1}.rk-big small{font-size:15px;color:var(--mute)}.rk-tier{align-self:flex-start;background:var(--gold);color:#2b2000;border-radius:10px;padding:0 9px;font-size:12px;font-weight:800}
+.rk-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}.rk-tools .sq{flex:1;min-width:200px}.sbtn.on{background:var(--gold);color:#2b2000;border-color:var(--gold);font-weight:700}
+.rk-hd,.rk-row{display:grid;grid-template-columns:34px minmax(0,2.2fr) minmax(0,1.6fr) 56px 128px;gap:10px;align-items:center}.rk-hd{color:var(--mute);font-size:11px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.rk-row{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px;cursor:pointer}.rk-row:hover{border-color:var(--gold)}
+.rk-no{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--mute)}.rk-no.n1{background:#c0443a;color:#fff}.rk-no.n2{background:#8aa0b4;color:#fff}.rk-no.n3{background:#a86b45;color:#fff}
+.rk-deck{display:flex;gap:8px;align-items:center;min-width:0}.rk-pics{display:flex;gap:3px;flex:none}.rk-pics img{width:40px;height:48px;object-fit:cover;object-position:top;border-radius:5px;border:1px solid var(--gold)}.rk-nm{display:flex;flex-direction:column;gap:2px;min-width:0}.rk-act{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}.rk-act .sbtn{padding:3px 9px;font-size:12px}
+.rk-tacs{display:flex;flex-direction:column;gap:2px;font-size:12px}.rk-tac{display:flex;align-items:center;gap:5px}.rk-tac img{width:18px;height:18px;border-radius:4px;object-fit:cover;object-position:top}.rk-t{font-weight:800;color:var(--gold)}
+.rk-ok{color:#2e9f5f;font-weight:700;font-size:12px}.rk-lack{color:var(--mute);font-size:12px}.rk-dt{background:var(--card2);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:8px 10px;margin-top:-4px}.rk-empty{padding:14px}
+@media(max-width:760px){.rk-top{grid-template-columns:minmax(0,1fr)}.rk-hd{display:none}.rk-row{grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"no deck t" ". tacs tacs" ". st st"}.rk-no{grid-area:no}.rk-deck{grid-area:deck}.rk-tacs{grid-area:tacs}.rk-t{grid-area:t}.rk-row>span:last-child{grid-area:st}.rk-pics img{width:34px;height:42px}}
 </style></head><body><div class="wrap" id="app"></div>
 <script>
 const PH='data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20104%20160%22%3E%3Crect%20width%3D%22104%22%20height%3D%22160%22%20rx%3D%228%22%20fill%3D%22%231d2430%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2298%22%20height%3D%22154%22%20rx%3D%226%22%20fill%3D%22none%22%20stroke%3D%22%235b6678%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%225%204%22%2F%3E%3Ccircle%20cx%3D%2252%22%20cy%3D%2258%22%20r%3D%2217%22%20fill%3D%22none%22%20stroke%3D%22%237a8599%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M52%2050v10l7%205%22%20fill%3D%22none%22%20stroke%3D%22%237a8599%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Ctext%20x%3D%2252%22%20y%3D%22102%22%20text-anchor%3D%22middle%22%20font-family%3D%22Malgun%20Gothic%2CApple%20SD%20Gothic%20Neo%2CNoto%20Sans%20KR%2Csans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20fill%3D%22%23c9d1de%22%3E%EC%9D%B4%EB%AF%B8%EC%A7%80%3C%2Ftext%3E%3Ctext%20x%3D%2252%22%20y%3D%22124%22%20text-anchor%3D%22middle%22%20font-family%3D%22Malgun%20Gothic%2CApple%20SD%20Gothic%20Neo%2CNoto%20Sans%20KR%2Csans-serif%22%20font-size%3D%2215%22%20font-weight%3D%22700%22%20fill%3D%22%23c9d1de%22%3E%EC%A4%80%EB%B9%84%EC%A4%91%3C%2Ftext%3E%3C%2Fsvg%3E';const IMS=b=>!b?'':(b.startsWith('/img/')||b.startsWith('data:'))?b:'data:image/jpeg;base64,'+b;const D=__DATA__;const ERR=__ERR__;const $=s=>document.querySelector(s);
@@ -151,7 +163,7 @@ function vote(i,scope,kind){const u=US()[i];if(scope==='h')post({op:'vote',scope
 function tg(k){const e=document.getElementById('dt'+k),a=document.getElementById('ar'+k);const o=e.style.display==='none';e.style.display=o?'':'none';a.textContent=o?'▾':'▸'}
 function acctSel(){if(!(D.accts||[]).length)return '';return `<select class="sbtn" style="margin-left:8px" onchange="acctGo(this.value)"><option value="">${esc(D.mainName||'본계')} (본계)</option>${D.accts.map(a=>`<option value="${esc(a.cid)}" ${a.cid===D.acct?'selected':''}>${esc(a.name)} (부계)</option>`).join('')}</select>`}
 function acctGo(v){const u=new URL(location.href);v?u.searchParams.set('acct',v):u.searchParams.delete('acct');location.href=u.toString()}
-let TRS=null,OWNS=null,OQ='',OF='all',DIRTY=false;
+let TRS=null,OWNS=null,OQ='',OF='all',DIRTY=false,RKQ='',RKS='tier',RKROWS=()=>'';
 async function setTr(name,k){TRS=TRS||Object.assign({},D.own.tr||{});const n=(TRS[name]||0)===k?k-1:k;
   try{const r=await fetch('/api/reco',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:D.t,acct:D.acct||'',season:D.season,op:'tr',name,n})});const j=await r.json();if(!j.ok){alert(j.error||'실패');return}}catch(e){alert('네트워크 오류');return}
   TRS[name]=n;DIRTY=true;const y=scrollY;draw();scrollTo(0,y)}
@@ -227,7 +239,7 @@ function tinfo(u){if(!u.name||!u.heroes.some(h=>h.ti&&Object.values(h.ti).some(v
 // The same opponents, troop counts and trial count are used for every candidate.
 // Seeded trials make retries stable; swapping sides avoids a left-side advantage.
 // ---- 티어덱 상대 모의 승률 저장소: 같은 덱(장수·전법·진형)·같은 상대·같은 엔진 값이면 저장한 결과를 그대로 조회한다 ----
-const SIMCK='sim_cache_v1',SIMVER=1;
+const SIMCK='sim_cache_v1',SIMVER=2;   /* 2: 배분 없는 장수 스탯 포인트 자동 배분(12-31) */
 const SIMC=(()=>{try{return JSON.parse(localStorage.getItem(SIMCK)||'{}')||{}}catch(e){return{}}})();
 let simSaveT=0;
 function simHash(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
@@ -246,8 +258,24 @@ async function simSrvGet(keys){keys=keys.filter(k=>!SIMC[k]);if(!keys.length)ret
 let simPutQ={},simPutT=0;
 function simSrvPut(key,r){simPutQ[key]=r;clearTimeout(simPutT);simPutT=setTimeout(()=>{const items=simPutQ;simPutQ={};simApi({op:'sput',items}).catch(()=>{})},1500)}
 function recommendationSeed(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
-function recommendationTeam(cards,mine=false){
-  return cards.map(h=>({n:h.n,sk:(h.tac||[]).map(t=>t.n),x:mine?{add:h.add||[0,0,0,0]}:{}}));
+/* 티어덱 '스탯' 칸 글: 덱 이름이 있으면 그 덱의 칸, 없으면 그 장수에게 가장 자주 적힌 글(배분 없는 장수 자동 배분용) */
+let PLANS=null;
+function planOf(n,deck){const d=deck&&((D.rank&&D.rank.decks)||[]).find(x=>x.name===deck);
+  if(d){const k=(d.cards||[]).findIndex(c=>c.n===n),c=k>=0?((d.ts||[])[k]||[])[0]:'';if(c)return c}
+  if(!PLANS){PLANS={};const cnt={};((D.rank&&D.rank.decks)||[]).forEach(x=>(x.cards||[]).forEach((c,k)=>{const t=(((x.ts||[])[k]||[])[0]||'').trim();if(t){const m=cnt[c.n]=cnt[c.n]||{};m[t]=(m[t]||0)+1}}));
+    Object.entries(cnt).forEach(([h,m])=>PLANS[h]=Object.keys(m).sort((a,b)=>m[b]-m[a])[0])}
+  return PLANS[n]||''}
+/* 장비·병법·병종(두배님 12-31: 추천 계산에도 넣기): 그 덱의 칸 → 없으면 티어덱에서 그 장수에 가장 자주 적힌 칸 → 장비가 비면 추천 장비 */
+let GEARS=null;
+const GEAR_K=['병종','병종 특화','장비 특성','장비 특기'];
+function gearCells(n,deck){const DS=(D.rank&&D.rank.decks)||[],at=(d,k)=>{const o={};GEAR_K.forEach(key=>o[key]=((d.info||{})[key]||[])[k]);o['병법']=(d.cards[k]||{}).bf||((d.info||{})['병법']||[])[k];return o};
+  const d=deck&&DS.find(x=>x.name===deck);if(d){const k=(d.cards||[]).findIndex(c=>c.n===n);if(k>=0)return at(d,k)}
+  if(!GEARS){GEARS={};const cnt={};DS.forEach(x=>(x.cards||[]).forEach((c,k)=>{const o=at(x,k),key=JSON.stringify(o),m=cnt[c.n]=cnt[c.n]||{};if(m[key])m[key].c++;else m[key]={c:1,o}}));
+    Object.entries(cnt).forEach(([h,m])=>GEARS[h]=Object.values(m).sort((a,b)=>b.c-a.c)[0].o)}
+  return GEARS[n]||{}}
+function gearOf(n,deck,sk,ti,eq){const t=ti&&Object.keys(ti).some(k=>[].concat(ti[k]||[]).join('').trim())?ti:gearCells(n,deck),g=simGear(n,t,sk,SHD,SSKD,eq&&eq.trait?eq:null);delete g.src;return g}
+function recommendationTeam(cards,mine=false,deck=''){
+  return cards.map(h=>{const sk=(h.tac||[]).map(t=>t.n);return {n:h.n,sk,x:{...gearOf(h.n,deck,sk,h.ti,h.eq),...(mine?{add:h.add||[0,0,0,0],stone:+h.tr||0,plan:planOf(h.n)}:{plan:planOf(h.n,deck)})}}});
 }
 function recommendationValid(team){
   return team.length===3&&new Set(team.map(h=>h.n)).size===3&&team.every(h=>{
@@ -256,7 +284,7 @@ function recommendationValid(team){
   });
 }
 function chooseRecommendations(ranked){
-  const heroes=new Set(),skills=new Set(),out=[],nk=s=>s.replace(/[\s·\-]/g,'');
+  const heroes=new Set(),skills=new Set(),out=[],nk=s=>s.replace(/[\s·\-*]/g,'');
   for(const u of ranked){
     const hh=u.heroes.map(h=>h.n),ss=u.heroes.flatMap(h=>(h.tac||[]).map(t=>nk(t.n)));
     if(new Set(hh).size!==3||new Set(ss).size!==ss.length||hh.some(n=>heroes.has(n))||ss.some(n=>skills.has(n)))continue;
@@ -270,7 +298,7 @@ const RECO_OPP=8;   // 승률을 겨루는 상대 티어덱 수(기본: 티어 �
 // 저장 항목: {base} = 티어덱 그대로 / {base,name,f,h,t} = 티어덱을 고친 덱 / {base:'',name,f,h,t} = 직접 만든 덱
 function oppBase(name){return name?((D.rank&&D.rank.decks)||[]).find(d=>d.name===name)||null:null}
 function oppFromDeck(d){const c=d.cards||[];return {base:d.name,name:d.name,f:normForm(d.form),h:[0,1,2].map(k=>(c[k]||{}).n||''),t:[0,1,2].map(k=>((c[k]||{}).tac||[]).slice(0,2).map(t=>t.n))}}
-function oppTeam(o){return o.h.map((n,k)=>({n,sk:((o.t||[])[k]||[]).filter(Boolean),x:{}})).filter(x=>x.n)}
+function oppTeam(o){return o.h.map((n,k)=>{const sk=((o.t||[])[k]||[]).filter(Boolean);return {n,sk,x:{...(n?gearOf(n,o.base,sk):{}),plan:planOf(n,o.base)}}}).filter(x=>x.n)}
 function oppFull(x){
   if(!x||typeof x!=='object')return null;const d=oppBase(x.base);
   if(Array.isArray(x.h))return {base:d?d.name:'',name:String(x.name||(d&&d.name)||'내 덱'),f:x.f!=null?normForm(x.f):(d?normForm(d.form):''),
@@ -401,7 +429,7 @@ function meFrom(u){return {f:normForm(u.form),h:[0,1,2].map(k=>((u.heroes||[])[k
 function meKey(u){return JSON.stringify(meFrom(u))}
 function meDraft(u){const x=MED[meKey(u)];return x?{f:x.f||'',h:[0,1,2].map(k=>String((x.h||[])[k]||'')),t:[0,1,2].map(k=>(((x.t||[])[k])||[]).filter(Boolean).slice(0,2))}:meFrom(u)}
 function meChanged(u){return JSON.stringify(meDraft(u))!==meKey(u)}
-function meTeam(u,d){return d.h.map((n,k)=>{if(!n)return null;const o=(u.heroes||[]).find(h=>h.n===n);return {n,sk:(d.t[k]||[]).filter(Boolean),x:{add:o?(o.add||[0,0,0,0]):defA(n)}}}).filter(Boolean)}
+function meTeam(u,d){return d.h.map((n,k)=>{if(!n)return null;const o=(u.heroes||[]).find(h=>h.n===n),sk=(d.t[k]||[]).filter(Boolean);return {n,sk,x:{...gearOf(n,'',sk,o&&o.ti,o&&o.eq),add:o?(o.add||[0,0,0,0]):defA(n),stone:trOf(n),plan:planOf(n)}}}).filter(Boolean)}
 function meProblem(u,d){const hs=d.h.filter(Boolean);
   if(hs.length<3)return '장수 3명을 모두 골라 주세요';if(new Set(hs).size<3)return '같은 장수가 두 번 들어 있습니다';
   const ss=d.t.flat().filter(Boolean);if(new Set(ss).size<ss.length)return '같은 전법이 두 번 들어 있습니다';
@@ -432,7 +460,7 @@ function meResult(u,run,curSig){
 function meditPanel(u,i){
   if(MODE!=='pvp'||!u||!u.heroes)return'';
   const d=meDraft(u),ch=meChanged(u),pb=meProblem(u,d),dk=meKey(u),run=MEDX[dk];
-  const ko=(a,b)=>a.localeCompare(b,'ko'),oh=ownH(),os=ownS(),nk=s=>s.replace(/[\s·\-]/g,'');
+  const ko=(a,b)=>a.localeCompare(b,'ko'),oh=ownH(),os=ownS(),nk=s=>s.replace(/[\s·\-*]/g,'');
   const hs=D.all.h.filter(h=>(h.season||1)<=D.season).map(h=>h.n).sort((a,b)=>(oh.has(b)-oh.has(a))||ko(a,b));
   const ss=D.all.s.filter(s=>(s.season||1)<=D.season).map(s=>s.n).sort((a,b)=>(os.has(nk(b))||os.has(b))-(os.has(nk(a))||os.has(a))||ko(a,b));
   const lab=(x,own)=>own?x+' ✓':x;
@@ -507,11 +535,11 @@ function mine() {
   return title+modes+oppPanel()+`<div class="reco-layout"><div class="reco-list" role="group" aria-label="추천 부대 선택">${buttons}</div><div>${recommendationScore(US()[active])}${meditPanel(US()[active],active)}${unit(US()[active],active)}</div></div>`;
 }
 function rank(){const R=D.rank;
-  const own=new Set(D.ownsk||[]),nk=s=>s.replace(/[\s·\-]/g,'');
+  const own=new Set(D.ownsk||[]),nk=s=>s.replace(/[\s·\-*]/g,'');
   const rhero=h=>`<div class="h"><div class="pic">${h.img?`<img class="p" src="${IMS(h.img)}">`:`<img class="p" src="${PH}">`}<div class="lb">50 ${esc(h.n)}</div></div><div class="hi">
     <div class="hn">${esc(h.n)}${h.nation?`<span class="nat" style="background:${NAT[h.nation]||'#999'}">${esc(h.nation)}</span>`:''}</div>
     <div class="m">${esc([h.pos,h.troop].filter(Boolean).join(' · '))}${h.alts.length?` · 대체 ${esc(h.alts.join('/'))}`:''}</div><div class="sk">${esc(h.sk)}${h.sktype?` (${esc(h.sktype)})`:''}</div>
-    ${h.tac.map(t=>`<div class="tac" data-tip="${esc(tipHtml(t.n))}">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t ${own.has(nk(t.n))?'ownt':''}">${esc(t.n)}${own.has(nk(t.n))?' ✓':''}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc([t.type,t.trait].filter(Boolean).join('·'))}</span></div>${t.alt.length?`<div class="m">대체: ${esc(t.alt.join(' / '))}</div>`:''}</div></div>`).join('')}
+    ${h.tac.map(t=>t.memo?`<div class="tac memo"><div><div class="m">전법 메모: ${esc([t.n,...t.alt].join(' / '))}</div></div></div>`:`<div class="tac" data-tip="${esc(tipHtml(t.n))}">${t.img?`<img src="${IMS(t.img)}">`:`<img src="${PH}">`}<div><div class="t ${own.has(nk(t.n))?'ownt':''}">${esc(t.n)}${own.has(nk(t.n))?' ✓':''}</div><div class="k"><span class="${KC[t.kind]||''}">${esc(t.kind)}</span> <span class="m">${esc([t.type,t.trait].filter(Boolean).join('·'))}</span></div>${t.alt.length?`<div class="m">대체: ${esc(t.alt.join(' / '))}</div>`:''}</div></div>`).join('')}
     ${h.tac.length<2?'<div class="empty">추천 전법 정보 없음</div>':''}</div></div>`;
   const dinfo=d=>{const I=Object.assign({},d.info||{});if(I['병종']){I['병종']=I['병종'].map((c,i)=>trMerge(c,(I['병종 특화']||[])[i]));delete I['병종 특화']}const KS=Object.keys(TILB).filter(k=>(I[k]||[]).some(c=>(c||[]).length));if(!KS.length)return'';
     return `<details class="tinfo" open><summary>📋 티어덱 정보 — ${KS.map(k=>TILB[k]).join('·')}</summary>`+KS.map(k=>`<div style="margin:8px 0 3px;font-weight:800;color:#8a5a00">▸ ${TILB[k]}</div><div class="hs trow">${d.cards.map((c,i)=>`<div class="tc"><span class="m"><b>${esc(c.n)}</b> ${esc(((I[k]||[])[i]||[]).join(' · ')||'-')}</span></div>`).join('')}</div>`).join('')+`</details>`};
@@ -519,14 +547,37 @@ function rank(){const R=D.rank;
     return `<div class="m" style="margin-bottom:6px">${fm(d.form)}${d.note?' · '+esc(d.note):''} · <span style="color:#2e9f5f;font-weight:700">✓</span> = 내가 보유한 전법 · 장수마다 추천 전법 2개</div><div class="hs">${d.cards.map(rhero).join('')}</div>${dinfo(d)}`};
   const sorted=R.decks.map((d,k)=>({d,k})).sort((a,b)=>tierNum(a.d.tier)-tierNum(b.d.tier)||a.d.idx-b.d.idx);let lastT=null;
   const stt=d=>{const st=deckStat(d);const miss=[...st.mh.map(m=>`<div>🔸 장수 <b>${esc(m.want)}</b> 없음 → 대체 후보 ${m.sub.length?m.sub.map(esc).join(', '):'없음'}</div>`),...st.mt.map(m=>`<div>🔹 ${esc(m.hero)}의 전법 <b>${esc(m.want)}</b> 없음 → 대체 후보 ${m.sub.length?m.sub.map(esc).join(', '):'없음'}</div>`)].join('');return{st,miss}};
-  const dk=`<table><tr><th>티어</th><th>덱 (눌러서 전법·부족한 것 보기)</th><th>내 상황</th><th>내 추천</th></tr>${sorted.map(({d,k})=>{const{st,miss}=stt(d);const g=d.tier!==lastT;lastT=d.tier;
-    const badge=st.full?'<span class="ownt"><b>✓ 바로 편성 가능</b></span>':`<span class="m">장수 ${st.hh}/${st.th} · 전법 ${st.ht}/${st.tt}</span>`;
-    return `<tr class="rw" onclick="tg(${k})"><td><b>${g?esc(d.tier):''}</b></td><td><b>${esc(d.name)}</b> <span class="m" id="ar${k}">▸</span><div class="m">${esc(d.heroes.join(' · '))}</div></td><td>${badge}</td><td><button class="pin ${d.pin?'on':''}" onclick="event.stopPropagation();pin('${esc(d.name).replace(/'/g,"\\'")}',${!d.pin})">${d.pin?'📌 적용 중':'적용'}</button></td></tr><tr class="dt" id="dt${k}" style="display:none"><td></td><td colspan="3">${miss?`<div class="flow"><div><b>부족한 것 메우기</b><span>${miss}</span></div></div>`:''}${detail(d)}</td></tr>`}).join('')}</table>`;
+  const qs=s=>esc(s).replace(/'/g,"\\'");
+  const pics=d=>`<div class="rk-pics">${d.cards.map(c=>`<img src="${c.img?IMS(c.img):PH}" alt="${esc(c.n)}" title="${esc(c.n)}">`).join('')}</div>`;
+  const tacs=d=>d.cards.map(c=>{const ts=c.tac.filter(t=>!t.memo).slice(0,2).map(t=>t.n);return `<div class="rk-tac"><img src="${c.img?IMS(c.img):PH}" alt=""><span>${ts.length?esc(ts.join(' · ')):'<span class="m">추천 전법 정보 없음</span>'}</span></div>`}).join('');
+  const sts=sorted.map(o=>Object.assign(o,stt(o.d))),fulls=sts.filter(o=>o.st.full),rate=o=>(o.st.hh+o.st.ht)/Math.max(1,o.st.th+o.st.tt);
+  const near=fulls[0]||sts.slice().sort((a,b)=>rate(b)-rate(a))[0];
+  const badge=st=>st.full?'<span class="rk-ok">✓ 바로 편성 가능</span>':`<span class="rk-lack">장수 ${st.hh}/${st.th} · 전법 ${st.ht}/${st.tt}</span>`;
+  const top=sts.length?`<div class="rk-top">
+    <div class="rk-hl"><div class="m">티어 1위</div><b>${esc(sts[0].d.heroes.join(' · '))}</b>${pics(sts[0].d)}<span class="rk-tier">${esc(sts[0].d.tier)}</span></div>
+    <div class="rk-hl"><div class="m">${fulls.length?'내 보유로 바로 가능':'내 보유에 가장 가까운 덱'}</div><b>${esc(near.d.heroes.join(' · '))}</b>${pics(near.d)}${badge(near.st)}</div>
+    <div class="rk-hl"><div class="m">내 보유로 가능한 덱</div><div class="rk-big">${fulls.length}<small> / ${sts.length}</small></div><div class="m">도감에 보유 장수·전법을 넣으면 덱마다 바로 가능 여부와 부족한 장수를 알려 드려요.</div><button type="button" class="sbtn" onclick="setTab('dex')">보유 등록 ›</button></div>
+  </div>`:'';
+  RKROWS=()=>{const q=RKQ.trim().split(/\s+/).filter(Boolean);
+    let l=sts.filter(o=>q.every(w=>(o.d.name+' '+o.d.heroes.join(' ')).includes(w)));
+    if(RKS==='own')l=l.slice().sort((a,b)=>(b.st.full-a.st.full)||rate(b)-rate(a)||tierNum(a.d.tier)-tierNum(b.d.tier));
+    if(!l.length)return '<div class="m rk-empty">찾는 장수가 들어간 덱이 없어요.</div>';
+    return `<div class="rk-hd"><span>#</span><span>덱</span><span>추천 전법</span><span>티어</span><span>내 상황</span></div>`+l.map((o,i)=>{const{d,k,st,miss}=o;
+      return `<div class="rk-row" onclick="tg(${k})"><span class="rk-no ${i<3?'n'+(i+1):''}">${i+1}</span>
+        <div class="rk-deck">${pics(d)}<div class="rk-nm"><b>${esc(d.heroes.join(' · '))}</b><span class="m">${esc(d.name)} <span id="ar${k}">▸</span></span>
+          <div class="rk-act"><button type="button" class="sbtn" onclick="event.stopPropagation();tierPut('${qs(d.name)}')">편성기에 담기 (전법까지) ›</button><button class="pin ${d.pin?'on':''}" onclick="event.stopPropagation();pin('${qs(d.name)}',${!d.pin})">${d.pin?'📌 적용 중':'내 추천에 적용'}</button></div></div></div>
+        <div class="rk-tacs">${tacs(d)}</div><span class="rk-t">${esc(d.tier)}</span><span>${badge(st)}</span></div>
+        <div class="rk-dt" id="dt${k}" style="display:none">${miss?`<div class="flow"><div><b>부족한 것 메우기</b><span>${miss}</span></div></div>`:''}${detail(d)}</div>`}).join('')};
+  const dk=`<div class="rk-tools"><input class="sq" type="search" id="rkq" placeholder="장수 이름으로 덱 찾기 (여러 명은 띄어 쓰기)" value="${esc(RKQ)}" oninput="RKQ=this.value;document.getElementById('rklist').innerHTML=RKROWS()"><button type="button" class="sbtn ${RKS==='tier'?'on':''}" onclick="RKS='tier';draw()">티어 순</button><button type="button" class="sbtn ${RKS==='own'?'on':''}" onclick="RKS='own';draw()">내 상황 순</button></div><div class="rk-list" id="rklist">${RKROWS()}</div>`;
   const tc='';
   const KN={ht:'장수↔전법',tt:'전법↔전법',hh:'장수↔장수'};
   const sy=R.syn.length?`<table><tr><th>종류</th><th>궁합</th><th>점수</th><th>메모</th></tr>${R.syn.map(s=>`<tr><td>${KN[s.kind]||s.kind}</td><td><b>${esc(s.a)}</b> ↔ <b>${esc(s.b)}</b></td><td>${s.score>0?'+':''}${s.score}</td><td class="m">${esc(s.note)}</td></tr>`).join('')}</table>`:'<div class="m">저장된 시너지가 없습니다.</div>';
-  return `<h2>티어덱 — 티어 순서 · 내 보유 기준 부족한 것</h2><div class="m" style="margin-bottom:6px">티어별로 묶었고, <b>내 상황</b>은 내가 가진 장수·전법으로 이 덱을 얼마나 채울 수 있는지입니다. 덱을 누르면 부족한 장수·전법과 <b>대체 후보</b>가 나옵니다. 5부대를 한 번에 짜려면 <b>편성기</b>의 <b>✨ 내 상황 맞춤 자동 편성</b>을 쓰세요.</div>${dk}
+  return `<section class="rk-head"><h2>티어덱</h2><div class="m">덱 목록 · 추천 전법 · 내 보유 기준 · 시즌 ${esc(D.season)}</div></section>
+  <div class="m" style="margin:2px 0 8px">덱을 누르면 장수별 전법·부족한 장수와 <b>대체 후보</b>가 나와요. <b>편성기에 담기</b>를 누르면 빈 부대에 이 덱을 내 보유 기준으로 채워 편성기로 넘어가요.</div>
+  ${top}${dk}
   `}
+function tierPut(name){let i=BLD.findIndex(u=>!u.h.some(Boolean));if(i<0){if(!confirm('5부대가 모두 차 있어요. 5부대를 이 덱으로 바꿀까요?'))return;i=4}
+  fillTier(i,name);TAB='build';try{sessionStorage.setItem('rtab','build')}catch(e){}draw();scrollTo(0,0)}
 function ownList(){TRS=TRS||Object.assign({},D.own.tr||{});OWNS=OWNS||{h:new Set(D.own.h),s:new Set(D.own.s)};const q=OQ.replace(/\s/g,'');
   const keep=(n,o,ss,kwx)=>(ss||1)<=D.season&&(!q||n.replace(/\s/g,'').includes(q)||(kwx||'').replace(/\s/g,'').includes(q))&&(OF==='all'||(OF==='own')===o);
   const ko=(a,b)=>a.n.localeCompare(b.n,'ko');
@@ -557,7 +608,7 @@ function toggleMenu(){MENU=!MENU;draw()}
 function toggleLate(){LATE=!LATE;try{sessionStorage.setItem('rlate',LATE?'1':'0')}catch(e){}draw()}
 
 // ---------- 편성기 · 공유마켓 · 지략가 ----------
-const HM=Object.fromEntries(D.all.h.map(h=>[h.n,h])),SM=Object.fromEntries(D.all.s.map(x=>[x.n,x])),SNK=Object.fromEntries(D.all.s.map(x=>[x.n.replace(/[\s·\-]/g,''),x.n]));
+const HM=Object.fromEntries(D.all.h.map(h=>[h.n,h])),SM=Object.fromEntries(D.all.s.map(x=>[x.n,x])),SNK=Object.fromEntries(D.all.s.map(x=>[x.n.replace(/[\s·\-*]/g,''),x.n]));
 const Z4=()=>[0,0,0,0];
 const T0=()=>({h:['','',''],t:[['',''],['',''],['','']],f:'',a:[Z4(),Z4(),Z4()]});
 const mkU=u=>({h:[...u.h],t:[0,1,2].map(k=>{const a=[...((u.t||[])[k]||[])];while(a.length<2)a.push('');return a}),f:u.f||'',a:[0,1,2].map(k=>{const x=((u.a||[])[k]||[]).slice(0,4).map(v=>+v||0);while(x.length<4)x.push(0);return x}),n:u.n});
@@ -606,7 +657,7 @@ function clr(u,k,kind,j){if(kind==='h'){BLD[u].h[k]='';BLD[u].t[k]=['',''];BLD[u
 function clearAll(){if(!confirm('5부대를 모두 비울까요?'))return;BLD=[0,1,2,3,4].map(T0);PK=null;saveDraft();draw()}
 function fillTier(u,name){const d=D.rank.decks.find(x=>x.name===name);if(!d)return;const o=BLD[u];BLD[u]=T0();BLD[u].src=name;BLD[u].f=(d.form||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추행진':'추형진','기영진':'기형진','구형진':'구행진'}[x.trim()]||x.trim())).find(x=>D.forms[x])||'';const uh=usedH(),us=usedS(),oh=ownH(),os=ownS();
   d.slots.forEach((slot,k)=>{const h=slot.split('/').find(x=>oh.has(x)&&!uh.has(x)&&HM[x]&&(HM[x].season||1)<=D.season);if(!h)return;BLD[u].h[k]=h;uh.add(h);
-    ((d.tc||[])[k]||[]).slice(0,2).forEach((cell,j)=>{const t=cell.split(/[>\/]/).map(x=>SNK[x.trim().replace(/[\s·\-]/g,'')]).find(x=>x&&os.has(x)&&!us.has(x)&&(SM[x].season||1)<=D.season);if(t){BLD[u].t[k][j]=t;us.add(t)}})});
+    ((d.tc||[])[k]||[]).slice(0,2).forEach((cell,j)=>{const t=cell.split(/[>\/]/).map(x=>SNK[x.trim().replace(/[\s·\-*]/g,'')]).find(x=>x&&os.has(x)&&!us.has(x)&&(SM[x].season||1)<=D.season);if(t){BLD[u].t[k][j]=t;us.add(t)}})});
   recA(u,true);fixA(BLD[u]);saveDraft();draw()}
 function slotH(u,k) {
   const n=BLD[u].h[k],on=PK?.u===u&&PK.k===k&&PK.kind==='h',h=HM[n]||{};
@@ -620,10 +671,12 @@ function slotT(u,k,j) {
 
 
 const CAN_HOVER=window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches;let PD=null;
-const tipOf=x=>`${x.n} · ${x.grade}·${x.type}·${x.trait}${(x.kw||[]).length?'\n키워드: '+x.kw.join(', '):''}\n${x.desc||''}`;
+const SNM=k=>({3:'W1',5:'W2'})[+k]||'시즌'+k;   /* 시즌3은 W1, 시즌5는 W2로 부른다(두배님 12-31) */
+const AR=t=>String(t||'').replace(/[\d.]+\s*%?\s*(?:→|->)\s*(?=[\d.])/g,'');   /* 전법 설명은 → 뒤 수치만 보여 준다(두배님 12-31) */
+const tipOf=x=>`${x.n} · ${x.grade}·${x.type}·${x.trait}${(x.kw||[]).length?'\n키워드: '+x.kw.join(', '):''}\n${AR(x.desc)}`;
 function tacClick(n){if(CAN_HOVER){assign(n);return}PD=PD===n?null:n;const e=document.getElementById('pl'),d=document.getElementById('pdet');if(e)e.innerHTML=pickBody();if(d)d.innerHTML=pdetBody()}
 function hov(n){if(!CAN_HOVER)return;const d=document.getElementById('pdet');if(d)d.innerHTML=pdetBody(n,true)}
-function pdetBody(nm,hv){nm=nm||PD;if(!PK||PK.kind!=='t')return'';if(!nm)return`<div class="pdet empty"><span class="m">${CAN_HOVER?'전법에 마우스를 올리면 설명이 여기에 고정 표시됩니다':'전법을 누르면 설명이 여기에 표시됩니다'}</span></div>`;const x=SM[nm];if(!x)return'';return `<div class="pdet"><div class="nm">${imj(x.img,'ts')} <b>${esc(x.n)}</b> <span class="m">${esc(x.grade)}·${esc(x.type)}·${esc(x.trait)}</span></div>${(x.kw||[]).length?`<div class="kw" style="margin:2px 0">키워드: ${x.kw.map(esc).join(' · ')}</div>`:''}<div class="dsc">${esc(x.desc||'설명 없음')}</div>${hv?'<div class="m">클릭하면 적용됩니다</div>':`<div class="bar"><button class="sbtn on" onclick="const n=PD;PD=null;assign(n)">✔ 적용</button><button class="sbtn" onclick="PD=null;document.getElementById('pdet').innerHTML=pdetBody();document.getElementById('pl').innerHTML=pickBody()">취소</button></div>`}</div>`}
+function pdetBody(nm,hv){nm=nm||PD;if(!PK||PK.kind!=='t')return'';if(!nm)return`<div class="pdet empty"><span class="m">${CAN_HOVER?'전법에 마우스를 올리면 설명이 여기에 고정 표시됩니다':'전법을 누르면 설명이 여기에 표시됩니다'}</span></div>`;const x=SM[nm];if(!x)return'';return `<div class="pdet"><div class="nm">${imj(x.img,'ts')} <b>${esc(x.n)}</b> <span class="m">${esc(x.grade)}·${esc(x.type)}·${esc(x.trait)}</span></div>${(x.kw||[]).length?`<div class="kw" style="margin:2px 0">키워드: ${x.kw.map(esc).join(' · ')}</div>`:''}<div class="dsc">${esc(AR(x.desc)||'설명 없음')}</div>${hv?'<div class="m">클릭하면 적용됩니다</div>':`<div class="bar"><button class="sbtn on" onclick="const n=PD;PD=null;assign(n)">✔ 적용</button><button class="sbtn" onclick="PD=null;document.getElementById('pdet').innerHTML=pdetBody();document.getElementById('pl').innerHTML=pickBody()">취소</button></div>`}</div>`}
 
 
 // 테마 툴팁(PC 호버)
@@ -657,7 +710,7 @@ function picker() {
 // ---------- 내 상황 맞춤: 부족한 것 메우기 + 티어순 자동 편성 ----------
 const tierNum=t=>{const m=String(t||'').match(/T?(\d+(?:\.\d+)?)([+-]?)/);return m?parseFloat(m[1])+(m[2]==='+'?-.1:m[2]==='-'?.1:0):99};
 const NUSE=()=>new Set(D.nu||[]);
-const cellNames=c=>String(c||'').split(/[>\/]/).map(x=>SNK[x.trim().replace(/[\s·\-]/g,'')]).filter(Boolean);
+const cellNames=c=>String(c||'').split(/[>\/]/).map(x=>SNK[x.trim().replace(/[\s·\-*]/g,'')]).filter(Boolean);
 const simH=(a,b)=>{if(!a||!b)return 0;const sa=new Set((a.style||'').split(/\s+/)),sb=(b.style||'').split(/\s+/);return 2*sb.filter(x=>x&&sa.has(x)).length+(a.pos===b.pos)+(a.troop===b.troop)+(a.nation===b.nation)*.5};
 function subH(want,uh){const w=HM[want];return D.all.h.filter(h=>ownH().has(h.n)&&!uh.has(h.n)&&!NUSE().has(h.n)&&(h.season||1)<=D.season).map(h=>[simH(w,h),h]).sort((a,b)=>b[0]-a[0]||a[1].n.localeCompare(b[1].n,'ko'))}
 function subT(want,us){const w=SM[want]||{};return D.all.s.filter(x=>ownS().has(x.n)&&!us.has(x.n)&&(x.season||1)<=D.season).map(x=>[(x.trait===w.trait)*2+(x.type===w.type),x]).filter(a=>a[0]>0).sort((a,b)=>b[0]-a[0]||a[1].n.localeCompare(b[1].n,'ko'))}
@@ -798,7 +851,7 @@ function loadImg(b){return new Promise(r=>{if(!b)return r(null);const i=new Imag
 async function shareImg(){if(!BLD.some(u=>u.h.some(Boolean))){alert('편성이 비어 있습니다');return}
   const W=1080,RH=176,H=118+5*RH+54,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const F="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
   x.fillStyle='#0f1a18';x.fillRect(0,0,W,H);const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0d4c43');g.addColorStop(1,'#1f8f7a');x.fillStyle=g;x.fillRect(0,0,W,96);
-  x.fillStyle='#fff';x.font=`800 38px ${F}`;x.fillText((MT.trim()||'내 5부대 편성'),30,50);x.font=`500 20px ${F}`;x.fillStyle='rgba(255,255,255,.85)';x.fillText(`${D.who} · 시즌${D.season} · 삼국지 천하결전 동맹 봇`,30,80);
+  x.fillStyle='#fff';x.font=`800 38px ${F}`;x.fillText((MT.trim()||'내 5부대 편성'),30,50);x.font=`500 20px ${F}`;x.fillStyle='rgba(255,255,255,.85)';x.fillText(`${D.who} · ${SNM(D.season)} · 삼국지 천하결전 동맹 봇`,30,80);
   for(let i=0;i<5;i++){const y=108+i*RH;x.fillStyle='#16262a';rr(x,14,y,W-28,RH-10,16);x.fill();x.strokeStyle='#2b4448';x.lineWidth=2;x.stroke();
     x.fillStyle='#f0c75e';rr(x,28,y+12,74,30,15);x.fill();x.fillStyle='#2b2000';x.font=`800 18px ${F}`;x.textAlign='center';x.fillText(`${i+1}부대`,65,y+33);x.textAlign='left';
     {const lb=[BLD[i].src?BLD[i].src+' 기준':'',BLD[i].f?'진형 '+BLD[i].f:''].filter(Boolean).join(' · ');if(lb){x.fillStyle='#8fa8a3';x.font=`500 16px ${F}`;x.fillText(lb,112,y+33)}}
@@ -813,7 +866,7 @@ const fmNames=f=>(f||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추�
 async function winURL(only){const IDX=only==null?[0,1,2,3,4]:[only];
   const CW=340,GP=12,M=20,CH=268,W=M*2+IDX.length*CW+(IDX.length-1)*GP,H=96+66+3*CH+2*8+M+30,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const F="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
   x.fillStyle='#0f1a18';x.fillRect(0,0,W,H);const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#0d4c43');g.addColorStop(1,'#1f8f7a');x.fillStyle=g;x.fillRect(0,0,W,80);
-  x.fillStyle='#fff';x.font=`800 32px ${F}`;x.fillText(only==null?(MT.trim()||'내 5군 편성')+' · 창모드':`${only+1}군 편성`,M,48);x.font=`500 17px ${F}`;x.fillStyle='rgba(255,255,255,.85)';x.fillText(only==null?`${D.who} · 시즌${D.season} · 게임 편성 화면 순서대로 따라 하세요`:`시즌${D.season} · 창모드`,M,70);
+  x.fillStyle='#fff';x.font=`800 32px ${F}`;x.fillText(only==null?(MT.trim()||'내 5군 편성')+' · 창모드':`${only+1}군 편성`,M,48);x.font=`500 17px ${F}`;x.fillStyle='rgba(255,255,255,.85)';x.fillText(only==null?`${D.who} · ${SNM(D.season)} · 게임 편성 화면 순서대로 따라 하세요`:`시즌${D.season} · 창모드`,M,70);
   for(const [ci,i] of IDX.entries()){const ox=M+ci*(CW+GP),u=BLD[i];x.fillStyle='#f0c75e';rr(x,ox,92,CW,56,10);x.fill();x.fillStyle='#2b2000';x.font=`800 26px ${F}`;x.fillText(`${i+1}군`,ox+14,118);
     {const fn=fmNames(u.f)[0];x.font=`800 19px ${F}`;x.fillText(fn?'진형 '+fn:'진형 미정',ox+14,142);if(fn){const gr=D.forms[fn];for(let r=0;r<2;r++)for(let q=0;q<3;q++){x.fillStyle=gr[r][q]?'#7a1f12':'rgba(43,32,0,.18)';rr(x,ox+CW-82+q*24,98+r*22,20,18,4);x.fill()}x.fillStyle='#2b2000';x.font=`600 10px ${F}`;x.textAlign='right';x.fillText('전열',ox+CW-88,110);x.fillText('후열',ox+CW-88,132);x.textAlign='left'}}
     for(let k=0;k<3;k++){const y=158+k*(CH+8),n=u.h[k];x.fillStyle='#16262a';rr(x,ox,y,CW,CH,12);x.fill();x.strokeStyle='#2b4448';x.lineWidth=2;x.stroke();if(!n){x.fillStyle='#51666a';x.font=`500 16px ${F}`;x.fillText('(비어 있음)',ox+16,y+40);continue}
@@ -940,7 +993,7 @@ function board(){const l=D.mk.board||[];
       <div class="bar"><input class="sq" style="flex:1;min-width:160px" maxlength="200" placeholder="댓글" value="${esc(BC[p.id]||'')}" oninput="BC['${p.id}']=this.value" onkeydown="if(event.key==='Enter'&&!event.isComposing){comBd('${p.id}')}"><label class="sbtn" style="cursor:pointer">🖼<input type="file" accept="image/*" style="display:none" onchange="pickImg(this,'${p.id}')"></label><button class="sbtn on" onclick="comBd('${p.id}')">등록</button></div>${prevTag(BCI[p.id],p.id)}</div>`:''}</div>`}).join('')||'<div class="m">아직 글이 없습니다. 첫 글을 남겨 보세요!</div>'}`}
 function market(){const body=MKT==='req'?reqView():doneView();return `<div class="m" style="margin-bottom:8px">덱을 짜기 어려우면 <b>내 보유 장수·전법을 올려 의뢰</b>하세요. 다른 동맹원이 그 보유로만 5부대를 짜 주고, 의뢰자가 <b>👍·채택</b>하면 짜 준 사람이 <b>🧠 지략가</b> 점수를 얻습니다(모든 서버 공유).</div>${mkTabs()}${body}`}
 function reqView(){const l=D.mk.reqs.filter(r=>r.season===D.season);const mine=l.some(r=>r.mine&&!r.done);
-  return `<div class="unit"><div class="uh"><b>🙋 내 보유로 편성 의뢰하기</b><span class="m">내 보유 장수 ${D.own.h.length}명 · 전법 ${D.own.s.length}개(돌 포함)가 자동 첨부됩니다 · 시즌${D.season}</span></div>
+  return `<div class="unit"><div class="uh"><b>🙋 내 보유로 편성 의뢰하기</b><span class="m">내 보유 장수 ${D.own.h.length}명 · 전법 ${D.own.s.length}개(돌 포함)가 자동 첨부됩니다 · ${SNM(D.season)}</span></div>
   <div class="bar"><input class="sq" style="flex:1;min-width:140px" maxlength="24" placeholder="제목 (예: PvP 5부대 짜 주세요)" value="${esc(RT)}" oninput="RT=this.value;saveRq()"><input class="sq" style="flex:2;min-width:180px" maxlength="160" placeholder="요청 사항 (선택: 도트딜 위주, 병기 싫음 등)" value="${esc(RN)}" oninput="RN=this.value;saveRq()"><button class="sbtn on" onclick="postReq()">🙋 의뢰 올리기</button></div>
   <div class="m">보유 목록·돌을 바꾸고 싶으면 <b>장수 도감</b>·<b>전법 도감</b> 탭에서 먼저 수정하세요. 의뢰를 올린 시점의 보유가 첨부됩니다.</div></div>
   ${l.map(reqCard).join('')||'<div class="m">아직 올라온 의뢰가 없습니다.</div>'}`}
@@ -955,7 +1008,9 @@ function strat(){const r=D.mk.rank;const md=['🥇','🥈','🥉'];
   return `<div class="m" style="margin-bottom:8px"><b>점수 = 받은 👍 + 채택×${D.mk.adopt_bonus}</b> 순위입니다(의뢰에 짜 준 편성·공유한 편성 모두 포함). <b>TOP3는 🧠 지략가</b>가 되어 마켓에 배지가 붙고, 디스코드 서버에서 <b>지략가 역할</b>을 받습니다(순위가 바뀌면 자동 회수·부여).</div>
   <table><tr><th>#</th><th>유저</th><th>점수</th><th>받은 👍</th><th>채택</th><th>공유 편성</th><th></th></tr>${r.map((x,i)=>`<tr ${x.me?'style="background:var(--card2)"':''}><td>${md[i]||i+1}</td><td><b>${esc(x.by)}</b>${x.me?' <span class="m">(나)</span>':''}</td><td><b>${x.score}</b></td><td>${x.likes}</td><td>${x.adopt}</td><td>${x.posts}</td><td>${x.strat?'<span class="strat">🧠 지략가</span>':''}</td></tr>`).join('')||'<tr><td colspan="7" class="m">아직 순위가 없습니다</td></tr>'}</table>`}
 /* ===== 전투 시뮬레이터 (BETA) 엔진 ===== */
-const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1};
+const SIM={K:1.0,KB:1.0,KT:1.6,CRIT:1.5,TURNS:8,BASE_CRIT:0.05,NORM:1.0,OUT:0.15,TP:0.37,CHASE:2,A:76,B:0.91,ROUNDS:3,TM:0,PM:3,CB:0,SGB:0,SGK:800,RR:1,LOSS:0.43};
+/* LOSS: 받은 피해 중 '손실'(죽은 병사)이 되는 비율. 나머지는 부상병이라 다음 라운드(다음 전투)에 돌아온다.
+   다음 라운드는 각 장수가 (처음 병력 - 지금까지 손실)로 다시 시작(두배님 12-31). 0.43은 전투 결과 화면 2장의 손실/피해 비율(46.9%·39.2%·43.6%) 평균 근사. */
 function simParse(name,type,rate,desc){
   const s={name,type,rate:(parseFloat(rate)||100)/100,dmg:[],crit:0,dr:0,drAll:false,heal:0,heal1:false,grow:null,pierce:false,rep:1,guard:null,leech:0,react:null,ketsa:null};
   desc=(desc||'').replace(/\s+/g,' ');
@@ -970,11 +1025,15 @@ function simParse(name,type,rate,desc){
   }
   const rp=desc.match(/턴마다 최대 (\d)회/);if(rp)s.rep=Math.max(1,Math.round(+rp[1]*0.55));
   const cm=desc.match(/회심 확률이 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(cm)s.crit=+cm[2]/100;
+  if(!cm&&(type==='패시브'||type==='지휘')){const c1=desc.match(/^[^.]*?자신의 회심 확률이 ([\d.]+)\s*% 증가/);if(c1&&!/턴 동안/.test(c1[0]))s.crit=+c1[1]/100}   /* 요새 함락 "자신의 회심 확률이 20% 증가"(화살표 없음, 전투기록 12-31: 마초 회심 +20%) */
+  if(/회심 피해를 준 후/.test(desc)){const c5=desc.match(/매 턴 (\d+)회/);s.cc={cap:c5?+c5[1]:1,nocr:/회심 발동 불가/.test(desc)}}   /* 기병 돌격: 회심 1번에 추격 1번, 턴마다 1번(목표가 디버프면 5번), 추격은 회심 불가(전투기록 12-31) */
+  {const l2=desc.match(/(\d)턴 동안 자신의 회유(?:이\(가\)|와\(과\)[^.]*?확률이)\s*(?:[\d.]+\s*%?\s*(?:→|->)\s*)?([\d.]+)\s*% 증가/);if(l2&&type!=='패시브')s.lcSelf={t:+l2[1],v:+l2[2]/100};   /* 찬란한 위명·괴술: 발동 시 N턴 회유 증가(전투기록 12-31: 마초 회유 +30%) */
+   const l3=!l2&&desc.match(/^[^.]*?자신의 회유이\(가\)\s*(?:[\d.]+\s*%?\s*(?:→|->)\s*)?([\d.]+)\s*% 증가/);if(l3&&!/턴 동안/.test(l3[0]))s.lcOwn=+l3[1]/100}   /* 용맹한 삼군: 상시 회유 */
   const dm=desc.match(/(전체 아군이?|자신이?) 받는 피해가 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%\s*감소/);if(dm){s.dr=+dm[3]/100;s.drAll=dm[1][0]==='전'}
   const gd=desc.match(/(\d)턴 동안 전체 아군이 피해를 받기 직전 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로.*?방어/);if(gd)s.guard={t:+gd[1],p:+gd[3]/100};
   const lc=desc.match(/([\d.]+)\s*%\s*(?:→|->)\s*([\d.]+)\s*%의 회유/);if(lc)s.leech=+lc[2]/100;
   const rc=desc.match(/피해를 받을 때마다 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로 자신도 병력을 회복한다 \(치유율 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(rc)s.react={p:+rc[2]/100,h:+rc[4]/100};
-  const kc=desc.match(/행동 전, 자신의 병력을 회복하며\(치유율 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(kc){s.ketsa={h:+kc[2]/100,jd:/다짐/.test(desc)};s.dmg=[]}
+  const kc=desc.match(/행동 전, 자신의 병력을 회복하며\(치유율 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(kc){s.ketsa={h:+kc[2]/100,jd:/다짐/.test(desc)};const kb=desc.match(/결사:.*?받는 병기 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 감소/);if(kb)s.ketsa.bd=+kb[1]/100;s.dmg=[]}
   const hm=desc.match(/치유율 ([\d.]+)\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(hm&&type==='액티브'){s.heal=+hm[2]/100;s.heal1=/가장 낮은/.test(desc)}
   const gm=desc.match(/(무력|지력)이 ([\d.]+)\s*(?:→|->)\s*([\d.]+)\s*포인트 증가.*?최\s*대\s*(\d+)회/);if(gm)s.grow={st:gm[1],v:+gm[3],max:+gm[4]};
   /* 턴 시작·종료 시 발동형(광풍의 분노/음과 양), 포석(매의 응시), 준비 후 다회 시전(청천벽력) */
@@ -1001,7 +1060,7 @@ function simParse(name,type,rate,desc){
   const dsr=desc.match(/고유 액티브 전법 발동률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(dsr)s.dsR=+dsr[1]/100
   const stl=desc.match(/지력과 통솔[^을]*을\s*([\d.]+)\s*(?:→|->)\s*([\d.]+)\s*포인트 탈취/);if(stl)s.steal=+stl[2]
   const yt=desc.match(/전투 시작 후 (\d)턴 동안 전체 아군의 연타 확률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(yt)s.yt={t:+yt[1],p:+yt[2]/100,dis:/자신이 무장 해제/.test(desc)}   /* 정의의 희생 */
-  const ct=desc.match(/(\d)턴 동안 우군 (\d)명의 연타 확률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(ct)s.ct={t:+ct[1],n:+ct[2],p:+ct[3]/100}   /* 강철의 의지 */
+  const ct=desc.match(/(\d)턴 동안 우군 (\d)명의 연타 확률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(ct){s.ct={t:+ct[1],n:+ct[2],p:+ct[3]/100};const cl2=desc.match(/회유이\(가\) ([\d.]+)\s*% 증가/);if(cl2)s.ct.lc=+cl2[1]/100}   /* 강철의 의지 */
   const sg=desc.match(/일반 공격 후 (\d)턴 동안 자신의 선공이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*포인트 증가.*?선공의 영향/);if(sg)s.sg={t:+sg[1],v:+sg[2]}   /* 신속 전개: 선공 증가 + 선공 비례 피해 */
   const zk=desc.match(/무력이 가장 높은 아군 단일 목표가 1턴 동안 종계를 획득.*?추격 전법 발동 후, 랜덤 적군 단일 목표에게 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%의 책략/);if(zk){s.zk={c:+zk[1]/100};s.dmg=[]}   /* 지략전: 종계 보유자의 추격 전법 후 책략 피해 */
   const jw=desc.match(/자신이 피해를 받기 직전, ([\d.]+)\s*% 확률로 우군 (\d)명의 병력을 회복시킨다\(치유율 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%/);if(jw)s.jw={p:+jw[1]/100,n:+jw[2],h:+jw[3]/100}   /* 전력 지원 */
@@ -1013,15 +1072,19 @@ function simParse(name,type,rate,desc){
   if(/목표가 요술 상태면 이번 피해가 35% 증가/.test(desc))s.yao=.35;
   const gs=desc.match(/턴 시작 시, 전체 아군이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 확률로 1스택의 방어.*?매 턴 확률이 ([\d.]+)\s*% 감소/);if(gs)s.gs={p:+gs[1]/100,dec:+gs[2]/100}   /* 금성의 철벽 */
   const gw=desc.match(/일반 공격 후, 랜덤 아군 (\d)명에게 1스택의 방어.*?받는 피해를 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 감소/);if(gw)s.gw={n:+gw[1],dr:+gw[2]/100}   /* 경무장 */
+  const hj=desc.match(/전투 시작 후 (\d)턴 동안 자신과 랜덤 우군 (?:단일 목표|(\d)명)가? 받는 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 감소/);if(hj)s.hj={t:+hj[1],n:+(hj[2]||1),v:+hj[3]/100}   /* 허점 공략(전투기록 12-30: 노숙·손권 받는 피해 감소) */
+  const gh=desc.match(/액티브 전법을 학습할 때마다 전체 아군의 액티브 전법 발동률이 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가하고, 받는 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 감소/);if(gh)s.gh={r:+gh[1]/100,d:+gh[2]/100}   /* 강동호거: 학습한 액티브 전법 1개마다(전투기록 12-30: 받는 '병기' 피해로 적용) */
+  const sd=desc.match(/자신과 랜덤 우군 (\d)명[^.]*?선등을 획득.*?선공이 [\d.]+\s*(?:→|->)\s*([\d.]+)\s*포인트 증가.*?주는 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가.*?받는 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 감소/);if(sd)s.sd={n:+sd[1],v:+sd[2],o:+sd[3]/100,d:+sd[4]/100}   /* 선봉 정신(선등) */
   const sp=desc.match(/자신의 관통이\(가\) [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*%, 주는 피해가 [\d.]+\s*%?\s*(?:→|->)\s*([\d.]+)\s*% 증가/);if(sp)s.sp={pi:+sp[1]/100,out:+sp[2]/100}   /* 예리한 통찰 */
   return s;
 }
 const SIM_EXH={무쌍:'여포',숙고:'사마의',천기:'제갈량',무성:'관우',인덕:'유비',간계:'가후',간웅:'조조',풍운:'주유',계승:'강유',효희:'손상향',혈투:'하후돈',깃털:'태사자',선술:'좌자',묘책:'위연',설한:'왕이',황천:'장각'};
-const SIM_TSUB={장창병:'창병',단창병:'창병',경기병:'기병',중기병:'기병',중방패병:'방패병',검방패병:'방패병'};
+const SIM_TSUB={장창병:'창병',단창병:'창병',경기병:'기병',중기병:'기병',중방패병:'방패병',검방패병:'방패병',장궁병:'궁병',석궁병:'궁병'};   /* 장궁병·석궁병: 두배님 12-31 게임 화면 */
 /* ===== 열전(인연)·금인장 병법 (구글 시트 → sam_game_yeoljeon·sam_game_byeongbeop / game_data) =====
    효과 문장에서 조건 없는 고정 수치(스탯 포인트·%, 받는 피해 감소, 피해 증가, 관통·간파·피신·회심·회유·발동률 등)만 계산에 넣는다.
    턴·확률·발동 후·특정 대상이 붙은 구절은 아래 SIM_COND 규칙으로 전투 중에 계산한다(엔진에 없는 상태는 설명만). */
 var GREF=(typeof D!=='undefined'&&D&&D.gref)||{yj:[],gbf:[]};
+var SIM_SEASON=(typeof D!=='undefined'&&D&&+D.season)||0;   /* 병종 특화(장창병·경기병 등)는 시즌2에만 있다(두배님 12-31). 0 = 모름(그대로 계산) */
 const simNk=s=>String(s||'').replace(/\s+/g,'').replace(/^sp/i,'SP');
 const SIM_BF_HC=new Set(['철기령','치국론','대략','도발','상련','신용','한녀전','맹덕신서','논무','역전']);   /* 이미 simFx에 따로 넣어 둔 금인장 병법(기존 값 유지) */
 const SIM_REF_COND=/턴|확률로|발동\s*후|발동\s*성공|발동\s*시|시전|매번|때[,\s]|때$|경우|이면|면,|마다|중첩|고유|전열|후열|상태|등극|대신|처음|가장|랜덤|우군|적군|기병|여성|탈취|목표|대상|반격|연타|탈주병|만큼|계수|다음|후[,\s]|후$|시[,\s]|시$|중,/;
@@ -1164,6 +1227,43 @@ const SIM_CHK=['ts','te','init','oB','iB','cp','act','cha','coef','prep','hit','
 const simCondKey=(k,g)=>k==='열전'?g.n:simNk(g.h)+' '+simNk(g.n);
 var SIM_REFV=simHashRef(JSON.stringify(GREF)+'|cond1');
 function simHashRef(s){let h=0;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)>>>0;return h.toString(36)}
+const SIM_BASE=['책정','의지','무외','지혜','선방','패기','신궁','호위','극복','신위','무형','침착','지원','궤술','비공'];
+const SIM_EXC=['무쌍','숙고','완벽','천기','반석','무성','인덕','간계','간웅','풍운','계승','효희','혈투','깃털','선술','묘책','설한','황천','근학'];
+const SIM_EFF=['연마','영광','결단','궁지','극기','수심','단홍','신봉','유합','견갑','철벽','정숙','진정','불굴','고무','우직','파로'];
+const SBF={'기동':'액티브 전법 발동률 3% 증가','귀모':'액티브 전법 피해 8% 증가','여심':'전투 시작 후 3턴 동안 액티브 전법 발동률 5% 증가','임시':'액티브 전법 발동 후, 2턴 동안 자신이 받는 피해 5.5% 감소','피험':'받는 피해 4.5% 감소','병정':'전투 시작 후 4턴 동안 받는 피해 6% 감소','수세':'자신이 후열이면 받는 피해 5% 감소','수토':'자신이 전열이면 받는 피해 5% 감소','기예':'피신 4.5% 증가','금고':'전투 시작 후 4턴 동안 피신 6% 증가','승민':'자신이 전열이면 피신 5% 증가','합전':'받는 병기 피해 5.5% 감소','선전':'전투 시작 후 4턴 동안 받는 병기 피해 9% 감소','모전':'받는 책략 피해 5.5% 감소','연지':'짝수 턴에 받는 책략 피해 9% 감소','근선':'전체 아군이 회복 효과를 받은 후, 1턴 동안 통솔 10 증가','병교':'아군 병종이 전부 다르면 전군이 받는 피해 5% 감소','적용':'전체 아군이 병기 피해를 준 후, 목표가 받는 피해 1% 증가(최대 4회 중첩)','적모':'아군 전체가 책략 피해를 받은 후, 받는 피해 1.2% 감소(최대 4회 중첩)','합모':'지력이 가장 높은 아군 단일 목표가 주는 피해 5% 증가','선용':'무력이 가장 높은 아군 단일 목표가 주는 피해 5% 증가','위수':'통솔이 가장 높은 아군 단일 목표가 받는 피해 4.5% 감소','임봉':'전열 랜덤 아군 단일 목표가 받는 피해 5% 감소','대파':'후열 랜덤 아군 단일 목표가 주는 피해 5.5% 증가','절봉':'전체 아군이 일반 공격을 받은 후, 주는 피해 1% 증가(최대 4회 중첩)','선위':'우군 2명의 회유 3.5% 증가','선지':'우군 2명의 심리 공격 3.5% 증가','비전':'우군 2명의 병기 피해 3.5% 증가','정시':'우군 2명의 책략 피해 3.5% 증가','피용':'우군 2명이 받는 병기 피해 3.5% 감소','겁지':'우군 2명이 받는 책략 피해 3.5% 감소','연사':'통솔 15포인트 증가'};
+/* 장비·병법·병종 기본값: 티어덱 칸(병종·병종 특화·장비 특성·장비 특기·병법)에서 뽑고, 장비 칸이 비면 장수 성향+전법 종류로 추천 장비를 쓴다.
+   새 추천 화면(reco_gc/eng.js)·예전 추천 페이지의 추천 계산·덱 전수 분석(deck_optimizer_sim.cjs)이 같은 규칙을 쓴다(두배님 12-31: 장비·병법도 넣기). */
+const SIM_CBX=['기임','호세','병령','구전','돌투','질전','질투','탈계','승전'];
+const SIM_BFHAS=['겁지','구전','근선','금고','기임','논무','돌투','동관한기','병령','병정','비전','선위','선전','선지','승민','역전','연지','임시','적모','적용','절봉','정시','질전','질투','탈계','피용','호세','기동','귀모','여심','피험','수세','수토','기예','합전','모전','연사','철기령','복한','치국론','대략','동등','도발','원도','작전','승전','상련','신용','한녀전','풍속통의','맹덕신서'];   /* 엔진이 계산하는 병법: 티어덱에 적혀 있으면 그 장수 금병법 표에 없어도 넣는다 */
+function simBfCommon(){return Object.keys(SBF).concat(SIM_CBX.filter(b=>!SBF[b]))}
+function simBfGold(n){return ((GREF&&GREF.gbf)||[]).filter(g=>n&&simNk(g.h)===simNk(n))}
+function simBfMatch(t,n){if(!t)return '';const C=simBfCommon();if(C.includes(t)||SIM_BFHAS.includes(t))return t;
+  const near=(a,b)=>{if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])d++;return d===1};
+  const G=simBfGold(n),g=G.find(z=>z.n===t)||G.find(z=>z.b===t&&G.filter(y=>y.b===t).length===1)||G.find(z=>(z.part&&z.part===t)||z.n.includes('('+t+')'))
+   ||G.find(z=>t.length>=2&&z.n.indexOf(t)===0)||G.find(z=>t.length>=3&&near(z.n,t));return g?g.n:''}
+function simBfFix(n,raw){const cells=Array.isArray(raw)?raw:(raw?[raw]:[]),out=[],drop=[],swap=[];
+  cells.forEach(c=>{const toks=String(c||'').split(/[\/,\s]+/).map(t=>t.replace(/^금[·・.]/,'').replace(/\(.*?\)$/,'').trim()).filter(Boolean);let pick='';
+    toks.forEach(t=>{const m=simBfMatch(t,n);if(m&&!pick&&!out.includes(m)){pick=m;if(m!==t)swap.push(t+'→'+m)}else if(!m&&t!=='금')drop.push(t)});
+    if(pick)out.push(pick)});
+  return {bs:out.concat(['','','']).slice(0,3),drop:drop.filter((t,i)=>drop.indexOf(t)===i),swap}}
+function simEqRec(n,tacs,HD,SKD){const s=((HD[n]||{}).style)||'',r=s.includes('병기')?'병기딜러':s.includes('책략')?'책략딜러':(s.includes('문무')&&!s.includes('보조'))?'병기딜러':s.includes('방어')?'탱커':'서포터';
+  const ty=(tacs||[]).map(t=>((SKD[t]||{}).type)||''),act=ty.some(x=>x.includes('액티브')),pur=ty.some(x=>x.includes('추격'));
+  if(r==='병기딜러')return {trait:'무외',effects:['연마',act?'결단':pur?'궁지':'단홍']};if(r==='책략딜러')return {trait:'지혜',effects:['영광',act?'결단':pur?'궁지':'극기']};
+  if(r==='탱커')return {trait:'선방',effects:['철벽','진정']};return {trait:'지원',effects:['유합','극기']}}
+function simTroopOf(t){t=(Array.isArray(t)?t.join(' '):(t||'')).trim();if(!t)return '';const sub=Object.keys(SIM_TSUB).find(k=>t.includes(k));if(sub)return sub;
+  const m=t.match(/(창병|기병|방패병|궁병)\s*(?:으로|로)\s*전환/);if(m)return m[1];return ['창병','기병','방패병','궁병'].find(b=>t.includes(b))||''}
+/* ti: 그 장수 칸 {병종, 병종 특화, 장비 특성, 장비 특기, 병법} · eq: 추천 장비 {trait,effects}(없으면 성향으로 만든다) → x에 넣을 {troop,tr,sw,ef,bs,src} */
+function simGear(n,ti,tacs,HD,SKD,eq,cur){ti=ti||{};const src={},o={};const cell=v=>(Array.isArray(v)?v.join(' '):(v||'')).trim();
+  const t=simTroopOf(ti['병종 특화'])||simTroopOf(ti['병종']),c0=cur||((HD[n]||{}).troop)||'';
+  if(t){const base=SIM_TSUB[t]||t;o.troop=SIM_TSUB[t]?t:(SIM_TSUB[c0]===base?c0:base);src.troop='티어덱'}else{o.troop=c0;if(c0)src.troop='장수 기본'}
+  if(SIM_SEASON&&SIM_SEASON!==2&&SIM_TSUB[o.troop])o.troop=SIM_TSUB[o.troop];   /* 병종 특화는 시즌2에만 */
+  const okTr=tr=>!SIM_EXH[tr]||SIM_EXH[tr]===n;let tr='',ef=[];
+  [ti['장비 특성'],ti['장비 특기']].forEach(c=>cell(c).split(/\s+/).map(g=>g.split('/')[0].trim()).filter(Boolean).forEach(w=>{
+    if(!tr&&(SIM_BASE.includes(w)||(SIM_EXC.includes(w)&&okTr(w))))tr=w;else if(SIM_EFF.includes(w)&&ef.length<2&&!ef.includes(w))ef.push(w)}));
+  let es='티어덱';
+  if(!tr&&!ef.length){const q=eq||simEqRec(n,tacs,HD,SKD);tr=q.trait&&okTr(q.trait)?q.trait:'';ef=(q.effects||[]).filter(e=>SIM_EFF.includes(e)).slice(0,2);es='추천 장비'}
+  o.tr=tr;o.sw=SIM_EXC.includes(tr);o.ef=ef.length?ef:[''];src.eq=(tr||ef.length)?es:'';
+  const f=simBfFix(n,ti['병법']);o.bs=f.bs;src.bfDrop=f.drop;src.bfSwap=f.swap;o.src=src;return o}
 function simFx(X,n,slot,troop){
   const K2=()=>({병기:0,책략:0});
   const f={k:K2(),ik:K2(),critK:K2(),critDK:K2(),leechK:K2(),vs:{},norm:0,inorm:0,act:0,chase:0,iact:0,ichase:0,dr:0,crit:0,critD:0,stat:0,pierce:0,ganpa:0,dodge:0,healIn:0,healOut:0,outS:0,rateAll:0,rate3:0,rateOwn:0,actR:0,chaseR:0,ownDyn:0,tsub:'',tbase:'',tr:'',bf:(X.bs||[]).filter(Boolean),sunbang:false};
@@ -1185,42 +1285,80 @@ function simFx(X,n,slot,troop){
     case'작전':f.k.병기+=.065;break;case'승전':f.k.병기+=.05;break;case'상련':f.pierce+=.09;break;
     case'신용':f.dodge+=.032;f.leechK.병기+=.05;f.leechK.책략+=.05;break;case'한녀전':f.dodge+=.14;break;
     case'풍속통의':f.stat+=17;break;case'맹덕신서':f.stat+=12;break}});
-  const sub=Object.keys(SIM_TSUB).find(t=>troop&&troop.includes(t))||'',base=sub?SIM_TSUB[sub]:(['창병','기병','방패병'].find(t=>troop&&troop.includes(t))||'');
+  const sub0=Object.keys(SIM_TSUB).find(t=>troop&&troop.includes(t))||'',sub=(SIM_SEASON&&SIM_SEASON!==2)?'':sub0,base=sub0?SIM_TSUB[sub0]:(['창병','기병','방패병','궁병'].find(t=>troop&&troop.includes(t))||'');
   f.tsub=sub;f.tbase=base;
   if(base==='창병'){f.ichase+=.08;f.pierce+=.04;f.norm+=.08;f.vs.기병=.08}
   if(base==='기병'){f.rateOwn+=.05;f.critDK.병기+=.08;f.ik.책략+=.06;f.vs.방패병=.08}
   if(base==='방패병'){f.ik.병기+=.06;f.healOut+=.10;f.act+=.06;f.vs.궁병=.08}
+  if(base==='궁병'){f.chase3=(f.chase3||0)+.05;f.critDK.책략+=.08;f.vs.창병=.08;f.iact+=.08}   /* 궁병 정통(두배님 12-31): 완벽한 사격·빗발치는 화살·날카로운 화살·공수 겸비. 치밀한 계획은 giveSt */
   if(sub==='단창병'){f.dr+=.06;f.outS+=.03}
   if(sub==='중기병')f.stat+=10;
   return f}
 const SIM_TB=t=>t?(['창병','기병','궁병','방패병'].find(x=>t.includes(x))||''):'';
 const SIM_WIN={창병:'기병',기병:'방패병',방패병:'궁병',궁병:'창병'};   /* 상성: 앞이 뒤를 이김(창>기>방패>궁>창) */
-const SIM_BONUS={창병:{o:.021,d:.013},기병:{o:.014,d:.0195},방패병:{o:0,d:.033},궁병:{o:.014,d:.015}};   /* 궁병은 미관측(추정) */
+const SIM_BONUS={창병:{o:.021,d:.013},기병:{o:.014,d:.0195},방패병:{o:0,d:.033},궁병:{o:.05,d:0}};   /* 궁병: 전투기록 12-30(궁병 3명) 주는 피해 5%, 받는 피해 변화 없음 */
 const simTroopMul=(a,d)=>{const x=SIM_TB(a),y=SIM_TB(d);if(!x||!y||x===y)return 1;return SIM_WIN[x]===y?1+SIM.TM:SIM_WIN[y]===x?1/(1+SIM.TM):1};   /* 병종 상성 배율(로그 승률로 보정) */
+/* ===== 스탯 포인트 자동 배분 =====
+   레벨 10마다 10포인트(50레벨 50포인트) + 돌 1개당 10포인트 → 장수마다 50+10×돌 포인트를 무력·지력·통솔·선공에 나눈다.
+   배분을 넣지 않은 장수(투자 합 0)는 티어덱 '스탯' 칸 글(x.plan)을 따라 자동으로 나눈다.
+   예: "선공" → 전부 선공, "무력(선공 225)" → 선공을 225까지 올리고 나머지 무력, "선공 +30 후 지력" → 선공 30·나머지 지력,
+   "선공 1위" → 팀에서 선공이 가장 높아지게 주 스탯 포인트를 옮김, "지력을 강유보다 18 높게" → 강유 지력+18까지.
+   목표 수치(225 등)는 기본 능력치+투자(진영 % 전) 기준. 글이 없으면 무력·지력·통솔 중 가장 높은 능력치에 전부. */
+const SIM_STN=['무력','지력','통솔','선공'];
+function simPlanParse(txt){
+  let s=' '+String(txt||'').replace(/속도/g,'선공').replace(/스텟/g,'스탯').replace(/\b[Aa]ll\b/g,'전부').replace(/\s+/g,' ')+' ';
+  const P={abs:[],inc:[],top:[],gt:[],half:null,main:-1},W='(무력|지력|통솔|선공)',ix=w=>SIM_STN.indexOf(w);
+  const cut=(re,f)=>{s=s.replace(re,(...m)=>{f(m);return ' '})};
+  const sp=s.split(' / ');if(sp.length===2&&new RegExp('^\\s*'+W+'\\s*$').test(sp[0])){P.main=ix(sp[0].trim());s=' '+sp[1]+' '}   /* 시즌3 표기 "주 스탯 / 순위" */
+  {const m=s.match(new RegExp('(?:나머지|남는 스탯은|이후|후|전부|찍고)\\s*'+W));if(P.main<0&&m)P.main=ix(m[1])}
+  cut(new RegExp(W+'\\s*[·,\\/]\\s*'+W+'\\s*반반','g'),m=>{P.half=[ix(m[1]),ix(m[2])]});
+  cut(new RegExp('(?:'+W+'(?:을|를|은|는)?\\s*)?([가-힣A-Za-z]+?)보다\\s*(?:'+W+'\\s*)?(\\d+)?\\s*(?:이상\\s*)?(높게|낮게)','g'),m=>{const k=ix(m[1]||m[3]);if(k>=0&&m[5]==='높게')P.gt.push({s:k,who:m[2],d:+m[4]||1})});
+  cut(new RegExp('혹은\\s*'+W,'g'),()=>{});
+  cut(new RegExp('((?:'+W+'\\s*[\\/·]?\\s*)+)\\(?\\s*(?:팀\\s*)?(?:(\\d)\\s*위|(최고)|(최하|최저|꼴찌))','g'),m=>{if(m[3]==='1'||m[4])(m[1].match(new RegExp(W,'g'))||[]).forEach(w=>P.top.push(ix(w)))});
+  cut(new RegExp(W+'\\s+([1-3])(?=\\s*[·,()]|\\s*$)','g'),m=>{if(m[2]==='1')P.top.push(ix(m[1]))});   /* "선공 1 · 통솔 1" = 1위 */
+  cut(new RegExp(W+'\\s*(?:최소\\s*)?(\\+)?\\s*(\\d+)(?:\\s*~\\s*(\\d+))?(?:\\s*이상)?','g'),m=>{const a=+m[3],b=m[4]?+m[4]:a,v=Math.round((a+b)/2),k=ix(m[1]);if(!m[2]&&v>=100)P.abs.push({s:k,v});else P.inc.push({s:k,v})});
+  if(P.main<0){const m=s.match(new RegExp(W));if(m)P.main=ix(m[1])}
+  return P}
+function simAutoAdd(hs,HD){
+  /* hs: [{n, x}] → 장수마다 [무력,지력,통솔,선공] 투자 또는 null(직접 넣은 배분·최종 스탯 지정이 있음) */
+  const T=hs.map(x=>{const X=x.x||{},h=HD[x.n]||{},base=(h.st||[]).slice(0,4).map(v=>parseFloat(v)||0);while(base.length<4)base.push(0);
+    const own=(X.add||[]).some(v=>+v),pts=50+10*Math.max(0,Math.min(5,+X.stone||0));
+    return {n:x.n,base,pts,skip:own||!!X.fs||X.auto===0,P:simPlanParse(X.plan||''),add:[0,0,0,0]}});
+  T.forEach(t=>{if(t.skip)return;const P=t.P,a=t.add;let left=t.pts;const give=(k,v)=>{v=Math.max(0,Math.min(left,Math.ceil(v)));a[k]+=v;left-=v};
+    if(P.main<0)P.main=[0,1,2].reduce((b,k)=>t.base[k]>t.base[b]?k:b,0);
+    if(P.half){give(P.half[0],left/2);give(P.half[1],left);return}
+    P.abs.forEach(q=>give(q.s,q.v-t.base[q.s]-a[q.s]));P.inc.forEach(q=>give(q.s,q.v));give(P.main,left)});
+  const cur=(t,k)=>t.base[k]+t.add[k],sameN=(a,b)=>a===b||a.replace(/^SP/,'')===b.replace(/^SP/,'');
+  const move=(t,k,need)=>{need=Math.ceil(need);const m=t.P.main;if(need<=0||m===k||t.add[m]<need)return;t.add[m]-=need;t.add[k]+=need};
+  for(let pass=0;pass<2;pass++)T.forEach(t=>{if(t.skip)return;
+    t.P.top.forEach(k=>{const o=T.filter(x=>x!==t);if(o.length)move(t,k,Math.floor(Math.max(...o.map(x=>cur(x,k))))+1-cur(t,k))});
+    t.P.gt.forEach(g=>{const o=T.find(x=>x!==t&&sameN(x.n,g.who));if(o)move(t,g.s,cur(o,g.s)+g.d-cur(t,g.s))})});
+  return T.map(t=>t.skip?null:t.add)}
 function simBuild(side,HD,SKD,opt,form){
-  const hs=side.filter(x=>x&&x.n&&HD[x.n]);
+  const hs=side.filter(x=>x&&x.n&&HD[x.n]),AA=simAutoAdd(hs,HD);
   const cnt={};hs.forEach(x=>{const n=HD[x.n].nation;cnt[n]=(cnt[n]||0)+1});
   const mx=Math.max(0,...Object.values(cnt)),kinds=Object.keys(cnt).length;
-  const realm=hs.length<3?0:(mx===3||kinds===3)?0.10:mx===2?0.05:0;   /* 진영 강화: 같은 진영 3명·3국 혼성 10%, 2명 5% (로그 관측) */
+  const realm=hs.length<3?0:(mx===3||(cnt.위===1&&cnt.촉===1&&cnt.오===1))?0.10:mx===2?0.05:0;   /* 진영 강화: 같은 진영 3명·위촉오 3국 혼성 10%, 2명 5%. 군이 섞인 혼성은 없음(전투기록 12-31: 마초·원소·주태 진영 효과 없음) */
   const r=hs.map((x,i)=>{
     const h=HD[x.n],st=(h.st||[]).map(v=>parseFloat(v)||0);while(st.length<4)st.push(0);
     const mul=(1+opt.up/100)*(1+realm);
     const sk=[];if(h.sk){const o=simParse(h.sk,h.sktype,h.rate,h.desc);o.own=true;sk.push(o)}
     (x.sk||[]).forEach(n=>{const d=SKD[n];if(d)sk.push(simParse(n,d.type,d.rate,d.desc))});
-    const X=x.x||{},ad=(X.add||[0,0,0,0]).map(v=>+v||0),tro=X.troop||h.troop||'',fx=simFx(X,x.n,i,tro);
-    const b={무력:st[0]*mul+20+ad[0],지력:st[1]*mul+20+ad[1],통솔:st[2]*mul+20+ad[2]+fx.stat,선공:st[3]*mul+20+ad[3]};   /* 건물 기술: 4스탯 +20 */
+    const X=x.x||{},ad=AA[i]||(X.add||[0,0,0,0]).map(v=>+v||0),tro=X.troop||h.troop||'',fx=simFx(X,x.n,i,tro);
+    const fl=form==='안형진'&&i!==0?20:0;   /* 안형진 부장 통솔 +20은 진영 % 전에 더한다(전투기록 12-30: 진궁 (245.7+20)×1.05=278.98) */
+    const b={무력:(st[0]+ad[0])*mul+20,지력:(st[1]+ad[1])*mul+20,통솔:(st[2]+ad[2]+fl)*mul+20+fx.stat,선공:(st[3]+ad[3])*mul+20};   /* 진영 %는 기본+투자 능력치에 곱하고, 건물 기술 4스탯 +20은 그 뒤에 더한다(전투기록 12-30) */
     if(X.fs){b.무력=+X.fs[0];b.지력=+X.fs[1];b.통솔=+X.fs[2];b.선공=+X.fs[3]}   /* 전투기록 최종 스탯 직접 지정 */
-    let out=0.05+0.021+0.02,dr=0.05+0.0133+0.019;                                      /* 건물 기술 ±5%, 병종 보너스, 장비·말 */
+    let out=0.05+0.02,dr=0.05+0.019;   /* 건물 기술 ±5%, 장비·말. 병종 보너스는 initRound에서 팀 병종 기준으로 한 번만 더한다(전투기록 12-30: 병종 보너스는 한 번만 나옴) */
     if(form==='기형진'){if(i===0)dr+=0.06;else out+=0.12}
-    else if(form==='안형진'){if(i===0)out+=0.15;else b.통솔+=20}
+    else if(form==='안형진'){if(i===0)out+=0.15}
     else if(form==='일자진')dr+=0.08;
-    return{name:x.n,troop:tro,slot:i,b,sk,mx:opt.troops,out,dr:dr+fx.dr,fx};
+    return{name:x.n,troop:tro,slot:i,b,sk,mx:opt.troops,out,dr:dr+fx.dr,fx,ad,auto:!!AA[i]};
   });
   return simRefApply(r,hs);
 }
 function simOnce(A,B,opt,logOn){
   const rnd=opt.random||Math.random,L=[];
-  const mk=(t,h)=>({...h,dr0:h.dr,team:t,hp:h.mx,add:{무력:0,지력:0,통솔:0,선공:0},drT:0,stack:{},dealt:0,taken:0,healed:0,
+  const mk=(t,h)=>({...h,dr0:h.dr,out0:h.out,team:t,hp:h.mx,add:{무력:0,지력:0,통솔:0,선공:0},drT:0,stack:{},dealt:0,taken:0,healed:0,
     crit:SIM.BASE_CRIT+h.fx.crit+h.sk.reduce((a,s)=>a+s.crit,0)});
   const T=[A.map(h=>mk(0,h)),B.map(h=>mk(1,h))];
   let turn=0,end=false,round=0,tmHit=[0,0];
@@ -1249,6 +1387,7 @@ function simOnce(A,B,opt,logOn){
     if(ts==='단창병'&&turn>=4)v+=.08;
     if(ts==='경기병'){if(turn<=3)v+=.05;if(d.hp/d.mx<.5)v+=.06}
     if(ts==='검방패병'&&a.bloodT>=turn)v+=.04*a.blood;
+    if(ts==='석궁병'){v+=.05+.01*Math.min(3,nSt(d));if(d.slot>=1)v+=.05}   /* 후방 와해: 후열 적군에게 주는 피해 5% */   /* 강노: 주는 피해 5%, 목표의 이상 상태 1개당 1% 더(3회까지) */
     if(f.tr==='혈투'&&turn>=3)v+=.14;if(f.tr==='효희'&&turn<=3&&d.slot>=1)v+=.05;
     if(a.dbT>=turn)v-=.06;v+=cxv(a,'out')+cxv(a,'out.'+kind)+cxv(a,'out.'+ty)+hv('oB',a,d,kind,ty);return v};
   const iB=(d,a,kind,ty)=>{const f=d.fx;let v=(f.ik[kind]||0)+(d.au.inAll||0)+(d.au.in[kind]||0);
@@ -1262,19 +1401,24 @@ function simOnce(A,B,opt,logOn){
     if(f.tbase==='방패병'&&S(a,'통솔')<S(d,'통솔'))v+=.04;
     v-=.01*(d.jy||0);
     if(d.pohuiT>=turn)v-=.035*d.pohui;
+    if(d.gvT>=turn)v-=.05;   /* 장궁병 통찰: 1턴 동안 받는 피해 5% 증가 */
     if(d.insT===turn)v-=.05;
     if(kind==='책략'){if(d.tianqi)v-=.12;if(d.hwT>=turn)v-=.08*d.hw}
     v+=cxv(d,'in')+cxv(d,'in.'+kind)+cxv(d,'in.'+ty)+hv('iB',d,a,kind,ty);
     return Math.max(-1,Math.min(.85,v))};
-  const healTo=(src,t,v,tag)=>{if(src.sk.some(q=>q.dbl&&rnd()<q.dbl+(src.pcr||0)*0))v*=2;v=Math.min(t.mx-t.hp,Math.round(v*(1+(src.fx.healOut||0)+cxv(src,'healOut'))*(1+(t.fx.healIn||0))));if(v>0){t.hp+=v;src.healed+=v;hk('heal',src,t);if(logOn)L.push({k:'heal',r:round,t:turn,a:src.name,at:src.team,d:t.name,tag,v,hp:t.hp,mx:t.mx})}};
+  const healTo=(src,t,v,tag)=>{if(src.sk.some(q=>q.dbl&&rnd()<q.dbl+(src.pcr||0)*0))v*=2;v=Math.min(t.mx-t.hp,Math.round(v*(1+(src.fx.healOut||0)+cxv(src,'healOut'))*(1+(t.fx.healIn||0))));if(v>0){t.hp+=v;src.healed+=v;hk('heal',src,t);if(logOn)L.push({k:'heal',r:round,t:turn,a:src.name,at:src.team,d:t.name,tag,v,hp:t.hp,mx:t.mx})}
+    if(v>0&&src.fx&&src.fx.tsub==='장궁병'&&t.team===src.team&&tag!=='전우 동심'&&t.hp>0){if(src.wdT!==turn){src.wdT=turn;src.wdN=0}if(src.wdN<2&&rnd()<.6){src.wdN++;healTo(src,t,.5*S(src,'지력')*1.5,'전우 동심')}}};   /* 전우 동심 */
   const giveSt=(d,kind)=>{
     if(CH.blk&&hv('blk',d,kind)>0)return;
     if(kind==='dis'&&((d.fx.tr==='무외'&&turn===1)))return;
     if(kind==='sil'&&((d.fx.tr==='지혜'&&turn===3)||d.fx.tr==='무성'))return;
+    if(d.jzT>=turn)return;   /* 검방패병 정신 집중으로 얻은 정신 회복 */
     if(kind==='dis')d.disT=turn;else if(kind==='sil'){d.silT=turn;d.prepT={}}
+    if(d.fx.tsub==='검방패병'&&!d.jzU){d.jzU=1;if(rnd()<.55){d.jzT=turn;d.disT=-1;d.silT=-1}}   /* 정신 집중: 처음 제어 상태를 받으면 55%로 1턴 정신 회복(제어 풀림) */
     if(logOn)L.push({k:'st',r:round,t:turn,d:d.name,dt:d.team,tag:kind==='dis'?'무장 해제':'침묵'});hk('st',C.cur,d,kind);
+    if(C.cur&&C.cur.team!==d.team&&C.cur.fx.tbase==='궁병'&&rnd()<.65){d.mod=d.mod||[];d.mod.push({k:'지력',v:-10,t:turn},{k:'통솔',v:-10,t:turn})}   /* 치밀한 계획 */
     if(d.fx.tsub==='검방패병'&&rnd()<.65){d.blood=Math.min(2,(d.bloodT>=turn?d.blood:0)+1);d.bloodT=turn+1}};
-  const hit=(a,d,coef,kind,pierce,tag,cr0)=>{
+  const hit=(a,d,coef,kind,pierce,tag,cr0,nocr)=>{
     if(d.hp<=0)return 0;const own=cr0||a,ty=tyOf(own,tag);
     const atk=SIM.A+SIM.B*S(a,kind==='병기'?'무력':'지력');
     const dp=d.fx.dodge+(d.stormT>=turn&&d.sk.some(q=>q.cl)?.10:0)+d.sk.reduce((t,q)=>t+(q.dodSelf||0),0)+(d.dodT>=turn?d.dodX:0)+(has(d,'금고')&&turn<=4?.06:0)+(has(d,'승민')?0:0)+(d.fx.tsub==='경기병'&&turn<=3?.03:0)-(a.fx.ganpa+(a.pgan||0))-cxv(a,'ganpa');
@@ -1283,7 +1427,7 @@ function simOnce(A,B,opt,logOn){
     const drE=Math.max(0,Math.min(.9,d.dr+(d.drT>0?d.drX:0)+(d.gwT>=turn?d.gwX:0)+cxv(d,'dr')-a.fx.pierce-cxv(a,'pierce')-a.sk.reduce((t,q)=>t+(q.sp?q.sp.pi:0),0)+(kind==='책략'&&d.zkT===turn?d.zkR||0:0))),tq=d.tianqi;
     let dm=coef*atk*(kind==='병기'?SIM.KB:SIM.KT)*(1+a.out+a.sk.reduce((t,q)=>t+(q.sp?q.sp.out:0),0)+(a.mwT===turn?a.mwV:0)+(kind==='책략'?a.sk.reduce((t,q)=>t+(q.ds?q.ds*turn:0),0)+a.tg:a.gj)+(a.yjT===turn?.2:0)+(a.sbT>=turn?.15*a.sbN:0))*Math.pow(Math.max(0.005,a.hp/a.mx),SIM.TP)*(1-drE)*(pierce&&tag!=='연소'?SIM.PM:1)*(1+oB(a,d,kind,ty))*(1-iB(d,a,kind,ty))*simTroopMul(a.troop,d.troop);
     const cp=a.crit+(a.pcr||0)+(a.fx.critK[kind]||0)+cxv(a,'crit')+hv('cp',a,kind)+(a.fx.tr==='책정'&&turn>=7?.12:0)+(a.fx.tr==='숙고'&&turn>=4&&kind==='책략'?.15:0)+(a.fx.tr==='효희'&&turn<=3&&kind==='병기'?.15:0);
-    const cr=cp>rnd();if(cr)dm*=SIM.CRIT*(1+a.fx.critD+(a.fx.critDK[kind]||0)+(a.fx.tr==='숙고'&&turn>=4&&kind==='책략'?.15:0));
+    const cr=!nocr&&cp>rnd();if(cr)dm*=SIM.CRIT*(1+a.fx.critD+(a.fx.critDK[kind]||0)+(a.fx.tr==='숙고'&&turn>=4&&kind==='책략'?.15:0));
     T[d.team].forEach(g=>{if(g.hp>0)g.sk.forEach(s=>{if(s.guard&&turn<=s.guard.t&&rnd()<s.guard.p)d.guard=Math.min(2,(d.guard||0)+1)})});
     if(d.guard>0){d.guard--;dm*=1-(0.7+rnd()*0.2)}
     dm=Math.max(1,Math.round(dm*(0.9+rnd()*0.2)));dm=Math.min(dm,d.hp);
@@ -1292,13 +1436,14 @@ function simOnce(A,B,opt,logOn){
     if(has(d,'동관한기')&&turn<=2)dm*=1-.034;
     if(dm>0){if(kind==='병기'&&has(a,'구전'))a.gj=Math.min(.25,a.gj+.018);if(kind==='책략'&&has(a,'탈계'))a.tg=Math.min(.2,a.tg+.01)}
     d.hp-=dm;d.taken+=dm;own.dealt+=dm;(own.tags=own.tags||{})[tag]=((own.tags||{})[tag]||0)+dm;if(dm>0)tmHit[a.team]++;hk('hit',a,d,dm,kind,ty);
-    const lv=(a.leech||0)+(kind==='책략'?(a.pleech||0):0)+(a.fx.leechK[kind]||0)+(a.au.leech[kind]||0)+(a.fx.tr==='극복'&&turn>=4&&turn<=5?.09:0);
+    const lv=cxv(a,'leech.'+kind)+(a.leech||0)+(kind==='책략'?(a.pleech||0):0)+(a.fx.leechK[kind]||0)+(a.au.leech[kind]||0)+(a.fx.tr==='극복'&&turn>=4&&turn<=5?.09:0);
     if(lv>0&&a.hp>0)healTo(a,a,dm*lv,kind==='병기'?'회유':'심리 공격');
     /* 피해 후 효과 */
     if(tq&&kind==='책략')d.tianqi=false;
     if(a.fx.tr==='패기'&&kind==='책략'&&rnd()<.3)d.leadDebT=turn;
     if(a.fx.tr==='신위'&&kind==='병기')a.shin=Math.min(10,(a.shin||0)+1);
     if(a.fx.tr==='천기'&&own.sk[0]&&own.sk[0].own&&tag===own.sk[0].name)d.tianqi=true;
+    if(dm>0&&a.fx.tsub==='장궁병'&&a.gtT!==turn){a.gtT=turn;d.gvT=turn}   /* 통찰: 매 턴 처음 피해를 준 목표 */
     if(ty==='일반'&&a.fx.tsub==='장창병'&&rnd()<.65){d.pohui=d.pohuiT>=turn?Math.min(2,d.pohui+1):1;d.pohuiT=turn+1}
     if(dm>0&&d.fx.tsub==='장창병'&&rnd()<.5){d.tao=d.taoT>=turn?Math.min(2,d.tao+1):1;d.taoT=turn+1}
     if(kind==='병기'&&T[a.team].some(x=>has(x,'적용')))d.jy=Math.min(4,(d.jy||0)+1);
@@ -1315,26 +1460,34 @@ function simOnce(A,B,opt,logOn){
   const targets=(a,n)=>{const e=alive(1-a.team).slice();const r=[];while(r.length<n&&e.length)r.push(e.splice(Math.floor(rnd()*e.length),1)[0]);return r};
   const grow=(a,kind)=>a.sk.forEach(s=>{if(s.grow&&((s.grow.st==='무력')===(kind==='병기'))){a.stack[s.name]=Math.min(s.grow.max,(a.stack[s.name]||0)+1);}
     a.add.무력=a.sk.reduce((t,x)=>t+(x.grow&&x.grow.st==='무력'?(a.stack[x.name]||0)*x.grow.v:0),0);a.add.지력=a.sk.reduce((t,x)=>t+(x.grow&&x.grow.st==='지력'?(a.stack[x.name]||0)*x.grow.v:0),0)});
-  const dealSkill=(a,s,tag)=>{if(s.sg){a.sgT=turn+s.sg.t-1;a.sgV=s.sg.v}if(s.type==='추격'&&a.zkT===turn&&a.zkS&&a.zkS.hp>0){const z=a.zkS.sk.find(q=>q.zk),en=alive(1-a.team);if(z&&en.length)hit(a.zkS,en[Math.floor(rnd()*en.length)],z.zk.c,'책략',false,'지략전',a.zkS)}const bmu=s.type==='추격'?1+.02*a.nm+(has(a,'질전')&&turn<=4?.09:0):1;if(s.type==='추격'&&has(a,'논무'))a.nm=Math.min(15,a.nm+1);const sgm=s.sg?1+Math.max(0,S(a,'선공')-SIM.SGB)/SIM.SGK:1;if(s.fireAll)alive(1-a.team).forEach(d=>{d.fireT=turn+1});const reps=s.casts?Math.floor(s.casts[Math.min(turn,8)-1]+rnd()):s.rep;for(let q=0;q<reps;q++)s.dmg.forEach(g=>{let src=a;if(g.best){const al=alive(a.team);const key=g.k==='병기'?'무력':'지력';src=al.slice().sort((x,y)=>S(y,key)-S(x,key))[0]||a}
+  const critChase=(src,d)=>src.sk.forEach(c=>{if(c.type!=='패시브'||!c.dmg.length||!c.crit||c.eoa||d.hp<=0)return;
+    if(c.cc){const k=round*100+turn;if(src.ccK!==k){src.ccK=k;src.ccN=0}if(src.ccN>=(C.bad(d)?c.cc.cap:1))return;src.ccN++;c.dmg.forEach(q=>hit(src,d,q.c,q.k,q.pierce,c.name+'(추격)',null,c.cc.nocr));return}   /* 기병 돌격: 회심 1번에 1번, 턴마다 1번(디버프 목표면 cap번) */
+    for(let z=0;z<SIM.CHASE;z++)c.dmg.forEach(q=>hit(src,d,q.c,q.k,q.pierce,c.name+'(추격)'))});
+  const dealSkill=(a,s,tag)=>{if(s.lcSelf)C.buff(a,'lc|'+s.name,turn,turn+s.lcSelf.t-1,'leech.병기',s.lcSelf.v);if(s.sg){a.sgT=turn+s.sg.t-1;a.sgV=s.sg.v}if(s.type==='추격'&&a.zkT===turn&&a.zkS&&a.zkS.hp>0){const z=a.zkS.sk.find(q=>q.zk),en=alive(1-a.team);if(z&&en.length)hit(a.zkS,en[Math.floor(rnd()*en.length)],z.zk.c,'책략',false,'지략전',a.zkS)}const bmu=s.type==='추격'?1+.02*a.nm+(has(a,'질전')&&turn<=4?.09:0):1;if(s.type==='추격'){const nh=alive(a.team).find(x=>has(x,'논무'));if(nh&&alive(a.team).filter(x=>x!==nh).sort((x,y)=>S(y,'무력')-S(x,'무력'))[0]===a)a.nm=Math.min(10,a.nm+1)}   /* 논무: 가진 장수가 아니라 무력 최고 우군이 쌓는다, 최대 10회(전투기록 12-30: 진궁의 논무가 여포에게 쌓임) */const sgm=s.sg?1+Math.max(0,S(a,'선공')-SIM.SGB)/SIM.SGK:1;if(s.fireAll)alive(1-a.team).forEach(d=>{d.fireT=turn+1});const reps=s.casts?Math.floor(s.casts[Math.min(turn,8)-1]+rnd()):s.rep;for(let q=0;q<reps;q++)s.dmg.forEach(g=>{let src=a;if(g.best){const al=alive(a.team);const key=g.k==='병기'?'무력':'지력';src=al.slice().sort((x,y)=>S(y,key)-S(x,key))[0]||a}
     (g.self?[a]:targets(a,g.n)).forEach(d=>{if(s.steal&&!g.self){const am=s.steal+.032*S(a,'지력');a.mod=a.mod||[];d.mod=d.mod||[];['지력','통솔'].forEach(k=>{d.mod.push({k,t:turn+1,v:-am});a.mod.push({k,t:turn+1,v:am})})}
     const r=hit(src,d,g.c*(CH.coef?1+hv('coef',a,s,g.k):1)*sgm*bmu*(s.yao&&d.yaoT>=turn?1+s.yao:1)*(s.floodB&&d.floodT>=turn?1+s.floodB:1),g.k,g.pierce,tag,a);if(s.flood)d.floodT=turn+1;if(s.stm){d.stormT=turn+1;d.yaoT=turn+1}if(s.cl&&d.stormT>=turn){a.sbT=turn+1;a.sbN=Math.min(2,(a.sbT-1===turn&&a.sbN?a.sbN:0)+1)}if(s.jh&&r){if(d.stormT>=turn&&rnd()<.4)giveSt(d,'sil');if(d.floodT>=turn&&rnd()<.4)giveSt(d,'dis')}if(r){grow(src,g.k);
-    if(r===2&&g.k==='병기')src.sk.forEach(c=>{if(c.type==='패시브'&&c.dmg.length&&c.crit&&!c.eoa){for(let z=0;z<SIM.CHASE;z++)c.dmg.forEach(q=>{hit(src,d,q.c,q.k,q.pierce,c.name+'(추격)')})}})}})})};
+    if(r===2&&g.k==='병기')critChase(src,d)}})})};
   const normalAtk=(a,dd,tg)=>{if(a.naT!==turn){a.naT=turn;a.naN=0}a.naN++;hk('nAtk',a);const r=hit(a,dd,SIM.NORM,'병기',false,tg);if(r)grow(a,'병기');
     if(a.fx.tr==='깃털')a.feather=Math.min(4,(a.feather||0)+1);
-    if(r===2)a.sk.forEach(c=>{if(c.type==='패시브'&&c.dmg.length&&c.crit&&!c.eoa){for(let z=0;z<SIM.CHASE;z++)c.dmg.forEach(q=>hit(a,dd,q.c,q.k,q.pierce,c.name+'(추격)'))}});
-    a.sk.filter(s=>{if(s.type!=='추격'||!s.dmg.length)return false;const pr=Math.min(1,s.rate+a.fx.chase+(a.fx.chaseR||0)+a.fx.rateAll+SIM.CB+(has(a,'질투')&&turn<=4?.05:0)+(has(a,'돌투')?.035:0)+cxv(a,'chaseR')+hv('cha',a));
+    if(r===2)critChase(a,dd);
+    const chK=round*100+turn,chOk=tg==='일반 공격'&&a.chT!==chK;if(chOk)a.chT=chK;   /* 추격 전법은 그 턴의 일반 공격 한 번에만(연타·무쌍 등 추가 일반 공격에는 안 붙음, 두배님 12-31) */
+    a.sk.filter(s=>{if(!chOk||s.type!=='추격'||!s.dmg.length)return false;const pr=Math.min(1,s.rate+a.fx.chase+(a.fx.chaseR||0)+(turn<=3?a.fx.chase3||0:0)+a.fx.rateAll+SIM.CB+(has(a,'질투')&&turn<=4?.05:0)+(has(a,'돌투')?.035:0)+cxv(a,'chaseR')+hv('cha',a));
       const nr=1+(s.rr!=null?s.rr:SIM.RR);for(let i=0;i<nr;i++)if(rnd()<pr)return true;hk('miss',a,s);return false}).forEach(s=>{dealSkill(a,s,s.name);hk('chased',a,s)});
     a.sk.forEach(s=>{if(s.gw){const al=alive(a.team).slice();for(let q=0;q<s.gw.n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];t.guard=Math.max(t.guard||0,1);t.gwT=turn+1;t.gwX=s.gw.dr}}});
     if(a.dajim&&rnd()<0.5){const t2=targets(a,1)[0];if(t2)hit(a,t2,1.0,'병기',false,'다짐')}return r};
   const initRound=()=>{
-    T.forEach(tm=>{tm.jb=0;tm.jm=0;tm.forEach(h=>{Object.assign(h,{add:{무력:0,지력:0,통솔:0,선공:0},stack:{},drT:0,drX:0,guard:0,dr:h.dr0,leech:0,ketsa:0,dajim:false,
-      shin:0,feather:0,wcnt:0,pohui:0,pohuiT:-1,tao:0,taoT:-1,jy:0,hw:0,hwT:-1,tianqi:false,insT:-1,tcT:-1,disT:-1,silT:-1,taunt:null,dbT:-1,smT:-1,smK:'',leadDebT:-1,leadBufT:-1,
+    T.forEach(tm=>{tm.jb=0;tm.jm=0;tm.forEach(h=>{Object.assign(h,{add:{무력:0,지력:0,통솔:0,선공:0},stack:{},drT:0,drX:0,guard:0,dr:h.dr0,out:h.out0,leech:0,ketsa:0,dajim:false,
+      shin:0,feather:0,wcnt:0,pohui:0,pohuiT:-1,gtT:-1,gvT:-1,jzT:-1,jzU:0,tao:0,taoT:-1,jy:0,hw:0,hwT:-1,tianqi:false,insT:-1,tcT:-1,disT:-1,silT:-1,taunt:null,dbT:-1,smT:-1,smK:'',leadDebT:-1,leadBufT:-1,
       gwT:-1,gwX:0,bn:0,bnT:-1,bnS:null,fireT:-1,ytT:-1,ytP:0,sgT:-1,sgV:0,zkT:-1,zkS:null,stormT:-1,yaoT:-1,sbT:-1,sbN:0,nm:0,gj:0,tg:0,yjT:-1,dodT:-1,dodX:0,mwT:-1,mwV:0,fyT:-1,fyL:[],ydT:-1,ydN:0,pb:{무력:0,지력:0,통솔:0,선공:0},pcr:0,pgan:0,pleech:0,pos:0,pool:null,prepT:{},cs:{},cx:[],naT:-1,naN:0,floodT:-1,blood:0,bloodT:-1,ownDyn:h.fx.ownDyn,fk:0,imsiT:-1,yc:0,gc:0,gx:0,sm:1,au:{outAll:0,out:{병기:0,책략:0},inAll:0,in:{병기:0,책략:0},leech:{병기:0,책략:0}}})})});
     T.forEach(tm=>{const c={};tm.forEach(h=>{const b=SIM_TB(h.troop);if(b)c[b]=(c[b]||0)+1});const mb=Object.keys(c).find(b=>c[b]>=2),B=SIM_BONUS[mb];   /* 병종 보너스: 같은 병종 2명 이상(전투기록 관측) */
-      if(B)tm.forEach(h=>{h.au.outAll+=B.o;h.dr=1-(1-h.dr)*(1-B.d)})});
-    T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.drAll&&s.type!=='액티브')tm.forEach(a=>a.dr=1-(1-a.dr)*(1-s.dr));else if(s.dr&&s.type!=='액티브'&&!s.drAll)h.dr=1-(1-h.dr)*(1-s.dr)})));
-    T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.leech)tm.forEach(a=>a.leech=Math.max(a.leech||0,s.leech));
-      if(s.ketsa){const al=tm.filter(x=>true);const tg=al[Math.floor(rnd()*al.length)];tg.ketsa=s.ketsa.h;if(s.ketsa.jd){const m=tm.slice().sort((x,y)=>y.b.무력-x.b.무력)[0];m.dajim=true}}})));
+      if(B)tm.forEach(h=>{h.out+=B.o;h.dr+=B.d})});   /* 주는·받는 피해는 진형·병종·건물·전법이 한 값에 합산된다(전투기록 12-30: 노숙 받는 피해 -6-5-1.78-6.10=-18.88%) */
+    T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.drAll&&s.type!=='액티브')tm.forEach(a=>a.dr+=s.dr);else if(s.dr&&s.type!=='액티브'&&!s.drAll)h.dr+=s.dr})));
+    T.forEach(tm=>tm.forEach(h=>h.sk.forEach(s=>{if(s.leech)tm.forEach(a=>a.leech=Math.max(a.leech||0,s.leech));if(s.lcOwn)h.au.leech.병기+=s.lcOwn;
+      if(s.ketsa){const al=tm.filter(x=>true);const tg=al[Math.floor(rnd()*al.length)];tg.ketsa=s.ketsa.h;if(s.ketsa.bd)C.buff(tg,'ketsa',1,99,'in.병기',s.ketsa.bd);if(s.ketsa.jd){const m=tm.slice().sort((x,y)=>y.b.무력-x.b.무력)[0];m.dajim=true}}
+      const pk=n=>{const o=tm.filter(x=>x!==h),r=[h];for(let q=0;q<n&&o.length;q++)r.push(o.splice(Math.floor(rnd()*o.length),1)[0]);return r};
+      if(s.hj)pk(s.hj.n).forEach(t=>C.buff(t,'hj:'+h.name,1,s.hj.t,'dr',s.hj.v));
+      if(s.sd)pk(s.sd.n).forEach(t=>{t.out+=s.sd.o;t.dr+=s.sd.d;C.buff(t,'sd:'+h.name,1,99,'st.선공',s.sd.v)});
+      if(s.gh){const na=h.sk.filter(q=>q.type==='액티브'&&!q.own).length;if(na)tm.forEach(t=>{C.buff(t,'gh:'+h.name,1,99,'actR',s.gh.r*na);C.buff(t,'ghd:'+h.name,1,99,'in.병기',s.gh.d*na)})}})));
     T.forEach(tm=>{const hv=b=>tm.filter(h=>has(h,b)),top=k=>tm.slice().sort((x,y)=>S(y,k)-S(x,k))[0];
       if(tm.length===3&&hv('병교').length&&new Set(tm.map(h=>h.fx.tbase||h.troop)).size===3)tm.forEach(h=>h.au.inAll+=.05);
       if(hv('합모').length)top('지력').au.outAll+=.05;
@@ -1352,7 +1505,11 @@ function simOnce(A,B,opt,logOn){
         if(h.fx.tr==='인덕')o.forEach(x=>x.sm*=1.03)})});
     C.turn=0;C.cur=null;hk('init');
   };
+  all().forEach(h=>{h.lost=0;h.tk0=0});
+  const settle=()=>all().forEach(h=>{h.lost=Math.min(h.mx,h.lost+Math.round((h.taken-h.tk0)*SIM.LOSS));h.tk0=h.taken});   /* 라운드 끝: 받은 피해의 LOSS만큼 손실 */
   for(round=1;round<=SIM.ROUNDS&&!end;round++){
+    if(round>1){settle();all().forEach(h=>{h.hp=Math.max(0,h.mx-h.lost)});   /* 부상병은 돌아오고 손실만 빼고 다시 싸운다 */
+      if(logOn)L.push({k:'rnd',r:round,h:all().map(h=>({n:h.name,tm:h.team,hp:h.hp,mx:h.mx,lost:h.lost}))})}
     initRound();
     
     for(turn=1;turn<=SIM.TURNS&&!end;turn++){
@@ -1396,11 +1553,6 @@ function simOnce(A,B,opt,logOn){
         const src=al.reduce((m,x)=>S(x,st)>S(m,st)?x:m,al[0]),tg=en.reduce((m,x)=>S(x,st)<S(m,st)?x:m,en[0]);
         const kd=st==='지력'?'책략':(st==='무력'?'병기':(S(src,'무력')>=S(src,'지력')?'병기':'책략'));
         hit(src,tg,s.qj,kd,false,'군웅 집결',a)})});
-      const tt=a.taunt&&a.taunt.t>=turn&&a.taunt.by.hp>0?a.taunt.by:null;
-      const d0=a.disT>=turn?null:(tt||targets(a,1)[0]);
-      if(d0){let k=0,dd=d0,tg='일반 공격';
-        for(;;){normalAtk(a,dd,tg);
-          const yp=(a.ytT>=turn?a.ytP:0)+cxv(a,'yt');if(k<1&&yp>0&&a.hp>0&&alive(1-a.team).length&&rnd()<yp){k++;dd=targets(a,1)[0];tg='일반 공격(연타)'}else break}}
       a.sk.forEach(s=>{if(s.prep&&a.prepT[s.name]===turn){delete a.prepT[s.name];if(a.silT<turn&&alive(1-a.team).length)dealSkill(a,s,s.name)}});
       a.sk.filter(s=>s.type==='액티브').forEach(s=>{
         if(a.silT>=turn)return;
@@ -1419,14 +1571,22 @@ function simOnce(A,B,opt,logOn){
           targets(a,P.n).forEach(d=>{hit(a,d,P.c+P.inc*a.pos,'책략',false,s.name,a)});return}
         if(has(a,'임시'))a.imsiT=turn+1;
         if(s.own&&a.fx.tr==='황천')alive(1-a.team).forEach(d=>{d.hw=d.hwT>=turn?Math.min(2,d.hw+1):1;d.hwT=turn+1});
-        if(s.mu){alive(1-a.team).slice().forEach(e=>{if(a.hp<=0||e.hp<=0)return;normalAtk(a,e,'일반 공격(무쌍)');if(e.hp>0&&S(a,'무력')>S(e,'무력'))hit(a,e,s.mu.c,'병기',false,s.name,a);if(e.hp>0&&a.hp>0)hit(e,a,SIM.NORM,'병기',false,'일반 공격(반격)')});return}
-        if(s.ct){const al=alive(a.team).slice();for(let q=0;q<s.ct.n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];t.ytT=turn+s.ct.t-1;t.ytP=Math.max(t.ytP,s.ct.p)}}
+        if(s.mu){alive(1-a.team).slice().forEach(e=>{if(a.hp<=0||e.hp<=0)return;normalAtk(a,e,'일반 공격(무쌍)');if(e.hp>0&&a.hp>0&&!(e.disT>=turn))hit(e,a,SIM.NORM,'병기',false,'일반 공격(반격)');if(e.hp>0&&a.hp>0&&S(a,'무력')>S(e,'무력'))hit(a,e,s.mu.c,'병기',false,s.name,a)});return}
+        if(s.ct){const al=alive(a.team).filter(x=>x!==a);for(let q=0;q<s.ct.n&&al.length;q++){const t=al.splice(Math.floor(rnd()*al.length),1)[0];C.buff(t,'ct:'+s.name,turn,turn+s.ct.t-1,'yt',s.ct.p);if(s.ct.lc)C.buff(t,'ctl:'+s.name,turn,turn+s.ct.t-1,'leech.병기',s.ct.lc)}}   /* 전투기록 12-30: 우군 2명=자신 제외, 정의의 희생 연타율과 합산(30+46.35=76.35%), 회유 +20% */
         if(s.dr&&!s.drAll){a.drX=s.dr;a.drT=2}
         if(s.dmg.length){dealSkill(a,s,s.name);if(s.own&&a.fx.tr==='계승'&&tmHit[a.team]>=9&&rnd()<.25)dealSkill(a,s,s.name+'')}
         if(s.heal){const al=alive(a.team).slice().sort((x,y)=>x.hp/x.mx-y.hp/y.mx);const tg=s.heal1?[al[0]]:al;
           tg.forEach(t=>{if(!t)return;const h=Math.min(t.mx-t.hp,Math.round(s.heal*S(a,'지력')*1.07*(1+a.fx.healOut+cxv(a,'healOut'))*(1+t.fx.healIn)));if(h>0){t.hp+=h;a.healed+=h;hk('heal',a,t);if(logOn)L.push({k:'heal',r:round,t:turn,a:a.name,at:a.team,d:t.name,tag:s.name,v:h,hp:t.hp,mx:t.mx})}
             if(T[a.team].some(x=>has(x,'근선')))t.leadBufT=turn;})}
       });
+      /* 액티브 전법이 먼저, 그다음 일반 공격(두배님 12-31: 액티브가 평타보다 먼저) */
+      if(a.hp>0&&alive(1-a.team).length){
+        const tt=a.taunt&&a.taunt.t>=turn&&a.taunt.by.hp>0?a.taunt.by:null;
+        const d0=a.disT>=turn?null:(tt||targets(a,1)[0]);
+        if(d0){let k=0,dd=d0,tg='일반 공격';
+          for(;;){normalAtk(a,dd,tg);
+            const yp=(a.ytT>=turn?a.ytP:0)+cxv(a,'yt');if(k<1&&yp>0&&a.hp>0&&alive(1-a.team).length&&rnd()<yp){k++;dd=targets(a,1)[0];tg='일반 공격(연타)'}else break}}
+      }
       a.sk.forEach(s=>{if(s.eoa&&alive(1-a.team).length&&a.hp>0)dealSkill(a,s,s.name);if(s.ax&&a.hp>0){const o=alive(a.team).filter(x=>x!==a),t2=o.length?o[Math.floor(rnd()*o.length)]:null,v=s.ax.h*(S(a,'지력')+S(a,'통솔'))/2*1.5;healTo(a,a,v,s.name);if(t2)healTo(a,t2,v,s.name)}});
       if(a.fx.tsub==='중방패병')a.fk=.04;
     }
@@ -1443,17 +1603,18 @@ function simOnce(A,B,opt,logOn){
       }
     if(!alive(0).length||!alive(1).length)end=true;
   }
+  settle();
   const r0=alive(0).reduce((t,h)=>t+h.hp,0),r1=alive(1).reduce((t,h)=>t+h.hp,0);
   const w=!alive(1).length&&alive(0).length?0:!alive(0).length&&alive(1).length?1:(r0===r1?2:r0>r1?0:1);
-  return{w,turns:(round-1>0?(round-2)*SIM.TURNS:0)+Math.min(turn,SIM.TURNS),r:[r0,r1],H:all().map(h=>({tags:h.tags||{},n:h.name,t:h.team,dealt:h.dealt,taken:h.taken,healed:h.healed,hp:h.hp,mx:h.mx})),log:L};
+  return{w,turns:(round-1>0?(round-2)*SIM.TURNS:0)+Math.min(turn,SIM.TURNS),r:[r0,r1],H:all().map(h=>({tags:h.tags||{},n:h.name,t:h.team,dealt:h.dealt,taken:h.taken,healed:h.healed,hp:h.hp,mx:h.mx,lost:h.lost})),log:L};
 }
 function simRun(side0,side1,HD,SKD,opt,runs){
   const A=simBuild(side0,HD,SKD,opt,opt.f0),B=simBuild(side1,HD,SKD,opt,opt.f1);
-  const out={runs,win:0,loss:0,draw:0,turns:0,rem:[0,0],hero:{},sample:null,ref:[A.ref||[],B.ref||[]]};
+  const out={runs,win:0,loss:0,draw:0,turns:0,rem:[0,0],hero:{},sample:null,ref:[A.ref||[],B.ref||[]],stats:[A,B].map(T=>T.map(h=>({n:h.name,add:h.ad,auto:h.auto,b:SIM_STN.map(k=>Math.round(h.b[k]*10)/10)})))};
   for(let i=0;i<runs;i++){const r=simOnce(A,B,opt,i===0);if(i===0)out.sample=r;
     if(r.w===0)out.win++;else if(r.w===1)out.loss++;else out.draw++;out.turns+=r.turns;out.rem[0]+=r.r[0];out.rem[1]+=r.r[1];
-    r.H.forEach((h,j)=>{const o=out.hero[j]||(out.hero[j]={n:h.n,t:h.t,dealt:0,taken:0,healed:0,surv:0});o.dealt+=h.dealt;o.tags=o.tags||{};for(const k in h.tags)o.tags[k]=(o.tags[k]||0)+h.tags[k];o.taken+=h.taken;o.healed+=h.healed;o.surv+=h.hp>0?1:0})}
-  out.turns/=runs;out.rem=out.rem.map(x=>x/runs);Object.values(out.hero).forEach(o=>{o.dealt/=runs;for(const k in (o.tags||{}))o.tags[k]/=runs;o.taken/=runs;o.healed/=runs;o.surv/=runs});
+    r.H.forEach((h,j)=>{const o=out.hero[j]||(out.hero[j]={n:h.n,t:h.t,dealt:0,taken:0,healed:0,surv:0,lost:0});o.lost+=h.lost||0;o.dealt+=h.dealt;o.tags=o.tags||{};for(const k in h.tags)o.tags[k]=(o.tags[k]||0)+h.tags[k];o.taken+=h.taken;o.healed+=h.healed;o.surv+=h.hp>0?1:0})}
+  out.turns/=runs;out.rem=out.rem.map(x=>x/runs);Object.values(out.hero).forEach(o=>{o.dealt/=runs;for(const k in (o.tags||{}))o.tags[k]/=runs;o.taken/=runs;o.healed/=runs;o.lost/=runs;o.surv/=runs});
   return out;
 }
 
@@ -1469,15 +1630,11 @@ async function saveDeck(){
 async function delSaved(id){if(!confirm('저장한 편성을 삭제할까요?'))return;if(await mpost({op:'ddel',id})){draw()}}
 /* ===== 시뮬레이션 (좌: 내 덱·티어덱 불러오기 / 우: 티어덱 + 전법 수정, 50회 고정) ===== */
 const SIMRUNS=100;
-const SHD=Object.fromEntries(D.all.h.map(h=>[h.n,{nation:h.nation,troop:h.troop,st:h.st&&h.st.length?h.st:(h.bs||[]),sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.sdesc||'',season:h.season}]));
+const SHD=Object.fromEntries(D.all.h.map(h=>[h.n,{nation:h.nation,troop:h.troop,style:h.style||'',st:h.st&&h.st.length?h.st:(h.bs||[]),sk:h.sk||'',sktype:h.sktype||'',rate:h.rate||'',desc:h.sdesc||'',season:h.season}]));
 const SSKD=Object.fromEntries(D.all.s.map(s=>[s.n,{type:s.type,rate:s.rate||'',desc:s.sdesc||s.desc||'',season:s.season}]));
 const normForm=s=>(s||'').split(/[\/·,]/).map(x=>({'안영진':'안형진','추행진':'추형진','기영진':'기형진','구형진':'구행진'}[x.trim()]||x.trim())).find(x=>D.forms[x])||'';
-const SIM_BASE=['책정','의지','무외','지혜','선방','패기','신궁','호위','극복','신위','무형','침착','지원','궤술','비공'];
-const SIM_EXC=['무쌍','숙고','완벽','천기','반석','무성','인덕','간계','간웅','풍운','계승','효희','혈투','깃털','선술','묘책','설한','황천','근학'];
-const SIM_EFF=['연마','영광','결단','궁지','극기','수심','단홍','신봉','유합','견갑','철벽','정숙','진정','불굴','고무','우직','파로'];
-const SBF={'기동':'액티브 전법 발동률 3% 증가','귀모':'액티브 전법 피해 8% 증가','여심':'전투 시작 후 3턴 동안 액티브 전법 발동률 5% 증가','임시':'액티브 전법 발동 후, 2턴 동안 자신이 받는 피해 5.5% 감소','피험':'받는 피해 4.5% 감소','병정':'전투 시작 후 4턴 동안 받는 피해 6% 감소','수세':'자신이 후열이면 받는 피해 5% 감소','수토':'자신이 전열이면 받는 피해 5% 감소','기예':'피신 4.5% 증가','금고':'전투 시작 후 4턴 동안 피신 6% 증가','승민':'자신이 전열이면 피신 5% 증가','합전':'받는 병기 피해 5.5% 감소','선전':'전투 시작 후 4턴 동안 받는 병기 피해 9% 감소','모전':'받는 책략 피해 5.5% 감소','연지':'짝수 턴에 받는 책략 피해 9% 감소','근선':'전체 아군이 회복 효과를 받은 후, 1턴 동안 통솔 10 증가','병교':'아군 병종이 전부 다르면 전군이 받는 피해 5% 감소','적용':'전체 아군이 병기 피해를 준 후, 목표가 받는 피해 1% 증가(최대 4회 중첩)','적모':'아군 전체가 책략 피해를 받은 후, 받는 피해 1.2% 감소(최대 4회 중첩)','합모':'지력이 가장 높은 아군 단일 목표가 주는 피해 5% 증가','선용':'무력이 가장 높은 아군 단일 목표가 주는 피해 5% 증가','위수':'통솔이 가장 높은 아군 단일 목표가 받는 피해 4.5% 감소','임봉':'전열 랜덤 아군 단일 목표가 받는 피해 5% 감소','대파':'후열 랜덤 아군 단일 목표가 주는 피해 5.5% 증가','절봉':'전체 아군이 일반 공격을 받은 후, 주는 피해 1% 증가(최대 4회 중첩)','선위':'우군 2명의 회유 3.5% 증가','선지':'우군 2명의 심리 공격 3.5% 증가','비전':'우군 2명의 병기 피해 3.5% 증가','정시':'우군 2명의 책략 피해 3.5% 증가','피용':'우군 2명이 받는 병기 피해 3.5% 감소','겁지':'우군 2명이 받는 책략 피해 3.5% 감소','연사':'통솔 15포인트 증가'};
-const TRBASE={'창병':['창벽: 받는 추격 전법 피해 8% 감소','적진 제압: 관통 4% 증가','초지일관: 턴 행동 시마다 40% 확률(이미 손실된 병력 영향)로 방어 1스택 획득','예리한 공격: 일반 공격 피해 8% 증가','장창거마: 기병에게 주는 피해 8% 증가'],'기병':['용맹한 용사: 고유 액티브 전법 발동률 5% 증가','기병 돌진: 회심 피해 8% 증가','적진 돌격: 받는 책략 피해 6% 감소','여유만만: 피신 발동 후, 자신의 병력 회복(치유율 55%, 통솔 영향), 매 턴 최대 2회','방패 파괴: 방패병에게 주는 피해 8% 증가'],'방패병':['철벽 방어: 받는 병기 피해 6% 감소','확고한 정비: 주는 치유 효과 10% 증가','백전백승: 액티브 전법 피해 6% 증가','보보위영: 통솔이 자신보다 낮은 적군으로부터 받는 피해 4% 감소','포진 대기: 궁병에게 주는 피해 8% 증가']};
-const TRSUB={'장창병':['창병','파훼: 일반 공격 후, 65% 확률로 2턴 동안 목표의 받는 피해 3.5% 증가, 2회까지 중첩','타오르는 투지: 피해를 받을 때마다 50% 확률로 자신이 받는 피해 4% 감소, 2턴 지속, 최대 2회 중첩'],'단창병':['창병','격전: 받는 피해 3% 감소. 4번째 턴부터 전투 종료까지 주는 피해 8% 증가','완전 무장: 주는 피해 3% 증가, 받는 피해 3% 감소'],'경기병':['기병','질주: 전투 시작 초반 3턴까지, 피신 확률 3%, 피해 5% 증가','승세추격: 병력이 50% 미만인 적군에게 주는 피해 6% 증가'],'중기병':['기병','강인: 통솔 10포인트 증가. 자신이 이상 상태일 때, 받는 피해 5% 감소','철마금과: 전열 무장일 때, 후열 적군에게 받는 피해 6% 감소'],'중방패병':['방패병','불굴: 턴이 시작될 때마다 1턴 동안 자신의 받는 피해 8% 감소. 자신의 행동이 끝나면 4%까지 감소','굳건한 태세: 자신이 피해를 받을 때마다 50% 확률로 병력 회복(치유율 40%, 통솔 영향), 턴마다 최대 2회'],'검방패병':['방패병','정신 집중: 제어 상태를 처음 받으면 55% 확률로 1턴 동안 자신이 정신 회복 효과 획득','핏빛 전투: 자신에게 이상 상태가 부여되면 65% 확률로 자신이 주는 피해 4% 증가, 2턴 지속, 2회까지 중첩']};
+const TRBASE={'궁병':['완벽한 사격: 전투 시작 후 최초 3턴 동안 추격 전법 발동률 5% 증가','빗발치는 화살: 묘책 피해 8% 증가','날카로운 화살: 창병에게 주는 피해 8% 증가','공수 겸비: 받는 액티브 전법 피해 8% 감소','치밀한 계획: 적군에게 제어 상태 부여 시 65% 확률로 목표의 지력·통솔 10포인트 추가 감소, 1턴 지속'],'창병':['창벽: 받는 추격 전법 피해 8% 감소','적진 제압: 관통 4% 증가','초지일관: 턴 행동 시마다 40% 확률(이미 손실된 병력 영향)로 방어 1스택 획득','예리한 공격: 일반 공격 피해 8% 증가','장창거마: 기병에게 주는 피해 8% 증가'],'기병':['용맹한 용사: 고유 액티브 전법 발동률 5% 증가','기병 돌진: 회심 피해 8% 증가','적진 돌격: 받는 책략 피해 6% 감소','여유만만: 피신 발동 후, 자신의 병력 회복(치유율 55%, 통솔 영향), 매 턴 최대 2회','방패 파괴: 방패병에게 주는 피해 8% 증가'],'방패병':['철벽 방어: 받는 병기 피해 6% 감소','확고한 정비: 주는 치유 효과 10% 증가','백전백승: 액티브 전법 피해 6% 증가','보보위영: 통솔이 자신보다 낮은 적군으로부터 받는 피해 4% 감소','포진 대기: 궁병에게 주는 피해 8% 증가']};
+const TRSUB={'장궁병':['궁병','통찰: 매 턴 최초 피해를 준 후, 1턴 동안 목표가 받는 피해 5% 증가','전우 동심: 아군에게 치유 효과 부여 시 60% 확률로 목표의 병력 추가 회복(치유율 50%, 지력 영향), 매 턴 최대 2회'],'석궁병':['궁병','강노: 목표에게 주는 피해 5% 증가, 목표가 보유한 이상 상태 1개당 추가로 1% 증가(3회까지)','후방 와해: 후열 적군에게 주는 피해 5% 증가'],'장창병':['창병','파훼: 일반 공격 후, 65% 확률로 2턴 동안 목표의 받는 피해 3.5% 증가, 2회까지 중첩','타오르는 투지: 피해를 받을 때마다 50% 확률로 자신이 받는 피해 4% 감소, 2턴 지속, 최대 2회 중첩'],'단창병':['창병','격전: 받는 피해 3% 감소. 4번째 턴부터 전투 종료까지 주는 피해 8% 증가','완전 무장: 주는 피해 3% 증가, 받는 피해 3% 감소'],'경기병':['기병','질주: 전투 시작 초반 3턴까지, 피신 확률 3%, 피해 5% 증가','승세추격: 병력이 50% 미만인 적군에게 주는 피해 6% 증가'],'중기병':['기병','강인: 통솔 10포인트 증가. 자신이 이상 상태일 때, 받는 피해 5% 감소','철마금과: 전열 무장일 때, 후열 적군에게 받는 피해 6% 감소'],'중방패병':['방패병','불굴: 턴이 시작될 때마다 1턴 동안 자신의 받는 피해 8% 감소. 자신의 행동이 끝나면 4%까지 감소','굳건한 태세: 자신이 피해를 받을 때마다 50% 확률로 병력 회복(치유율 40%, 통솔 영향), 턴마다 최대 2회'],'검방패병':['방패병','정신 집중: 제어 상태를 처음 받으면 55% 확률로 1턴 동안 자신이 정신 회복 효과 획득','핏빛 전투: 자신에게 이상 상태가 부여되면 65% 확률로 자신이 주는 피해 4% 증가, 2턴 지속, 2회까지 중첩']};
 const trInfo=t=>{const sub=Object.keys(TRSUB).find(k=>t&&t.includes(k)),base=sub?TRSUB[sub][0]:Object.keys(TRBASE).find(k=>t&&t.includes(k));if(!base)return '';const r=[];if(sub)r.push(`<b>${esc(sub)}</b> 고급 특성 · ${esc(TRSUB[sub][1])}`,`<b>${esc(sub)}</b> 특수 정통 · ${esc(TRSUB[sub][2])}`);r.push(`<b>${esc(base)}</b> 기본 · `+TRBASE[base].map(esc).join(' / '));return `<div class="m" style="font-size:11px;line-height:1.5">${r.join('<br>')}</div>`};
 const EXD={'무쌍':'방천극 전용 특기, 여포가 장착 시 고유 전법 발동률 15% 증가. 발동 성공 후 사라진다.','숙고':'여장군 갑옷 전용 특기, 사마의가 장착 시 4번째 턴 시작 후 묘책 확률과 묘책 피해 15% 증가.','완벽':'화씨벽 전용 특기, 자신이 현재 병력의 5%를 초과하는 피해를 받으면 55% 확률로 이번 피해를 면역. 최대 2회 발동.','천기':'칠성등 전용 특기, 제갈량이 장착 시 자신이 고유 전법으로 피해를 준 후 목표가 다음에 받는 책략 피해 12% 증가.','반석':'황금중갑 전용 특기, 전투 시작 후 첫 2턴 동안 자신의 통솔 35포인트 증가.','무성':'청룡언월도 전용 특기, 관우가 장착 시 전투 1번째 턴에 고유 전법 발동률 8% 증가, 침묵 면역.','인덕':'자웅쌍고검 전용 특기, 유비가 장착 시 전투 시작 시 우군 2명의 전체 속성 3% 증가.','간계':'상아 바둑돌 전용 특기, 가후가 장착 시 적군 전체가 자신들의 우군에게 주는 피해 30% 증가.','간웅':'청강검 전용 특기, 조조가 장착 시 전투 1번째 턴에 랜덤 적군 2명의 최고 속성이 2턴 동안 8% 감소.','풍운':'공작털 부채 전용 특기, 주유가 장착 시 묘책 확률 10% 증가.','계승':'기린 갑옷 전용 특기, 강유가 장착 시 고유 전법 발동 시 해당 턴에 아군 전체가 이미 9회 피해를 입혔다면 25% 확률로 토벌을 1회 추가 발동.','효희':'홍란궁 전용 특기, 손상향이 장착 시 전투 시작 후 3턴 동안 회심 확률 15% 증가, 후열에게 주는 피해 5% 증가.','혈투':'현철 건갑 전용 특기, 하후돈이 장착 시 3번째 턴부터 주는 피해와 무력 14% 증가.','깃털':'천운궁 전용 특기, 태사자가 장착 시 일반 공격 후 추격 전법 피해 4% 증가. 최대 4회 중첩, 턴 종료 시까지 지속.','묘책':'자오의 칼 전용 특기, 위연이 장착 시 첫 턴 시작 후 랜덤 적군 2명에게 3턴 동안 지속되는 위협을 부여한다.','설한':'황금 지팡이 전용 특기, 왕이가 장착 시 이성에게 주는 피해 10% 증가, 연타율 10% 증가.','황천':'구원자의 도포 전용 특기, 장각이 장착 시 고유 전법을 발동할 경우 전체 적군이 받는 책략 피해 8% 2턴 동안 증가. 2회 중첩 가능.','근학':'영웅 장비의 전용 특기, 토지 수비군과 교전 시 전체 부대의 획득 경험치 3% 증가. 효과 중첩 가능.','선술':'둔갑천서 전용 특기, 좌자가 장착 시 전투 시작 후 3턴 동안 턴 종료 시마다 병력이 가장 낮은 아군 단일 목표가 방어 1스택 획득.'};
 const BSD={'책정':'전투 7번째 턴에 회심과 묘책 확률 12% 증가, 전투 종료까지 지속.','의지':'전투 4번째 턴에 자신이 턴 종료 시까지 지속되는 정신 회복 상태를 획득.','무외':'전투 1번째 턴에 1턴 동안 자신이 무장 해제 상태로부터 면역.','지혜':'전투 3번째 턴에 자신이 1턴 동안 침묵 상태로부터 면역.','선방':'전투 2번째 턴에 자신이 방어 1스택을 획득.','패기':'책략 피해를 준 후, 30% 확률로 목표의 통솔 1턴 동안 6포인트 감소.','신궁':'전투 4번째 턴에 자신이 턴 종료 시까지 지속되는 백발백중 상태를 획득.','호위':'전투 3번째 턴에 랜덤 적군 단일 목표를 1턴 동안 조롱.','극복':'전투 4번째 턴에 회유와 심리 공격 2턴 동안 9% 증가.','신위':'누적 병기 피해를 준 뒤 자신의 무력 1포인트 증가. 최대 10회 중첩, 전투 종료까지 지속.','무형':'전투 2번째 턴에 병력이 가장 낮은 적군에게 30%의 병기 피해를 준다.','침착':'전투 1번째 턴에 1턴 동안 자신이 혼란 상태로부터 면역.','지원':'전투 2번째 턴에 랜덤 우군 단일 목표의 병력 회복(치유율 60%).','궤술':'전투 4번째 턴에 랜덤 적군 단일 목표에게 1턴 동안 지속되는 무장 해제 또는 침묵을 부여.','비공':'전투 2번째 턴에 랜덤 적군 단일 목표의 주는 피해 2턴 동안 6% 감소.'};
@@ -1489,9 +1646,11 @@ const simBfDesc=(b,n)=>{if(SBF[b])return SBF[b];const g=simRefFind(b,n);if(!g)re
   if(SIM_BF_HC.has(b))return `금인장 · ${g.e} · 시뮬 반영(기존 보정값)`;const e=simRefParse(g.e,1),r=SIM_COND[simCondKey('병법',g)]||{};
   const on=[...e.ok,...(r.d?['조건부: '+r.d]:[])];
   return `금인장 · ${g.e} · ${on.length?(r.x||(e.no.length&&!r.d)?'시뮬 일부 반영: '+on.join(', ')+(r.x?' (계산 안 함: '+r.x+')':''):'시뮬 반영'):'엔진에 없는 효과라 설명만 표시'+(r.x?' ('+r.x+')':'')}`};
+function simStatView(st){if(!st)return '';const SN=['무','지','통','선'];   /* 전투 시작 능력치와 스탯 포인트(자동 배분이면 표시) */
+  return `<div class="m" style="font-size:11px;margin:6px 0 2px"><b>전투 시작 능력치</b> (레벨 50 = 50포인트 + 돌 1개당 10포인트, 배분이 없으면 티어덱 스탯 칸대로 자동)</div>`+st.map((T,t)=>T.map(h=>`<div class="m" style="font-size:11px;margin:1px 0">${t?'적':'아'} · <b>${esc(h.n)}</b> ${SN.map((l,q)=>l+' '+Math.round(h.b[q])).join(' · ')}${(h.add||[]).some(Boolean)?' — '+SN.map((l,q)=>h.add[q]?l+'+'+h.add[q]:'').filter(Boolean).join(' ')+(h.auto?' (자동)':''):''}</div>`).join('')).join('')}
 function simRefView(ref){if(!ref)return '';const row=(t,x)=>`<div class="m" style="font-size:11px;margin:2px 0">${t} · <b>${esc(x.k)} ${esc(x.n)}</b> (${esc(x.who.join(', '))}) — ${[x.ok.length?esc(x.ok.join(', ')):'',x.c?'조건부: '+esc(x.c):''].filter(Boolean).join(' · ')||'<i>계산 안 함</i>'}${x.x?` <i>(계산 안 함: ${esc(x.x)})</i>`:x.ok.length&&x.no.length&&!x.c?' <i>(조건부 부분은 계산 안 함)</i>':''}</div>`;
   const h=[...ref[0].map(x=>row('좌',x)),...ref[1].map(x=>row('우',x))];return h.length?`<h5 style="margin:8px 0 2px">열전·금인장 병법</h5>${h.join('')}`:''}
-const SX0=(n,o={})=>({troop:(SHD[n]||{}).troop||'',bf:'',bs:[...bfNames(o.bf),'','',''].slice(0,3),sw:false,tr:'',ef:[''],stone:o.stone||0,add:(o.add||[0,0,0,0]).slice(0,4).map(v=>+v||0)});
+const SX0=(n,o={})=>({troop:(SHD[n]||{}).troop||'',bf:'',bs:[...bfNames(o.bf),'','',''].slice(0,3),sw:false,tr:'',ef:[''],stone:o.stone||0,add:(o.add||[0,0,0,0]).slice(0,4).map(v=>+v||0),plan:o.plan!=null?o.plan:planOf(n,o.deck)});
 const ownSt=n=>+((TRS||D.own.tr||{})[n])||0;
 const mineX=(n,o={})=>{const st=o.stone||ownSt(n);let a=(o.add||[]).slice(0,4).map(v=>+v||0);if(!a.some(Boolean))a=((D.own.tra||{})[n]||[]).slice(0,4).map(v=>+v||0);
   while(a.length<4)a.push(0);let c=50+10*st;a=a.map(v=>{v=Math.max(0,Math.min(v,c));c-=v;return v});return SX0(n,{...o,stone:st,add:a})};
@@ -1501,8 +1660,8 @@ function simFrom(val){
   if(k==='m'){const u=US()[+v];if(!u)return null;return {src:val,f:normForm(u.form),h:u.heroes.map(x=>x.n||''),t:u.heroes.map(x=>(x.tac||[]).slice(0,2).map(t=>t.n)),x:u.heroes.map(x=>mineX(x.n||'',{add:x.add,stone:x.tr,bf:(x.ti||{})['병법']||[]}))}}
   if(k==='s'){const x=(D.saved||[]).find(y=>y.id===v);if(!x)return null;const q=x.u;return {src:val,f:q.f||'',h:[...q.h],t:q.t.map(a=>[...a]),x:q.h.map((n,k)=>mineX(n,{add:(q.a||[])[k]}))}}
   if(k==='b'){const u=BLD[+v];if(!u)return null;return {src:val,f:u.f||'',h:[...u.h],t:u.t.map(a=>a.filter(Boolean)),x:u.h.map((n,k)=>mineX(n,{add:(u.a||[])[k]}))}}
-  if(k==='o'){const o=oppList()[+v];if(!o)return null;const d=oppBase(o.base);return {src:val,f:o.f,h:[...o.h],t:o.t.map(a=>(a||[]).filter(Boolean)),x:o.h.map(n=>{const c=d&&(d.cards||[]).find(c=>c.n===n);return SX0(n,{bf:c?c.bf||[]:[]})})}}
-  if(k==='t'){const d=D.rank.decks.find(x=>x.name===v);if(!d)return null;return {src:val,f:normForm(d.form),h:d.cards.map(c=>c.n||''),t:d.cards.map(c=>(c.tac||[]).slice(0,2).map(t=>t.n)),x:d.cards.map(c=>SX0(c.n||'',{bf:c.bf||[]}))}}
+  if(k==='o'){const o=oppList()[+v];if(!o)return null;const d=oppBase(o.base);return {src:val,f:o.f,h:[...o.h],t:o.t.map(a=>(a||[]).filter(Boolean)),x:o.h.map(n=>{const c=d&&(d.cards||[]).find(c=>c.n===n);return SX0(n,{bf:c?c.bf||[]:[],deck:o.base})})}}
+  if(k==='t'){const d=D.rank.decks.find(x=>x.name===v);if(!d)return null;return {src:val,f:normForm(d.form),h:d.cards.map(c=>c.n||''),t:d.cards.map(c=>(c.tac||[]).slice(0,2).map(t=>t.n)),x:d.cards.map(c=>SX0(c.n||'',{bf:c.bf||[],deck:d.name}))}}
   return null}
 function simPick(side,val){const u=val?simFrom(val):null;if(u){while(u.h.length<3)u.h.push('');while(u.t.length<3)u.t.push([]);while(u.x.length<3)u.x.push(SX0(''));SIMU[side]=u}SIMU.res=null;draw()}
 function simX(side,k,key,v,i){const x=SIMU[side].x[k];if(key==='add'){x.add[i]=Math.max(0,Math.min(99,+v||0))}else if(key==='ef'){x.ef[i]=v}else if(key==='bs'){x.bs[i]=v}else if(key==='stone'){x.stone=+v||0}else if(key==='sw'){x.sw=!!v;x.tr=''}else x[key]=v;SIMU.res=null;const y=scrollY;draw();scrollTo(0,y)}
@@ -1577,7 +1736,7 @@ function sim(){
     <p style="font-size:22px;margin:6px 0"><b>좌 ${pc(r.win/r.runs)}%</b> · 우 ${pc(r.loss/r.runs)}%${r.draw?` · 무 ${pc(r.draw/r.runs)}%`:''}</p>
     <p class="m">평균 ${r.turns.toFixed(1)}턴 · 생존 병력 좌 ${Math.round(r.rem[0]).toLocaleString()} / 우 ${Math.round(r.rem[1]).toLocaleString()}</p>
     <table><tr><th>진영</th><th>장수</th><th>준 피해</th><th>받은 피해</th><th>회복</th><th>생존률</th></tr>${Object.values(r.hero).map(o=>`<tr><td>${o.t?'우':'좌'}</td><td>${esc(o.n)}</td><td>${Math.round(o.dealt).toLocaleString()}</td><td>${Math.round(o.taken).toLocaleString()}</td><td>${Math.round(o.healed).toLocaleString()}</td><td>${Math.round(o.surv*100)}%</td></tr>`).join('')}</table>
-    ${simRefView(r.ref)}${simLogView(r.sample.log||[])}</div>`:'';
+    ${simStatView(r.stats)}${simRefView(r.ref)}${simLogView(r.sample.log||[])}</div>`:'';
   return `<div class="m" style="margin-bottom:8px">왼쪽은 <b>내 추천·내 편성기·티어덱</b>을 골라 불러오고, 오른쪽은 <b>티어덱</b>을 불러온 뒤 <b>전법을 조금씩 바꿔</b> 비교합니다. 횟수는 <b>100회 고정</b>입니다. 피해 공식은 실제 게임과 완전히 같지 않은 근사치라 승률은 참고용입니다(BETA).</div>
   <div style="display:flex;gap:10px;flex-wrap:wrap">${simSide('L')}${simSide('R')}</div>
   <div class="bar"><label class="m">스탯 보정 + <input id="simup" class="sq" type="number" min="0" max="200" value="${SIMU.up}" style="width:70px">%</label><button class="sbtn on" onclick="simGo()">⚔ 시뮬레이션 실행 (${SIMRUNS}회)</button></div><p class="m">계산에 반영: 스탯 투자, 병종(기본·고급 특성·특수 정통), 병법(금인장 병법의 턴·확률·발동 후 효과 포함), 열전 인연(같은 부대에 필요한 수만큼 있을 때, 조건부 효과 포함), 이펙트, 특기(기본 옵션·절세무기 전용 옵션). 전열은 1번 장수, 후열은 2·3번 장수로 계산하고, 피신은 공격을 완전히 피하는 것으로 봅니다. 아직 계산하지 않는 것: 간계·설한·묘책(위협) 전용 옵션, 의지·신궁·침착, 정신 집중·치밀한 계획·완벽한 사격, 병종 간 상성 배율, 열전·금인장 병법 중 엔진에 없는 상태(위협·공포·포진·진영 보너스·반격 등)를 쓰는 효과, 돌 단계 능력치(효과 수치·규칙을 알려주시면 추가합니다). 근학·파로는 전투와 무관한 효과입니다.</p>${rs}`}
@@ -1598,10 +1757,13 @@ function draw(){
   const sheet=MENU?`<div class="mbg" onclick="if(event.target===this)toggleMenu()"><div class="msh"><h4>더보기</h4>${MORE.map(m=>`<button class="${TAB===m[0]?'on':''}" onclick="MENU=false;setTab('${m[0]}')">${m[1]}</button>`).join('')}</div></div>`:'';
   $('#app').innerHTML=`<div class="ttl"><h1 title="${esc((D.who||'')+' 덱검색')}"><span class="ttn">${esc(D.who||'')}</span><span class="tts">덱검색</span></h1>${acctSel()}<button class="sbtn on dbtn" onclick="showDon()">☕ 후원</button></div>
   <div class="sbar"><span class="m">현재: <b>${esc(NAME[TAB]||'')}</b></span><span class="sp"></span>
-  <a class="sbtn ${D.season===1?'on':''}" href="${q(1)}">시즌1</a><a class="sbtn ${D.season===2?'on':''}" href="${q(2)}">시즌2</a><a class="sbtn ${D.season===3?'on':''}" href="${q(3)}">시즌3</a></div>
+  <a class="sbtn ${D.season===1?'on':''}" href="${q(1)}">시즌1</a><a class="sbtn ${D.season===2?'on':''}" href="${q(2)}">시즌2</a><a class="sbtn ${D.season===3?'on':''}" href="${q(3)}">W1</a></div>
   ${GRP.includes(TAB)?mineBar():''}${TAB==='dex'?dexView():TAB==='sim'?sim():TAB==='mine'?mine():TAB==='board'?board():TAB==='build'?`<div class="bwrap">${build()}</div>`:TAB==='market'?market():TAB==='strat'?strat():TAB==='rank'?rank():TAB==='equip'?equip():FR[TAB]?frame(TAB):rank()}${nav}${sheet}`}
+{const qp=(location.search.match(/[?&]put=([^&]*)/)||[])[1];if(qp){try{const n=decodeURIComponent(qp.replace(/\+/g,' '));history.replaceState(null,'',location.pathname+location.search.replace(/[?&]put=[^&]*/,'').replace(/^&/,'?')+location.hash);if(((D.rank||{}).decks||[]).some(d=>d.name===n)){tierPut(n)}}catch(e){}}}      // 새 화면 티어덱의 '편성기에 담기'(?tab=build&put=덱 이름)
 draw();
-</script></body></html>'''
+</script>
+<link rel="stylesheet" href="/pg/pageguide.css"><script src="/pg/guides.js"></script><script src="/pg/pageguide.js" data-page="recotools" defer></script>
+</body></html>'''
 
 
 def render(data, err=None):

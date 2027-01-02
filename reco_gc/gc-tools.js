@@ -30,13 +30,15 @@ function subOf(t){var m=M();return (m.sub||{})[t]?t:''}
 function stTag(st){return st==='on'?'<i class="gx-ok">계산 반영</i>':st==='part'?'<i class="gx-pt">일부 반영</i>':st==='off'?'<i class="gx-no">설명만</i>':''}
 function trSt(n){var m=M();return (m.noTr||[]).indexOf(n)>=0?'off':'on'}
 function efSt(n){var m=M();return (m.noEf||[]).indexOf(n)>=0?'off':'on'}
-function troopSt(t){return baseOf(t)==='궁병'?'part':'on'}
+function troopSt(t){return 'on'}
+function pts(x){return 50+10*Math.max(0,Math.min(5,+(x&&x.stone)||0))}
+function isAuto(x){return !((x&&x.add)||[]).some(function(v){return +v})}
 function sumLine(x){var t=x.troop||'병종 없음',bs=(x.bs||[]).filter(Boolean),ef=(x.ef||[]).filter(Boolean);
- return '<span class="gx-c gx-tr">'+esc(t)+'</span><span class="gx-c">병법 '+bs.length+'</span><span class="gx-c">'+esc(x.tr||'특기 없음')+'</span><span class="gx-c">'+(ef.length?esc(ef.join('·')):'이펙트 없음')+'</span>'}
+ return '<span class="gx-c">돌 '+(+x.stone||0)+' · '+(isAuto(x)?'자동 배분':'직접 배분')+'</span><span class="gx-c gx-tr">'+esc(t)+'</span><span class="gx-c">병법 '+bs.length+'</span><span class="gx-c">'+esc(x.tr||'특기 없음')+'</span><span class="gx-c">'+(ef.length?esc(ef.join('·')):'이펙트 없음')+'</span>'}
 function heroCard(side,u,k,on){var n=u.h[k];if(!n)return '';var im=(GC.himg||{})[n],a=(GC.hinfo||{})[n]||{};
  var pic=im?'<img loading="lazy" src="'+esc(im)+'" width="120" height="188" alt="'+esc(n)+'">':'<div class="ph"><b>'+esc(n)+'</b></div>';
  var t=u.t[k]||[],x=u.x[k]||{};
- return '<div class="mem s3m'+(on?' gx-on':'')+'"><div class="por"><div class="pimg" tabindex="0" data-tt="'+esc(n)+'" data-tm="'+esc(a.tm||'')+'" data-td="'+esc(a.td||'')+'">'+pic+'</div><div><div class="nm">'+esc(n)+'</div><div class="pos">'+esc(a.tm||'')+'</div><div class="tl">고유 '+esc(a.sk||'-')+'</div></div></div>'
+ return '<div class="mem s3m'+(on?' gx-on':'')+'"><div class="por"><div class="pimg">'+pic+'</div><div><div class="nm">'+esc(n)+'</div></div></div>'
   +tacSel(side,k,0,t[0]||'')+tacSel(side,k,1,t[1]||'')
   +'<button type="button" class="gx-sum" aria-pressed="'+(on?'true':'false')+'" onclick="GCS.ed(this,\''+side+'\','+k+')">'+sumLine(x)+'<span class="gx-go">'+(on?'고치는 중':'설정 고치기')+'</span></button></div>'}
 function opt(v,cur,l){return '<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(l==null?v:l)+'</option>'}
@@ -45,13 +47,27 @@ function editor(side,u,k){var E=eng(),m=M(),n=u.h[k],x=u.x[k];if(!E||!n||!x)retu
  var base=baseOf(x.troop),sub=subOf(x.troop),def=E.heroTroop(n),src=x.src||{};
  var tabs='<div class="gx-tabs" role="tablist">'+u.h.map(function(h,i){return h?'<button type="button" role="tab" aria-selected="'+(i===k?'true':'false')+'" onclick="GCS.ed(this,\''+side+'\','+i+')">'+esc(h)+'</button>':''}).join('')+'</div>';
  var row=function(l,body,st,desc){return '<div class="gx-row"><div class="gx-l">'+l+(st?' '+stTag(st):'')+'</div><div class="gx-v">'+body+(desc?'<p class="gx-d">'+desc+'</p>':'')+'</div></div>'};
+ /* 돌 단계 · 스탯 배분 */
+ var SN=['무력','지력','통솔','선공'],P=pts(x),au=isAuto(x),AA=(E.autoAdd(u)||[])[k]||[0,0,0,0],ad=au?AA:(x.add||[0,0,0,0]).map(function(v){return +v||0}),bs0=E.base(n);
+ var used=ad.reduce(function(a,v){return a+v},0),left=P-used;
+ var stn=seg(side,k,'stone',[0,1,2,3,4,5].map(function(i){return [String(i),i+'돌']}),String(+x.stone||0),'돌 단계');
+ var sts='<div class="gx-st">'+SN.map(function(q,i){return '<div class="gx-sv'+(au?' gx-au':'')+'"><span class="gx-sl">'+q+'</span>'
+   +'<button type="button" aria-label="'+q+' 10 빼기" onclick="GCS.stat(this,\''+side+'\','+k+','+i+',-10)"'+(ad[i]<=0?' disabled':'')+'>−</button>'
+   +'<input type="number" inputmode="numeric" min="0" max="'+P+'" step="1" aria-label="'+q+' 투자" value="'+ad[i]+'" onchange="GCS.stat(this,\''+side+'\','+k+','+i+',null,this.value)">'
+   +'<button type="button" aria-label="'+q+' 10 더하기" onclick="GCS.stat(this,\''+side+'\','+k+','+i+',10)"'+(left<=0?' disabled':'')+'>+</button>'
+   +'<span class="gx-sf">'+Math.round(bs0[i])+' → <b>'+Math.round(bs0[i]+ad[i])+'</b></span></div>'}).join('')+'</div>';
+ var sDesc='돌 '+(+x.stone||0)+'단계 · 포인트 '+P+' 중 <b>'+used+'</b> 사용 · 남은 포인트 <b'+(left>0?' class="gx-left"':'')+'>'+left+'</b>'
+   +'<br>'+(au?'지금은 <b>티어덱대로 자동</b> 배분이에요'+(x.plan?'('+esc(x.plan)+')':'(티어덱 배분 정보가 없어 주 능력치에 몰아 줘요)')+'. 숫자를 바꾸면 직접 배분으로 바뀌어요.':'직접 배분이에요.')
+   +' <button type="button" class="gx-auto" onclick="GCS.auto(this,\''+side+'\','+k+')"'+(au?' disabled':'')+'>티어덱대로 자동</button>'
+   +'<br><span class="gx-src">50렙 50포인트에 돌 1개마다 10포인트가 더해져요. 화살표 오른쪽은 기본+투자 값이고, 진영·진형 보너스는 전투에서 더해져요.</span>';
+ var r0=row('돌 · 스탯','<div>'+stn+'</div>'+sts,'on',sDesc);
  /* 병종 */
  var bl=(m.bases||[]).map(function(b){return [b,b]}),tB=(m.trBase||{})[base]||[];
- var tDesc=(base?tB.map(function(z){return esc(z)}).join('<br>'):'병종을 고르면 기본 특성이 나와요.')+(base==='궁병'?'<br><b>궁병 기본 특성은 아직 계산에 없고, 같은 병종 2명 보너스만 계산해요.</b>':'')+'<br><span class="gx-src">장수 기본 '+esc(def||'없음')+(src.troop==='티어덱'?' · 지금 값은 티어덱 정보에서 가져왔어요':'')+'</span>';
+ var tDesc=(base?tB.map(function(z){return esc(z)}).join('<br>'):'병종을 고르면 기본 특성이 나와요.')+'<br><span class="gx-src">장수 기본 '+esc(def||'없음')+(src.troop==='티어덱'?' · 지금 값은 티어덱 정보에서 가져왔어요':'')+'</span>';
  var r1=row('병종',seg(side,k,'base',bl,base,'병종'),base?troopSt(x.troop):'',tDesc);
  /* 병종 특화 */
- var subs=Object.keys(m.sub||{}).filter(function(z){return m.sub[z]===base});
- var r2=row('병종 특화',subs.length?seg(side,k,'sub',[['','없음']].concat(subs.map(function(z){return [z,z]})),sub,'병종 특화'):'<span class="gx-d">'+(base?esc(base)+'은 특화가 없어요.':'병종부터 골라 주세요.')+'</span>',sub?'on':'',
+ var s2=!m.season||m.season===2,subs=s2?Object.keys(m.sub||{}).filter(function(z){return m.sub[z]===base}):[];
+ var r2=row('병종 특화',subs.length?seg(side,k,'sub',[['','없음']].concat(subs.map(function(z){return [z,z]})),sub,'병종 특화'):'<span class="gx-d">'+(!s2?'병종 특화는 시즌2에만 있어요.':base?esc(base)+'은 특화가 없어요.':'병종부터 골라 주세요.')+'</span>',sub?'on':'',
   sub?((m.trSub||{})[sub]||[]).slice(1).map(function(z){return esc(z)}).join('<br>'):'');
  /* 병법 */
  var bo=E.bfOpts(n);
@@ -74,18 +90,22 @@ function editor(side,u,k){var E=eng(),m=M(),n=u.h[k],x=u.x[k];if(!E||!n||!x)retu
  var esel=[0,1].map(function(i){var c=(x.ef||[])[i]||'';return '<select aria-label="이펙트 '+(i+1)+'" onchange="GCS.set(this,\''+side+'\','+k+',\'ef'+i+'\',this.value)">'+opt('',c,'이펙트 없음')+(m.eff||[]).map(function(z){return opt(z,c)}).join('')+'</select>'}).join('');
  var edesc=(x.ef||[]).filter(Boolean).map(function(z){return '<span class="gx-li">&lt;'+esc(z)+'&gt; '+stTag(efSt(z))+' '+esc((m.efd||{})[z]||'')+'</span>'}).join('');
  var r5=row('이펙트','<div class="gx-2">'+esel+'</div>','',edesc);
- return tabs+'<div class="gx-box"><h5 class="gx-h">'+esc(n)+' 설정</h5>'+r1+r2+r3+r4+r5+'</div>'}
+ return tabs+'<div class="gx-box"><h5 class="gx-h">'+esc(n)+' 설정</h5>'+r0+r1+r2+r3+r4+r5+'</div>'}
 function troopLine(u){var c={};(u.x||[]).forEach(function(x,i){if(!u.h[i])return;var b=baseOf(x&&x.troop);if(b)c[b]=(c[b]||0)+1});
  var ks=Object.keys(c);if(!ks.length)return '병종 없음';var bn=ks.filter(function(b){return c[b]>=2})[0];
  return ks.map(function(b){return b+' '+c[b]}).join(' · ')+(bn?' — <b>같은 병종 2명 보너스('+esc(bn)+')</b> 계산':'')}
 function drawMatch(box){var el=box.querySelector('.gx-match');if(!el)return;var L=box._s&&box._s.L,R=box._s&&box._s.R;if(!L||!R){el.innerHTML='';return}
  var m=M(),w=m.win||{};
  el.innerHTML='<p><b>왼쪽</b> '+troopLine(L)+'</p><p><b>오른쪽</b> '+troopLine(R)+'</p><p class="cp-hint">병종 상성은 창병 → 기병 → 방패병 → 궁병 → 창병 순서로 앞이 유리해요. '+(m.tm?'상성 배율도 계산에 넣어요.':'상성 배율은 아직 계산에 넣지 않아요.')+'</p>'}
+var FX={'기형진':'주장 받는 피해 6% 감소 · 부장 주는 피해 12% 증가','안형진':'주장 주는 피해 15% 증가 · 부장 통솔 +20','일자진':'세 장수 모두 받는 피해 8% 감소'};
+function formSel(side,u){var E=eng(),L=(E&&E.forms&&E.forms())||[],f=u.f||'';if(f&&L.indexOf(f)<0)L=[f].concat(L);
+ return '<label class="gx-fm"><b>진형</b> <select aria-label="진형" onchange="GCS.form(this,\''+side+'\')">'+opt('',f,'진형 없음')+L.map(function(z){return opt(z,f)}).join('')+'</select></label>'
+  +' <span class="gx-d">'+(f?(FX[f]?esc(FX[f])+' '+stTag('on'):'이 진형의 효과는 아직 계산에 없어요 '+stTag('off')):'진형 효과 없이 싸워요')+'</span>'}
 function drawSide(box,side){var el=box.querySelector('.gcs-deck[data-side="'+side+'"]');if(!el)return;var u=box._s&&box._s[side];
  box._ed=box._ed||{};
  if(!u){el.innerHTML='<p class="cp-hint">덱을 고르면 장수와 전법이 나와요.</p>';drawMatch(box);return}
  var k=box._ed[side];if(k==null||!u.h[k])k=null;
- el.innerHTML='<p class="cp-hint">진형 '+esc(u.f||'-')+' · 전법 칸을 바꾸거나, 장수 아래 줄을 눌러 병종·병법·특기·이펙트를 고칠 수 있어요.</p><div class="trio">'+u.h.map(function(_,i){return heroCard(side,u,i,i===k)}).join('')+'</div>'
+ el.innerHTML='<div class="gx-fmrow">'+formSel(side,u)+'</div><p class="cp-hint">전법 칸을 바꾸거나, 장수 아래 줄을 눌러 돌·스탯·병종·병법·특기·이펙트를 고칠 수 있어요.</p><div class="trio">'+u.h.map(function(_,i){return heroCard(side,u,i,i===k)}).join('')+'</div>'
   +(k!=null?'<div class="gx-ed'+(box._edOpen===side?' gca-open':'')+'">'+editor(side,u,k)+'</div>':'');if(box._edOpen===side)box._edOpen=null;
  drawMatch(box)}
 function prep(box,cb){var E=eng();
@@ -113,7 +133,7 @@ function cfgView(box,o){var E=eng();if(!E)return '';var rows=[];
   var bs=(x.bs||[]).filter(Boolean).map(function(b){var st=E.bfState(b,n);return esc(b)+(st==='off'?' <i class="gx-no">설명만</i>':st==='part'?' <i class="gx-pt">일부</i>':'')}).join(', ')||'-';
   var tr=x.tr?esc(x.tr)+(trSt(x.tr)==='off'?' <i class="gx-no">설명만</i>':''):'-';
   var ef=(x.ef||[]).filter(Boolean).map(function(z){return esc(z)+(efSt(z)==='off'?' <i class="gx-no">설명만</i>':'')}).join(', ')||'-';
-  rows.push('<tr><td>'+(sd==='L'?'왼쪽':'오른쪽')+'</td><td><b>'+esc(n)+'</b></td><td>'+esc(x.troop||'-')+(baseOf(x.troop)==='궁병'?' <i class="gx-pt">일부</i>':'')+'</td><td>'+bs+'</td><td>'+tr+'</td><td>'+ef+'</td></tr>')})});
+  rows.push('<tr><td>'+(sd==='L'?'왼쪽':'오른쪽')+'</td><td><b>'+esc(n)+'</b></td><td>'+esc(x.troop||'-')+'</td><td>'+bs+'</td><td>'+tr+'</td><td>'+ef+'</td></tr>')})});
  var ref=[].concat((o.ref||[])[0]||[],(o.ref||[])[1]||[]).filter(function(r){return r&&r.k==='열전'});
  return '<div class="gj-w" style="margin-top:14px">계산에 넣은 설정</div><div class="scroll"><table class="t gtab gx-cfg"><tr><th>쪽</th><th>장수</th><th>병종</th><th>병법</th><th>특기</th><th>이펙트</th></tr>'+rows.join('')+'</table></div>'
   +(ref.length?'<p class="cp-hint">열전 인연도 계산했어요: '+ref.map(function(r){return esc(r.n)+'('+esc((r.who||[]).join(', '))+')'}).join(' · ')+'</p>':'')}
@@ -122,12 +142,20 @@ window.GCS={
  ed:function(btn,side,k){var box=btn.closest('.gcsim');if(!box||!box._s)return;box._ed=box._ed||{};var was=box._ed[side];box._ed[side]=(box._ed[side]===k&&btn.classList.contains('gx-sum'))?null:k;if(box._ed[side]!=null&&was==null)box._edOpen=side;drawSide(box,side);
   var e=box.querySelector('.gcs-deck[data-side="'+side+'"] .gx-ed');if(e&&btn.classList.contains('gx-sum')&&e.scrollIntoView)try{e.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(_){}},
  set:function(el,side,k,key,v){var box=el.closest('.gcsim');if(!box||!box._s||!box._s[side])return;var x=box._s[side].x[k];if(!x)return;
-  if(key==='base'){var s0=subOf(x.troop);x.troop=v;if(s0&&baseOf(s0)===v)x.troop=s0;x.src=x.src||{};x.src.troop='직접'}
+  if(key==='stone'){x.stone=Math.max(0,Math.min(5,+v||0));if(!isAuto(x)){var c=pts(x);x.add=x.add.map(function(q){q=Math.max(0,Math.min(+q||0,c));c-=q;return q})}}
+  else if(key==='base'){var s0=subOf(x.troop);x.troop=v;if(s0&&baseOf(s0)===v)x.troop=s0;x.src=x.src||{};x.src.troop='직접'}
   else if(key==='sub'){x.troop=v||baseOf(x.troop)}
   else if(key.slice(0,2)==='bs'){x.bs=(x.bs||['','','']).slice();x.bs[+key.slice(2)]=v}
   else if(key==='tr'){x.tr=v;x.sw=(M().exc||[]).indexOf(v)>=0}
   else if(key.slice(0,2)==='ef'){var ef=(x.ef||[]).slice();while(ef.length<2)ef.push('');ef[+key.slice(2)]=v;x.ef=ef}
   clr(box);var y=window.scrollY;drawSide(box,side);try{window.scrollTo(0,y)}catch(_){}},
+ form:function(sel,side){var box=sel.closest('.gcsim');if(!box||!box._s||!box._s[side])return;box._s[side].f=sel.value;clr(box);var y=window.scrollY;drawSide(box,side);try{window.scrollTo(0,y)}catch(_){}},
+ stat:function(el,side,k,i,d,val){var box=el.closest('.gcsim');if(!box||!box._s||!box._s[side])return;var u=box._s[side],x=u.x[k],E=eng();if(!x||!E)return;
+  var a=isAuto(x)?((E.autoAdd(u)||[])[k]||[0,0,0,0]).slice():(x.add||[0,0,0,0]).map(function(v){return +v||0}),P=pts(x),oth=a.reduce(function(s,v,j){return j===i?s:s+v},0);
+  var nv=d!=null?a[i]+d:Math.round(+val||0);a[i]=Math.max(0,Math.min(nv,P-oth));
+  if(!a.some(function(v){return v})){x.add=[0,0,0,0];x.auto=1}else{x.add=a;x.auto=0}
+  clr(box);var y=window.scrollY;drawSide(box,side);try{window.scrollTo(0,y)}catch(_){}},
+ auto:function(el,side,k){var box=el.closest('.gcsim');if(!box||!box._s||!box._s[side])return;var x=box._s[side].x[k];if(!x)return;x.add=[0,0,0,0];x.auto=1;clr(box);var y=window.scrollY;drawSide(box,side);try{window.scrollTo(0,y)}catch(_){}},
  pick:function(sel){var box=sel.closest('.gcsim');if(!box)return;prep(box,function(){var s=sel.getAttribute('data-side');box._s[s]=sideFrom(sel.value);(box._ed=box._ed||{})[s]=null;drawSide(box,s);var r=box.querySelector('.gcs-res');if(r)r.innerHTML=''})},
  tac:function(sel,side,k,j){var box=sel.closest('.gcsim');if(!box||!box._s||!box._s[side])return;var t=box._s[side].t;while(t.length<=k)t.push([]);t[k][j]=sel.value;var r=box.querySelector('.gcs-res');if(r)r.innerHTML=''},
  run:function(btn){var box=btn.closest('.gcsim');if(!box)return;prep(box,function(){var E=eng(),r=box.querySelector('.gcs-res');

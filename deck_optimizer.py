@@ -11,7 +11,7 @@
  4. 최종 평가: 상대 티어덱마다 100회(좌우 50회씩). 규칙 기반 전법과 최적화 전법 중 더 높은 쪽을 쓴다.
  5. 5부대 편성: 가장 높은 부대부터 확정하고, 쓴 장수·전법을 빼고 남은 것으로 다음 부대를 다시 찾는다.
 
-평가 조건은 웹 추천과 같다: 현재 시즌 티어 순 상위 유효 덱 N개, 병력 1만, 양쪽 장비·병법 효과 없음, 내 장수 돌 분배 적용,
+평가 조건은 웹 추천과 같다: 현재 시즌 티어 순 상위 유효 덱 N개, 병력 1만, 양쪽 장비·병법·병종은 티어덱 칸(없으면 추천 장비)대로, 내 장수 돌 분배 적용,
 상대·배치마다 고정 난수 시드(공통 난수)를 써서 후보끼리 공정하게 비교한다. 무승부는 승리로 세지 않는다.
 결과는 브라우저 근사 엔진의 모의 승률이며 실제 게임 승률을 보장하지 않는다.
 
@@ -54,15 +54,21 @@ NOT_USED = {s.strip() for s in os.environ.get("NOT_USED", "화웅,안량,감녕"
 POS_ORDER = {"전열": 0, "균형": 1, "후열": 2}
 
 
-def _nk(x): return re.sub(r"[\s·\-]", "", x or "")
+def _nk(x): return re.sub(r"[\s·\-*]", "", x or "")
 
 
 def load_game():
     """tier_template.html의 장수·전법(SD)과 시즌별 티어덱(S1·S2·S3)."""
     t = (ROOT / "tier_template.html").read_text("utf-8"); dec = json.JSONDecoder(); out = {}
-    for k in ("SD", "S1", "S2", "S3"):
+    for k in ("SD", "S1", "S2", "S3", "S5"):
+        if f"const {k}=" not in t: continue
         i = t.index(f"const {k}=") + len(f"const {k}="); out[k] = dec.raw_decode(t[i:])[0]
     return out
+
+
+def season_decks(game, season):
+    """시즌 티어덱. 데이터에 없는 시즌이면 시즌 2."""
+    return game.get("S%d" % season) or game.get("S2") or []
 
 
 def load_rules(game, season):
@@ -72,7 +78,7 @@ def load_rules(game, season):
     scope = dict(re=re, contextvars=contextvars, NOT_USED=set(NOT_USED), VOTE_W=1,
                  synergy_map=lambda: {}, matchup_bonus=lambda *_: 0)
     exec(compile(ast.Module(body=nodes, type_ignores=[]), "bot.py", "exec"), scope)
-    decks = game["S%d" % (season if season in (1, 2, 3) else 2)]
+    decks = season_decks(game, season)
     scope["reco_decks"] = lambda _s: decks
     return scope
 
@@ -87,9 +93,13 @@ def norm_form(s):
 
 
 class Analyzer:
-    def __init__(self, season=2, owned=None, opponents=8, workers=None, seed=7, log=lambda *a: print(*a, file=sys.stderr)):
+    def __init__(self, season=2, owned=None, opponents=8, workers=None, seed=7, log=lambda *a: print(*a, file=sys.stderr), game=None,
+                 report_opponents=0, known=None, sides=2):
+        """game: {"SD": {"HD", "SKD"}, "S<시즌>": 티어덱} — 봇이 쓰는 데이터(시트 능력치 반영)를 그대로 넘길 때. 없으면 tier_template.html.
+        opponents: 고르는 단계(1~3단계)에서 겨룰 상위 티어덱 수. report_opponents: 최종 승률·상성표에 쓸 티어덱 수(0 = 그 시즌의 쓸 수 있는 덱 전부).
+        known: 다른 분석에서 모인 부대 승률 [{"heroes","order","tac","form","rate","runs"}] — 보유한 장수·전법으로 만들 수 있으면 후보로 같이 겨룬다."""
         self.season, self.log, self.seed = season, log, seed
-        self.game = load_game(); self.hd, self.skd = self.game["SD"]["HD"], self.game["SD"]["SKD"]
+        self.game = game or load_game(); self.hd, self.skd = self.game["SD"]["HD"], self.game["SD"]["SKD"]
         self.R = load_rules(self.game, season); self.skn = {_nk(k): k for k in self.skd}
         owned = owned or {}
         hs = owned.get("heroes", owned.get("h")); ss = owned.get("tactics", owned.get("s"))
@@ -105,9 +115,25 @@ class Analyzer:
         tac = {self.skn.get(_nk(s)) for s in ss}
         self.tactics = sorted(t for t in tac if t and (self.skd[t].get("season", 1) <= season))
         self.later_tactics = sorted(t for t in tac if t and self.skd[t].get("season", 1) > season)
-        self.add = {h: [int(float(v or 0)) for v in (a or [])[:4]] + [0] * (4 - len((a or [])[:4])) for h, a in add.items() if h in self.hd}
+        # 스탯 투자: [무력,지력,통솔,선공] 또는 도감 형식 {"n": 돌 단계, "a": [투자 4개]}. 레벨 50 → 50포인트 + 돌 1개당 10포인트.
+        self.add, self.stone = {}, {}
+        for h, a in add.items():
+            if h not in self.hd: continue
+            if isinstance(a, dict):
+                try: self.stone[h] = max(0, min(5, int(a.get("n") or 0)))
+                except (TypeError, ValueError): pass
+                a = a.get("a") or []
+            vals = [int(float(v or 0)) for v in (a or [])[:4]] if isinstance(a, (list, tuple)) else []
+            self.add[h] = vals + [0] * (4 - len(vals))
+        for h, n in (owned.get("stone") or owned.get("trs_h") or {}).items():
+            if h in self.hd and str(n).isdigit(): self.stone[h] = max(0, min(5, int(n)))
+        self.plans = self.stat_plans()
+        self.gears = self.gear_plans()
         self.forms = [n for n, v in formations.FORMS.items() if v["s"] <= season]
-        self.opponents = self.build_opponents(opponents)
+        self.opponents = self.build_opponents(report_opponents or 999)
+        self.n_search = max(1, min(opponents or 8, len(self.opponents)))
+        self.known = [k for k in (known or []) if isinstance(k, dict)]
+        self.sides = 1 if int(sides or 2) == 1 else 2                  # 1: 상대마다 내 덱 왼쪽에서만 판수만큼(좌우 바꾸지 않음, 두배님 12-31)
         self.workers = workers or max(1, min(os.cpu_count() or 1, 8))
         self.cache, self.battles = {}, 0; self.proc = None
 
@@ -118,17 +144,58 @@ class Analyzer:
         except (TypeError, ValueError): ok = False
         return ok and d.get("season", 1) <= self.season
 
+    def stat_plans(self):
+        """장수마다 티어덱 '스탯' 칸에 가장 자주 적힌 배분 글(이 시즌 덱 우선, 없으면 다른 시즌). 배분을 넣지 않은 내 장수에 쓴다."""
+        out, order = {}, [self.season] + [k for k in (1, 2, 3, 5) if k != self.season]
+        for k in order:
+            cnt = {}
+            for d in self.game.get(f"S{k}") or []:
+                cells = self.R["tier_cells"](d, "스탯")
+                for i, h in enumerate(d.get("heroes") or []):
+                    t = ((cells[i] if i < len(cells) else None) or [""])[0].strip()
+                    if t: cnt.setdefault(h.split("/")[0], {}).setdefault(t, 0); cnt[h.split("/")[0]][t] += 1
+            for h, c in cnt.items():
+                if h not in out: out[h] = max(c, key=lambda t: c[t])
+        return out
+
+    GEAR_KEYS = ("병종", "병종 특화", "장비 특성", "장비 특기", "병법")
+
+    def deck_gear(self, d, k):
+        """티어덱 한 줄의 k번째 장수 칸: {병종, 병종 특화, 장비 특성, 장비 특기, 병법} (엔진 simGear가 읽는 형식)."""
+        out = {}
+        for key in self.GEAR_KEYS:
+            cells = self.R["tier_cells"](d, key)
+            v = cells[k] if k < len(cells) else None
+            if v: out[key] = v
+        return out
+
+    def gear_plans(self):
+        """장수마다 티어덱에 가장 자주 적힌 장비·병법·병종 칸(이 시즌 덱 우선). 두배님 12-31: 전수 분석에도 장비·병법을 넣는다."""
+        out, order = {}, [self.season] + [k for k in (1, 2, 3, 5) if k != self.season]
+        for k in order:
+            cnt = {}
+            for d in self.game.get(f"S{k}") or []:
+                for i, h in enumerate(d.get("heroes") or []):
+                    g = self.deck_gear(d, i)
+                    if not g: continue
+                    key = json.dumps(g, ensure_ascii=False, sort_keys=True)
+                    c = cnt.setdefault(h.split("/")[0], {}); c[key] = c.get(key, 0) + 1
+            for h, c in cnt.items():
+                if h not in out: out[h] = json.loads(max(c, key=lambda t: c[t]))
+        return out
+
     def build_opponents(self, n):
         """웹 추천(rankRecommendations)과 같은 상대: 시즌 티어 순 상위 유효 덱."""
-        decks = self.game["S%d" % (self.season if self.season in (1, 2, 3) else 2)]; out = []
+        decks = season_decks(self.game, self.season); out = []
         for i, d in enumerate(decks):
-            rows = self.R["tier_cells"](d, "전법"); team = []
+            rows = self.R["tier_cells"](d, "전법"); stat = self.R["tier_cells"](d, "스탯"); team = []
             for k, h in enumerate(d["heroes"]):
                 tac = []
                 for cell in (rows[k] if k < len(rows) else [])[:2]:
                     names = self.R["cell_names"](cell)
                     if names: tac.append(self.skn.get(_nk(names[0]), names[0]))
-                team.append({"n": h.split("/")[0], "sk": tac, "x": {}})
+                plan = ((stat[k] if k < len(stat) else None) or [""])[0]
+                team.append({"n": h.split("/")[0], "sk": tac, "x": {"plan": plan, "stone": 0, "ti": self.deck_gear(d, k)}})      # 상대는 돌 0단계(50포인트), 티어덱 스탯 글대로 자동 배분
             ok = len(team) == 3 and len({x["n"] for x in team}) == 3 and all(self.valid_hero(x["n"]) for x in team) \
                 and all(s in self.skd and self.skd[s].get("season", 1) <= self.season for x in team for s in x["sk"])
             if ok: out.append({"name": d["name"], "tier": d.get("tier", ""), "idx": i, "form": norm_form(d.get("form", "")), "team": team})
@@ -141,7 +208,7 @@ class Analyzer:
     def start(self):
         self.proc = subprocess.Popen(["node", str(ROOT / "deck_optimizer_sim.cjs")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      text=True, encoding="utf-8", cwd=str(ROOT))
-        r = self._call({"op": "init", "HD": self.hd, "SKD": self.skd, "workers": self.workers,
+        r = self._call({"op": "init", "HD": self.hd, "SKD": self.skd, "workers": self.workers, "sides": self.sides, "gref": self.game.get("gref") or {}, "season": self.season,
                         "opponents": [{"name": o["name"], "form": o["form"], "team": o["team"]} for o in self.opponents]})
         if not r.get("ok"): raise RuntimeError(r.get("error"))
 
@@ -160,8 +227,12 @@ class Analyzer:
         if not line: raise RuntimeError("시뮬레이션 프로세스가 종료되었습니다.")
         return json.loads(line)
 
+    def hero_x(self, h):
+        """엔진에 넘길 장수 설정: 직접 넣은 투자가 있으면 그대로, 없으면 돌 단계 포인트(50+10×돌)를 티어덱 스탯 글대로 자동 배분."""
+        return {"add": self.add.get(h, [0, 0, 0, 0]), "stone": self.stone.get(h, 0), "plan": self.plans.get(h, ""), "ti": self.gears.get(h, {})}
+
     def team_payload(self, u):
-        return [{"n": h, "sk": list(u["tac"].get(h, [])), "x": {"add": self.add.get(h, [0, 0, 0, 0])}} for h in u["order"]]
+        return [{"n": h, "sk": list(u["tac"].get(h, [])), "x": self.hero_x(h)} for h in u["order"]]
 
     @staticmethod
     def key(u): return (tuple((h, tuple(u["tac"].get(h, []))) for h in u["order"]), u["form"])
@@ -174,7 +245,8 @@ class Analyzer:
         for u in todo: uniq.setdefault(self.key(u), u)
         if uniq:
             us = list(uniq.values())
-            r = self._call({"op": "eval", "battles": battles, "salt": salt, "jobs": [{"team": self.team_payload(u), "form": u["form"]} for u in us]})
+            n = len(self.opponents) if salt else self.n_search          # 고르는 단계는 상위 n_search덱, 최종(salt 1·2)은 전부
+            r = self._call({"op": "eval", "battles": battles, "salt": salt, "n": n, "jobs": [{"team": self.team_payload(u), "form": u["form"]} for u in us]})
             if not r.get("ok"): raise RuntimeError(r.get("error"))
             for u, res in zip(us, r["results"]):
                 self.cache[(self.key(u), ck)] = res; self.battles += res["runs"]
@@ -283,7 +355,19 @@ class Analyzer:
         return u
 
     # ---------- 전체 ----------
-    def run(self, units=5, quick=4, opt_battles=4, final=50, full_limit=2500, shortlist=18, appear=30, top_first=8, top_next=6):
+    def known_fits(self, heroes, pool, limit=6):
+        """다른 분석에서 승률이 높았던 부대 중 지금 남은 장수·전법으로 그대로(또는 전법 일부만 빼고) 만들 수 있는 것."""
+        hs, ps, out, seen = set(heroes), set(pool), [], set()
+        for k in sorted(self.known, key=lambda k: -float(k.get("rate") or 0)):
+            trio = [h for h in (k.get("order") or k.get("heroes") or []) if h in self.hd]
+            if len(trio) != 3 or not set(trio) <= hs or frozenset(trio) in seen: continue
+            tac = {h: [t for t in ((k.get("tac") or {}).get(h) or []) if t in ps][:2] for h in trio}
+            form = k.get("form") if k.get("form") in self.forms else self.rule_form(trio)
+            seen.add(frozenset(trio)); out.append({"heroes": sorted(trio), "order": trio, "tac": tac, "form": form, "src": "모인 승률", "known": True})
+            if len(out) >= limit: break
+        return out
+
+    def run(self, units=5, quick=4, opt_battles=4, final=50, full_limit=2500, shortlist=18, appear=30, top_first=8, top_next=6, detail=10):
         t0 = time.time(); self.start()
         try:
             heroes, pool = list(self.heroes), list(self.tactics)
@@ -302,6 +386,9 @@ class Analyzer:
                         seen.add(frozenset(c["heroes"])); trial.append({**c, "tac": {h: [t for t in ts if t in pool_set] for h, ts in c["tac"].items()}})
                 for c in cands[:m]:
                     if frozenset(c["heroes"]) not in seen: seen.add(frozenset(c["heroes"])); trial.append({**c, "fresh": True})
+                kn = [c for c in self.known_fits(heroes, pool) if frozenset(c["heroes"]) not in seen]     # 다른 사람 분석에서 승률이 높았던 같은 조합도 겨룬다
+                for c in kn: seen.add(frozenset(c["heroes"])); trial.append(c)
+                info["known"] = len(kn)
                 info["optimized"] = len(trial)
                 results = []
                 for c in trial:
@@ -310,7 +397,7 @@ class Analyzer:
                     opt = self.optimize(start, pool, opt_battles)
                     self.evaluate([rule, opt], final, salt=1)                  # 고르기용 전투(최적화에 쓴 전투와 다른 난수)
                     pick = opt if self.rate(opt["score"][sel]) >= self.rate(rule["score"][sel]) else rule
-                    results.append({**pick, "rule": rule})
+                    results.append({**pick, "rule": rule, **({"from_known": True} if c.get("known") else {})})
                 results.sort(key=lambda u: -self.rate(u["score"][sel]))
                 best = results[0]; carry = results[1:9]
                 plan.append(best); stages.append(info)
@@ -321,9 +408,17 @@ class Analyzer:
             baseline = self.baseline(final)
             # 보고하는 승률은 고르는 데 쓰지 않은 새 전투(salt 2)로 다시 잰다 → 운 좋게 뽑힌 결과가 부풀려지지 않는다.
             self.evaluate(plan + [u["rule"] for u in plan] + baseline.get("units", []), final, salt=2)
-            return self.report_data(plan, stages, hscore or {}, baseline, final, time.time() - t0)
+            det = self.details(plan, detail) if detail else []
+            return self.report_data(plan, stages, hscore or {}, baseline, final, time.time() - t0, det)
         finally:
             self.close()
+
+    def details(self, plan, battles):
+        """추천 부대마다 상대 티어덱별 전보(첫 판 기록·장수별 평균·능력치)."""
+        if not plan: return []
+        r = self._call({"op": "detail", "battles": battles, "jobs": [{"team": self.team_payload(u), "form": u["form"]} for u in plan]})
+        if not r.get("ok"): raise RuntimeError(r.get("error"))
+        return r["results"]
 
     def baseline(self, final):
         """같은 보유 목록·같은 평가로 기존 /추천(티어덱 후보 최대 60개 → 승률 순 중복 없이 5부대) 결과."""
@@ -347,27 +442,59 @@ class Analyzer:
             if len(out) == 5: break
         return {"candidates": len(units), "units": out}
 
-    def unit_json(self, u, final):
+    @staticmethod
+    def grade(r): return "S" if r >= .85 else "A" if r >= .7 else "B" if r >= .55 else "C" if r >= .4 else "D"
+
+    def evaluation(self, per, det=None):
+        """종합 능력 평가: 승률·안정성(가장 약한 상대 3덱 평균)·화력(양쪽이 준 피해 중 내 몫)·생존(끝까지 남은 장수 비율)·평균 턴."""
+        rates = [p["win"] / p["runs"] for p in per if p["runs"]]
+        if not rates: return {}
+        low = sorted(rates)[:3]
+        ev = {"rate": sum(rates) / len(rates), "stable": sum(low) / len(low), "min": min(rates),
+              "grade": self.grade(sum(rates) / len(rates)), "hard": [p["name"] for p in sorted(per, key=lambda p: p["win"] / max(1, p["runs"]))[:3]],
+              "easy": [p["name"] for p in sorted(per, key=lambda p: -p["win"] / max(1, p["runs"]))[:3]]}
+        ev["easy"] = [n for n in ev["easy"] if n not in ev["hard"]]
+        if det:
+            mine = sum(h["dealt"] for d in det for h in d["H"] if h["t"] == 0); theirs = sum(h["dealt"] for d in det for h in d["H"] if h["t"] == 1)
+            ev["fire"] = mine / (mine + theirs) if mine + theirs else 0
+            sv = [h["surv"] for d in det for h in d["H"] if h["t"] == 0]; ev["surv"] = sum(sv) / len(sv) if sv else 0
+            ev["turns"] = round(sum(d["turns"] for d in det) / len(det), 1)
+            top = {}
+            for d in det:
+                for h in d["H"]:
+                    if h["t"] == 0: top[h["n"]] = top.get(h["n"], 0) + h["dealt"]
+            ev["carry"] = max(top, key=top.get) if top else ""
+        return ev
+
+    def unit_json(self, u, final, det=None):
         res = u["score"][(final, 2)]
         out = {"heroes": [{"n": h, "nation": self.hd[h].get("nation"), "pos": self.hd[h].get("pos"), "style": self.hd[h].get("style"),
                            "sktype": self.hd[h].get("sktype"), "tactics": u["tac"].get(h, [])} for h in u["order"]],
                "form": u["form"], "rate": self.rate(res), "win": res["win"], "loss": res["loss"], "draw": res["draw"], "runs": res["runs"],
-               "per": [{"name": o["name"], "win": w, "runs": final * 2} for o, w in zip(self.opponents, res["per"])]}
+               "per": [{"name": o["name"], "tier": o["tier"], "win": w, "runs": final * self.sides} for o, w in zip(self.opponents, res["per"])]}
+        out["eval"] = self.evaluation(out["per"], det)
+        if det:
+            st = (det[0].get("stats") or [[]])[0]
+            out["stats"] = [{"n": x["n"], "add": x["add"], "auto": x["auto"], "b": x["b"], "stone": self.stone.get(x["n"], 0)} for x in st]
+            out["battles"] = [{"name": o["name"], "tier": o["tier"], "form": o["form"], **d} for o, d in zip(self.opponents, det)]
+        if u.get("from_known"): out["from_known"] = True
         if "rule" in u:
             r = u["rule"]; out.update(rule_rate=self.rate(r["score"][(final, 2)]), rule_tactics=r["tac"], rule_form=r["form"], changed=self.key(r) != self.key(u))
         if "deck" in u: out["deck"] = u["deck"]
         return out
 
-    def report_data(self, plan, stages, hscore, baseline, final, secs):
+    def report_data(self, plan, stages, hscore, baseline, final, secs, det=None):
+        det = det or []
         return {"season": self.season, "owned": {"heroes": len(self.heroes), "tactics": len(self.tactics), "skipped": self.skipped,
                                                  "not_used": self.not_used, "no_stats": self.no_stats,
                                                  "later_heroes": len(self.later), "later_tactics": len(self.later_tactics)},
                 "opponents_wanted": self.opponents_wanted,
-                "opponents": [{"name": o["name"], "tier": o["tier"], "form": o["form"], "team": [{"n": x["n"], "sk": x["sk"]} for x in o["team"]]} for o in self.opponents],
-                "units": sorted(({**self.unit_json(u, final), "pick": i} for i, u in enumerate(plan, 1)), key=lambda x: -x["rate"]), "stages": stages,
+                "opponents": [{"name": o["name"], "tier": o["tier"], "form": o["form"], "team": [{"n": x["n"], "sk": x["sk"], "plan": x["x"].get("plan", "")} for x in o["team"]]} for o in self.opponents],
+                "search_opponents": self.n_search,
+                "units": sorted(({**self.unit_json(u, final, det[i - 1] if i - 1 < len(det) else None), "pick": i} for i, u in enumerate(plan, 1)), key=lambda x: -x["rate"]), "stages": stages,
                 "hero_rank": sorted(({"n": h, "rate": r} for h, r in hscore.items()), key=lambda x: -x["rate"]),
                 "baseline": {**{k: v for k, v in baseline.items() if k != "units"}, "units": [self.unit_json(u, final) for u in baseline.get("units", [])]},
-                "battles": self.battles, "seconds": round(secs, 1), "final_runs": final * 2 * len(self.opponents)}
+                "battles": self.battles, "seconds": round(secs, 1), "final_runs": final * self.sides * len(self.opponents)}
 
 
 def render_md(d, level=1):
@@ -383,7 +510,7 @@ def render_md(d, level=1):
         L.append(f"- ⚠ 장수 능력치·전법 데이터가 갖춰진 상대 티어덱이 {len(d['opponents'])}개뿐이라(요청 {d['opponents_wanted']}개) 승률의 신뢰도가 낮습니다")
     L += [
          f"- 상대: 시즌 티어 순 상위 {len(d['opponents'])}덱 — " + ", ".join(x["name"] for x in d["opponents"]),
-         f"- 부대 승률: 상대마다 {d['final_runs'] // len(d['opponents'])}회(좌우 절반씩), 고르는 데 쓰지 않은 새 전투로 다시 잰 값 · 무승부는 승리 아님",
+         f"- 부대 승률: 상대마다 {d['final_runs'] // len(d['opponents'])}회, 고르는 데 쓰지 않은 새 전투로 다시 잰 값 · 무승부는 승리 아님",
          f"- 부대는 승률 순입니다. 한 부대가 쓴 장수·전법은 다른 부대에서 쓰지 않습니다 · 총 모의 전투 {d['battles']:,}회 · {d['seconds']:.0f}초", ""]
     for i, u in enumerate(d["units"], 1):
         L.append(f"{'#' * (level + 1)} {i}부대 — {' · '.join(h['n'] for h in u['heroes'])} ({u['form'] or '진형 없음'}) · 모의 승률 {pct(u['rate'])}")
@@ -422,7 +549,7 @@ def render_md(d, level=1):
     return "\n".join(L) + "\n"
 
 
-NOTE = "> 브라우저 전투 엔진(BETA)의 근사 결과이며 실제 게임 승률을 보장하지 않습니다. 장비·병법 효과는 양쪽 모두 제외했습니다."
+NOTE = "> 브라우저 전투 엔진(BETA)의 근사 결과이며 실제 게임 승률을 보장하지 않습니다. 장비·병법·병종은 양쪽 모두 티어덱 칸(장비 칸이 비면 추천 장비)대로 넣었습니다."
 SEASONS = (1, 2, 3)
 
 

@@ -63,6 +63,17 @@ sudo systemctl stop samgukbot
 ```
 그다음 Render 서비스를 재개하고 자동 배포를 켠다. `BOT_URL` 은 지우면 Render 주소로 돌아간다.
 
+## 운영 기록을 GCP에 쌓기 (LOG_BACKEND=gcp)
+
+Supabase 대신 VM 디스크의 `ops.db`(SQLite)에 sam_log·sam_err_archive·sam_daily 를 같은 모양으로 쌓고(제작자 페이지·일 리포트가 다시 읽음),
+같은 내용을 Cloud Logging 으로 보낸다. 오류는 Error Reporting 에 원인별로 묶이고, 로그 라우터 싱크가 BigQuery `samgukbot_logs` 에 계속 복사한다.
+
+1. Cloud Shell: `PROJECT_ID=내프로젝트ID bash logging-setup.sh`
+2. 비밀값에 `LOG_BACKEND=gcp` 한 줄 추가(새 버전) → VM: `sudo systemctl restart samgukbot`
+3. 확인: 콘솔 로그 탐색기에서 `logName:"logs/samgukbot-events"`, BigQuery `samgukbot_logs` 표(첫 로그 후 몇 분 뒤 생김)
+
+되돌리기: 비밀값의 `LOG_BACKEND` 줄을 지우고 재시작하면 예전처럼 Supabase(LOG_SUPABASE_*)로 쓴다.
+
 ## 자주 쓰는 명령
 
 ```bash
